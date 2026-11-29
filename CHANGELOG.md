@@ -100,23 +100,33 @@ the project file format or the controls.
 
 ### Changed
 
+- **A01 sounds different: the factory kit is re-voiced.** On Roland's word, the factory sounds
+  follow the preset review. ROLL (the bass) high-passes its sub's rumble under the kick and has a
+  brighter, driven top; STAB (the chord) loses the sub under every voice and opens up; the 909
+  gets a wider sweep and PNCH's knock and tick; CLAP is all noise, tuned down, with uneven
+  bursts; CLOSED and OPEN have noise filling the band under the squares; RIM is softer. Levels
+  are matched (the bass about 1 dB quieter). A new track of each machine starts with the new
+  sound; saved projects keep theirs. A01's load +0.5 points with cl6x.
+- **The rest of the lists swept.** Every preset not yet re-voiced tried the moves its machine
+  offers and kept those that measured at least 12% closer to the library: kicks DEEP, PUNCH,
+  DIST, HARD and TIGHT take the 909's PNCH; CLAP4, SHORT, TRASH; CONGA, METAL, ZAP, DUBTOM, KNOCK;
+  VA POLY DUBCHD and WARM; WAVE MONO GROWL, FORMNT, VOWEL, HARMBS, WOBBLE; WAVE POLY DRIFT; FM4
+  PAD and BLIP. 808, SOFT, BOOM, BELL, CHIME and SUB stay as they are on purpose.
 - **Hat, snare and perc presets re-voiced, and they can use the CLAP and CYM pages.** A SNARE or
   HAT preset now carries its CLAP or CYM page (older presets set them off). HAT's six squares had
   left most hats 15-45 dB thin from 500 Hz to 2 kHz against the library's: TIGHT, TICK, SHAKE,
   808HH, SIZZLE, RIDE and SHIMMR take noise and a lower band, and SIZZLE, RIDE and SHIMMR ring on
   CYM's tail (SHIMMR rings for about a second now, not four). On SNARE, TIGHT gets its body, DARK
   loses its boom, TCLAP has four uneven bursts and more top, NOISE less fizz; on PERC, TOM is
-  shorter and COWBEL clanks. Levels matched. CLOSED, OPEN, CLAP and RIM (the factory kit) are
-  unchanged.
+  shorter and COWBEL clanks. Levels matched.
 - **23 synth presets re-voiced against the sample library.** Every factory sound was rendered on a
   phrase and scored against RY Oblivion's loops and one-shots. On VA MONO, FAT, REESE, DUBBAS,
   RUBBER, GLIDE, ACID, ACIDSQ and PLUCK; on VA POLY, PLUCK and BRASS; on WAVE MONO, SWEEP, RESO,
   WARP, FMBASS, ACIDWV, FOLD and SCANLD; on WAVE POLY, STAB and PLUCK; on FM4, DUBSTB, BRASS, ORGAN
   and BASS. The basses keep their sub as weight but high-pass its rumble under the kick (TON
   74-78) and get their top back (drive, CUT, the filter's own decay FDE); the chords and leads
-  open up. Levels stay matched within each list. The factory sounds (ROLL, STAB and the drums) are
-  unchanged, so existing projects and A01 sound as before; a project only changes if you load one
-  of these presets again. Switching a track to WAVE MONO now loads the new SWEEP.
+  open up. Levels stay matched within each list. A project only changes if you load one of these presets
+  again. Switching a track to WAVE MONO now loads the new SWEEP.
 - **TECHNO is cut at the next hit.** It now holds its body for about 130 ms (TAIL's HLD 41),
   decays faster after (DEC 72) and is choked by the next kick (CHK 90). Its low end used to ring
   15-20 dB under the next hit, where techno sample kicks are cut; its score against them goes

@@ -58,6 +58,11 @@ void set_osc(KitTrack &track, const uint8_t (&osc)[4]) {
     for (int i = 0; i < 4; i++) track.params[kFactoryOsc + i] = osc[i];
 }
 
+// The page in the ASR slots: KICK's PNCH, SNARE's CLAP (dsp/kick.hpp, dsp/snare.hpp).
+void set_asr(KitTrack &track, const uint8_t (&asr)[4]) {
+    for (int i = 0; i < 4; i++) track.params[kFactoryAsr + i] = asr[i];
+}
+
 // --- the kit --------------------------------------------------------------
 
 void factory_kit(Kit &kit) {
@@ -84,16 +89,23 @@ void factory_kit(Kit &kit) {
     // drop with an 8 * 2^(4 * 56/127) = 27 ms time constant, inside the 20-70 ms docs/SOUND.md
     // says gives the click. DEC 72: 20 ms * 2^(5 * 0.567^2) = 61 ms time constant, about 280 ms
     // to -40 dB -- a techno kick, not an 808 boom. A little drive in the chain, which the 909
-    // takes well.
-    set(kit.tracks[kKick], {55, 72, 56, 72}, {72, 60, 44, 110});
+    // takes well. The preset review (2026-11-29): its first 20 ms was 10-20 dB short of the
+    // library's kicks from 500 Hz to 8 kHz, so a wider sweep (FMA 90) and the PNCH page's knock
+    // and tick (KNK 110, KND 50, TCK 40) put the attack there without changing the body.
+    set(kit.tracks[kKick], {55, 90, 56, 72}, {72, 60, 44, 108});
+    set_asr(kit.tracks[kKick], {110, 50, 40, 0});
     kit.tracks[kKick].params[kDrv] = 28;
 
     // CLAP: the SNARE machine in clap mode (CLP 64 = three bursts), mostly noise (SNP 100), the
     // bursts 2 + 38 * 28/127 = 10 ms apart, which is a 909 clap's spacing. TON 22 puts the noise
     // band at about 2-3 kHz, where a clap's smack is (at 64 it sat at 5-10 kHz and hissed); LVL
     // at the top makes up the 4 dB the narrower band takes. A short body, and a touch of reverb
-    // so the backbeat has a room.
-    set(kit.tracks[kClap], {64, 100, 22, 64}, {54, 28, 40, 127});
+    // so the backbeat has a room. Re-voiced 2026-11-29 as the techno claps were: all noise (SNP
+    // 127, BDY 0) tuned down (TUN 40) so the noise reaches 1 kHz without the drum body's boom
+    // (125-250 Hz stood 20 dB over the library's claps), the band at TON 36, and CLAP's HUM 50 so
+    // the bursts are not a machine's even 10 ms.
+    set(kit.tracks[kClap], {40, 127, 36, 64}, {54, 28, 0, 111});
+    set_asr(kit.tracks[kClap], {0, 50, 0, 0});
     kit.tracks[kClap].params[kSnb] = 24;
 
     // HATS (dsp/hat.cpp, the 808 six squares). TON is the band-pass: 150 Hz * 2^(6 * TON/127),
@@ -101,16 +113,21 @@ void factory_kit(Kit &kit) {
     // and 96 is 3.5 kHz for the open, a little darker and fuller. Closed DEC 24 is a 7 ms *
     // 2^(7 * 0.19) = 17 ms time constant; open DEC 70 is 102 ms, and the closed hat chokes it
     // (track 3 cuts track 4, app/engine.cpp) so an offbeat open hat closes on the next 16th.
-    // Panned a little apart, the open one into the reverb.
-    set(kit.tracks[kClosed], {64, 104, 40, 64}, {24, 64, 64, 84});
+    // Panned a little apart, the open one into the reverb. Re-voiced 2026-11-29: the squares'
+    // narrow band left both 15-30 dB thin from 500 Hz to 2 kHz against the library's hats, so
+    // the band comes down (TON 86, about 2.8 kHz) and the noise up (NOI 90 and 70); the open hat
+    // a little shorter (DEC 60).
+    set(kit.tracks[kClosed], {64, 86, 90, 64}, {22, 64, 64, 77});
     kit.tracks[kClosed].params[kPan] = 54;
-    set(kit.tracks[kOpen], {64, 96, 48, 64}, {70, 50, 64, 70});
+    set(kit.tracks[kOpen], {64, 86, 70, 64}, {60, 50, 64, 73});
     kit.tracks[kOpen].params[kPan] = 76;
     kit.tracks[kOpen].params[kSnb] = 16;
 
     // PERC as a rimshot, dsp/perc.cpp's documented settings for one: high, short, inharmonic.
-    // Into the delay: a dub rim is half the point of a delay on a techno kit.
-    set(kit.tracks[kPerc], {85, 48, 75, 20}, {12, 30, 10, 100});
+    // Into the delay: a dub rim is half the point of a delay on a techno kit. Tuned a little down
+    // with a softer index (TUN 76, IDX 45, DEC 16), since its 2-16 kHz stood 10-20 dB over a
+    // 707's rimshots and it had no knock (2026-11-29).
+    set(kit.tracks[kPerc], {76, 48, 45, 20}, {16, 30, 10, 106});
     kit.tracks[kPerc].params[kPan] = 44;
     kit.tracks[kPerc].params[kSna] = 40;
     kit.tracks[kPerc].params[kSnb] = 20;
@@ -120,15 +137,20 @@ void factory_kit(Kit &kit) {
     // sweeping about three octaves (ENV 72), so each note has a "wow" at its front. OSC: a saw
     // over the triangle sub (SUB 90) and a little drive (DRV 24) for the weight. Dry and centred: the bass is the one part
     // that must stay mono. LVL at the top; the faders are set below, with the rest of the mix.
-    set(kit.tracks[kBass], {64, 40, 46, 56}, {46, 72, 18, 127});
-    set_osc(kit.tracks[kBass], {0, 0, 90, 24});
+    // Re-voiced 2026-11-29 against RY Oblivion's bass loops, which have 14 dB less at 31 Hz (the
+    // kick's) and 20-40 dB more from 4 kHz up: TON 72 high-passes the sub's rumble under about 35
+    // Hz (SUB 80, a little less), CUT 58, FDE 45 (the sweep's own 130 ms) and DRV 30 for the top.
+    set(kit.tracks[kBass], {64, 40, 58, 56}, {46, 72, 18, 127});
+    set_osc(kit.tracks[kBass], {0, 0, 80, 30});
 
     // CHORD (VA POLY): a dub stab. MOD 70 is the 12 dB low-pass, CUT 70 = 870 Hz, a short
     // decay (DEC 66: 15 ms * 2^(7.32 * 0.52) = 210 ms) with some envelope, and DET 28 to spread
     // the voices a little. Then it lives in the sends: a dotted-eighth ping-pong and the reverb,
     // which is the dub-techno chord.
-    set(kit.tracks[kChord], {64, 70, 70, 36}, {66, 56, 28, 92});
-    set_osc(kit.tracks[kChord], {0, 0, 50, 0});   // a saw a voice, a little sub under it
+    // Re-voiced 2026-11-29: the sub under every voice was mud and the top stopped short of 4 kHz
+    // against the library's stabs; now no sub, CUT 78 (1 kHz), a little drive, TON 78 (52 Hz).
+    set(kit.tracks[kChord], {64, 70, 78, 36}, {66, 56, 28, 93});
+    set_osc(kit.tracks[kChord], {0, 0, 0, 30});   // a saw a voice
     kit.tracks[kChord].params[kSna] = 72;
     kit.tracks[kChord].params[kSnb] = 64;
 
@@ -155,8 +177,7 @@ void factory_kit(Kit &kit) {
     kit.tracks[kLoop].params[kSna] = 48;
     kit.tracks[kLoop].params[kSnb] = 32;
 
-    // The two synth tracks have one filter (D8): their slots 4-7 are FDE and TON, set to the
-    // filter decay tied to DEC and TON flat, which is exactly the sound they had.
+    // The two synth tracks have one filter (D8): their slots 4-7 are FDE and TON (core/project.hpp).
     for (int t = 0; t < kTracks; t++) {
         if (machine_has_voice_filter(kit.tracks[t].machine)) {
             uint8_t *p = kit.tracks[t].params;
@@ -166,6 +187,9 @@ void factory_kit(Kit &kit) {
             p[7] = 0;
         }
     }
+    kit.tracks[kBass].params[kSlotFdec] = 45;
+    kit.tracks[kBass].params[kSlotTone] = 72;
+    kit.tracks[kChord].params[kSlotTone] = 78;
 }
 
 // --- the sends and the master ---------------------------------------------

@@ -1260,6 +1260,13 @@ hat) selected.
   page shows `BRS` and `HUM` up. `DARK`: no boom under it. Track 5, SOUNDS `TOM` then `COWBEL`. `____`
 - MAX stays within 2 points with SHIMMR on track 3. `____`
 
+**W94. A01's re-voiced sounds (5 min).** Load the demo (FUNC menu, LOAD DEMO), A01 playing.
+- The bass sits under the kick without booming over it and has a clear top; the chord is
+  brighter, with no low mud; the kick has more knock; the clap is a tighter, airier clap; the
+  hats are fuller. No part jumps out in level against the others. `____`
+- MAX on the CPU page within 1 point of what A01 read before (the emulator: +0.5). `____`
+- A saved project made before this build still sounds as it did. `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

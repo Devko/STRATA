@@ -30,16 +30,21 @@ namespace {
 
 // --- KICK: TUN FMA FMD CLK / DEC TON DRT LVL (dsp/kick.cpp) ---------------
 constexpr SoundPreset kKickPresets[] = {
-    // The factory kick: a 909-ish techno kick, 27 ms pitch drop, 280 ms to -40 dB, a little drive.
-    {"909", {55, 72, 56, 72}, {28, 127, 20, 0}, {72, 60, 44, 110}, NO_ASR, NO_OSC},
+    // The factory kick: a 909-ish techno kick, 27 ms pitch drop, 280 ms to -40 dB, a little drive,
+    // and since 2026-11-29 a wider sweep and the PNCH page's knock and tick (core/factory.cpp).
+    {"909", {55, 90, 56, 72}, {28, 127, 20, 0}, {72, 60, 44, 108}, {110, 50, 40, 0}, NO_OSC},
     // The long one: DEC 118 is a 400 ms time constant, little click and sweep, a clean sine.
     {"808", {55, 30, 40, 20}, FLAT, {118, 40, 10, 94}, NO_ASR, NO_OSC},
     // Deep house: a rounder, slower drop (FMD 70) and a dark top, a little longer than the 909.
-    {"DEEP", {55, 55, 70, 40}, {10, 127, 20, 0}, {90, 45, 20, 112}, NO_ASR, NO_OSC},
+    // The PNCH page's knock and tick (KNK 110, KND 50, TCK 40), as the factory 909 has since the
+    // review of 2026-11-29: its attack was 15-20 dB short of the library's kicks from 250 Hz up.
+    {"DEEP", {55, 55, 70, 40}, {10, 127, 20, 0}, {90, 45, 20, 112}, {110, 50, 40, 0}, NO_OSC},
     // Short and hard: a big fast sweep, full click, a bright top and real drive. Hard techno.
-    {"PUNCH", {55, 90, 45, 100}, {40, 127, 20, 0}, {56, 80, 60, 106}, NO_ASR, NO_OSC},
+    // PNCH's knock and tick as the 909 (2026-11-29).
+    {"PUNCH", {55, 90, 45, 100}, {40, 127, 20, 0}, {56, 80, 60, 105}, {110, 50, 40, 0}, NO_OSC},
     // Industrial: DRT at the top and the drive near it, a long body that distorts into rumble.
-    {"DIST", {55, 80, 60, 90}, {100, 127, 20, 0}, {84, 100, 127, 52}, NO_ASR, NO_OSC},
+    // PNCH's knock and tick as the 909 (2026-11-29).
+    {"DIST", {55, 80, 60, 90}, {100, 127, 20, 0}, {84, 100, 127, 52}, {110, 50, 40, 0}, NO_OSC},
     // Dub: soft attack, no click, a dull top. A kick that sits under a chord rather than on it.
     {"SOFT", {55, 40, 50, 10}, FLAT, {70, 20, 0, 127}, NO_ASR, NO_OSC},
     // The rumble layer, for a second KICK track under the main one (the "low rumble" of a layered
@@ -51,11 +56,13 @@ constexpr SoundPreset kKickPresets[] = {
     // Duck it from the main kick.
     {"RUMBLE", {55, 40, 70, 0}, {120, 50, 60, 40}, {96, 40, 127, 36}, {0, 0, 0, 60}, NO_OSC},
     // Tight: a fast, clicky modern techno kick that leaves room for the bass between hits.
-    {"TIGHT", {55, 85, 35, 100}, {20, 127, 20, 0}, {40, 75, 20, 118}, NO_ASR, NO_OSC},
+    // PNCH's knock and tick as the 909 (2026-11-29).
+    {"TIGHT", {55, 85, 35, 100}, {20, 127, 20, 0}, {40, 75, 20, 117}, {110, 50, 40, 0}, NO_OSC},
     // Ambient: a slow, deep drop, no click, the longest tail. A boom on the one, not a groove.
     {"BOOM", {55, 35, 100, 0}, FLAT, {127, 10, 0, 100}, NO_ASR, NO_OSC},
     // Hard: a big fast sweep into a fully dirty body, driven hard. Hard and industrial techno.
-    {"HARD", {55, 110, 30, 120}, {120, 127, 20, 0}, {64, 110, 127, 44}, NO_ASR, NO_OSC},
+    // PNCH's knock and tick as the 909 (2026-11-29).
+    {"HARD", {55, 110, 30, 120}, {120, 127, 20, 0}, {64, 110, 127, 43}, {110, 50, 40, 0}, NO_OSC},
     // The techno benchmark (2026-11-28) measured the presets above against techno kicks from
     // sample libraries, twice: the first 20 ms (the knock), and the hit tiled four-on-the-floor
     // (how it sits in a loop). The 909 is 11-25 dB short of them in the attack from 250 Hz to
@@ -98,9 +105,9 @@ constexpr SoundPreset kKickPresets[] = {
 // The fifth group is the CLAP page (slots 24-26, BRS HUM VBR): the burst count, how uneven the
 // gaps are, velocity to brightness. 0 0 0 is the clap as it always was.
 constexpr SoundPreset kSnarePresets[] = {
-    // The factory clap: three bursts 10 ms apart, mostly noise, the band down (TON 22) to where
-    // an 808/909 clap lives, about 2-3 kHz rather than 5-10.
-    {"CLAP", {64, 100, 22, 64}, FLAT, {54, 28, 40, 127}, NO_ASR, NO_OSC},
+    // The factory clap: three bursts about 10 ms apart (HUM 50 makes them uneven), all noise,
+    // tuned down so the noise reaches 1 kHz without a drum body's boom (core/factory.cpp).
+    {"CLAP", {40, 127, 36, 64}, FLAT, {54, 28, 0, 111}, {0, 50, 0, 0}, NO_OSC},
     // The 909 snare: 200 Hz (TUN 64), more drum than noise, a bright band, no clap.
     {"909SN", {64, 70, 70, 0}, FLAT, {50, 28, 40, 100}, NO_ASR, NO_OSC},
     // The 808 snare: tuned higher, less snap, a darker band, a short body.
@@ -110,13 +117,16 @@ constexpr SoundPreset kSnarePresets[] = {
     // while the drum body filled 200 Hz. Techno claps (the benchmark, 2026-11-28) peak at 1-2 kHz
     // with 250 Hz 20 dB down; so does this, and TON 36 keeps some of their 4-8 kHz. Scored as the
     // kicks are (core/sounds.cpp, KICK), 8 against the old voicing's 15.
-    {"CLAP4", {40, 127, 36, 100}, FLAT, {48, 22, 0, 112}, NO_ASR, NO_OSC},
+    // TUN 28 (2026-11-29) lets the noise reach a little lower still, as TCLAP's does.
+    {"CLAP4", {28, 127, 36, 100}, FLAT, {48, 22, 0, 106}, NO_ASR, NO_OSC},
     // A snare rim: tuned up, almost no noise, very short. A tick for a sparse groove.
     {"RIMSN", {110, 20, 90, 0}, FLAT, {10, 10, 0, 96}, NO_ASR, NO_OSC},
     // Dirty: noisy, darker, driven hard in the chain. Breaks and electro.
     {"DIRTY", {58, 90, 50, 0}, {50, 127, 20, 0}, {64, 28, 50, 70}, NO_ASR, NO_OSC},
     // A short clap: three bursts close together (SPR 15), a short tail. Tight on the 2 and 4.
-    {"SHORT", {64, 105, 30, 64}, FLAT, {30, 15, 20, 127}, NO_ASR, NO_OSC},
+    // All noise (SNP 127, 2026-11-29): the drum body boomed 20 dB over the library's claps at
+    // 125-250 Hz.
+    {"SHORT", {64, 127, 30, 64}, FLAT, {30, 15, 20, 112}, NO_ASR, NO_OSC},
     // A tight snare: more drum than noise, short. Busy grooves. Tuned a little lower with more
     // body (BDY 90): its 125-250 Hz were 15-20 dB under the library's snares.
     {"TIGHT", {54, 54, 80, 0}, FLAT, {25, 28, 90, 113}, NO_ASR, NO_OSC},
@@ -151,12 +161,12 @@ constexpr SoundPreset kSnarePresets[] = {
 // shakers and crashes from 500 Hz up. The six squares' narrow band left most presets 15-45 dB thin
 // from 500 Hz to 2 kHz, where the library's hats have real energy. The re-voiced ones lower TON
 // and raise NOI (the noise fills the band the squares leave), and the long ones hand their ring to
-// CYM's tail rather than to DEC. CLOSED and OPEN, the factory kit's hats, are unchanged.
+// CYM's tail rather than to DEC. CLOSED and OPEN, the factory kit's hats, moved the same way.
 constexpr SoundPreset kHatPresets[] = {
-    // The factory closed hat: 3.8 kHz band, 17 ms time constant.
-    {"CLOSED", {64, 104, 40, 64}, FLAT, {24, 64, 64, 84}, NO_ASR, NO_OSC},
-    // The factory open hat: a little darker and fuller, 102 ms, choked by the closed one.
-    {"OPEN", {64, 96, 48, 64}, FLAT, {70, 50, 64, 70}, NO_ASR, NO_OSC},
+    // The factory closed hat: the band at about 2.8 kHz, noise filling under it, short.
+    {"CLOSED", {64, 86, 90, 64}, FLAT, {22, 64, 64, 77}, NO_ASR, NO_OSC},
+    // The factory open hat: a little less noise, longer, choked by the closed one.
+    {"OPEN", {64, 86, 70, 64}, FLAT, {60, 50, 64, 73}, NO_ASR, NO_OSC},
     // Tight: short, a fast choke, for busy 16ths. More noise and the band lower than it was (TON
     // 80, NOI 110): it scored 39 against the library's closed hats, a whistle more than a hat; 17 now.
     {"TIGHT", {70, 80, 110, 64}, FLAT, {16, 40, 64, 66}, NO_ASR, NO_OSC},
@@ -169,7 +179,8 @@ constexpr SoundPreset kHatPresets[] = {
     // band lower and some noise for the stick's wash, and CYM's tail (TLV 80) for the ring.
     {"RIDE", {50, 84, 60, 110}, FLAT, {90, 90, 64, 46}, {80, 60, 40, 0}, NO_OSC},
     // Trash: noisy and metallic, medium length. An industrial open hat.
-    {"TRASH", {80, 84, 90, 127}, FLAT, {56, 60, 64, 52}, NO_ASR, NO_OSC},
+    // The band lower (TON 69, 2026-11-29), as the other re-voiced hats.
+    {"TRASH", {80, 69, 90, 127}, FLAT, {56, 60, 64, 56}, NO_ASR, NO_OSC},
     // Dark: a closed hat with the band down (TON 70), for deep and dub grooves.
     {"DARK", {58, 70, 40, 64}, FLAT, {22, 64, 64, 90}, NO_ASR, NO_OSC},
     // A tick: very short, 16ths that sit under everything. Noise and a lower band (TON 90) so it
@@ -188,8 +199,8 @@ constexpr SoundPreset kHatPresets[] = {
 // RAT 0-63 picks one of sixteen ratios four knob steps wide (kRatioTable); the values below sit
 // in the middle of their step.
 constexpr SoundPreset kPercPresets[] = {
-    // The factory rimshot: high, short, inharmonic (ratio pi).
-    {"RIM", {85, 48, 75, 20}, FLAT, {12, 30, 10, 100}, NO_ASR, NO_OSC},
+    // The factory rimshot: high, short, inharmonic (ratio pi), a softer index than it had.
+    {"RIM", {76, 48, 45, 20}, FLAT, {16, 30, 10, 106}, NO_ASR, NO_OSC},
     // A tom: 120 Hz, ratio 2 (tuned), a soft index that dies fast, a body and a boing. Shorter
     // (DEC 70: it rang twice as long as the library's toms) with more index for the stick's
     // attack, its 1-8 kHz 15-20 dB under them before (2026-11-29).
@@ -202,20 +213,25 @@ constexpr SoundPreset kPercPresets[] = {
     // A blip: high and pure (IDX low), very short: the bleep in bleep techno.
     {"BLIP", {108, 9, 20, 30}, FLAT, {20, 10, 20, 107}, NO_ASR, NO_OSC},
     // A conga: 160 Hz, ratio 1, a short boing on a medium body.
-    {"CONGA", {40, 9, 40, 30}, FLAT, {60, 50, 40, 84}, NO_ASR, NO_OSC},
+    // Tuned a little down with more index (2026-11-29): closer to the library's toms.
+    {"CONGA", {32, 9, 55, 30}, FLAT, {60, 50, 40, 84}, NO_ASR, NO_OSC},
     // Metal: a ratio swept past 4 (inharmonic clang), a heavy index. Industrial hits.
-    {"METAL", {70, 90, 110, 70}, FLAT, {70, 20, 30, 70}, NO_ASR, NO_OSC},
+    // More index and shorter (2026-11-29): it rang twice as long as the library's percussion.
+    {"METAL", {70, 90, 125, 70}, FLAT, {52, 20, 30, 82}, NO_ASR, NO_OSC},
     // A clave: high, ratio 1, a short wooden knock.
     {"CLAVE", {96, 9, 30, 20}, FLAT, {18, 0, 10, 116}, NO_ASR, NO_OSC},
     // A zap: the full pitch sweep falling fast. The laser in electro and minimal.
-    {"ZAP", {90, 29, 50, 40}, FLAT, {40, 127, 30, 96}, NO_ASR, NO_OSC},
+    // Tuned down a little with a softer index (2026-11-29): it had nothing under 250 Hz.
+    {"ZAP", {82, 29, 35, 40}, FLAT, {40, 127, 30, 99}, NO_ASR, NO_OSC},
     // A dub tom: low, tuned (ratio 2), a long body with a slow fall. Under a delay send.
-    {"DUBTOM", {24, 29, 20, 50}, FLAT, {110, 50, 80, 64}, NO_ASR, NO_OSC},
+    // Lower and shorter (2026-11-29): it rang four times as long as the library's toms.
+    {"DUBTOM", {16, 29, 20, 50}, FLAT, {82, 50, 80, 83}, NO_ASR, NO_OSC},
     // A chime: high, a ratio past 4 swept into a glassy partial, ringing for seconds while the
     // index fades. Ambient sparkle.
     {"CHIME", {110, 70, 50, 120}, FLAT, {127, 0, 10, 47}, NO_ASR, NO_OSC},
     // A knock: sqrt(2), a heavy index gone in a few ms, very short. A metallic tick.
-    {"KNOCK", {50, 17, 90, 10}, FLAT, {16, 20, 10, 119}, NO_ASR, NO_OSC},
+    // More index, held longer (2026-11-29).
+    {"KNOCK", {50, 17, 105, 40}, FLAT, {16, 20, 10, 111}, NO_ASR, NO_OSC},
 };
 
 // --- VA MONO: TUN MOD CUT RES / DEC ENV GLD LVL, ASR, OSC (dsp/va.cpp) ----
@@ -234,11 +250,11 @@ constexpr SoundPreset kPercPresets[] = {
 // re-voiced ones below take TON's high-pass to 74-78, so the sub stays a weight rather than a
 // rumble under the kick, and put the harmonics back with drive, a higher CUT and FDE. LVL makes
 // up what the high-pass takes (K-weighted, loudest 400 ms of the line). ROLL, the factory bass,
-// is left as it is: changing it would change how A01 and every new VA MONO track sounds.
+// followed on Roland's word (2026-11-29), with TON 72 and less drive so it keeps its level.
 constexpr SoundPreset kMonoPresets[] = {
-    // The factory bass: 24 dB at 290 Hz with some resonance, a short three-octave "wow", and
-    // the sub under it for the weight.
-    {"ROLL", {64, 40, 46, 56}, VOICE, {46, 72, 18, 127}, NO_ASR, {0, 0, 90, 24}},
+    // The factory bass: 24 dB at 450 Hz with some resonance, a short three-octave "wow" on its
+    // own filter decay, the sub under it for the weight and TON 72 under the sub's rumble.
+    {"ROLL", {64, 40, 58, 56}, {45, 72, 0, 0}, {46, 72, 18, 127}, NO_ASR, {0, 0, 80, 30}},
     // Acid: the 303 move. CUT 40 (about 220 Hz) with the resonance up, the envelope wide, the saw
     // driven hard into the filter. SUS holds each note for its LEN, so DEC is only the filter's
     // sweep: accent and slide do the rest. A raw saw, no sub. Write the line around C3: the
@@ -294,8 +310,9 @@ constexpr SoundPreset kMonoPresets[] = {
 // 200 ms stab (core/factory.cpp's A05 PAD measured it: 5 dB). A sub on every note of a chord is
 // mud, so only the stab and the keys keep a little.
 constexpr SoundPreset kPolyPresets[] = {
-    // The factory stab: 12 dB at 870 Hz, 210 ms, a little detune. The dub-techno chord.
-    {"STAB", {64, 70, 70, 36}, VOICE, {66, 56, 28, 92}, NO_ASR, {0, 0, 50, 0}},
+    // The factory stab: 12 dB at 1 kHz, 210 ms, a little detune, no sub, a little drive, TON 78
+    // under it. The dub-techno chord.
+    {"STAB", {64, 70, 78, 36}, {0, 78, 0, 0}, {66, 56, 28, 93}, NO_ASR, {0, 0, 0, 30}},
     // A05 PAD's sound: 0.4 s swell, 70% sustain, 2 s release, darker, wider: two saws a voice.
     {"PAD", {64, 70, 58, 30}, VOICE, {96, 56, 80, 60}, {85, 89, 91, 0}, {0, 40, 0, 0}},
     // Strings: brighter and wider than PAD, a slower swell, the filter held open (FSU).
@@ -315,9 +332,11 @@ constexpr SoundPreset kPolyPresets[] = {
     {"BRASS", {64, 40, 76, 30}, {0, 78, 0, 0}, {70, 60, 50, 61}, {40, 100, 40, 60}, {0, 20, 0, 60}},
     // The dub chord: like STAB but darker, longer and more resonant, OSC 2 a little apart.
     // Put the delay send up and filter it.
-    {"DUBCHD", {64, 70, 60, 50}, VOICE, {80, 50, 30, 70}, NO_ASR, {0, 20, 40, 0}},
+    // A little more open, with more envelope (2026-11-29): its top was 20-30 dB short of the stabs.
+    {"DUBCHD", {64, 70, 68, 50}, VOICE, {80, 65, 30, 71}, NO_ASR, {0, 20, 40, 0}},
     // A warm pad: the 24 dB filter low, a slow swell and a long release, two saws a voice.
-    {"WARM", {64, 40, 52, 20}, VOICE, {100, 30, 70, 64}, {70, 100, 100, 30}, {0, 35, 20, 0}},
+    // CUT 60 and ENV 45 (2026-11-29): still warm, but it had nothing above 1 kHz.
+    {"WARM", {64, 40, 60, 20}, VOICE, {100, 45, 70, 63}, {70, 100, 100, 30}, {0, 35, 20, 0}},
     // A swell: a slow attack with the filter opening over it (ENV up, a long DEC). Ambient.
     {"SWELL", {64, 70, 54, 40}, VOICE, {110, 90, 60, 64}, {95, 110, 100, 0}, {0, 45, 0, 0}},
     // A hoover-ish rave chord: two wide saws, driven, a little resonance, held.
@@ -350,13 +369,16 @@ constexpr SoundPreset kWaveMonoPresets[] = {
     // A resonant sweep with no filter in it: the RESO SAW table's peak moves with the envelope.
     {"RESO", {36, 10, 100, 0}, {0, 76, 0, 0}, {60, 10, 120, 127}, NO_ASR, {0, 0, 40, 0}},
     // A growl bass: the GROWL table half way, held, the envelope pulling it into the snarl.
-    {"GROWL", {100, 40, 60, 50}, VOICE, {70, 50, 100, 98}, {0, 100, 20, 0}, {0, 0, 70, 0}},
+    // The filter higher with more envelope (2026-11-29): its top was 25-30 dB short of the bass loops.
+    {"GROWL", {100, 40, 76, 50}, VOICE, {70, 65, 100, 102}, {0, 100, 20, 0}, {0, 0, 70, 0}},
     // A talking lead: FORMANT, two readers a little apart, a touch of glide.
-    {"FORMNT", {28, 64, 80, 20}, VOICE, {60, 30, 90, 127}, {0, 100, 20, 40}, {0, 30, 40, 30}},
+    // Less sub and TON 76 under it (2026-11-29): a lead does not need the rumble.
+    {"FORMNT", {28, 64, 80, 20}, {0, 76, 0, 0}, {60, 30, 90, 127}, {0, 100, 20, 40}, {0, 30, 20, 30}},
     // Early digital: the stepping DIGITAL spectra, short and bright. Bleeps and arps.
     {"DIGI", {84, 30, 110, 30}, VOICE, {56, 40, 100, 127}, NO_ASR, {0, 0, 0, 0}},
     // A vowel lead: VOWELS opening from "oo" as the envelope rises, glide on every note.
-    {"VOWEL", {92, 20, 90, 20}, VOICE, {80, 20, 120, 82}, {0, 110, 30, 60}, {0, 40, 0, 40}},
+    // The filter higher with more envelope (2026-11-29), so the vowels are heard.
+    {"VOWEL", {92, 20, 106, 20}, VOICE, {80, 35, 120, 83}, {0, 110, 30, 60}, {0, 40, 0, 40}},
     // A bent bass: PHASE DIST with WRP bending the cycle as well. CZ-style. CUT 80 opens 8 kHz by
     // 14 dB; the sub and TON 76 as the others.
     {"WARP", {60, 40, 80, 50}, {0, 76, 0, 0}, {60, 60, 90, 127}, NO_ASR, {60, 0, 40, 0}},
@@ -368,7 +390,8 @@ constexpr SoundPreset kWaveMonoPresets[] = {
     // one-shots, a thud more than a squelch (2026-11-29); the 500 Hz-2 kHz of a line 5-7 dB closer.
     {"ACIDWV", {20, 30, 46, 96}, VOICE, {44, 100, 64, 81}, {0, 100, 8, 0}, {0, 0, 0, 0}},
     // A harmonic bass: HARMONICS, the envelope adding partials, the sub under it.
-    {"HARMBS", {44, 20, 60, 30}, VOICE, {60, 40, 90, 120}, NO_ASR, {0, 20, 100, 0}},
+    // The filter higher with more envelope (2026-11-29).
+    {"HARMBS", {44, 20, 76, 30}, VOICE, {60, 55, 90, 121}, NO_ASR, {0, 20, 100, 0}},
     // A fold lead: the FOLD table pushed by the envelope, held, a little glide. CUT 106 lets its
     // highest partials through (17 dB more), TON 80 (60 Hz) thins the low end a lead does not use.
     {"FOLD", {52, 30, 106, 30}, {0, 80, 0, 0}, {70, 40, 110, 82}, {0, 100, 30, 0}, {30, 30, 0, 30}},
@@ -381,7 +404,8 @@ constexpr SoundPreset kWaveMonoPresets[] = {
     {"SCANLD", {44, 0, 110, 20}, {0, 80, 0, 0}, {70, 20, 64, 127}, {0, 100, 30, 0}, {0, 30, 0, 30},
      {1, 96, 127, 90}},
     // A wobble bass: GROWL scanned up and back once a beat (SCN PING, synced), held.
-    {"WOBBLE", {100, 20, 70, 50}, VOICE, {70, 40, 64, 98}, {0, 100, 20, 0}, {0, 0, 70, 0},
+    // The filter higher with more envelope (2026-11-29).
+    {"WOBBLE", {100, 20, 86, 50}, VOICE, {70, 55, 64, 100}, {0, 100, 20, 0}, {0, 0, 70, 0},
      {5, 96, 110, 64}},
 };
 
@@ -416,7 +440,8 @@ constexpr SoundPreset kWavePolyPresets[] = {
     // A vowel stab: VOWELS opening on the strike. Chord hits that talk.
     {"VOXSTB", {92, 40, 90, 20}, VOICE, {60, 30, 100, 90}, NO_ASR, {0, 30, 0, 0}},
     // A drifting pad: VOWELS gliding between random vowels about every five seconds (SCN DRFT).
-    {"DRIFT", {92, 10, 80, 10}, VOICE, {100, 20, 64, 64}, {90, 100, 96, 50}, {0, 50, 0, 0},
+    // Its own filter decay and TON 76 (2026-11-29).
+    {"DRIFT", {92, 10, 80, 10}, {40, 76, 0, 0}, {100, 20, 64, 65}, {90, 100, 96, 50}, {0, 50, 0, 0},
      {9, 12, 110, 64}},
     // A swirling pad: the PWM table's widths swung to and fro about every three seconds (SCN
     // SINE), free of the tempo.
@@ -451,11 +476,14 @@ constexpr SoundPreset kFmPresets[] = {
     // Mallets: 1:4, the index all in the strike.
     {"MALLET", {72, 88, 40, 0}, FLAT, {75, 127, 80, 100}, NO_ASR, {0, 64, 40, 13}},
     // A pad: one modulator under three carriers, a slow swell, detuned, held.
-    {"PAD", {88, 24, 30, 20}, FLAT, {90, 60, 30, 72}, {90, 110, 90, 60}, {60, 64, 30, 13}},
+    // More index and feedback (2026-11-29): 500 Hz-2 kHz were 30-40 dB short of the library's pads.
+    // LVL stays at the held presets' 72, so it is about 2 dB quieter than it was.
+    {"PAD", {88, 24, 60, 40}, FLAT, {90, 60, 30, 72}, {90, 110, 90, 60}, {60, 64, 30, 13}},
     // Glass: 1:7, bright and brittle, the feedback adding a breath.
     {"GLASS", {56, 104, 45, 20}, FLAT, {85, 110, 70, 92}, NO_ASR, {20, 64, 50, 13}},
     // A blip: two pairs at 1:1, the index all in the strike, short. The bleep in bleep techno.
-    {"BLIP", {72, 24, 60, 0}, FLAT, {55, 127, 80, 127}, NO_ASR, {0, 64, 40, 13}},
+    // More index (2026-11-29): still a bleep, with a few more partials.
+    {"BLIP", {72, 24, 90, 0}, FLAT, {55, 127, 80, 120}, NO_ASR, {0, 64, 40, 13}},
     // A chime: 1:14, high glassy partials over a long ring.
     {"CHIME", {72, 120, 40, 0}, FLAT, {120, 110, 60, 72}, NO_ASR, {30, 64, 30, 13}},
     // A dub stab: pairs at 1:1, the index falling over a medium decay, a touch of detune and of
