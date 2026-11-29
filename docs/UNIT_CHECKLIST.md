@@ -812,7 +812,7 @@ to reach `GUARD4` here at a 40-60% top line.
   no click the second time either. `____`
 - T7 wide, DUCK on T7 (kick ducking it). RESAMPLE from T7: the take plays back steady, not
   pumping, and pumps only once it is put back under the kick. `____`
-- Push D (track 8, SAMPLE): `T8 WIDTH: POLY ONLY`, the strip shows `---`. `____`
+- Push D (track 8, SAMPLE): `T8 WIDTH 48`; a mono track widens its highs since W88. `____`
 - With T7 in unison, the top line reads `____ %`; MAX after a minute `____ %`. Save, power
   cycle, open: WID is kept. `____`
 
@@ -1207,6 +1207,15 @@ A01 at 130.0, no chain.
   each kick a roll of quieter ghost hits at its pitch, on the 16ths, dying away before the next
   kick; DRV up on FLTR: the roll growls. TDV to `1/8T`: the roll swings. TAP `OFF`: as before. `____`
 
+**W88. WID on a mono track (4 min).** Beat playing, A01, headphones on.
+- MIXER, RIGHT five times: `WID 1-4`, every strip a number now (no `---`). Push C (track 3, the
+  closed hat): `T3 WIDTH 48`, the hat spreads out of the middle into a wide shimmer; push again
+  for 96: wider. `____`
+- Push A (the kick) to 96: the click and top of the kick widen, its low end stays dead centre.
+  Press the master MONO switch if your headphones amp has one, or listen on the unit's speaker:
+  the kick and hat sound exactly as with WID off (no hollow or thin sound). `____`
+- Push A and C back to OFF: as before. MAX stays within a point of where it was with WID on
+  all four drum strips. `____`
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

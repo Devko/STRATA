@@ -3294,13 +3294,16 @@ TEST(ui_the_width_pages_set_each_tracks_width) {
     pump(2);
     CHECK(host.logged("T7 WIDTH OFF"));
 
-    // Track 8 is the SAMPLE: the byte moves, the strip says it does nothing there.
+    // Track 8 is the SAMPLE, a mono machine: WID widens its highs, so no unison zone.
     press_key(app, ENAGA_KEY_PUSH_D);
     pump(2);
-    CHECK(host.logged("T8 WIDTH: POLY ONLY"));
-    press_key(app, ENAGA_KEY_PUSH_D);
+    CHECK(host.logged("T8 WIDTH 48"));
     press_key(app, ENAGA_KEY_PUSH_D);
     pump(2);
+    CHECK(host.logged("T8 WIDTH 96"));
+    press_key(app, ENAGA_KEY_PUSH_D);
+    pump(2);
+    CHECK(host.logged("T8 WIDTH OFF"));
 }
 
 // The chorus, send C: CHO 1-4 / 5-8 turn and push each track's send (a kit byte), CHO turns the

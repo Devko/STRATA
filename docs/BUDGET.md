@@ -169,6 +169,26 @@ as the DJ filter's cascade does) would take it to about 21.
 As with the shaping stages, the peaks carry the worst block's noise (2-3 points), so the loop
 figures are the cost.
 
+### Width on mono tracks (2026-11-29, emulator, Enaga v0.4.0)
+
+WID on a mono track runs one more stage in its chain, after the duck: a copy of the block through
+a 12 dB high-pass at 150 Hz, the 12 ms delay line's block read and write, and the pan's add with a
+side term (`strata_ramp_width_add`) in place of Enaga's. Per frame with cl6x (`tools/ti_loops.py`):
+the high-pass 21 (its recurrence), the add 4 against the plain add's 4, the copy and the line about
+3: **about 25 cycles a frame, 0.32 points per wide track**, nothing at WID 0 (one compare). The
+side's split is the largest part; a one-pole (13) would halve it at the price of more low end in
+the side.
+
+| Scenario, peak | cl6x | GCC-only |
+| --- | --- | --- |
+| `width --mono` (default beat, tracks 1-4 at WID 48) | 24.85% | 47.42% |
+| `m7` (the same beat, all mono) | 24.07% | 45.74% |
+
+Four wide drum tracks are about 1.3 points by the loop figures; the peaks differ by less than
+their worst-block noise (2-3 points, "The techno shaping" below). `m7` fails its page checks on
+`main` since the RUMBLE, CLIP and DRUMS pages (#272, #273) moved ROUTE out of its walk; its load
+figure stands.
+
 ### Everything turned up (2026-11-28, emulator, Enaga v0.4.0)
 
 The features of 2026-11-28, measured together for the first time (review M4). `scenario_stack`

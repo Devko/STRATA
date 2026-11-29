@@ -598,7 +598,10 @@ void Mixer::init(float sample_rate) {
     chorus_.init(sample_rate);
 
     duck_.init(sample_rate);
-    for (int t = 0; t < kTracks; t++) chains_[t].init(sample_rate);
+    for (int t = 0; t < kTracks; t++) {
+        chains_[t].init(sample_rate);
+        chains_[t].allocate_width();   // WID on a mono track: 12 ms of line each
+    }
     input_chain_.init(sample_rate);
 
     reverb_high_pass_.reset();

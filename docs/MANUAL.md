@@ -1953,7 +1953,7 @@ twice the send cost), and nothing once they fall silent.
 
 ### Stereo width: WID
 
-The POLY machines, **VA POLY, WAVE POLY and FM4**, can play in stereo: their chords spread across
+Every track has a WID knob. The POLY machines, **VA POLY, WAVE POLY and FM4**, play in stereo: their chords spread across
 the field, or each note doubled into a detuned pair, hard left and right, which is the wide pad
 and supersaw sound. One knob per track does both, on MIXER's **WID 1-4** and **WID 5-8** (after
 DUCK), in zones as OS2 is:
@@ -1968,10 +1968,18 @@ DUCK), in zones as OS2 is:
   note counts two against the shared budget of 12 POLY voices. A fourth note takes the place of
   the quietest pair.
 
-**Push A-D** steps a strip through OFF, a wide spread (48) and unison (96). A strip on a track
-whose machine does not read WID shows `---` and says `POLY ONLY`; the setting stays for when the
-track gets a POLY machine. PAN still works on a wide track, as a balance, and the sends, a bounce
-and a freeze take the track's middle (a frozen wide track plays mono).
+**Push A-D** steps a strip through OFF, a wide spread (48) and unison (96). PAN still works on a
+wide track, as a balance, and the sends, a bounce and a freeze take the track's middle (a frozen
+wide track plays mono).
+
+**On every other machine** (the drums, VA and WAVE MONO, SAMPLE, GRAIN, STRING), WID widens the
+track's **highs** and leaves its lows in the middle: everything above about 150 Hz is copied 12 ms
+late, added to the left and taken from the right. 1-127 is how much, with no zones: a hat, clap,
+ride or stab at 40-80 sounds wide, while the kick's and the bass's lows stay mono. Played in mono
+(the club's subs, a phone), the two sides add back to the track exactly as it was, so nothing
+cancels. PAN still places it, and the sends, a bounce and a freeze take the track as it was. A
+project from before 2026-11-29 that kept a WID on a mono track (the setting stayed when a POLY
+machine was swapped out) now hears it.
 
 WID is part of the **kit**, saved with the project and in the kit library, but not a parameter:
 FM4 has no free knob slot, so no lock, scene or LFO moves it. A project or kit from before it

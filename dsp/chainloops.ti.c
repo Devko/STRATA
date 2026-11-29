@@ -78,3 +78,22 @@ void strata_pair_mid(float *restrict left, const float *restrict right, int n) {
     int i;
     for (i = 0; i < n; i++) left[i] = 0.5f * (left[i] + right[i]);
 }
+
+void strata_ramp_width_add(const float *restrict mono, const float *restrict side,
+                           float *restrict out_l, float *restrict out_r, int n, float *gain_l,
+                           float *gain_r, float *width, float step_l, float step_r, float step_w) {
+    float l = *gain_l, r = *gain_r, w = *width;
+    int i;
+    for (i = 0; i < n; i++) {
+        l += step_l;
+        r += step_r;
+        w += step_w;
+        const float x = mono[i];
+        const float s = w * side[i];
+        out_l[i] += (x + s) * l;
+        out_r[i] += (x - s) * r;
+    }
+    *gain_l = l;
+    *gain_r = r;
+    *width = w;
+}

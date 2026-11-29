@@ -35,6 +35,7 @@
 
 #include <cstdint>
 
+#include <enaga/abi.h>
 #include <enaga/dsp.hpp>
 
 #include "track.hpp"
@@ -86,6 +87,10 @@ struct ChainMix {
     float level = 1.0f;   // 0 silences the track (and its sends: the sends are post-fader)
     float duck = 0.0f;    // 0 bypasses the duck for this track, 1 ducks it fully
     float chorus = 0.0f;  // send C, the chorus: 0 none, 1 all (KitTrack::chorus), post-fader
+    // WID on a MONO track (KitTrack::width, 2026-11-29): 0 off, 1 the widest. Only the highs
+    // widen (InsertChain::process), and L + R is the track as it was. A POLY track's WID is its
+    // voices' (core/width.hpp), so the engine leaves this 0 there.
+    float width = 0.0f;
 };
 
 // Where one chain adds its block. The mixer clears these, hands the same set to all eight
@@ -108,8 +113,11 @@ enum class FilterMode : uint8_t { off = 0, lp12, lp24, bp12, bp24, hp12, hp24, c
 
 class InsertChain {
 public:
-    // No allocation: a chain has no delay lines. init() only latches the sample rate.
+    // No allocation: init() only latches the sample rate.
     void init(float sample_rate);
+    // App::init() ONLY (through Mixer::init): the width's short delay line, from the pool. A
+    // chain never given one (the line input's) ignores ChainMix::width.
+    void allocate_width();
 
     // Control rate, once per block, before process(). Every coefficient, gain and reciprocal
     // this chain needs is computed here; the hot loops below only multiply and add.
@@ -123,6 +131,12 @@ public:
 
     // Runs the chain over the machine's mono block IN PLACE (the caller's buffer is scratch) and
     // adds the result into `out`. Call prepare() first.
+    //
+    // WIDTH (ChainMix::width), after the duck: the highs above kWidthSplitHz, delayed by
+    // kWidthDelayMs, are a side signal added to the left and taken from the right, so
+    //     L = pan_l (x + w s)    R = pan_r (x - w s)
+    // which is wide above the split and exactly x in a mono sum (L + R at the middle). The sends
+    // and a bounce's tap take x, the track as it was.
     void process(float *mono, int frames, const ChainOut &out);
 
     // The same over a STEREO track's pair (WID, core/width.hpp; a POLY machine's
@@ -137,6 +151,21 @@ public:
     // Filter state and lo-fi hold only, leaving the gain ramps where they are: for a track whose
     // voices were just killed, so the next note neither inherits stored energy nor fades in.
     void clear_state();
+    // The width stage's split and delay line back to silence (clear_state does this too).
+    void clear_width();
+    // A block in which the engine does not run this chain (the machine is idle or muted): what
+    // the width's line still holds would otherwise sound under the next note's first 12 ms.
+    // Clears it once, then costs a compare.
+    void idle() {
+        if (width_dirty_) clear_width();
+    }
+
+    // The width stage's constants (process): where the highs start, the side's delay, and the
+    // side's gain at full width (below 1, so neither channel can cancel to silence).
+    static constexpr float kWidthSplitHz = 150.0f;
+    static constexpr float kWidthDelayMs = 12.0f;
+    static constexpr float kWidthSideMax = 0.8f;
+    bool width_on() const { return width_target_ > 0.0f || width_gain_ > 0.0f; }
 
     // The three-letter encoder label for one of the 16 slots; "---" for the ones a machine owns.
     static const char *param_name(int index);
@@ -191,6 +220,18 @@ private:
     // 1 / frames, cached: a block's gain ramp needs it and nothing may divide in a loop.
     int ramp_frames_ = 0;
     float inv_frames_ = 1.0f;
+
+    // width (mono tracks): the split's high-pass, the side's delay line, the side gain's ramp
+    enaga::dsp::DelayLine width_line_{};
+    bool width_allocated_ = false;
+    bool width_dirty_ = false;                  // the line holds sound (idle)
+    int width_delay_ = 0;                       // kWidthDelayMs in frames
+    enaga::dsp::SvfCoefficients width_split_{};
+    enaga::dsp::Svf width_hp_{};
+    float width_target_ = 0.0f, width_gain_ = 0.0f;
+    static constexpr int kChainFrames = int(ENAGA_BLOCK_FRAMES);
+    float width_highs_[kChainFrames] = {};
+    float width_side_[kChainFrames] = {};
 };
 
 }  // namespace strata
