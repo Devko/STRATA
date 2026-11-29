@@ -100,6 +100,16 @@ the project file format or the controls.
 
 ### Changed
 
+- **The demo projects use the new sounds and the new mixer stages.** A01-A05 (and NEW) now open
+  with the master's push into the soft clipper (CLP, peaks held at -1.5 dB), the lows in mono
+  under 85 Hz (MNO) and the drum bus (DRV, GLU, OTT), and both hats and the rim a little wide
+  (WID): about 2 dB louder with less crest, the kick's front rounded rather than spiking. The ten
+  starter projects on the card builder were regenerated from their generators
+  (`tools/showcases/`, now with TECHNO's) on the re-voiced presets, with each track's level
+  matched to how it sat before (the re-voiced hats came out 3-6 dB louder), and with the same
+  stages set by ear and by measurement against each project's old render; DRIFT keeps its
+  dynamics (MNO and WID only). The starter sample pack is rendered again from the re-voiced
+  presets. Projects you saved keep their sounds and settings.
 - **A01 sounds different: the factory kit is re-voiced.** On Roland's word, the factory sounds
   follow the preset review. ROLL (the bass) high-passes its sub's rumble under the kick and has a
   brighter, driven top; STAB (the chord) loses the sub under every voice and opens up; the 909

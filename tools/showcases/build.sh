@@ -3,7 +3,7 @@
 #
 #   tools/showcases/build.sh [--render] [--starter] [NAME ...]
 #
-# NAME is a generator (deephouse dub drift electro breaks chaos smash night steel); none = all.
+# NAME is a generator (techno deephouse dub drift electro breaks chaos smash night steel); none = all.
 # Each one writes build/showcases/<name>/card/ENAGA/DATA/STRATA/PROJECTS/<PROJECT>/*.BIN with
 # core/'s own serializers and reads them back. --render also renders every pattern, the stems of
 # its heaviest pattern and the chain with performance moves through the real Engine (host build)
@@ -26,7 +26,7 @@ for a in "$@"; do
         *) names+=("$a") ;;
     esac
 done
-[ ${#names[@]} -gt 0 ] || names=(deephouse dub drift electro breaks chaos smash night steel)
+[ ${#names[@]} -gt 0 ] || names=(techno deephouse dub drift electro breaks chaos smash night steel)
 
 make -C "$ROOT/host" build -j"$(nproc)" > "$ENAGA_BUILD/showcases_hostbuild.log" 2>&1 || {
     tail -20 "$ENAGA_BUILD/showcases_hostbuild.log" >&2; exit 1; }

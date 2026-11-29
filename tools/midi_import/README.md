@@ -63,6 +63,13 @@ sliced samples on SAMPLE tracks, the song cut into patterns and a chain.
 The card folder is `build/x/out/card/`: `ENAGA/DATA/STRATA/PROJECTS/<P>/` and
 `SAMPLES/<P>/`, to copy to the card's root.
 
+The mixer (the master's PSH, CLP, MNO and drum bus, WID, SLAP, faders) is not in the set: put it
+in `build/x/out/tweak.txt`, one `KEY=VALUE` a word, `#` for comments (the keys are in
+`tools/showcases/showcase_tweak.inc`, for example `m7=40 m8=16 m9=60 w3=40`), and every import
+applies it. `STRATA_TWEAK="..."` in the environment is applied after it, to try a change without
+writing it down. `build_import.sh build/x/out --from DIR` renders an older saved copy of the same
+song (DIR is its `PROJECTS/<P>/` folder) with the same samples, for an old-against-new A/B.
+
 How a set is fitted into eight tracks is the map's job, by ear: which parts become synths, which
 audio becomes a `blocks` track (whole bars of loops, every distinct block a slice, at most 16),
 which hits a `hits` track (every distinct one-shot a slice). `als_bounce.py --map` shows where

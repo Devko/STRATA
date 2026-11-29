@@ -44,7 +44,6 @@ void kit(Kit &kit) {
     kit.tracks[kCowbell].params[kSna] = 30;
     // BASS: VA MONO's RUBBER, short and bouncy.
     preset(kit.tracks[kBass], MachineId::va_mono, "RUBBER");
-    kit.tracks[kBass].params[kAmp3] = 112;    // LVL as heard (RUBBER's was 112 before the preset review)
     kit.tracks[kBass].params[kSrc2] = 36;
     kit.tracks[kBass].params[kAmp0] = 34;
     kit.tracks[kBass].level = 1.2f;
@@ -60,6 +59,12 @@ void kit(Kit &kit) {
     kit.tracks[kZap].params[kAmp3] = 74;
     kit.tracks[kZap].params[kPan] = 84;
     kit.tracks[kZap].params[kSna] = 50;
+
+    // WID (2026-11-29): the highs of these tracks out of the middle, the mono sum unchanged.
+    kit.tracks[kClosed].width = 40;
+    kit.tracks[kOpen].width = 40;
+    kit.tracks[kCowbell].width = 32;
+    kit.tracks[kZap].width = 40;
 
     const uint8_t duck[kTracks] = {0, 0, 0, 0, 0, 30, 15, 0};
     for (int t = 0; t < kTracks; t++) kit.tracks[t].duck = duck[t];
@@ -77,7 +82,15 @@ void mixer(ProjectSettings &s) {
     x[sRevDecay] = 50; x[sRevLevel] = 100;
     for (int i = 0; i < kMasterFields; i++) s.master[i] = defaults.master[i];
     s.master[1] = 48;
-    s.master[3] = 118;
+    s.master[mLevel] = 124;
+    // The 2026-11-29 master stages (MIXER CLIP and DRUMS), set by rendering the arrangement
+    // against the project before them: PSH drives the mix into a soft clip at
+    // -1.5 dB (CLP), the lows in mono under 85 Hz (MNO), and the drum bus glues the kit.
+    s.master[mPush] = 56;
+    s.master[mClip] = 16;
+    s.master[mMonoLow] = 60;
+    s.master[mDrumDrive] = 20;
+    s.master[mDrumGlue] = 30;
 }
 
 // The kick: a two-bar break, the second bar answering the first.

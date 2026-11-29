@@ -44,7 +44,6 @@ void kit(Kit &kit) {
     kit.tracks[kOpen].params[kPan] = 54;
     // GHOST: SNARE's SHORT, quiet, everywhere.
     preset(kit.tracks[kGhost], MachineId::snare, "SHORT");
-    kit.tracks[kGhost].params[kSrc2] = 75;    // TON as heard (SHORT's TON was 75 before the preset review)
     kit.tracks[kGhost].params[kAmp3] = 70;
     kit.tracks[kGhost].params[kPan] = 48;
     kit.tracks[kGhost].params[kSna] = 30;
@@ -66,6 +65,17 @@ void kit(Kit &kit) {
     kit.tracks[kZap].params[kPan] = 90;
     kit.tracks[kZap].params[kSna] = 60;
 
+    // Levels after the preset review of 2026-11-29 (PRs 280-282), from each track rendered alone
+    // before and after it: TIGHT came out 5 dB louder (fuller under 2 kHz), REESE 3 dB (brighter).
+    trim(kit.tracks[kClosed], -4.0f);
+    trim(kit.tracks[kGhost], 3.5f);       // SHORT: 4 dB quieter, darker
+    trim(kit.tracks[kBass], -1.5f);
+
+    // WID (2026-11-29): the highs of these tracks out of the middle, the mono sum unchanged.
+    kit.tracks[kClosed].width = 40;
+    kit.tracks[kOpen].width = 40;
+    kit.tracks[kGhost].width = 32;
+
     const uint8_t duck[kTracks] = {0, 0, 0, 0, 0, 25, 35, 0};
     for (int t = 0; t < kTracks; t++) kit.tracks[t].duck = duck[t];
     kit.duck.source = 0;
@@ -82,7 +92,15 @@ void mixer(ProjectSettings &s) {
     x[sRevDecay] = 50; x[sRevLevel] = 100;
     for (int i = 0; i < kMasterFields; i++) s.master[i] = defaults.master[i];
     s.master[1] = 56;
-    s.master[3] = 92;
+    s.master[mLevel] = 112;
+    // The 2026-11-29 master stages (MIXER CLIP and DRUMS), set by rendering the arrangement
+    // against the project before them: PSH drives the mix into a soft clip at
+    // -1.5 dB (CLP), the lows in mono under 85 Hz (MNO), and the drum bus glues the kit.
+    s.master[mPush] = 32;
+    s.master[mClip] = 16;
+    s.master[mMonoLow] = 60;
+    s.master[mDrumDrive] = 24;
+    s.master[mDrumGlue] = 40;
 }
 
 // The break: two bars, harder than BREAKS', with a kick ratchet and a pitched snare answer.

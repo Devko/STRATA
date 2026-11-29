@@ -1179,6 +1179,8 @@ A01 at 130.0, no chain.
   `+0DB` it is as before. `____`
 
 **W85. The techno shaping: CLIP and RUMBLE (6 min).** Beat playing, A01.
+- Since W95 the factory project opens with CLP, MNO and PSH up: turn CLP and MNO to `OFF` and
+  PSH to `+0DB` first, then walk this as written. `____`
 - MIXER, LEFT four times: the page reads `CLIP`, A `CLP OFF`, B `MNO OFF`. CLP to `+6DB`: the
   kick's front softens a little and nothing else changes in level; PSH (EQ, D) to `+4DB` on top:
   louder and denser than PSH alone, no fizz or crackle. CLP back to `OFF`: as before. `____`
@@ -1190,6 +1192,8 @@ A01 at 130.0, no chain.
   plain reverb again. MAX stays within 2 points of where it was. `____`
 
 **W86. The drum bus (5 min).** Beat playing, A01.
+- Since W95 the factory project opens with DRV, GLU and OTT up: turn all four to 0 first, then
+  walk this as written. `____`
 - MIXER, LEFT three times from TRK 1-4 (past EQ and MST): the page reads `DRUMS`, A DRV, B BOM, C GLU
   at 0. GLU to about 80: the hats and the clap sit back a little under each kick and the beat
   sounds tighter, not quieter. `____`
@@ -1208,6 +1212,8 @@ A01 at 130.0, no chain.
   kick; DRV up on FLTR: the roll growls. TDV to `1/8T`: the roll swings. TAP `OFF`: as before. `____`
 
 **W88. WID on a mono track (4 min).** Beat playing, A01, headphones on.
+- Since W95 both hats open at WID 40 and the rim at 32 (push C still steps the closed hat to
+  48). `____`
 - MIXER, RIGHT five times: `WID 1-4`, every strip a number now (no `---`). Push C (track 3, the
   closed hat): `T3 WIDTH 48`, the hat spreads out of the middle into a wide shimmer; push again
   for 96: wider. `____`
@@ -1266,6 +1272,19 @@ hat) selected.
   hats are fuller. No part jumps out in level against the others. `____`
 - MAX on the CPU page within 1 point of what A01 read before (the emulator: +0.5). `____`
 - A saved project made before this build still sounds as it did. `____`
+
+**W95. The demo projects reworked (10 min).** Load the demo (FUNC menu, LOAD DEMO), A01 playing.
+- A01 is louder and denser than before (about 2 dB), the kick's front rounded rather than
+  spiking, the hats spread a little wider than the kick and bass; nothing crackles, even on A04
+  PEAK. MIXER CLIP reads CLP about `+2DB` and MNO about `85HZ`, DRUMS DRV/GLU/OTT up, WID 1-4 shows
+  40 on tracks 3 and 4. `____`
+- NEW (FUNC menu): the empty project has the same master and widths. `____`
+- MAX on the CPU page within 2 points of what A01 read before (emulator: see docs/BUDGET.md,
+  "The demo projects reworked"). `____`
+- Card from the card builder with the starter projects: open TECHNO, DEEP, DUB, BREAKS and DRIFT
+  and play each a minute. Each sounds like itself, a little louder and wider than before; the
+  hats no longer louder than the snare or clap; no crackle. MAX under 60% on DEEP and DRIFT
+  (their A05). `____`
 
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.

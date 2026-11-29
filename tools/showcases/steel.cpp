@@ -36,7 +36,6 @@ void kit(Kit &kit) {
     kit.tracks[kOpen].params[kAmp3] = 56;
     kit.tracks[kOpen].params[kPan] = 56;
     preset(kit.tracks[kGhost], MachineId::snare, "SHORT");
-    kit.tracks[kGhost].params[kSrc2] = 75;    // TON as heard (SHORT's TON was 75 before the preset review)
     kit.tracks[kGhost].params[kAmp3] = 66;
     kit.tracks[kGhost].params[kPan] = 50;
     // REESE: the star. Driven, loud, a slow half-bar LFO opening its filter.
@@ -57,6 +56,17 @@ void kit(Kit &kit) {
     kit.tracks[kPluck].params[kSna] = 96;
     kit.tracks[kPluck].params[kSnb] = 50;
 
+    // Levels after the preset review of 2026-11-29 (PRs 280-282), from each track rendered alone
+    // before and after it: TIGHT came out 5 dB louder (fuller under 2 kHz), REESE 2 dB (brighter).
+    trim(kit.tracks[kClosed], -4.0f);
+    trim(kit.tracks[kGhost], 3.5f);       // SHORT: 4 dB quieter, darker
+    trim(kit.tracks[kBass], -1.5f);
+
+    // WID (2026-11-29): the highs of these tracks out of the middle, the mono sum unchanged.
+    kit.tracks[kClosed].width = 40;
+    kit.tracks[kOpen].width = 40;
+    kit.tracks[kGhost].width = 32;
+
     const uint8_t duck[kTracks] = {0, 0, 0, 0, 0, 30, 40, 15};
     for (int t = 0; t < kTracks; t++) kit.tracks[t].duck = duck[t];
     kit.duck.source = 0;
@@ -73,7 +83,15 @@ void mixer(ProjectSettings &s) {
     x[sRevDecay] = 66; x[sRevDamp] = 80; x[sRevLevel] = 108;
     for (int i = 0; i < kMasterFields; i++) s.master[i] = defaults.master[i];
     s.master[1] = 56;
-    s.master[3] = 98;
+    s.master[mLevel] = 120;
+    // The 2026-11-29 master stages (MIXER CLIP and DRUMS), set by rendering the arrangement
+    // against the project before them: PSH drives the mix into a soft clip at
+    // -1.5 dB (CLP), the lows in mono under 85 Hz (MNO), and the drum bus glues the kit.
+    s.master[mPush] = 36;
+    s.master[mClip] = 16;
+    s.master[mMonoLow] = 60;
+    s.master[mDrumDrive] = 24;
+    s.master[mDrumGlue] = 40;
 }
 
 // The break, straight: mode 0 plain, 1 ratchets, 2 rolls everywhere.
