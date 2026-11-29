@@ -46,9 +46,9 @@ is the app alone. Release notes: [docs/release/v0.7.0.md](docs/release/v0.7.0.md
 
 ### Known limits
 
-- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} Nothing added since 0.5.0 is
-  checked on the unit yet. Every other load figure comes from the emulator, which models no
-  caches.
+- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} 0.7.0's own features had a
+  first pass on the unit (walkthrough W84-W95); what 0.6.0 added has not been walked yet. Every
+  other load figure comes from the emulator, which models no caches.
 - **Enaga 0.4.0 exactly.** Enaga's loader checks only the ABI number, which 0.2.0, 0.3.0 and
   0.4.0 share, so 0.7.0 on older firmware loads and may misbehave.
 - **Projects saved by 0.5.0 and later play their LFOs wrong on 0.4.0** and earlier (0.5.0's
