@@ -8,6 +8,13 @@ the project file format or the controls.
 
 ### Added
 
+- **An offline kick and drum pack for SAMPLE** ([docs/KICKPACK.md](docs/KICKPACK.md)).
+  `tools/kick_designer` renders original kicks on a PC with a chain the unit could not afford
+  (two-stage pitch sweep, 4x oversampled ADAA drive and clip, bell cut, convolution rumble with a
+  look-ahead duck): KLNG, KTEC and KRMB in 12 keys, four kick tops, one-bar rumble loops at
+  128/132/135 BPM in 12 keys, claps, hats and crashes, 83 WAVs. KLNG scores 3.5 against
+  RY_UNDRWRLD_TECHNO_KICK_004. The pack is rendered, not committed, and not on the card builder
+  yet.
 - **GENERATE has six types.** The track menu's new **TYPE** row picks what GENERATE writes on
   the track: **KICK** (four on the floor, pickups), **SNARE** (two and four, ghost notes, a
   rising fill at the end of the part), **HATS** (off-beat 8ths, 16ths filled in, ratchets),

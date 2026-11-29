@@ -28,6 +28,7 @@
 | [SCENARIO_LOG.md](SCENARIO_LOG.md) | Every full emulator scenario pass: commit, compiler, worst peak |
 | [ENAGA_API.md](ENAGA_API.md) | The verified Enaga signatures STRATA uses |
 | [SOUND.md](SOUND.md) | Where the drum synthesis comes from |
+| [KICKPACK.md](KICKPACK.md) | The offline kick and drum pack for SAMPLE: card layout, rendering, how it was tuned |
 | [MUTATION.md](MUTATION.md) | Mutation testing of the test suite |
 | [release/RELEASING.md](release/RELEASING.md) | How a release zip is made and published |
 | [archive/](archive/) | Retired material kept for the record: the platform review the spec was corrected against ([REVIEW.md](archive/REVIEW.md), whose decisions still stand), BUDGET's milestone measurements, the 2026-11-22 controls tour and the v0.1.0 release steps |
