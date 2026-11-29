@@ -6,6 +6,60 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+## [0.7.0] - {{RELEASE_DATE}}
+
+Everything merged since 0.6.0 (#265 to #283), the techno sound work of 2026-11-29: new kick
+pages (PNCH, TAIL, TAPS) and new kicks, SNARE's CLAP and HAT's CYM pages, the master's push,
+soft clipper and mono lows, the drum bus (drive, boom, glue, OTT), the reverb duck and its
+rumble stage, SLAP (each track's own echo), WID on every track, LFO SLOW, GENERATE's six types,
+71 presets re-voiced against a sample library (A01's kit among them), the demo and starter
+projects reworked on all of it, an offline kick pack on the card builder, and a MIDI and
+Ableton importer for the PC. It runs on **Enaga 0.4.0**, as 0.5.0 and 0.6.0 did, so an update
+is the app alone. Release notes: [docs/release/v0.7.0.md](docs/release/v0.7.0.md).
+
+### Upgrading from 0.6.0
+
+- **Same firmware: Enaga 0.4.0.** Replace `/ENAGA/APPS/STRATA/APP.ENA` and nothing else.
+- **Your projects and kits open as they are, and sound as they did.** No file's version
+  changed. The ten new mixer settings (RDK, PSH, CLP, MNO, RDR, RLP, DRV, BOM, GLU, OTT) went on
+  the end of PROJECT.BIN's mixer section, GENERATE's TYPE per track on the end of the EVOLVE
+  section, SLAP and LFO SLOW in new optional kit sections (17 and 18), and the kick's PNCH,
+  TAIL and TAPS, the snare's CLAP and the hat's CYM in page bytes every kit already stored, at
+  values that read as off. A project from 0.6.0 opens with all of them off, x1, or on each
+  machine's own type.
+- **One thing a saved project can sound different in:** a WID left on a mono track (from a POLY
+  machine swapped out) did nothing in 0.6.0 and now widens the track's highs. Set it to OFF on
+  MIXER's WID page to hear the track as before.
+- **What new projects and loaded sounds get:** the re-voiced presets, the new factory kit (A01
+  sounds different) and the reworked demo apply to new tracks, NEW, LOAD DEMO and sounds loaded
+  from SOUNDS, not to saved kits. Switching a track to WAVE MONO loads the new SWEEP.
+- **Opening 0.7.0's projects in 0.6.0** works and loses the new settings: no reverb duck,
+  rumble stage, push, clipper, mono lows or drum bus; no SLAP; every LFO at x1; no PNCH, TAIL,
+  TAPS, CLAP or CYM; WID on a mono track does nothing; GENERATE on each machine's own type. A
+  project built on the new presets or mixer stages (the new demo and starter projects among
+  them) then sounds thinner and quieter, and **saving it in 0.6.0 drops those settings for
+  good.**
+- **No gesture moved, but pages were added.** MIXER gains RUMBLE, CLIP and DRUMS before MST and
+  EQ (LEFT from TRK 1-4 reaches EQ, MST, DRUMS, CLIP, RUMBLE in that order) and SLAP after
+  WID 5-8, so pages after them are further on going RIGHT. EDIT gains KICK's PNCH, TAIL and TAPS
+  and SNARE's CLAP and HAT's CYM, after the pages they had.
+
+### Known limits
+
+- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} Nothing added since 0.5.0 is
+  checked on the unit yet. Every other load figure comes from the emulator, which models no
+  caches.
+- **Enaga 0.4.0 exactly.** Enaga's loader checks only the ABI number, which 0.2.0, 0.3.0 and
+  0.4.0 share, so 0.7.0 on older firmware loads and may misbehave.
+- **Projects saved by 0.5.0 and later play their LFOs wrong on 0.4.0** and earlier (0.5.0's
+  format decision C).
+- The 12 POLY voices shared by VA POLY, WAVE POLY and FM4 (unison counts two a note) and the
+  CPU guard's thresholds are provisional until the unit's readings; ENERGY, TRANSPOSE,
+  VariSpeed, the performance mixer, the looper, LOCK and LIVE RND are not saved (a project opens
+  at rest); CAPTURE is not undoable; the looper borrows RESAMPLE's buffer; streamed samples play
+  forward only; FREEZE is not saved; MIDI clock, SYNC, song position and USB MIDI are lightly
+  tested.
+
 ### Added
 
 - **An offline kick and drum pack for SAMPLE** ([docs/KICKPACK.md](docs/KICKPACK.md)).
