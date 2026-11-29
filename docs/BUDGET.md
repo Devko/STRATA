@@ -83,6 +83,38 @@ The image grew: with cl6x payload 1,691,888 bytes and bss 1,670,656 (2026-11-25:
 emulator's default 4 MiB card that no longer fits, which is why `scenario_projects` failed CARD
 FULL with cl6x only; it runs on an 8 MiB card since.
 
+### KICK's PNCH page, the reverb duck RDK and the master push PSH (2026-11-28, emulator, Enaga v0.4.0)
+
+PNCH (dsp/kick.hpp) adds work only while a kick with it up sounds: KNK runs a second body loop
+with one more envelope (two multiplies and an add a sample), TCK a noise block, a band-pass and
+a multiply-add for its first ~10 ms, DRP one exponential a block. Its coefficients are made
+only when its bytes move (a first build made them every block and cost the factory beat 0.46
+points with cl6x). `scenario_sounds` now also loads TECHNO, which plays with KNK, TCK and DRP
+up, so its peak includes them.
+
+| Scenario, peak load | cl6x (main before) | cl6x, PNCH only | cl6x, with TAIL (2026-11-29) | GCC-only, PNCH only |
+| --- | --- | --- | --- | --- |
+| `sounds` (TECHNO; with TAIL, HEAVY: hold, rumble, choke) | 23.84% | 23.86% | 24.19% | 45.98% |
+| `factory` | 23.84% | 23.87% | 24.34% | 45.57% |
+| `m3` | | 22.90% | | 40.77% |
+| `m7` | | 23.87% | 24.34% | 45.57% |
+
+TAIL (CHK, the rumble swell, HLD) costs nothing measurable while it is at 0 by design, yet the
+factory beat's peak moved by 0.46 points with it merged (23.88% before, 24.34% after; the
+factory kit does not use TAIL). Not explained yet: moving TAIL's one per-block exponential
+inside its change check did not move it. Open item: profile `factory` with
+`tools/profile_guest.py` before and after the TAIL commit. HEAVY itself, with everything on,
+peaks below the factory beat.
+
+PSH, the master push into the limiter, adds no pass: it is one more factor in the gain ramp
+the master already runs. With it up the limiter runs on more blocks, which `factory` already
+covers at its peak (the kick hits the limiter there).
+
+RDK (dsp/buses.cpp) is not in any scenario: no scenario turns MIXER ROUTE's D. At 0, or with
+the duck idle, it adds one compare a block; turned up, two clears and two multiply-add passes
+of 64 samples while the duck runs, an estimated 0.1 point. W84 on the unit checks MAX with it
+up.
+
 ### Everything turned up (2026-11-28, emulator, Enaga v0.4.0)
 
 The features of 2026-11-28, measured together for the first time (review M4). `scenario_stack`
