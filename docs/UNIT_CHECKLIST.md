@@ -1178,6 +1178,17 @@ A01 at 130.0, no chain.
   held at the ceiling, no crackle; at `+12DB` it squashes but never clips harshly. Back at
   `+0DB` it is as before. `____`
 
+**W85. The techno shaping: CLIP and RUMBLE (6 min).** Beat playing, A01.
+- MIXER, LEFT three times: the page reads `CLIP`, A `CLP OFF`, B `MNO OFF`. CLP to `+6DB`: the
+  kick's front softens a little and nothing else changes in level; PSH (EQ, D) to `+4DB` on top:
+  louder and denser than PSH alone, no fizz or crackle. CLP back to `OFF`: as before. `____`
+- MNO to `120HZ`, headphones on: the chord's low notes sit in the middle, its top stays wide. No
+  change in the kick's level. `____`
+- LEFT once more: `RUMBLE`, A `RDR OFF`, B `RLP OFF`. Track 1's SNB (EDIT, FX) to about 60, REV's
+  DEC long. RDR to `+12DB`, RLP to about `100HZ`: a low, gritty growl rolls under the kick in
+  place of the reverb wash; ROUTE's RDK up: it breathes with the kick. Both back to `OFF`: the
+  plain reverb again. MAX stays within 2 points of where it was. `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

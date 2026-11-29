@@ -47,6 +47,13 @@ the project file format or the controls.
 - **RDK, the reverb duck** (MIXER ROUTE, D): the reverb's return rides the kit's sidechain duck,
   0-100%, for the rumble-techno kick into a long dark reverb. One new byte in PROJECT.BIN (999
   bytes before PSH); an older project opens with RDK 0.
+- **The techno shaping (MIXER RUMBLE and CLIP).** CLP, a soft clipper after PSH and before the
+  limiter (0 to +12 dB of drive, back down by the same, anti-aliased): it rounds the peaks and
+  leaves the rest at unity, the last dB of density of a mastered techno track. MNO folds the mix
+  to mono below 40-200 Hz. RDR and RLP finish the rumble chain on the reverb's return: summed to
+  mono, driven into a soft clip, low-passed at 24 dB (250 Hz down to 60 Hz), then ducked by RDK.
+  All four are off in new and older projects. PROJECT.BIN's mixer section gains four bytes at
+  its end (1012 bytes).
 
 ### Changed
 

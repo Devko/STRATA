@@ -3228,8 +3228,8 @@ TEST(ui_the_mixer_pages_walk_the_faders_the_sends_and_the_master) {
 
     // The selection keys page through: two pages of faders, two of duck depths and the duck's
     // own page, the widths' two, then DLY, DLY+, REV, REV+, ROUTE, the chorus's three, the line
-    // input's two, MST and EQ.
-    CHECK_EQ(kMixerPageCount, 19);
+    // input's two, RUMBLE, CLIP, MST and EQ.
+    CHECK_EQ(kMixerPageCount, 21);
     for (int i = 1; i < kMixerPageCount; i++) {
         app.on_key(ENAGA_KEY_SELECT_RIGHT, true);
         app.on_key(ENAGA_KEY_SELECT_RIGHT, false);
@@ -14133,7 +14133,7 @@ TEST(ui_jam_rec_on_func_rec_twice_starts_and_stops_it_from_resample) {
 TEST(ui_mixer_up_down_jump_between_the_groups_of_pages) {
     Strata &app = fresh();
     mixer_page(app, 0);
-    static const char *const kDown[] = {"DCK 1-4", "WID 1-4", "DLY", "REV", "CHO 1-4", "IN", "MST", "TRK 1-4"};
+    static const char *const kDown[] = {"DCK 1-4", "WID 1-4", "DLY", "REV", "CHO 1-4", "IN", "RUMBLE", "MST", "TRK 1-4"};
     for (const char *name : kDown) {
         key(ENAGA_KEY_DOWN);
         CHECK_EQ(std::strcmp(kMixerPages[UiProbe::mixer_bank(app)].name, name), 0);
@@ -14144,7 +14144,7 @@ TEST(ui_mixer_up_down_jump_between_the_groups_of_pages) {
     key(ENAGA_KEY_RIGHT);                               // EQ, a page on
     CHECK_EQ(UiProbe::mixer_bank(app), kMixerEqPage);
     key(ENAGA_KEY_UP);                                  // from inside a group: the one before
-    CHECK_EQ(std::strcmp(kMixerPages[UiProbe::mixer_bank(app)].name, "IN"), 0);
+    CHECK_EQ(std::strcmp(kMixerPages[UiProbe::mixer_bank(app)].name, "RUMBLE"), 0);
     key(ENAGA_KEY_DOWN);
     CHECK_EQ(std::strcmp(kMixerPages[UiProbe::mixer_bank(app)].name, "MST"), 0);
     check_layout(app, "MIXER after a group jump");

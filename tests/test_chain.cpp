@@ -1116,6 +1116,111 @@ TEST(mixer_push_drives_the_limiter_without_passing_the_ceiling) {
     CHECK_NEAR(master_value_from_byte(uint8_t(MasterField::push), 127), 4.0f, 1e-3);
 }
 
+// --- the techno shaping (2026-11-29): CLP, MNO and the return's rumble stage RDR RLP ----------
+namespace {
+// One track's sine at `hz` and `level`, panned by `pan` (0 hard left), through `blocks` blocks;
+// the left and right energy of the last `measure` of them.
+struct StereoEnergy {
+    float left = 0.0f, right = 0.0f, peak = 0.0f;
+};
+StereoEnergy shaped(const SendSettings &sends, const MasterSettings &master, float hz, float level,
+                    uint8_t pan, int feed_blocks, int blocks, int measure) {
+    TrackParams p = neutral_params();
+    p.set(kPan, pan);
+    if (sends.reverb_level > 0.0f) p.set(kSnb, 127);
+    ChainMix mix;
+    static Mixer mixer;
+    mixer.init(kRate);
+    static float out[2 * kFrames];
+    float mono[kFrames];
+    StereoEnergy e;
+    for (int b = 0; b < blocks; b++) {
+        if (b < feed_blocks) fill_sine(mono, kFrames, b * kFrames, hz, level);
+        else for (float &x : mono) x = 0.0f;
+        mixer_block(mixer, sends, master, p, mix, mono, out);
+        if (b >= blocks - measure) {
+            for (int i = 0; i < kFrames; i++) {
+                e.left += out[2 * i] * out[2 * i];
+                e.right += out[2 * i + 1] * out[2 * i + 1];
+                const float a = absolute(out[2 * i]) > absolute(out[2 * i + 1]) ? absolute(out[2 * i])
+                                                                                 : absolute(out[2 * i + 1]);
+                e.peak = a > e.peak ? a : e.peak;
+            }
+        }
+    }
+    return e;
+}
+}  // namespace
+
+TEST(mixer_clip_rounds_the_peaks_and_leaves_a_quiet_signal_alone) {
+    const SendSettings sends = silent_sends();
+    MasterSettings off = transparent_master();
+    MasterSettings on = off;
+    on.clip = 4.0f;    // CLP at the top, +12 dB of drive
+    // Quiet (-26 dB): within 1% either way, the curve is nearly a line down there.
+    const StereoEnergy q_off = shaped(sends, off, 100.0f, 0.05f, kPanCentre, 40, 40, 20);
+    const StereoEnergy q_on = shaped(sends, on, 100.0f, 0.05f, kPanCentre, 40, 40, 20);
+    CHECK_NEAR(q_on.left / q_off.left, 1.0f, 0.02f);
+    // Loud: the peaks come down more than the energy does, which is a lower crest factor.
+    const StereoEnergy l_off = shaped(sends, off, 100.0f, 0.5f, kPanCentre, 40, 40, 20);
+    const StereoEnergy l_on = shaped(sends, on, 100.0f, 0.5f, kPanCentre, 40, 40, 20);
+    CHECK(l_on.peak < 0.8f * l_off.peak);
+    const float crest_off = l_off.peak * l_off.peak * float(20 * kFrames) / l_off.left;
+    const float crest_on = l_on.peak * l_on.peak * float(20 * kFrames) / l_on.left;
+    CHECK(crest_on < 0.85f * crest_off);
+    CHECK_NEAR(master_value_from_byte(uint8_t(MasterField::clip), 0), 1.0f, 1e-6);
+    CHECK_NEAR(master_value_from_byte(uint8_t(MasterField::clip), 127), 4.0f, 1e-3);
+}
+
+TEST(mixer_mono_low_folds_the_lows_to_the_middle_and_leaves_the_highs_wide) {
+    const SendSettings sends = silent_sends();
+    MasterSettings master = transparent_master();
+    master.mono_low_hz = 120.0f;
+    // A 50 Hz sine panned hard left comes out of both sides nearly alike.
+    const StereoEnergy low = shaped(sends, master, 50.0f, 0.3f, 0, 60, 60, 20);
+    CHECK(low.right > 0.7f * low.left);
+    // A 2 kHz one stays on the left.
+    const StereoEnergy high = shaped(sends, master, 2000.0f, 0.3f, 0, 60, 60, 20);
+    CHECK(high.right < 0.01f * high.left);
+    // And off, the low one stays left too.
+    master.mono_low_hz = 0.0f;
+    const StereoEnergy wide = shaped(sends, master, 50.0f, 0.3f, 0, 60, 60, 20);
+    CHECK(wide.right < 0.01f * wide.left);
+    CHECK_EQ(master_value_from_byte(uint8_t(MasterField::mono_low), 0), 0.0f);
+    CHECK_NEAR(master_value_from_byte(uint8_t(MasterField::mono_low), 1), 40.0f, 0.1f);
+    CHECK_NEAR(master_value_from_byte(uint8_t(MasterField::mono_low), 127), 200.0f, 1.0f);
+}
+
+TEST(mixer_return_rumble_stage_makes_the_reverb_a_mono_low_growl) {
+    SendSettings sends = silent_sends();
+    sends.reverb_level = 1.0f;
+    sends.reverb_decay_s = 3.0f;
+    const MasterSettings master = transparent_master();
+    // The tail of a 1 kHz tone panned left, measured after the dry tone has stopped.
+    const StereoEnergy plain = shaped(sends, master, 1000.0f, 0.3f, 0, 20, 50, 20);
+    CHECK(plain.left > 0.0f);
+    // RLP at 80 Hz: most of a 1 kHz tail is gone, and what is left is mono.
+    sends.reverb_low_pass_hz = 80.0f;
+    const StereoEnergy dark = shaped(sends, master, 1000.0f, 0.3f, 0, 20, 50, 20);
+    CHECK(dark.left + dark.right < 0.05f * (plain.left + plain.right));
+    CHECK_NEAR(dark.left, dark.right, 1e-6f * (plain.left + plain.right) + 1e-3f * dark.left);
+    // RDR alone: the return is mono, and driven it is not quieter than it was.
+    sends.reverb_low_pass_hz = 0.0f;
+    sends.reverb_drive = 8.0f;
+    const StereoEnergy driven = shaped(sends, master, 1000.0f, 0.3f, 0, 20, 50, 20);
+    CHECK_NEAR(driven.left, driven.right, 1e-3f * driven.left);
+    CHECK(driven.left + driven.right > 0.5f * (plain.left + plain.right));
+    // Both off is the return exactly as before.
+    sends.reverb_drive = 1.0f;
+    const StereoEnergy again = shaped(sends, master, 1000.0f, 0.3f, 0, 20, 50, 20);
+    CHECK_EQ(again.left, plain.left);
+    CHECK_EQ(again.right, plain.right);
+    CHECK_EQ(send_value_from_byte(uint8_t(SendField::reverb_low_pass), 0, 0.5f), 0.0f);
+    CHECK_NEAR(send_value_from_byte(uint8_t(SendField::reverb_low_pass), 1, 0.5f), 250.0f, 0.5f);
+    CHECK_NEAR(send_value_from_byte(uint8_t(SendField::reverb_low_pass), 127, 0.5f), 60.0f, 0.5f);
+    CHECK_NEAR(send_value_from_byte(uint8_t(SendField::reverb_drive), 127, 0.5f), 16.0f, 0.02f);
+}
+
 TEST(mixer_delay_can_feed_the_reverb) {
     SendSettings sends;
     sends.delay_seconds = 0.03f;       // 1440 samples

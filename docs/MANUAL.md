@@ -1692,6 +1692,21 @@ is mastered dense: about 8 dB between its peaks and its average, where a STRATA 
 a mix to that density and loudness; more starts to squash the kick. At `+0DB`, where every
 project starts and every older project opens, the master is exactly as it was.
 
+**CLIP**, the page before MST (MIXER, LEFT/RIGHT, or DOWN to the master's group), holds two more
+master stages:
+
+- **CLP**, a soft clipper (A: `OFF`, `+1DB` to `+12DB`). It sits after PSH and before the
+  limiter, drives the mix into a smooth curve by that much and brings it back down by the same,
+  so the quiet parts pass untouched and only the peaks are rounded off. That is how mastered
+  techno gets its last couple of dB of density without the limiter pumping: turn CLP up until
+  the kick's front just starts to soften (`+4DB` to `+6DB`), then raise PSH to bring the level
+  back up. It is anti-aliased, so even at the top it does not fizz.
+- **MNO**, mono lows (B: `OFF`, `40HZ` to `200HZ`). Below this the mix is mono: a wide pad, a
+  chorus or a stereo sample keeps its width above the corner and folds to the middle under it.
+  Clubs play their lows in mono, and stereo lows cancel there. `120HZ` suits most techno.
+
+Both are `OFF` in a new project and in every older one, and cost nothing when off.
+
 ### Tape stop and delay freeze
 
 Two held master moves, both in the performance mixer (below) since backlog D1 (#145), in **any mode**:
@@ -1894,6 +1909,13 @@ mode; the old mode's echoes ring out underneath, so a switch never clicks.
   rumble-techno move: send the kick into a long, dark reverb (REV: HPF low, DMP high, a long DEC;
   the kick's SNB up), turn RDK up, and the tail pulls away under every kick and swells back
   between them. At 0 the reverb is never ducked, as before; a project from before it opens at 0.
+- **RUMBLE, the return's rumble stage** (the page before CLIP: A **RDR** `OFF`, `+1DB` to
+  `+24DB`; B **RLP** `OFF`, `250HZ` down to `60HZ`). The rest of the rumble chain: the reverb's
+  return is summed to mono, driven by RDR into a soft clip, and low-passed at 24 dB by RLP before
+  RDK ducks it. With the kick sent into a long reverb, RDR around `+12DB` and RLP near `100HZ`
+  turn the tail into the low, distorted growl under a techno kick rather than a wash; a reverb
+  that also carries the clap and the hats loses their tails to it, so give the rumble its own
+  project or keep the other sends low. Both `OFF` is the reverb exactly as before.
 
 The modes and their knobs are saved with the project; a project from before they existed opens
 with both sends classic. Both cost more CPU than the classic modes while they sound (about

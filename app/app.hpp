@@ -191,6 +191,11 @@ constexpr MixerPage kMixerPages[] = {
     // like the duck's: `field` is unused. Push A on either turns the input on and off.
     {"IN", false, {-1, -1, -1, -1}},
     {"IN+", false, {-1, -1, -1, -1}},
+    // The reverb return's rumble stage (RDR drive, RLP low-pass; RDK the duck is on ROUTE) and the
+    // master's clipper and mono lows (CLP, MNO): the techno shaping, 2026-11-29. Before MST so
+    // that MST and EQ stay the last two pages, one and two presses round from TRK 1-4.
+    {"RUMBLE", false, {int8_t(SendField::reverb_drive), int8_t(SendField::reverb_low_pass), -1, -1}},
+    {"CLIP", true, {int8_t(MasterField::clip), int8_t(MasterField::mono_low), -1, -1}},
     {"MST", true, {int8_t(MasterField::dj), int8_t(MasterField::compressor),
                    int8_t(MasterField::limit), int8_t(MasterField::level)}},
     // The kill EQ, next to the master it sits in. Push A, B or C to throw that band's kill
@@ -276,9 +281,14 @@ static_assert(kMixerPages[kMixerEqPage].master &&
 // order. Levels, the duck, the widths, the delay, the reverb (with ROUTE), the chorus, the line
 // input, the master. LEFT/RIGHT still walk page by page; UP/DOWN jump to the first page of the group before
 // or after the one showing, round the ends as LEFT/RIGHT go round.
+// RUMBLE and CLIP, the shaping pages before MST, are a group of their own.
+constexpr int kMixerShapePage = kMixerEqPage - 3;
+static_assert(kMixerPages[kMixerShapePage].field[0] == int8_t(SendField::reverb_drive) &&
+                  kMixerPages[kMixerShapePage + 1].field[0] == int8_t(MasterField::clip),
+              "RUMBLE and CLIP are no longer the two pages before MST");
 constexpr int kMixerGroupStart[] = {0, kMixerDuckDepthPage, kMixerWidthPage, kMixerDelayPage,
                                     kMixerHallPage - 1, kMixerChorusSendPage, kMixerInputPage,
-                                    kMixerEqPage - 1};
+                                    kMixerShapePage, kMixerEqPage - 1};
 constexpr int kMixerGroups = int(sizeof(kMixerGroupStart) / sizeof(kMixerGroupStart[0]));
 static_assert(kMixerPages[kMixerHallPage - 1].field[0] == int8_t(SendField::reverb_decay_s) &&
                   kMixerPages[kMixerEqPage - 1].field[0] == int8_t(MasterField::dj),

@@ -40,6 +40,17 @@ constexpr float kChorusRateLowHz = 0.05f;
 constexpr float kChorusRateHighHz = 5.0f;
 constexpr int kChorusTailBlocks = 16;
 
+// RDR RLP, the reverb return's rumble stage: drive up to 16x (+24 dB), the 24 dB low-pass from
+// 250 Hz (bright enough to keep a body) down to 60 Hz (the sub alone). The low-pass is two
+// Butterworth stages (k = sqrt 2, a Linkwitz-Riley 24 dB), so it never rings.
+constexpr float kReturnDriveMax = 16.0f;
+constexpr float kReturnLowPassLowHz = 60.0f;
+constexpr float kReturnLowPassHighHz = 250.0f;
+constexpr float kReturnLowPassK = 1.41421356f;   // sqrt 2: Butterworth
+// MNO's span: 40 Hz (the kick's fundamental alone) to 200 Hz (a bass line's body too).
+constexpr float kMonoLowLowHz = 40.0f;
+constexpr float kMonoLowHighHz = 200.0f;
+
 float clamp_to(float value, float low, float high) {
     const float lowered = value < low ? low : value;
     return lowered > high ? high : lowered;
@@ -131,6 +142,14 @@ bool send_field_set(SendSettings &settings, uint8_t field, float value) {
         case SendField::reverb_duck:
             settings.reverb_duck = clamp_to(value, 0.0f, 1.0f);
             return true;
+        case SendField::reverb_drive:
+            settings.reverb_drive = clamp_to(value, 1.0f, kReturnDriveMax);
+            return true;
+        case SendField::reverb_low_pass:
+            // 0 is off; anything else within the knob's span.
+            settings.reverb_low_pass_hz =
+                value <= 0.0f ? 0.0f : clamp_to(value, kReturnLowPassLowHz, kReturnLowPassHighHz);
+            return true;
         default:
             return false;
     }
@@ -162,6 +181,8 @@ float send_field_get(const SendSettings &settings, uint8_t field) {
         case SendField::chorus_level:        return settings.chorus_level;
         case SendField::chorus_to_reverb:    return settings.chorus_to_reverb;
         case SendField::reverb_duck:         return settings.reverb_duck;
+        case SendField::reverb_drive:        return settings.reverb_drive;
+        case SendField::reverb_low_pass:     return settings.reverb_low_pass_hz;
         default:                             return 0.0f;
     }
 }
@@ -170,7 +191,7 @@ const char *send_field_name(uint8_t field) {
     static const char *const names[] = {"TIM", "FBK", "TON", "PNG", "LVL", "D>R", "DEC",
                                         "DMP", "HPF", "LVL", "TYP", "MUL", "WOW", "DIF",
                                         "LCT", "TYP", "SIZ", "MOD", "SHM", "RAT", "DEP",
-                                        "LVL", "C>R", "RDK"};
+                                        "LVL", "C>R", "RDK", "RDR", "RLP"};
     static_assert(sizeof(names) / sizeof(names[0]) == std::size_t(SendField::count),
                   "a send field without a name");
     return field < uint8_t(SendField::count) ? names[field] : "---";
@@ -205,6 +226,13 @@ bool master_field_set(MasterSettings &settings, uint8_t field, float value) {
         case MasterField::push:
             settings.push = clamp_to(value, 1.0f, 4.0f);
             return true;
+        case MasterField::clip:
+            settings.clip = clamp_to(value, 1.0f, 4.0f);
+            return true;
+        case MasterField::mono_low:
+            settings.mono_low_hz =
+                value <= 0.0f ? 0.0f : clamp_to(value, kMonoLowLowHz, kMonoLowHighHz);
+            return true;
         default:
             return false;
     }
@@ -220,12 +248,17 @@ float master_field_get(const MasterSettings &settings, uint8_t field) {
         case MasterField::eq_mid:     return settings.eq_mid;
         case MasterField::eq_high:    return settings.eq_high;
         case MasterField::push:       return settings.push;
+        case MasterField::clip:       return settings.clip;
+        case MasterField::mono_low:   return settings.mono_low_hz;
         default:                      return 0.0f;
     }
 }
 
 const char *master_field_name(uint8_t field) {
-    static const char *const names[] = {"DJ", "CMP", "LIM", "LVL", "LOW", "MID", "HI", "PSH"};
+    static const char *const names[] = {"DJ",  "CMP", "LIM", "LVL", "LOW",
+                                        "MID", "HI",  "PSH", "CLP", "MNO"};
+    static_assert(sizeof(names) / sizeof(names[0]) == std::size_t(MasterField::count),
+                  "a master field without a name");
     return field < uint8_t(MasterField::count) ? names[field] : "---";
 }
 
@@ -392,6 +425,15 @@ float send_value_from_byte(uint8_t field, uint8_t byte, float beat_seconds) {
         case SendField::chorus_level:    return byte_unit(byte);
         case SendField::chorus_to_reverb: return byte_unit(byte);
         case SendField::reverb_duck:     return byte_unit(byte);
+        // RDR: 0 off (1x), up to 16x (+24 dB) in equal dB steps.
+        case SendField::reverb_drive:    return byte_exponential(byte, 1.0f, 4.0f);
+        // RLP: 0 off; 1 is the knob's top corner and 127 its bottom, so turning it up darkens
+        // the return into a rumble: 250 Hz down to 60 Hz, log2(250 / 60) octaves over 126 steps.
+        case SendField::reverb_low_pass:
+            return byte == 0 ? 0.0f
+                             : kReturnLowPassHighHz *
+                                   enaga::dsp::exp2(-2.0589f * float((byte > 127 ? 127 : byte) - 1) *
+                                                    (1.0f / 126.0f));
         default:                         return 0.0f;
     }
 }
@@ -418,6 +460,14 @@ float master_value_from_byte(uint8_t field, uint8_t byte) {
         }
         // 0 to +12 dB in equal dB steps: 2^(2 * byte / 127), so 0 is exactly unity.
         case MasterField::push:       return enaga::dsp::exp2(2.0f * float(byte > 127 ? 127 : byte) * (1.0f / 127.0f));
+        // CLP: the clipper's drive, the same 0 to +12 dB as PSH; 0 is off (unity, bypassed).
+        case MasterField::clip:       return enaga::dsp::exp2(2.0f * float(byte > 127 ? 127 : byte) * (1.0f / 127.0f));
+        // MNO: 0 off, then 40 Hz to 200 Hz, log2(5) octaves over 126 steps.
+        case MasterField::mono_low:
+            return byte == 0 ? 0.0f
+                             : kMonoLowLowHz * enaga::dsp::exp2(2.3219f *
+                                                                float((byte > 127 ? 127 : byte) - 1) *
+                                                                (1.0f / 126.0f));
         default:                      return 0.0f;
     }
 }
@@ -578,6 +628,23 @@ void Mixer::resolve_sends(const SendSettings &sends) {
     chorus_level_ = ed::clamp(sends.chorus_level, 0.0f, 1.0f);
     chorus_to_reverb_ = ed::clamp(sends.chorus_to_reverb, 0.0f, 1.0f);
     reverb_duck_ = ed::clamp(sends.reverb_duck, 0.0f, 1.0f);
+    // RDR RLP. The makeup is 1 / sqrt(drive): a drive that only squared the level would read
+    // as louder rather than dirtier, and one with full makeup would lose the rumble's growl.
+    return_drive_ = ed::clamp(sends.reverb_drive, 1.0f, kReturnDriveMax);
+    return_makeup_ = ed::exp2(-0.5f * ed::log2(return_drive_));
+    const bool lp_was_on = return_lp_on_;
+    return_lp_on_ = sends.reverb_low_pass_hz > 0.0f;
+    if (return_lp_on_) {
+        const float hz =
+            ed::clamp(sends.reverb_low_pass_hz, kReturnLowPassLowHz, kReturnLowPassHighHz);
+        return_lp_coefficients_ =
+            ed::SvfCoefficients::from_g(ed::tan_pi(hz * ed::reciprocal(rate_)), kReturnLowPassK);
+        if (!lp_was_on) {
+            return_lp_a_.reset();
+            return_lp_b_.reset();
+        }
+    }
+    return_shaped_ = return_drive_ > 1.0f || return_lp_on_;
 
     // --- send B: the reverb and the high-pass on its input -----------------------------------
     reverb_.set(sends.reverb_decay_s, sends.reverb_damping);
@@ -654,6 +721,23 @@ void Mixer::resolve_master(const MasterSettings &master_settings) {
     limit_inv_headroom_ = ed::reciprocal(limit_headroom_);
     out_level_ = ed::clamp(master_settings.level, 0.0f, 1.0f);
     push_ = ed::clamp(master_settings.push, 1.0f, 4.0f);
+
+    // --- master: CLP and MNO, each bypassed outright at 0 ------------------------------------
+    clip_drive_ = ed::clamp(master_settings.clip, 1.0f, 4.0f);
+    clip_inv_drive_ = ed::reciprocal(clip_drive_);
+    const bool clip_was_on = clip_on_;
+    clip_on_ = clip_drive_ > 1.0f;
+    if (clip_on_ && !clip_was_on) clip_prev_[0] = clip_prev_[1] = 0.0f;
+    const bool mono_was_on = mono_low_on_;
+    mono_low_on_ = master_settings.mono_low_hz > 0.0f;
+    if (mono_low_on_) {
+        const float hz = ed::clamp(master_settings.mono_low_hz, kMonoLowLowHz, kMonoLowHighHz);
+        mono_low_coefficients_ =
+            ed::SvfCoefficients::from_g(ed::tan_pi(hz * ed::reciprocal(rate_)), kReturnLowPassK);
+        if (!mono_was_on) {
+            for (float &state : mono_low_state_) state = 0.0f;
+        }
+    }
 
     // --- master: the kill EQ's targets, with the switches over the knobs ----------------------
     const float knobs[kKillBands] = {master_settings.eq_low, master_settings.eq_mid,
@@ -831,10 +915,14 @@ void Mixer::finish_block(float *out, int frames) {
     // RDK: with the duck running, the return is rendered aside and added under 1 - RDK x duck,
     // the curve every ducked track rides (dsp/chain.hpp). RDK 0, or the duck idle, adds straight
     // into the mix as before: no extra pass.
+    // RDR RLP: the return rendered aside too, then summed to mono, driven and low-passed (the
+    // rumble chain), before the duck. Off, no extra pass.
     const bool duck_return = reverb_duck_ > 0.0f && duck_active_;
-    float *rev_l = duck_return ? wet_l_ : mix_l_;
-    float *rev_r = duck_return ? wet_r_ : mix_r_;
-    if (duck_return && n > 0 && (reverb_tail_ > 0 || hall_tail_ > 0)) {
+    const bool running_b = reverb_tail_ > 0 || hall_tail_ > 0;
+    const bool aside = duck_return || return_shaped_;
+    float *rev_l = aside ? wet_l_ : mix_l_;
+    float *rev_r = aside ? wet_r_ : mix_r_;
+    if (aside && n > 0 && running_b) {
         enaga_clear(wet_l_, n);
         enaga_clear(wet_r_, n);
     }
@@ -848,7 +936,22 @@ void Mixer::finish_block(float *out, int frames) {
         hall_tail_--;
         hall_.process(hall_mode_ ? send_b_ : kSilence, rev_l, rev_r, n, reverb_level_);
     }
-    if (duck_return && n > 0) {
+    if (return_shaped_ && n > 0 && running_b) {
+        // One mono block in scratch_ (free: every track has been added by now).
+        strata_return_drive(wet_l_, wet_r_, scratch_, n, return_drive_, return_makeup_);
+        if (return_lp_on_) {
+            strata_svf_cascade_inplace(&return_lp_a_.state_, &return_lp_coefficients_,
+                                       &return_lp_b_.state_, &return_lp_coefficients_,
+                                       ed::Svf::low_pass, scratch_, n);
+        }
+        if (duck_return) {
+            strata_duck_mix(mix_l_, scratch_, duck_curve_, reverb_duck_, n);
+            strata_duck_mix(mix_r_, scratch_, duck_curve_, reverb_duck_, n);
+        } else {
+            enaga_add(mix_l_, scratch_, n);
+            enaga_add(mix_r_, scratch_, n);
+        }
+    } else if (duck_return && n > 0) {
         strata_duck_mix(mix_l_, wet_l_, duck_curve_, reverb_duck_, n);
         strata_duck_mix(mix_r_, wet_r_, duck_curve_, reverb_duck_, n);
     }
@@ -887,6 +990,11 @@ void Mixer::master(int n) {
     // --- the kill EQ, after the filter and before the detector, so the compressor sees the cut -
     kill_eq(n);
 
+    // --- MNO: the lows mono, before the detector too ------------------------------------------
+    if (mono_low_on_) {
+        strata_master_mono_low(mix_l_, mix_r_, n, &mono_low_coefficients_.a1, mono_low_state_);
+    }
+
     // --- the block's peak: the compressor's detector and the limiter's skip test --------------
     const float peak = strata_master_peak(mix_l_, mix_r_, n);
     peak_ = peak;
@@ -913,6 +1021,14 @@ void Mixer::master(int n) {
         strata_master_ramp(mix_l_, mix_r_, n, from, step);
     }
     master_gain_ = to;
+
+    // --- CLP: the soft clipper, after PSH and before the limiter ------------------------------
+    // It rounds the peaks and passes the rest at unity, so the limiter after it has less to do.
+    // Each output sample is at most the larger of this input and the one before it, so the
+    // limiter's skip test below is still a test of what reaches it.
+    if (clip_on_) {
+        strata_master_clip(mix_l_, mix_r_, n, clip_drive_, clip_inv_drive_, clip_prev_);
+    }
 
     // --- the soft limiter --------------------------------------------------------------------
     // Unity below the threshold, so a quiet master is bit-exact and the stage is skipped

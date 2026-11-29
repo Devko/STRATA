@@ -88,6 +88,12 @@ struct SendSettings {
     // The reverb's return ducked by the kit's sidechain duck, 0 (never, as before) to 1: the
     // rumble-techno move, a kick into a long dark reverb that breathes with the kick.
     float reverb_duck = 0.0f;
+    // The return's rumble stage (RDR RLP, 2026-11-29): the reverb summed to mono, driven into a
+    // soft clip and low-passed at 24 dB before it meets the duck. The techno rumble chain is
+    // kick -> reverb -> distortion -> low-pass -> mono -> sidechain; RDK was its last link.
+    // Drive 1 (off) to 16, linear; low-pass in Hz, 0 for off. Both off is the return as before.
+    float reverb_drive = 1.0f;
+    float reverb_low_pass_hz = 0.0f;
 
     bool operator==(const SendSettings &) const = default;
 };
@@ -127,6 +133,9 @@ enum class SendField : uint8_t {
     chorus_to_reverb,
     // The reverb return's duck, appended (2026-11-28), after the chorus's bytes in PROJECT.BIN.
     reverb_duck,
+    // The return's rumble stage, appended (2026-11-29), at the END of PROJECT.BIN's mixer section.
+    reverb_drive,
+    reverb_low_pass,
     count
 };
 
@@ -165,6 +174,14 @@ struct MasterSettings {
     // density commercial techno has (crest about 8 dB where a STRATA mix sits near 12): LVL tops
     // out at unity and the glue compressor has no make-up, so nothing else drives the limiter.
     float push = 1.0f;
+    // CLP: the soft clipper after PSH, before the limiter (2026-11-29). Drive 1 (off) to 4
+    // (+12 dB) into enaga_soft_clip's curve and back down by the same, so a quiet signal passes
+    // at unity and only the peaks are rounded: the crest a limiter alone cannot take off without
+    // pumping. Anti-aliased (masterloops.h).
+    float clip = 1.0f;
+    // MNO: below this the master is mono (the side's low end folded into the middle), 0 off,
+    // else 40-200 Hz. A club plays its lows mono; a wide pad or a chorus in the lows phases out.
+    float mono_low_hz = 0.0f;
 
     bool operator==(const MasterSettings &) const = default;
 };
@@ -172,7 +189,7 @@ struct MasterSettings {
 // Which field `Cmd::set_master` is carrying. Permanent, and on disk, for the same reason as
 // SendField above: the kill EQ's bands were added at the END.
 enum class MasterField : uint8_t {
-    dj = 0, compressor, limit, level, eq_low, eq_mid, eq_high, push, count
+    dj = 0, compressor, limit, level, eq_low, eq_mid, eq_high, push, clip, mono_low, count
 };
 
 // The kill EQ's bands, in `MasterSettings::kills` bit order and MasterField order.
@@ -426,6 +443,19 @@ private:
     float duck_curve_[kMaxFrames] = {};
     float reverb_duck_ = 0.0f;   // SendSettings::reverb_duck, clamped
     float push_ = 1.0f;          // MasterSettings::push, clamped
+    // RDR RLP: the return's rumble stage. Off (drive 1, no low-pass), the return adds as before.
+    bool return_shaped_ = false;
+    float return_drive_ = 1.0f, return_makeup_ = 1.0f;
+    bool return_lp_on_ = false;
+    enaga::dsp::Svf return_lp_a_{}, return_lp_b_{};
+    enaga::dsp::SvfCoefficients return_lp_coefficients_{};
+    // CLP and MNO.
+    bool clip_on_ = false;
+    float clip_drive_ = 1.0f, clip_inv_drive_ = 1.0f;
+    float clip_prev_[2] = {0.0f, 0.0f};
+    bool mono_low_on_ = false;
+    enaga::dsp::SvfCoefficients mono_low_coefficients_{};
+    float mono_low_state_[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     float scratch_[kMaxFrames] = {};
     float scratch_r_[kMaxFrames] = {};
 };
