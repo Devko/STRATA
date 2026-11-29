@@ -50,10 +50,11 @@ python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
     --key 9@640000000 \
     --key 9@680000000 \
     --key 9@720000000 \
-    --key 1@760000000 \
-    --key 9@800000000 \
+    --key 9@760000000 \
+    --key 1@800000000 \
     --key 9@840000000 \
-    --key 1@900000000 \
+    --key 9@880000000 \
+    --key 1@940000000 \
     > "$LOG" 2>&1 || {
     echo "FAIL: emulate.py exited non-zero" >&2
     tail -30 "$LOG" >&2

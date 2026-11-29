@@ -11,8 +11,8 @@
 # printed, and a rise is reported, not failed, since shedding voices is what it is for (the peak
 # then includes the blocks before it acted).
 #
-#   PLAY, the GEN presses of tests/scenario_genload.sh  -> "GEN T1 BOTH" .. "GEN T8 BOTH"
-#   CLR, MIXER, SEL< x4, push A                         -> "IN ON"
+#   PLAY, the GEN presses of tests/scenario_genload.sh  -> "GEN T1 KICK BOTH" .. "GEN T8 ... BOTH"
+#   CLR, MIXER, SEL< x7, push A                         -> "IN ON"
 #   FUNC + MIXER                                        -> PERFORM
 #   FUNC + turn A +40, B +32, C +40                     -> "REL ALL +64", "LEN ALL" past 100%,
 #                                                          "ENERGY +64"
@@ -93,6 +93,8 @@ def collect():
         log.append(lines[at:at + 40].split(b"\0")[0].decode("ascii", "replace"))
     seen = count
 
+done = [0]   # cycles run so far
+
 def go(cycles):
     # In slices, so a pass's worth of log lines never outruns the ring.
     left = int(cycles)
@@ -103,7 +105,18 @@ def go(cycles):
             print(f"  FAIL emulator stopped: {result['error']}")
             sys.exit(1)
         collect()
+        done[0] += step
         left -= step
+
+def boot(limit=1500 * M):
+    # On until the app has started, then 20 M more: a key pressed before it listens is lost
+    # (tools/emu_drive.py, Drive.boot).
+    while "strata ready" not in log and done[0] < limit:
+        go(10 * M)
+    if "strata ready" not in log:
+        print(f"  FAIL the app never said strata ready in {limit // M} M cycles")
+        sys.exit(1)
+    go(20 * M)
 
 def tap(key, hold=12 * M):
     emu.key(key, True); go(hold); emu.key(key, False); go(14 * M)
@@ -138,7 +151,7 @@ gcc_only = os.environ.get("ENAGA_TI_CGT") == "none"
 
 # genload's generated parts.
 PRESSES = 3
-go(300 * M)
+boot()
 tap(PLAY)
 go(200 * M)
 hold_ok()
@@ -156,12 +169,12 @@ for _ in range(7):
     for _ in range(PRESSES): tap(OK)
 tap(CLR)
 for t in range(1, 9):
-    n = sum(1 for l in log if l == f"GEN T{t} BOTH")
+    n = sum(1 for l in log if re.fullmatch(rf"GEN T{t} [A-Z]+ BOTH", l))   # its TYPE since #270
     check(n == PRESSES, f"GEN ran {PRESSES} times on track {t}", f"count={n}")
 
-# The line input on: MIXER's IN page (going round: EQ, MST, IN+, IN), push A.
+# The line input on: MIXER's IN page (going round: EQ, MST, DRUMS, CLIP, RUMBLE, IN+, IN), push A.
 tap(MIXER)
-for _ in range(4): tap(SEL_L)
+for _ in range(7): tap(SEL_L)
 tap(PUSH_A)
 check("IN ON" in log, "push A turned the line input on", f"log={log[-12:]}")
 
