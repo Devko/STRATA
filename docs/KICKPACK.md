@@ -129,6 +129,13 @@ not heard blind before, four bars at 132 BPM, loudness-matched (`tools/kick_desi
 | 2 | KLNG and KTEC: darker top (7 / 5.5 kHz), a quiet room (-7 / -4 dB), less drive on KTEC | 4/6 | KRMB |
 | 3 | the full room (-1 dB) on all three | 4/6 | KRMB |
 
+Roland then pointed out the flaw in that setup: our three share one recipe while the library's
+come from three packs, so ours can be picked out as a family. Round 4 (`pairs.py`) asked one
+question per kick instead: each of ours against the library kick that measures closest to it, at
+the same note and loudness. **KLNG (against RY_UNDRWRLD_TECHNO_KICK_005) and KRMB (against
+RY_UNDRWRLD_TECHNO_KICK_015) could not be told apart; KTEC (against _013) was.** Roland kept the
+pack as it is.
+
 **KRMB is the kick to start from**: it passed every time. KLNG (its long body) and KTEC (the knock
 and drive layer) were caught every time. In each round one library kick was taken for ours, so
 the misses are not guessing at random. The scores did not predict this: KRMB scores 4.5 against
