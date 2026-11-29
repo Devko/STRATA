@@ -57,6 +57,15 @@ constexpr int kFactoryAsr = kKitArpEnd;
 // And the OSC page (WAV OS2 SUB DRV), after ASR (dsp/track.hpp, kOscFirst).
 constexpr int kFactoryOsc = kKitAsrEnd;
 
+// The master bytes the factory sets past ProjectSettings{}'s (dsp/buses.hpp's MasterField order,
+// which core/ cannot include): PSH, CLP, MNO and the drum bus's DRV, GLU and OTT.
+constexpr int kFactoryPush = 7;
+constexpr int kFactoryClip = 8;
+constexpr int kFactoryMonoLow = 9;
+constexpr int kFactoryDrumDrive = 10;
+constexpr int kFactoryDrumGlue = 12;
+constexpr int kFactoryDrumOtt = 13;
+
 // How many of bank A's patterns the factory fills, and which one is the pad.
 constexpr int kFactoryPatterns = 5;
 constexpr int kFactoryPadSlot = 4;     // A05 PAD

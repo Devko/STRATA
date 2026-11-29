@@ -190,6 +190,13 @@ void factory_kit(Kit &kit) {
     kit.tracks[kBass].params[kSlotFdec] = 45;
     kit.tracks[kBass].params[kSlotTone] = 72;
     kit.tracks[kChord].params[kSlotTone] = 78;
+
+    // WID (2026-11-29): both hats' and the rim's highs out of the middle, as the showcases have
+    // them; the mono sum is unchanged (dsp/chain.hpp). Under 48, the first push on MIXER's WID
+    // 1-4 still steps a hat to 48. The kick, bass and chord stay where they were.
+    kit.tracks[kClosed].width = 40;
+    kit.tracks[kOpen].width = 40;
+    kit.tracks[kPerc].width = 32;
 }
 
 // --- the sends and the master ---------------------------------------------
@@ -204,7 +211,19 @@ void factory_mixer(ProjectSettings &s) {
     // The ambient modes stay classic, with their knobs where a fresh project has them.
     const ProjectSettings defaults;
     for (int i = kSendFieldsV1; i < kSendFields; i++) s.sends[i] = defaults.sends[i];
-    // The master as ProjectSettings{} has it: flat DJ filter, gentle glue, the limiter, unity.
+    // The master as ProjectSettings{} has it (flat DJ filter, gentle glue, the limiter, unity),
+    // with the 2026-11-29 stages turned up as the showcase projects have them. Set by rendering
+    // A01-A05 and the chain before and after (tools/showcases): PSH +2.3 dB into the soft clip,
+    // which then holds the peaks at -1.5 dB (CLP 16), the lows in mono under 85 Hz (MNO 60), and
+    // the drum bus (the KICK, SNARE, HAT and PERC tracks) driven a little, glued under the kick
+    // and its tail lifted a little (OTT). The beat comes out 2.4 dB louder with 3.8 dB less
+    // crest. Each stage costs a fraction of a point (docs/BUDGET.md).
+    s.master[kFactoryPush] = 40;
+    s.master[kFactoryClip] = 16;
+    s.master[kFactoryMonoLow] = 60;
+    s.master[kFactoryDrumDrive] = 24;
+    s.master[kFactoryDrumGlue] = 40;
+    s.master[kFactoryDrumOtt] = 20;
 }
 
 // --- patterns -------------------------------------------------------------

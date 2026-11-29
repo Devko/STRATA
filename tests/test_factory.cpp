@@ -10,6 +10,7 @@
 #include "apprig.hpp"
 #include "fakehost.hpp"
 
+#include "buses.hpp"
 #include "chord.hpp"
 #include "factory.hpp"
 #include "perform.hpp"
@@ -288,6 +289,52 @@ TEST(factory_survives_every_file_it_is_saved_in) {
             }
         }
     }
+}
+
+// The 2026-11-29 mixer stages, as the reworked showcases have them: the soft clip, mono lows and
+// the drum bus on the master, the hats and the rim a little wide. A NEW project gets them too.
+TEST(factory_master_has_the_clip_mono_lows_and_drum_bus_and_the_hats_are_wide) {
+    // core/factory.hpp names the bytes by number, since core/ cannot include dsp/buses.hpp.
+    CHECK_EQ(kFactoryPush, int(MasterField::push));
+    CHECK_EQ(kFactoryClip, int(MasterField::clip));
+    CHECK_EQ(kFactoryMonoLow, int(MasterField::mono_low));
+    CHECK_EQ(kFactoryDrumDrive, int(MasterField::drum_drive));
+    CHECK_EQ(kFactoryDrumGlue, int(MasterField::drum_glue));
+    CHECK_EQ(kFactoryDrumOtt, int(MasterField::drum_low));
+
+    make();
+    const uint8_t *m = g_made.settings.master;
+    for (int f : {kFactoryPush, kFactoryClip, kFactoryMonoLow, kFactoryDrumDrive, kFactoryDrumGlue,
+                  kFactoryDrumOtt})
+        CHECK(m[f] > 0);
+    // The clip's ceiling is 1 / its drive: keep it above -3 dBFS, so the beat does not go quiet.
+    const float drive = master_value_from_byte(uint8_t(MasterField::clip), m[kFactoryClip]);
+    CHECK(drive > 1.0f && drive < 1.4125f);
+    // Mono below 60-120 Hz: the kick and the bass, not the chord's body.
+    const float mono_hz = master_value_from_byte(uint8_t(MasterField::mono_low), m[kFactoryMonoLow]);
+    CHECK(mono_hz >= 60.0f && mono_hz <= 120.0f);
+    // The bytes before PSH are still ProjectSettings{}'s.
+    const ProjectSettings defaults;
+    for (int f = 0; f < kFactoryPush; f++) CHECK_EQ(int(m[f]), int(defaults.master[f]));
+
+    // WID on the hats and the rim, under the first push's 48; the low end stays centred.
+    for (int t : {2, 3, 4}) {
+        CHECK(g_made.kit.tracks[t].width > 0);
+        CHECK(g_made.kit.tracks[t].width < kWidthSpreadStep);
+    }
+    for (int t : {0, 5, 6, 7}) CHECK_EQ(int(g_made.kit.tracks[t].width), 0);
+
+    // The widths survive KIT.BIN.
+    uint32_t n = 0;
+    CHECK(kit_write(g_made.kit, g_buffer, sizeof g_buffer, &n) == SerializeResult::ok);
+    project_init(g_back);
+    CHECK(kit_read(g_back.kit, g_buffer, n) == SerializeResult::ok);
+    for (int t = 0; t < kTracks; t++) CHECK_EQ(int(g_back.kit.tracks[t].width), int(g_made.kit.tracks[t].width));
+
+    // NEW (blank_project) holds the same master and widths.
+    blank_project(g_back, g_scenes_back, g_macros_back);
+    CHECK(std::memcmp(g_back.settings.master, g_made.settings.master, sizeof g_made.settings.master) == 0);
+    for (int t = 0; t < kTracks; t++) CHECK_EQ(int(g_back.kit.tracks[t].width), int(g_made.kit.tracks[t].width));
 }
 
 TEST(factory_is_what_a_new_project_holds_and_it_plays) {
