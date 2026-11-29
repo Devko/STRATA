@@ -105,10 +105,10 @@
   ],
   "samples": {
     "file": "samples.zip",
-    "bytes": 7015609,
-    "sha256": "862b08c99a421555008874803bae0df50808a645b0d7f97b2b2645f131a11a84",
-    "count": 105,
-    "unpacked": 8454252
+    "bytes": 14265126,
+    "sha256": "5558c9497de03af0078d9c4e09493c6ea5535739ab0c81288d07fefeaa978517",
+    "count": 188,
+    "unpacked": 16987264
   },
   "quickstart": {
     "file": "QUICKSTART.txt",

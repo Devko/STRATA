@@ -377,7 +377,8 @@ test("the sample pack is 48 kHz 16-bit mono WAV files under SAMPLES/STRATA", asy
   assert.equal(entries.length, starterFile.samples.count);
   assert.equal(entries.reduce((n, e) => n + e.size, 0), starterFile.samples.unpacked);
   for (const e of entries) {
-    assert.match(e.name, /^SAMPLES\/STRATA\/[A-Z]+\/[A-Z0-9_#]+\.WAV$/, e.name);
+    // One folder a pack, or a pack's folder of folders (KICKPACK/KLNG, docs/KICKPACK.md).
+    assert.match(e.name, /^SAMPLES\/STRATA\/[A-Z]+(\/[A-Z]+)?\/[A-Z0-9_#]+\.WAV$/, e.name);
     const w = await e.read();
     const v = new DataView(w.buffer, w.byteOffset, w.byteLength);
     assert.equal(dec.decode(w.subarray(0, 4)), "RIFF", e.name);

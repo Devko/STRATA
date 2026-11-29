@@ -8,7 +8,22 @@ a rumble built by convolving the kick with a generated room. Every sound is synt
 short text spec; nothing in it comes from a sample library. Library one-shots were only measured,
 to fit and score the specs ([tools/kick_designer/REPORT.md](../tools/kick_designer/REPORT.md)).
 
-The pack is not in git and not yet on the card builder: render it (below) and copy it to the card.
+The pack is on the card builder ([strata.einblick.dev](https://strata.einblick.dev)): ticking
+"Include starter and demo files" puts it on the card under `/SAMPLES/STRATA/KICKPACK/`, inside
+`web/public/starter/samples.zip` beside the factory sample pack (Roland, 2026-11-29). The WAVs
+themselves are not in git; render them (below) to rebuild or change it.
+
+To repack the card builder's samples after a re-render, from the repository root:
+
+```sh
+python -I -c "import zipfile; zipfile.ZipFile('web/public/starter/samples.zip').extractall('/tmp/pack')"
+rm -rf /tmp/pack/SAMPLES/STRATA/KICKPACK
+cp -r build/kickpack/SAMPLES/STRATA/KICKPACK /tmp/pack/SAMPLES/STRATA/
+cd web && node tools/starter.mjs --samples /tmp/pack/SAMPLES/STRATA && npm test
+```
+
+The same applies after `build/host/strata-starter samples DIR` re-renders the factory pack: copy
+`KICKPACK` into that DIR before running `starter.mjs`, or the kick pack drops out.
 
 ## On the card
 

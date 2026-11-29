@@ -13,8 +13,8 @@ the project file format or the controls.
   (two-stage pitch sweep, 4x oversampled ADAA drive and clip, bell cut, convolution rumble with a
   look-ahead duck): KLNG, KTEC and KRMB in 12 keys, four kick tops, one-bar rumble loops at
   128/132/135 BPM in 12 keys, claps, hats and crashes, 83 WAVs. KLNG scores 3.5 against
-  RY_UNDRWRLD_TECHNO_KICK_004. The pack is rendered, not committed, and not on the card builder
-  yet.
+  RY_UNDRWRLD_TECHNO_KICK_004. The card builder puts it on the card with the starter files
+  (`/SAMPLES/STRATA/KICKPACK/`), so the starter sample pack is now 14.3 MB zipped.
 - **WID works on every track.** On a mono machine (the drums, VA and WAVE MONO, SAMPLE, GRAIN,
   STRING), MIXER's WID 1-4 / 5-8 now widens the track's highs: everything above about 150 Hz is
   copied 12 ms late, added to the left and taken from the right, so hats, claps, rides and stabs
