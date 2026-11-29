@@ -115,6 +115,29 @@ the duck idle, it adds one compare a block; turned up, two clears and two multip
 of 64 samples while the duck runs, an estimated 0.1 point. W84 on the unit checks MAX with it
 up.
 
+### The techno shaping: CLP, MNO, RDR and RLP (2026-11-29, emulator, Enaga v0.4.0)
+
+Four stages, each bypassed outright at 0 (one compare a block). cl6x's own report
+(`tools/ti_loops.py`) for their loops, per frame:
+
+| Loop (`dsp/masterloops.ti.c`) | Runs | cl6x cycles a frame | Points a block (64 frames of 496,000 cycles) |
+| --- | --- | --- | --- |
+| `strata_master_clip` (CLP, both channels, ADAA) | every block with CLP up | 23 | 0.30 |
+| `strata_master_mono_low` (MNO, two SVF high-passes on the side) | every block with MNO up | 21 | 0.27 |
+| `strata_return_drive` + the 24 dB cascade (RDR RLP) | while the reverb runs, with either up | 4 + 21 x 2 | 0.59 |
+
+So about 1.2 points with cl6x with all four up and the reverb running, the estimate the plan
+made (0.3 + 0 + 0.3) low by MNO's and the low-pass's recurrences.
+
+The scenario figures cannot resolve that: `tests/scenario_shaping.sh` (the factory beat, MIXER
+RUMBLE and CLIP, all four turned up) read **24.27%** cl6x, and the same build with the four
+stages forced off, same keys and turns, read **26.96%**: the single worst block of a run moves by
+more than the stages cost. `factory` reads 23.93% cl6x / 45.61% GCC-only on the same tree. The
+same effect explains `factory`'s +0.46 after the TAIL rewrite (ef9b116, 24.34% against 23.88% at
+88953ce): guest profiles of the two builds give every function, the kick's included, the same
+share of the samples. A mean load per run from the emulator would settle such questions; its
+report has only the peak.
+
 ### Everything turned up (2026-11-28, emulator, Enaga v0.4.0)
 
 The features of 2026-11-28, measured together for the first time (review M4). `scenario_stack`

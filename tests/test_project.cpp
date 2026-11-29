@@ -42,15 +42,15 @@ using namespace strata;
 // 296 since the kill EQ grew the mixer section by its three band bytes and the kill switches.
 // 373 since song mode: a fifth table entry (12) and its 65 bytes, optional like the others.
 // 393 since MIDI OUT: a sixth entry (12) and one channel per track (8). 402 since the sends'
-// ambient modes: nine bytes on the end of the mixer section. 1000 since PSH, the master's push into the limiter: one byte after it. 425 since EVOLVE: a seventh entry
+// ambient modes: nine bytes on the end of the mixer section. 1000 since PSH, the master's push into the limiter: one byte after it. 1004 since RDR RLP CLP MNO, four after that. 425 since EVOLVE: a seventh entry
 // (12) and its 11 bytes, optional like the others. 429 since the chorus: its four send bytes on the
 // end of the mixer section. 450 since Track Launch: an eighth entry (12) and its 9 bytes. 472 since
 // the line input: a ninth entry (12) and its 10 bytes. 997 since the song sections: a tenth entry
 // (12), a layout byte and 8 bytes per chain entry (513). 998 since PROG CHG OUT:
 // one byte on the end of the MIDI section. 999 since the reverb's duck: one send byte on the end
 // of the mixer section. 1008 since GEN TYPE: one byte per track on the end of
-// the EVOLVE section.
-constexpr uint32_t kProjectFileBytes = 1008;
+// the EVOLVE section. 1012 since RDR RLP CLP MNO: four on the end of the mixer section.
+constexpr uint32_t kProjectFileBytes = 1012;
 constexpr uint32_t kKitFileBytes = 1550;   // 1506 before the SCN page (12 + 32), 1486 before the widths (12 + 8), 1466 before the chorus sends (12 + 8), 1453 before the LFO layout (12 + 1), 1409 before the arp settings (12 + 32), 1389 before the choke groups (12 + 8), 1329 before the mod slots (12 + 48), 1309 before LFO TRIG (12 + 8), 1296 before the filter layout (12 + 1), 1076 before the LFO and arp (12 + 8 x 4 each), 1164 before SLC AUTO (12 + 8), 1184 before ASR (12 + 32), 1228 before the duck (12 + 12), 1252 before OSC (12 + 32)
 
 // Room past the end of every file, filled with a sentinel, so that a writer going one byte long
@@ -1420,12 +1420,12 @@ TEST(project_a_mixer_section_from_before_the_push_loads_none) {
     CHECK_EQ(int(project_read(g_loaded, g_project, written)), int(SerializeResult::ok));
     CHECK_EQ(int(g_loaded.settings.master[kMasterFieldsV2]), 77);
     poke_u32(g_project, kHeaderBytes + 2 * kSectionEntryBytes + 8,
-             uint32_t(kSendFields + kMasterFieldsV2 + 1));
+             uint32_t(kSendFieldsV4 + kMasterFieldsV2 + 1));
     refresh_crc(g_project);
     project_init(g_loaded);
     g_loaded.settings.master[kMasterFieldsV2] = 99;
     CHECK_EQ(int(project_read(g_loaded, g_project, written)), int(SerializeResult::ok));
-    for (int i = 0; i < kSendFields; i++) {
+    for (int i = 0; i < kSendFieldsV4; i++) {
         CHECK_EQ(int(g_loaded.settings.sends[i]), int(g_source.settings.sends[i]));
     }
     for (int i = 0; i < kMasterFieldsV2; i++) {
@@ -1445,10 +1445,54 @@ TEST(project_the_ambient_bytes_follow_the_kill_switches) {
         CHECK_EQ(int(g_project[mixer + uint32_t(i)]), int(g_source.settings.sends[i]));
     }
     CHECK_EQ(int(g_project[mixer + uint32_t(kSendFieldsV1 + kMasterFieldsV2)]), 0);
-    for (int i = kSendFieldsV1; i < kSendFields; i++) {
+    for (int i = kSendFieldsV1; i < kSendFieldsV4; i++) {
         CHECK_EQ(int(g_project[mixer + uint32_t(kMasterFieldsV2 + 1 + i)]),
                  int(g_source.settings.sends[i]));
     }
+    // Then PSH, then the return's rumble stage (RDR RLP), then CLP and MNO, the section's end.
+    const uint32_t tail = mixer + uint32_t(kSendFieldsV4 + kMasterFieldsV2 + 1);
+    CHECK_EQ(int(g_project[tail]), int(g_source.settings.master[kMasterFieldsV2]));
+    for (int i = kSendFieldsV4; i < kSendFields; i++) {
+        CHECK_EQ(int(g_project[tail + 1 + uint32_t(i - kSendFieldsV4)]), int(g_source.settings.sends[i]));
+    }
+    for (int i = kMasterFieldsV3; i < kMasterFields; i++) {
+        CHECK_EQ(int(g_project[tail + 1 + uint32_t(kSendFields - kSendFieldsV4 + i - kMasterFieldsV3)]),
+                 int(g_source.settings.master[i]));
+    }
+}
+
+// The return's rumble stage, CLP and MNO (2026-11-29) are the section's last four bytes. A file
+// from before them (ending at PSH) opens with all four off; everything else is where it was.
+TEST(project_a_mixer_section_from_before_the_shaping_loads_it_off) {
+    fill_project(g_source, 0);
+    for (int i = kSendFieldsV4; i < kSendFields; i++) g_source.settings.sends[i] = uint8_t(40 + i);
+    for (int i = kMasterFieldsV3; i < kMasterFields; i++) g_source.settings.master[i] = uint8_t(50 + i);
+    uint32_t written = 0;
+    CHECK_EQ(int(project_write(g_source, g_project, uint32_t(sizeof(g_project)), &written)),
+             int(SerializeResult::ok));
+    project_init(g_loaded);
+    CHECK_EQ(int(project_read(g_loaded, g_project, written)), int(SerializeResult::ok));
+    for (int i = kSendFieldsV4; i < kSendFields; i++) {
+        CHECK_EQ(int(g_loaded.settings.sends[i]), 40 + i);
+    }
+    for (int i = kMasterFieldsV3; i < kMasterFields; i++) {
+        CHECK_EQ(int(g_loaded.settings.master[i]), 50 + i);
+    }
+    poke_u32(g_project, kHeaderBytes + 2 * kSectionEntryBytes + 8,
+             uint32_t(kSendFieldsV4 + kMasterFieldsV3 + 1));
+    refresh_crc(g_project);
+    project_init(g_loaded);
+    for (int i = kSendFieldsV4; i < kSendFields; i++) g_loaded.settings.sends[i] = 99;
+    for (int i = kMasterFieldsV3; i < kMasterFields; i++) g_loaded.settings.master[i] = 99;
+    CHECK_EQ(int(project_read(g_loaded, g_project, written)), int(SerializeResult::ok));
+    for (int i = 0; i < kSendFieldsV4; i++) {
+        CHECK_EQ(int(g_loaded.settings.sends[i]), int(g_source.settings.sends[i]));
+    }
+    for (int i = 0; i < kMasterFieldsV3; i++) {
+        CHECK_EQ(int(g_loaded.settings.master[i]), int(g_source.settings.master[i]));
+    }
+    for (int i = kSendFieldsV4; i < kSendFields; i++) CHECK_EQ(int(g_loaded.settings.sends[i]), 0);
+    for (int i = kMasterFieldsV3; i < kMasterFields; i++) CHECK_EQ(int(g_loaded.settings.master[i]), 0);
 }
 
 // A file written before the switches stopped being saved may still hold some: it opens with

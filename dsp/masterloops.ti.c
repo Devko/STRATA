@@ -139,3 +139,80 @@ void strata_duck_mix(float *restrict dst, const float *restrict src, const float
     int i;
     for (i = 0; i < n; i++) dst[i] += src[i] * (1.0f - depth * duck[i]);
 }
+
+/* CLP's antiderivative (masterloops.h): the curve is enaga_soft_clip's, f(u) = u - (4/27) u^3 up
+ * to |u| = 1.5, where it reaches 1 with zero slope. F(u) = u^2 / 2 - u^4 / 27 there (F(1.5) =
+ * 0.9375) and |u| - 0.5625 beyond, so the two join smoothly. `a` is |u|. */
+#define STRATA_CLIP_AD(u, a, y)                                    \
+    do {                                                           \
+        const float u2_ = (u) * (u);                               \
+        const float in_ = 0.5f * u2_ - 0.037037037f * u2_ * u2_;   \
+        (y) = (a) < 1.5f ? in_ : (a) - 0.5625f;                    \
+    } while (0)
+
+void strata_master_clip(float *restrict left, float *restrict right, int n, float drive,
+                        float inv_drive, float *restrict prev) {
+    float pl = drive * prev[0], pr = drive * prev[1];
+    float xl = prev[0], xr = prev[1];
+    float fpl, fpr;
+    int i;
+    {
+        const float al = pl < 0.0f ? -pl : pl;
+        const float ar = pr < 0.0f ? -pr : pr;
+        STRATA_CLIP_AD(pl, al, fpl);
+        STRATA_CLIP_AD(pr, ar, fpr);
+    }
+    for (i = 0; i < n; i++) {
+        const float ul = drive * left[i];
+        const float ur = drive * right[i];
+        const float al = ul < 0.0f ? -ul : ul;
+        const float ar = ur < 0.0f ? -ur : ur;
+        const float dl = ul - pl, dr = ur - pr;
+        const float adl = dl < 0.0f ? -dl : dl, adr = dr < 0.0f ? -dr : dr;
+        const float sdl = adl > 1.0e-4f ? dl : 1.0f, sdr = adr > 1.0e-4f ? dr : 1.0f;
+        const float ml = enaga_soft_clip(0.5f * (ul + pl));
+        const float mr = enaga_soft_clip(0.5f * (ur + pr));
+        float fl, fr;
+        STRATA_CLIP_AD(ul, al, fl);
+        STRATA_CLIP_AD(ur, ar, fr);
+        xl = left[i];
+        xr = right[i];
+        left[i] = inv_drive * (adl > 1.0e-4f ? (fl - fpl) * enaga_reciprocal(sdl) : ml);
+        right[i] = inv_drive * (adr > 1.0e-4f ? (fr - fpr) * enaga_reciprocal(sdr) : mr);
+        pl = ul;
+        pr = ur;
+        fpl = fl;
+        fpr = fr;
+    }
+    prev[0] = xl;   /* the input, so the next block's drive is applied to it afresh */
+    prev[1] = xr;
+}
+
+void strata_master_mono_low(float *restrict left, float *restrict right, int n,
+                            const float *restrict c, float *restrict state) {
+    const float a1 = c[0], a2 = c[1], a3 = c[2], k = c[3];
+    float s1 = state[0], s2 = state[1], s3 = state[2], s4 = state[3];
+    int i;
+    for (i = 0; i < n; i++) {
+        const float mid = 0.5f * (left[i] + right[i]);
+        const float side = 0.5f * (left[i] - right[i]);
+        float lo, bd, hp1, hp2;
+        STRATA_SVF(side, a1, a2, a3, s1, s2, lo, bd);
+        hp1 = side - k * bd - lo;
+        STRATA_SVF(hp1, a1, a2, a3, s3, s4, lo, bd);
+        hp2 = hp1 - k * bd - lo;
+        left[i] = mid + hp2;
+        right[i] = mid - hp2;
+    }
+    state[0] = s1;
+    state[1] = s2;
+    state[2] = s3;
+    state[3] = s4;
+}
+
+void strata_return_drive(const float *restrict left, const float *restrict right,
+                         float *restrict mono, int n, float drive, float makeup) {
+    const float g = 0.5f * drive;
+    int i;
+    for (i = 0; i < n; i++) mono[i] = makeup * enaga_soft_clip(g * (left[i] + right[i]));
+}

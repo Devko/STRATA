@@ -556,14 +556,17 @@ constexpr uint16_t kTempoCentiMax = 30000;    // 300.00 BPM
 // dsp/buses.hpp's enums because core/ cannot include dsp/ -- dsp/buses.hpp reaches Enaga and
 // CLAUDE.md says core/ never does. dsp/buses.hpp static_asserts that the two agree, so the day
 // a field is added the build stops here rather than writing a short section.
-constexpr int kSendFields = 24;
+constexpr int kSendFields = 26;
 // What a PROJECT.BIN written before the ambient modes holds; the other nine follow the master's.
 constexpr int kSendFieldsV1 = 10;
 // And before the chorus (send C): the ambient modes' nine after the master's, no chorus bytes.
 constexpr int kSendFieldsV2 = 19;
 // And before the reverb's duck (RDK, 2026-11-28): the chorus's four were the last.
 constexpr int kSendFieldsV3 = 23;
-constexpr int kMasterFields = 8;
+// And before the return's rumble stage (RDR RLP, 2026-11-29): RDK was the last. The two new
+// bytes go at the very END of the mixer section, after PSH, with CLP and MNO after them.
+constexpr int kSendFieldsV4 = 24;
+constexpr int kMasterFields = 10;
 // What a PROJECT.BIN written before the kill EQ holds: the DJ filter, compressor, limiter and
 // level. The three EQ bands were appended after them, so a short mixer section is an older file.
 constexpr int kMasterFieldsV1 = 4;
@@ -571,6 +574,8 @@ constexpr int kMasterFieldsV1 = 4;
 // eighth byte is written at the END of the mixer section, after the sends, so that every byte an
 // older build reads stays where it was (core/project.cpp).
 constexpr int kMasterFieldsV2 = 7;
+// And before CLP and MNO (2026-11-29): PSH was the last.
+constexpr int kMasterFieldsV3 = 8;
 
 // The delay's default division: dotted 1/8, index 5 of dsp/buses.hpp's table, as the byte an
 // encoder at that position produces. Named here because `ProjectSettings` needs it as an
@@ -720,11 +725,13 @@ struct ProjectSettings {
                                   // return, none of it into the reverb. Nothing sounds until a
                                   // track sends to it (KitTrack::chorus), which no track does.
                                   69, 64, 127, 0,
-                                  // The reverb's return never ducked (RDK 0).
-                                  0};
+                                  // The reverb's return never ducked (RDK 0), and no rumble
+                                  // stage on it (RDR and RLP off).
+                                  0, 0, 0};
     // Centre (flat) DJ filter, the glue compressor at 0.3, the limiter at 0.8, unity out, and the
     // kill EQ's three bands at their flat (bypassed) centre.
-    uint8_t master[kMasterFields] = {64, 38, 101, 127, 64, 64, 64, 0};
+    // No push, no clipper (CLP), full-width lows (MNO off).
+    uint8_t master[kMasterFields] = {64, 38, 101, 127, 64, 64, 64, 0, 0, 0};
     // The kill EQ's kill switches, bit 0 LOW, bit 1 MID, bit 2 HIGH. Live only: PROJECT.BIN
     // keeps their byte, after the master bytes, but writes it as 0 and ignores it on read
     // (Roland, 2026-11-22), so a project never opens with a band killed.

@@ -292,6 +292,42 @@
             }
             return;
         }
+        if (!kMixerPages[page].master && field == int8_t(SendField::reverb_drive)) {
+            // RDR in whole dB of drive, OFF at 0: up to +24.
+            if (byte == 0) {
+                append(out, "OFF");
+                return;
+            }
+            append(out, "+");
+            append_number(out, uint32_t((int(byte) * 24 + 63) / 127));
+            append(out, "DB");
+            return;
+        }
+        if ((!kMixerPages[page].master && field == int8_t(SendField::reverb_low_pass)) ||
+            (kMixerPages[page].master && field == int8_t(MasterField::mono_low))) {
+            // RLP's low-pass and MNO's corner in hertz, OFF at 0.
+            if (byte == 0) {
+                append(out, "OFF");
+                return;
+            }
+            const float hz = kMixerPages[page].master
+                                 ? master_value_from_byte(uint8_t(field), byte)
+                                 : send_value_from_byte(uint8_t(field), byte, 0.5f);
+            append_number(out, uint32_t(hz + 0.5f));
+            append(out, "HZ");
+            return;
+        }
+        if (kMixerPages[page].master && field == int8_t(MasterField::clip)) {
+            // CLP's drive in whole dB, OFF at 0: up to +12.
+            if (byte == 0) {
+                append(out, "OFF");
+                return;
+            }
+            append(out, "+");
+            append_number(out, uint32_t((int(byte) * 12 + 63) / 127));
+            append(out, "DB");
+            return;
+        }
         if (kMixerPages[page].master && field == int8_t(MasterField::push)) {
             // PSH in whole dB into the limiter: 0 to +12.
             append(out, "+");

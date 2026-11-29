@@ -331,9 +331,12 @@ constexpr uint32_t kProjectMixerBytesV2 =
     uint32_t(kSendFieldsV1) + uint32_t(kMasterFieldsV2) + 1;
 constexpr uint32_t kProjectMixerBytesV3 = kProjectMixerBytesV2 + uint32_t(kSendFieldsV2 - kSendFieldsV1);
 constexpr uint32_t kProjectMixerBytesV4 = kProjectMixerBytesV2 + uint32_t(kSendFieldsV3 - kSendFieldsV1);
-constexpr uint32_t kProjectMixerBytesV5 = kProjectMixerBytesV2 + uint32_t(kSendFields - kSendFieldsV1);
+constexpr uint32_t kProjectMixerBytesV5 = kProjectMixerBytesV2 + uint32_t(kSendFieldsV4 - kSendFieldsV1);
 // And PSH (2026-11-28): the master's eighth byte, after every send byte.
-constexpr uint32_t kProjectMixerBytes = kProjectMixerBytesV5 + uint32_t(kMasterFields - kMasterFieldsV2);
+constexpr uint32_t kProjectMixerBytesV6 = kProjectMixerBytesV5 + uint32_t(kMasterFieldsV3 - kMasterFieldsV2);
+// And the return's rumble stage (RDR RLP) then CLP and MNO (2026-11-29), after PSH.
+constexpr uint32_t kProjectMixerBytes = kProjectMixerBytesV6 + uint32_t(kSendFields - kSendFieldsV4) +
+                                        uint32_t(kMasterFields - kMasterFieldsV3);
 constexpr uint32_t kProjectMixerBytesV1 = uint32_t(kSendFieldsV1) + uint32_t(kMasterFieldsV1);
 constexpr uint32_t kProjectTableBytes = kProjectSections * kSectionEntryBytes;
 constexpr uint32_t kProjectSettingsOffset = kProjectTableBytes;
@@ -566,8 +569,10 @@ SerializeResult project_write(const Project &project, uint8_t *buffer, uint32_t 
     // project saved or autosaved with LOW killed came back with no bass. The byte stays, as 0,
     // so the layout an older build reads is unchanged.
     w.u8(0);
-    for (int i = kSendFieldsV1; i < kSendFields; i++) w.u8(s.sends[i]);
-    for (int i = kMasterFieldsV2; i < kMasterFields; i++) w.u8(s.master[i]);
+    for (int i = kSendFieldsV1; i < kSendFieldsV4; i++) w.u8(s.sends[i]);
+    for (int i = kMasterFieldsV2; i < kMasterFieldsV3; i++) w.u8(s.master[i]);
+    for (int i = kSendFieldsV4; i < kSendFields; i++) w.u8(s.sends[i]);
+    for (int i = kMasterFieldsV3; i < kMasterFields; i++) w.u8(s.master[i]);
 
     w.u8(s.live_mutes);
     w.u8(s.scene_a);
@@ -765,7 +770,8 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
         const bool has_ambient = length[2] >= kProjectMixerBytesV3;
         const bool has_chorus = length[2] >= kProjectMixerBytesV4;
         const bool has_reverb_duck = length[2] >= kProjectMixerBytesV5;
-        const bool has_push = length[2] >= kProjectMixerBytes;
+        const bool has_push = length[2] >= kProjectMixerBytesV6;
+        const bool has_shaping = length[2] >= kProjectMixerBytes;
         const ProjectSettings defaults;
         const int master_fields = has_eq ? kMasterFieldsV2 : kMasterFieldsV1;
         for (int i = 0; i < master_fields; i++) s.master[i] = clamp_u8(r.u8(), 0, 127);
@@ -784,12 +790,19 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
             s.sends[i] = has_chorus ? clamp_u8(r.u8(), 0, 127) : defaults.sends[i];
         }
         // The reverb's duck, after them; an older file's reverb is never ducked.
-        for (int i = kSendFieldsV3; i < kSendFields; i++) {
+        for (int i = kSendFieldsV3; i < kSendFieldsV4; i++) {
             s.sends[i] = has_reverb_duck ? clamp_u8(r.u8(), 0, 127) : defaults.sends[i];
         }
-        // PSH, last; an older file pushes nothing.
-        for (int i = kMasterFieldsV2; i < kMasterFields; i++) {
+        // PSH; an older file pushes nothing.
+        for (int i = kMasterFieldsV2; i < kMasterFieldsV3; i++) {
             s.master[i] = has_push ? clamp_u8(r.u8(), 0, 127) : defaults.master[i];
+        }
+        // The return's rumble stage, then CLP and MNO, last; an older file has all four off.
+        for (int i = kSendFieldsV4; i < kSendFields; i++) {
+            s.sends[i] = has_shaping ? clamp_u8(r.u8(), 0, 127) : defaults.sends[i];
+        }
+        for (int i = kMasterFieldsV3; i < kMasterFields; i++) {
+            s.master[i] = has_shaping ? clamp_u8(r.u8(), 0, 127) : defaults.master[i];
         }
         if (!r.ok()) return refuse(SerializeResult::truncated);
     }
