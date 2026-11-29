@@ -516,6 +516,12 @@ void Engine::prepare_chain(int track) {
     mix.width = polys_[track] != nullptr
                     ? 0.0f
                     : float(width_sanitized(project_.kit.tracks[track].width)) * (1.0f / float(kWidthMax));
+    // SLAP: the kit's four bytes, the division at the tempo.
+    const KitTrack &kt = project_.kit.tracks[track];
+    mix.slap = float(slap_sanitized(kt.slap)) * (1.0f / float(kSlapMax));
+    mix.slap_frames = float(kSlapTicks[slap_time_sanitized(kt.slap_time)]) * samples_per_tick_;
+    mix.slap_feedback = float(slap_sanitized(kt.slap_feedback)) * (InsertChain::kSlapFeedbackMax / float(kSlapMax));
+    mix.slap_tone_hz = kSlapToneLowHz * enaga::dsp::exp2(float(slap_sanitized(kt.slap_tone)) * (kSlapToneOctaves / float(kSlapMax)));
     // A VA or WAVE track's chain is TON alone (D8): its FLTR page is the machine's filter.
     const bool tone = machine_has_voice_filter(machine_id(track));
     if (prepare_memo_ && chain_prepared_valid_[track] && chain_prepared_tone_[track] == tone &&
@@ -523,6 +529,10 @@ void Engine::prepare_chain(int track) {
         chain_prepared_mix_[track].duck == mix.duck &&
         chain_prepared_mix_[track].chorus == mix.chorus &&
         chain_prepared_mix_[track].width == mix.width &&
+        chain_prepared_mix_[track].slap == mix.slap &&
+        chain_prepared_mix_[track].slap_frames == mix.slap_frames &&
+        chain_prepared_mix_[track].slap_feedback == mix.slap_feedback &&
+        chain_prepared_mix_[track].slap_tone_hz == mix.slap_tone_hz &&
         __builtin_memcmp(chain_prepared_[track].v, params.v, kParams) == 0) {
         return;
     }
@@ -795,6 +805,25 @@ bool Engine::apply_sound(const Command &command, int track, int) {
             const int next = int(project_.kit.tracks[track].chorus) + int(int8_t(command.b));
             project_.kit.tracks[track].chorus =
                 uint8_t(next < 0 ? 0 : (next > int(kChorusSendMax) ? int(kChorusSendMax) : next));
+            break;
+        }
+
+        case Cmd::set_slap: {
+            // a: which of the four (0 level, 1 time, 2 feedback, 3 tone); b: an int8 delta, or
+            // c = 1: a push, level OFF to kSlapToggle and back, time one division on round.
+            KitTrack &kt = project_.kit.tracks[track];
+            uint8_t *field = command.a == 0 ? &kt.slap
+                             : command.a == 1 ? &kt.slap_time
+                             : command.a == 2 ? &kt.slap_feedback
+                                              : &kt.slap_tone;
+            const int top = command.a == 1 ? kSlapDivisions - 1 : int(kSlapMax);
+            if (command.c == 1) {
+                if (command.a == 0) *field = *field == 0 ? kSlapToggle : uint8_t(0);
+                else if (command.a == 1) *field = uint8_t(*field >= top ? 0 : *field + 1);
+                break;
+            }
+            const int next = int(*field) + int(int8_t(command.b));
+            *field = uint8_t(next < 0 ? 0 : (next > top ? top : next));
             break;
         }
 
@@ -2323,6 +2352,10 @@ bool Engine::apply_project(const Command &command, int, int) {
                     to.choke = from.choke;
                     to.chorus = from.chorus;
                     to.width = from.width;
+                    to.slap = from.slap;
+                    to.slap_time = from.slap_time;
+                    to.slap_feedback = from.slap_feedback;
+                    to.slap_tone = from.slap_tone;
                     lfo_[t].rest();          // a new TRIG starts as Cmd::set_lfo_trig's does
                     mod_env_[t].rest();
                     // The arp's kit settings go with the ARP bytes they shape.
@@ -4838,7 +4871,17 @@ void Engine::process(const float *in, float *out, uint32_t frames) {
                 choke_at_[t] = kNoChokeFrame;
                 choke_gain_[t] = 1.0f;
             }
-            mixer_.chain(t).idle();   // WID's short line, silent for the next note
+            // SLAP's echoes ring on after the machine stops (or is muted): the chain runs on
+            // silence until they are spent. Otherwise WID's and SLAP's lines go quiet for the
+            // next note.
+            if (mixer_.chain(t).tail()) {
+                prepare_chain(t);
+                float *silence = mixer_.scratch();
+                enaga_clear(silence, int(frames));
+                mixer_.add_tail(t, silence);
+                continue;
+            }
+            mixer_.chain(t).idle();
             continue;
         }
 

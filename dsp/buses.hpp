@@ -349,6 +349,9 @@ public:
     void add_track_tapped(int track, float *mono, float *tap);
     // A stereo track's pair (InsertChain::process_pair); `tap` as add_track_tapped's, or nullptr.
     void add_pair(int track, float *left, float *right, float *tap);
+    // A track whose machine is idle but whose chain still rings (InsertChain::tail, SLAP's
+    // echoes): `silence`, a cleared mono block, through the chain's process_tail.
+    void add_tail(int track, float *silence);
     // The audio input's interleaved L R L R block (audio()'s `in`) through the input chain and
     // into the buses, as a stereo track's pair. Uses both scratch blocks, so call it between
     // tracks, never with a track's block still in them.
@@ -374,11 +377,11 @@ public:
 
 private:
     // add_track_tapped and add_pair: `right` nullptr for a mono track.
-    void add_any(int track, float *mono, float *right, float *tap);
+    void add_any(int track, float *mono, float *right, float *tap, bool tail = false);
     // Any chain's block into the buses: the tails it feeds, then the chain itself.
     // `dry_l` / `dry_r` are where its dry sound goes: the mix, or the drum bus.
     void add_through(InsertChain &insert, float *mono, float *right, float *tap, float *dry_l,
-                     float *dry_r);
+                     float *dry_r, bool tail = false);
 
     // Settings to coefficients, only when the settings have actually changed.
     void resolve_sends(const SendSettings &sends);

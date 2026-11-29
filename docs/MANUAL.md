@@ -1986,6 +1986,28 @@ FM4 has no free knob slot, so no lock, scene or LFO moves it. A project or kit f
 opens with every track mono. Spread costs a little (each voice is panned and the track's chain
 runs twice); unison costs the voices it adds (docs/BUDGET.md "Stereo width").
 
+### SLAP: a track's own echo
+
+Every track has a short echo of its own, separate from the delay on send A: a rim's 1/16 can
+tick away while a dub chord's dotted 1/8 smears, each at its own time and colour, and send A stays
+free for throws. It is on MIXER's **SLAP** page, after WID 5-8, and it edits the **selected
+track** (select with the lower pads; the page's footer names it):
+
+- **A LVL**: how loud the echoes are, `OFF` to 127 (the first echo as loud as the track).
+- **B TIM**: the time, in note lengths at the tempo: 1/32, 1/16T, 1/16, 1/8T, 1/16D, 1/8, 1/8D,
+  1/4. It follows the tempo, and a change glides like tape rather than clicking. At very slow
+  tempos 1/4 is held to 0.66 s.
+- **C FBK**: how many echoes: one at 0, a long fading train at 127.
+- **D TON**: the band-pass every echo goes through, 200 Hz to 6 kHz. Each pass is filtered again,
+  so the echoes get thinner as they fade: low for a dark dub echo, high for a thin tick.
+
+**Push A** turns the echo on (48) and off; **push B** steps the time. The picture shows the hit and
+its echoes across a bar. The echoes are part of the track: they go through its duck, pan, fader,
+WID and sends, a bounce records them, and they ring out after the track's last note (and after a
+mute) until they fade. SLAP is part of the **kit** and saved with it; a project from before it
+opens with every echo off. It costs a little while it runs, nothing when off (docs/BUDGET.md
+"SLAP").
+
 ### Chorus: the third send
 
 A stereo chorus for keys, pads and anything that should sound wider. It is a **send**, like the

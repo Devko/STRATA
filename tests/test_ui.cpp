@@ -3227,9 +3227,9 @@ TEST(ui_the_mixer_pages_walk_the_faders_the_sends_and_the_master) {
     CHECK_EQ(UiProbe::mode(app), int(Mode::mixer));
 
     // The selection keys page through: two pages of faders, two of duck depths and the duck's
-    // own page, the widths' two, then DLY, DLY+, REV, REV+, ROUTE, the chorus's three, the line
-    // input's two, RUMBLE, CLIP, DRUMS, MST and EQ.
-    CHECK_EQ(kMixerPageCount, 22);
+    // own page, the widths' two, SLAP, then DLY, DLY+, REV, REV+, ROUTE, the chorus's three, the
+    // line input's two, RUMBLE, CLIP, DRUMS, MST and EQ.
+    CHECK_EQ(kMixerPageCount, 23);
     for (int i = 1; i < kMixerPageCount; i++) {
         app.on_key(ENAGA_KEY_SELECT_RIGHT, true);
         app.on_key(ENAGA_KEY_SELECT_RIGHT, false);
@@ -3249,6 +3249,55 @@ TEST(ui_the_mixer_pages_walk_the_faders_the_sends_and_the_master) {
 void press_key(Strata &app, int code) {
     app.on_key(code, true);
     app.on_key(code, false);
+}
+
+// SLAP: the selected track's echo, its four knobs and two pushes, said and logged.
+TEST(ui_the_slap_page_sets_the_selected_tracks_echo) {
+    Strata &app = fresh();
+    Engine &engine = app_engine();
+    FakeHost &host = FakeHost::the();
+    app.on_pad_press(4, 100);                      // pad 4 = track 3
+    app.on_pad_release(4);
+    pump(2);
+    CHECK_EQ(UiProbe::selected(app), 2);
+    mixer_page(app, kMixerSlapPage);
+    CHECK(std::strcmp(kMixerPages[kMixerSlapPage].name, "SLAP") == 0);
+    const KitTrack &kt = engine.project().kit.tracks[2];
+    CHECK_EQ(int(kt.slap), 0);
+
+    app.on_encoder(0, +20);                        // two counts a click
+    pump(2);
+    CHECK_EQ(int(kt.slap), 40);
+    CHECK(std::strcmp(UiProbe::notice(app), "T3 SLAP 40") == 0);
+    CHECK(app_storage().dirty());
+    app.on_encoder(1, +3);                         // one division a click: 1/16 to 1/8
+    pump(2);
+    CHECK_EQ(int(kt.slap_time), 5);
+    CHECK(std::strcmp(UiProbe::notice(app), "T3 SLAP TIME 1/8") == 0);
+    app.on_encoder(2, +10);
+    app.on_encoder(3, -32);
+    pump(2);
+    CHECK_EQ(int(kt.slap_feedback), int(kSlapDefaultFeedback) + 20);
+    CHECK_EQ(int(kt.slap_tone), 0);
+    CHECK(std::strcmp(UiProbe::notice(app), "T3 SLAP TONE 200") == 0);
+
+    // Push A throws it off and back on at kSlapToggle; push B steps the time, round.
+    press_key(app, ENAGA_KEY_PUSH_A);
+    pump(2);
+    CHECK_EQ(int(kt.slap), 0);
+    CHECK(host.logged("T3 SLAP OFF"));
+    press_key(app, ENAGA_KEY_PUSH_A);
+    pump(2);
+    CHECK_EQ(int(kt.slap), int(kSlapToggle));
+    for (int i = 0; i < 3; i++) {
+        press_key(app, ENAGA_KEY_PUSH_B);
+        pump(2);
+    }
+    CHECK_EQ(int(kt.slap_time), 0);                // 1/8 -> 1/8D -> 1/4 -> 1/32
+    CHECK(host.logged("T3 SLAP TIME 1/32"));
+
+    // Another track's echo is its own.
+    CHECK_EQ(int(engine.project().kit.tracks[0].slap), 0);
 }
 
 // WID 1-4 / 5-8: each POLY track's width, turned one count a click or pushed through OFF, a

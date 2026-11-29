@@ -601,6 +601,7 @@ void Mixer::init(float sample_rate) {
     for (int t = 0; t < kTracks; t++) {
         chains_[t].init(sample_rate);
         chains_[t].allocate_width();   // WID on a mono track: 12 ms of line each
+        chains_[t].allocate_slap();    // SLAP: 0.66 s of line each
     }
     input_chain_.init(sample_rate);
 
@@ -867,13 +868,15 @@ void Mixer::add_pair(int track, float *left, float *right, float *tap) {
     add_any(track, left, right, tap);
 }
 
-void Mixer::add_any(int track, float *mono, float *right, float *tap) {
+void Mixer::add_any(int track, float *mono, float *right, float *tap, bool tail) {
     if (track < 0 || track >= kTracks || frames_ <= 0) return;
     // A drum track's dry sound goes to the drum bus while it is on; its sends stay its own.
     const bool to_bus = drum_on_ && (drum_tracks_ >> track & 1u) != 0;
     add_through(chains_[track], mono, right, tap, to_bus ? drum_l_ : mix_l_,
-                to_bus ? drum_r_ : mix_r_);
+                to_bus ? drum_r_ : mix_r_, tail);
 }
+
+void Mixer::add_tail(int track, float *silence) { add_any(track, silence, nullptr, nullptr, true); }
 
 void Mixer::add_input(const float *interleaved, int frames) {
     if (interleaved == nullptr || frames_ <= 0) return;
@@ -892,7 +895,7 @@ void Mixer::add_input(const float *interleaved, int frames) {
 }
 
 void Mixer::add_through(InsertChain &insert, float *mono, float *right, float *tap, float *dry_l,
-                        float *dry_r) {
+                        float *dry_r, bool tail) {
 
     // A non-zero send gain on a track the app is bothering to render is what "the send is being
     // fed" means here: it costs nothing to test, and the alternative (scanning the bus for a
@@ -916,7 +919,8 @@ void Mixer::add_through(InsertChain &insert, float *mono, float *right, float *t
     out.send_c = send_c_;
     out.duck = duck_active_ ? duck_curve_ : nullptr;
     out.tap = tap;
-    if (right != nullptr) insert.process_pair(mono, right, frames_, out);
+    if (tail) insert.process_tail(mono, frames_, out);
+    else if (right != nullptr) insert.process_pair(mono, right, frames_, out);
     else insert.process(mono, frames_, out);
 }
 

@@ -71,6 +71,8 @@
 //     arp ext (id 12), 8 x 4 bytes: KitTrack::arp, VAR RHYTHM ACCENT RATCHET (core/arp.hpp)
 //     lfo layout (id 13), chorus (id 14), width (id 15): see core/project.hpp
 //     scn (id 16), 8 x 4 bytes: the SCN page's parameters, 40-43 (absent: kKitScnDefault)
+//     slap (id 17), 8 x 4 bytes: KitTrack::slap, slap_time, slap_feedback, slap_tone (absent:
+//         off, the defaults)
 //
 // BANK_x.BIN, one section holding 16 patterns, each one `pattern_write`'s own container back to
 // back. The patterns are the section's bytes, so the bank's CRC covers them as well as its own
@@ -391,13 +393,11 @@ static_assert(kProjectMixerBytes == sizeof(ProjectSettings::sends) +
 
 // --- KIT.BIN sizes --------------------------------------------------------
 
-constexpr uint32_t kKitSections = 16;
+constexpr uint32_t kKitSections = 17;
 // The second to eleventh, the LFO, the arp, SLC AUTO, the ASR page, the duck, the OSC page, the
 // filter layout, LFO TRIG, the mod slots, the choke groups, the arp's settings, the LFO layout,
-// the chorus sends, the widths and the SCN page, are optional
-// on read: see
-// kSectionKitLfo.
-constexpr uint32_t kKitOptionalSections = 15;
+// the chorus sends, the widths, the SCN page and SLAP, are optional on read: see kSectionKitLfo.
+constexpr uint32_t kKitOptionalSections = 16;
 constexpr uint32_t kKitTrackBytes =
     uint32_t(kKitSoundParams) + 1 + 2 + uint32_t(kSamplePathBytes);
 constexpr uint32_t kKitTracksBytes = kKitTrackBytes * uint32_t(kTracks);
@@ -434,7 +434,10 @@ constexpr uint32_t kKitWidthBytes = uint32_t(kTracks);
 constexpr uint32_t kKitWidthOffset = kKitChorusOffset + kKitChorusBytes;
 constexpr uint32_t kKitScnBytes = uint32_t(kKitScnParams) * uint32_t(kTracks);
 constexpr uint32_t kKitScnOffset = kKitWidthOffset + kKitWidthBytes;
-constexpr uint32_t kKitTotalBytes = kHeaderBytes + kKitScnOffset + kKitScnBytes;
+constexpr uint32_t kKitSlapFields = 4;
+constexpr uint32_t kKitSlapBytes = kKitSlapFields * uint32_t(kTracks);
+constexpr uint32_t kKitSlapOffset = kKitScnOffset + kKitScnBytes;
+constexpr uint32_t kKitTotalBytes = kHeaderBytes + kKitSlapOffset + kKitSlapBytes;
 static_assert(kKitSoundParams == 16, "KIT.BIN's track section has carried 16 parameters since M4");
 
 // --- BANK_x.BIN sizes -----------------------------------------------------
@@ -1011,6 +1014,7 @@ SerializeResult kit_write(const Kit &kit, uint8_t *buffer, uint32_t capacity, ui
         {kSectionKitChorus, kKitChorusOffset, kKitChorusBytes},
         {kSectionKitWidth, kKitWidthOffset, kKitWidthBytes},
         {kSectionKitScn, kKitScnOffset, kKitScnBytes},
+        {kSectionKitSlap, kKitSlapOffset, kKitSlapBytes},
     };
 
     Writer w(buffer, capacity);
@@ -1061,6 +1065,13 @@ SerializeResult kit_write(const Kit &kit, uint8_t *buffer, uint32_t capacity, ui
     for (int t = 0; t < kTracks; t++) {
         for (int p = kKitScnFirst; p < kKitParams; p++) w.u8(kit.tracks[t].params[p]);
     }
+    for (int t = 0; t < kTracks; t++) {
+        const KitTrack &track = kit.tracks[t];
+        w.u8(slap_sanitized(track.slap));
+        w.u8(slap_time_sanitized(track.slap_time));
+        w.u8(slap_sanitized(track.slap_feedback));
+        w.u8(slap_sanitized(track.slap_tone));
+    }
 
     if (!w.ok() || w.size() != kKitTotalBytes) return SerializeResult::buffer_too_small;
     return finish_container(w, buffer, kKitTotalBytes, written);
@@ -1077,7 +1088,7 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
                                            kSectionKitOsc, kSectionKitFilter, kSectionKitLfoTrig,
                                            kSectionKitMod, kSectionKitChoke, kSectionKitArpExt,
                                            kSectionKitLfoLayout, kSectionKitChorus,
-                                           kSectionKitWidth, kSectionKitScn};
+                                           kSectionKitWidth, kSectionKitScn, kSectionKitSlap};
     uint32_t offset[kKitSections] = {};
     uint32_t length[kKitSections] = {};
     const SerializeResult found = find_sections(buffer, size, kKitVersion, wanted, kKitSections,
@@ -1100,6 +1111,7 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
     if (offset[13] != 0 && length[13] < kKitChorusBytes) return refuse(SerializeResult::malformed);
     if (offset[14] != 0 && length[14] < kKitWidthBytes) return refuse(SerializeResult::malformed);
     if (offset[15] != 0 && length[15] < kKitScnBytes) return refuse(SerializeResult::malformed);
+    if (offset[16] != 0 && length[16] < kKitSlapBytes) return refuse(SerializeResult::malformed);
 
     Reader r(buffer, size);
     if (!r.seek(kHeaderBytes + offset[0])) return refuse(SerializeResult::malformed);
@@ -1311,6 +1323,26 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
             for (int p = kKitScnFirst; p < kKitParams; p++) {
                 kit.tracks[t].params[p] = clamp_u8(r.u8(), 0, kit_param_max(p));
             }
+        }
+        if (!r.ok()) return refuse(SerializeResult::truncated);
+    }
+
+    // SLAP. Absent is a kit from before it: off, at the defaults KitTrack holds.
+    for (int t = 0; t < kTracks; t++) {
+        KitTrack &track = kit.tracks[t];
+        track.slap = 0;
+        track.slap_time = kSlapDefaultTime;
+        track.slap_feedback = kSlapDefaultFeedback;
+        track.slap_tone = kSlapDefaultTone;
+    }
+    if (offset[16] != 0) {
+        if (!r.seek(kHeaderBytes + offset[16])) return refuse(SerializeResult::malformed);
+        for (int t = 0; t < kTracks; t++) {
+            KitTrack &track = kit.tracks[t];
+            track.slap = slap_sanitized(r.u8());
+            track.slap_time = slap_time_sanitized(r.u8());
+            track.slap_feedback = slap_sanitized(r.u8());
+            track.slap_tone = slap_sanitized(r.u8());
         }
         if (!r.ok()) return refuse(SerializeResult::truncated);
     }
