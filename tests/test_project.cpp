@@ -21,6 +21,7 @@
 // about 129 KiB, where CLAUDE.md caps a stack frame at 16 KiB.
 #include "check.hpp"
 
+#include "generate.hpp"
 #include "pattern.hpp"
 #include "project.hpp"
 #include "serialize.hpp"
@@ -46,8 +47,9 @@ using namespace strata;
 // end of the mixer section. 450 since Track Launch: an eighth entry (12) and its 9 bytes. 472 since
 // the line input: a ninth entry (12) and its 10 bytes. 997 since the song sections: a tenth entry
 // (12), a layout byte and 8 bytes per chain entry (513). 998 since PROG CHG OUT:
-// one byte on the end of the MIDI section.
-constexpr uint32_t kProjectFileBytes = 998;
+// one byte on the end of the MIDI section. 1006 since GEN TYPE: one byte per track on the end of
+// the EVOLVE section.
+constexpr uint32_t kProjectFileBytes = 1006;
 constexpr uint32_t kKitFileBytes = 1550;   // 1506 before the SCN page (12 + 32), 1486 before the widths (12 + 8), 1466 before the chorus sends (12 + 8), 1453 before the LFO layout (12 + 1), 1409 before the arp settings (12 + 32), 1389 before the choke groups (12 + 8), 1329 before the mod slots (12 + 48), 1309 before LFO TRIG (12 + 8), 1296 before the filter layout (12 + 1), 1076 before the LFO and arp (12 + 8 x 4 each), 1164 before SLC AUTO (12 + 8), 1184 before ASR (12 + 32), 1228 before the duck (12 + 12), 1252 before OSC (12 + 32)
 
 // Room past the end of every file, filled with a sentinel, so that a writer going one byte long
@@ -782,6 +784,56 @@ TEST(project_damaged_evolve_bytes_take_the_defaults) {
     CHECK_EQ(int(g_loaded.settings.evolve_amount), 50);
 }
 
+// GEN's TYPE per track (core/generate.hpp), on the end of EVOLVE's section.
+TEST(project_gen_type_round_trips) {
+    fill_project(g_source, 0);
+    for (int t = 0; t < kTracks; t++) g_source.settings.gen_type[t] = uint8_t(t % 7);   // 0-6
+    uint32_t written = 0;
+    CHECK_EQ(int(project_write(g_source, g_project, uint32_t(sizeof(g_project)), &written)),
+             int(SerializeResult::ok));
+    project_init(g_loaded);
+    CHECK_EQ(int(project_read(g_loaded, g_project, written)), int(SerializeResult::ok));
+    for (int t = 0; t < kTracks; t++) CHECK_EQ(int(g_loaded.settings.gen_type[t]), t % 7);
+}
+
+// An EVOLVE section of eleven bytes is a file from before GEN TYPE: every track offers its
+// machine's type, and EVOLVE loads as written.
+TEST(project_an_evolve_section_from_before_gen_type_offers_the_machines) {
+    fill_project(g_source, 0);
+    for (int t = 0; t < kTracks; t++) g_source.settings.gen_type[t] = 3;
+    g_source.settings.evolve_amount = 70;
+    uint32_t written = 0;
+    CHECK_EQ(int(project_write(g_source, g_project, uint32_t(sizeof(g_project)), &written)),
+             int(SerializeResult::ok));
+    poke_u32(g_project, section_entry_at(g_project, kSectionProjectEvolve) + 8,
+             uint32_t(kTracks) + 3);
+    refresh_crc(g_project);
+    project_init(g_loaded);
+    for (int t = 0; t < kTracks; t++) g_loaded.settings.gen_type[t] = 5;   // a previous project's
+    CHECK_EQ(int(project_read(g_loaded, g_project, written)), int(SerializeResult::ok));
+    for (int t = 0; t < kTracks; t++) CHECK_EQ(int(g_loaded.settings.gen_type[t]), int(kGenTypeMachine));
+    CHECK_EQ(int(g_loaded.settings.evolve_amount), 70);
+}
+
+// A byte past the six types is damage: the machine's type, not a part nobody chose.
+TEST(project_a_damaged_gen_type_byte_offers_the_machines) {
+    fill_project(g_source, 0);
+    for (int t = 0; t < kTracks; t++) g_source.settings.gen_type[t] = 2;
+    uint32_t written = 0;
+    CHECK_EQ(int(project_write(g_source, g_project, uint32_t(sizeof(g_project)), &written)),
+             int(SerializeResult::ok));
+    const uint32_t types = section_at(g_project, kSectionProjectEvolve) + kTracks + 3;
+    g_project[types + 1] = 7;
+    g_project[types + 4] = 0xFF;
+    refresh_crc(g_project);
+    project_init(g_loaded);
+    CHECK_EQ(int(project_read(g_loaded, g_project, written)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_loaded.settings.gen_type[0]), 2);
+    CHECK_EQ(int(g_loaded.settings.gen_type[1]), int(kGenTypeMachine));
+    CHECK_EQ(int(g_loaded.settings.gen_type[4]), int(kGenTypeMachine));
+    CHECK_EQ(int(g_loaded.settings.gen_type[5]), 2);
+}
+
 TEST(project_launch_state_round_trips) {
     fill_project(g_source, 0);            // live is A12
     g_source.settings.lane_source[2] = 7;               // T3 plays A07
@@ -1053,7 +1105,7 @@ TEST(project_a_file_from_before_song_mode_loops_and_recalls_no_mutes) {
     old_size = drop_last_section(g_project_alt, g_project_alt);
     old_size = drop_last_section(g_project_alt, g_project_alt);
     old_size = drop_last_section(g_project_alt, g_project_alt);
-    CHECK_EQ(old_size, kProjectFileBytes - 12 - 513 - 12 - 10 - 12 - 9 - 12 - 11 - 12 - 9 - 12 - 65);
+    CHECK_EQ(old_size, kProjectFileBytes - 12 - 513 - 12 - 10 - 12 - 9 - 12 - 19 - 12 - 9 - 12 - 65);
     // A previous project's song settings, which must not survive into this one.
     project_init(g_loaded);
     g_loaded.settings.chain_song = true;
@@ -1439,7 +1491,7 @@ TEST(project_the_header_says_strata_and_the_version) {
     const uint32_t evolve = section_at(g_project, kSectionProjectEvolve);
     CHECK_EQ(evolve, midi + 9);   // eight channels and PROG CHG OUT
     const uint32_t launch = section_at(g_project, kSectionProjectLaunch);
-    CHECK_EQ(launch, evolve + 11);
+    CHECK_EQ(launch, evolve + 11 + 8);   // and GEN TYPE per track
     const uint32_t input = section_at(g_project, kSectionProjectInput);
     CHECK_EQ(input, launch + 9);
     const uint32_t sections = section_at(g_project, kSectionProjectSections);

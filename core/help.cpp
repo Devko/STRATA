@@ -722,14 +722,14 @@ void edit_title(const char *screen, const HelpPlace &place, char title[kHelpChar
 // the last, so help_page_count can count them with the same code that writes them.
 // GRID's and KEYS' track menu (app/ui_trackmenu.hpp): GEN, EVOLVE and the track's settings.
 constexpr Text kTrackMenu = {"HOLD OK: TRACK MENU", {
-    "GENERATE  NEW PART",
-    "DENS RANGE LEAP WHAT",
+    "GENERATE  TYPE PART",
+    "KICK SNARE HATS PERC",
+    "MONO POLY  FILL=LEAP",
     "EVOLVE 1 2 4 8 LOOPS",
     "ORBIT DRIFT KEEP HOME",
     "SPEED  2X TO 1/8",
     "PLAY FWD REV PING RND",
     "FREEZE  LOOP IN RAM",
-    "RELOAD SAMPLE",
     "CAPTURE  LAUNCHED MIX",
     "UP/DN A ROW  LR B SET",
 }};

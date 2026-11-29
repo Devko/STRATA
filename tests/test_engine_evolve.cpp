@@ -67,9 +67,9 @@ TEST(engine_gen_writes_a_part_and_counts_one_that_cannot) {
     post_full(Cmd::generate, 0, 100, 1, 0, uint8_t(GenWhat::both), 7);
     pump();
     CHECK_EQ(refused(), start);
-    int hits = 0;
-    for (int i = 0; i < 16; i++) hits += (step_at(0, i).flags & kStepTrig) != 0;
-    CHECK(hits >= 8);
+    // Track 1 hosts a kick, so GEN writes a KICK part: four on the floor at DENSITY 100.
+    CHECK(eng().gen_type(0) == GenType::kick);
+    for (int i = 0; i < 16; i += 4) CHECK((step_at(0, i).flags & kStepTrig) != 0);
     // NOTES on the kick: a drum part has no notes to write.
     post_full(Cmd::generate, 0, 100, 1, 0, uint8_t(GenWhat::notes), 8);
     pump();

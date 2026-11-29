@@ -7,15 +7,18 @@
 #
 #   PLAY
 #   hold OK (700 ms)        -> "TRACK T1"
-#   OK on GENERATE          -> "GEN T1 BOTH", and the pattern is written (g... u1)
-#   DOWN x5, RIGHT          -> "EVOLVE T1 1 LOOP"
+#   OK on GENERATE          -> "GEN T1 KICK BOTH" (the kick's own TYPE), the pattern written
+#   DOWN to TYPE, RIGHT     -> "TYPE T1 SNARE"; OK on GENERATE -> "GEN T1 SNARE BOTH"
+#   TYPE, LEFT              -> "TYPE T1 KICK" again (rows by name, tools/menu_rows.py)
+#   DOWN to EVOLVE, RIGHT   -> "EVOLVE T1 1 LOOP"
 #   DOWN x2, RIGHT x4, UP x2 -> "MUTATION MIX"
 #   7 x (CLR, DOWN, hold OK, RIGHT) -> "EVOLVE T8 1 LOOP": all eight evolving, the worst case
 #   four passes             -> "EVOLVE TURN" at least three times
-#   DOWN x5, OK on HOME     -> "HOME: EVOLVE OFF" (T8)
+#   DOWN to HOME, OK        -> "HOME: EVOLVE OFF" (T8)
 #   CLR                     -> "GRID"
 #
-# Keys (third_party/enaga/include/enaga/abi.h): PLAY 22, OK 23, CLR 30, DOWN 25, RIGHT 18.
+# Keys (third_party/enaga/include/enaga/abi.h): PLAY 22, OK 23, CLR 30, DOWN 25, RIGHT 18,
+# UP 17, LEFT 24.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -54,7 +57,7 @@ enaga_cached.wrap_emulate(emulate, paths)
 M = 1_000_000
 MS = emulate.MS
 CYCLES_PER_BLOCK = 496_000
-PLAY, OK, CLR, DOWN, RIGHT, UP = 22, 23, 30, 25, 18, 17
+PLAY, OK, CLR, DOWN, RIGHT, UP, LEFT = 22, 23, 30, 25, 18, 17, 24
 
 emu = emulate.Emulation(sys.argv[1])
 seen = 0
@@ -108,15 +111,37 @@ emu.key(OK, True); go(700 * MS); emu.key(OK, False); go(14 * M)
 opened = index("TRACK T1")
 check(opened >= 0, "a held OK in GRID opened the track menu", f"log={log[-12:]}")
 
+import menu_rows  # noqa: E402
+def row(name):
+    return menu_rows.down("app/ui_trackmenu.hpp", "TrackRow", name)
+
 edits_before = len([l for l in log if re.match(r"g[0-9a-fA-F]+ u[1-9]", l)])
 tap(OK)
-gen = index("GEN T1 BOTH", opened)
-check(gen > opened, "OK on GENERATE generated track 1", f"log={log[-12:]}")
+gen = index("GEN T1 KICK BOTH", opened)
+check(gen > opened, "OK on GENERATE generated a KICK part on track 1", f"log={log[-12:]}")
 go(100 * M)
 edits = [l for l in log if re.match(r"g[0-9a-fA-F]+ u[1-9]", l)]
 check(len(edits) > edits_before, "the pattern was written, one undo level", f"edits={edits}")
 
-for _ in range(5):
+# TYPE: the track's own, one row down. RIGHT is SNARE, GEN writes one, LEFT puts KICK back.
+for _ in range(row("type")):
+    tap(DOWN)
+tap(RIGHT)
+snare = index("TYPE T1 SNARE", gen)
+check(snare > gen, "RIGHT on TYPE chose SNARE", f"log={log[-12:]}")
+go(20 * M)
+for _ in range(row("type")):
+    tap(UP)
+tap(OK)
+gen = index("GEN T1 SNARE BOTH", snare)
+check(gen > snare, "OK on GENERATE wrote a SNARE part", f"log={log[-12:]}")
+for _ in range(row("type")):
+    tap(DOWN)
+tap(LEFT)
+check(index("TYPE T1 KICK", gen) > gen, "LEFT on TYPE put KICK back", f"log={log[-12:]}")
+go(20 * M)
+
+for _ in range(row("evolve") - row("type")):
     tap(DOWN)
 tap(RIGHT)
 evolve = index("EVOLVE T1 1 LOOP", gen)
@@ -142,7 +167,7 @@ go(4 * PASS)
 turns = [i for i in range(evolve + 1, len(log)) if log[i] == "EVOLVE TURN"]
 check(len(turns) >= 3, "EVOLVE turned once a pass", f"turns={len(turns)}")
 
-for _ in range(5):
+for _ in range(row("home") - row("evolve")):
     tap(DOWN)
 tap(OK)
 home = index("HOME: EVOLVE OFF", eighth)

@@ -10,12 +10,15 @@
 # tests/test_cpuguard.cpp (cpuguard_a_generated_beat_at_the_units_speed_does_not_raise_the_guard).
 # This scenario keeps the case itself measured: its peak load and the mean of every block.
 #
+# Each track generates its machine's TYPE (core/generate.hpp): KICK, SNARE, HATS and PERC on the
+# drums, MONO on the lines and POLY's chords on VA POLY, which is the voice-hungry one.
+#
 #   PLAY, hold OK (700 ms)  -> "TRACK T1"
-#   DOWN, RIGHT x5          DENSITY 100
+#   DOWN to DENSITY, RIGHT x5  DENSITY 100 (rows by name, tools/menu_rows.py)
 #   DOWN, RIGHT x2          RANGE 3 OCT
 #   DOWN, RIGHT x5          LEAP 100
-#   UP x3, OK x3            -> "GEN T1 BOTH" three times
-#   7 x (CLR, DOWN, hold OK, OK x3) -> "GEN T8 BOTH" (the menu keeps its row and settings)
+#   UP to GENERATE, OK x3   -> "GEN T1 KICK BOTH" three times
+#   7 x (CLR, DOWN, hold OK, OK x3) -> "GEN T8 ... BOTH" (the menu keeps its row and settings)
 #   CLR, then 3 s of play, every block's cost read
 #
 # Keys (third_party/enaga/include/enaga/abi.h): PLAY 22, OK 23, CLR 30, DOWN 25, RIGHT 18, UP 17.
@@ -106,20 +109,22 @@ go(200 * M)
 
 hold_ok()
 check("TRACK T1" in log, "a held OK in GRID opened the track menu", f"log={log[-12:]}")
-tap(DOWN)
+import menu_rows  # noqa: E402
+DENSITY_ROW = menu_rows.down("app/ui_trackmenu.hpp", "TrackRow", "density")
+for _ in range(DENSITY_ROW): tap(DOWN)
 for _ in range(5): tap(RIGHT)
 tap(DOWN)
 for _ in range(2): tap(RIGHT)
 tap(DOWN)
 for _ in range(5): tap(RIGHT)
-tap(UP); tap(UP); tap(UP)
+for _ in range(DENSITY_ROW + 2): tap(UP)
 for _ in range(PRESSES): tap(OK)
 for _ in range(7):
     tap(CLR); tap(DOWN); hold_ok()
     for _ in range(PRESSES): tap(OK)
 tap(CLR)
 for t in range(1, 9):
-    n = sum(1 for l in log if l == f"GEN T{t} BOTH")
+    n = sum(1 for l in log if re.fullmatch(rf"GEN T{t} [A-Z]+ BOTH", l))
     check(n == PRESSES, f"GEN ran {PRESSES} times on track {t}", f"count={n}")
 
 # Every block's cost for 3 s: the run in block-sized slices, audio_cycles_last after each.

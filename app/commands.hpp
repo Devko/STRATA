@@ -231,9 +231,11 @@ enum class Cmd : uint8_t {
     // level first and CLR is the undo that already exists.
     mutate,            // track, step: the first step, a: Mutation, b: amount 0-100, c: how many
 
-    // GEN (core/generate.hpp): a new part for the track, one undo level like `mutate`. The
-    // engine decides drum or melodic from the track's machine. `u` is the variant.
+    // GEN (core/generate.hpp): a new part for the track, one undo level like `mutate`, of the
+    // track's TYPE (`gen_type`, below). `u` is the variant.
     generate,          // track, a: density 0-100, b: range 1-3, c: leap 0-100, d: GenWhat
+    // The track's GEN TYPE, PROJECT.BIN's (core/project.hpp): a: 1 + GenType, 0 the machine's.
+    gen_type,          // track, a: the saved byte
 
     // EVOLVE (core/evolve.hpp): RAM only, no undo level. `evolve_set` with a: 0 is a KEEP.
     evolve_set,        // track, a: period index 0-4
