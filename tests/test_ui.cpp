@@ -425,7 +425,7 @@ enum MenuRow : int { kMenuSave, kMenuJam, kMenuArr, kMenuClick, kMenuCountIn, kM
                      kMenuKits, kMenuNew, kMenuReload, kMenuClear, kMenuDemo, kMenuRowCount };
 
 // GRID's track menu's rows, in order (app/ui_trackmenu.hpp, TrackRow).
-enum TrackMenuRow : int { kTrackGenerate, kTrackDensity, kTrackRange, kTrackLeap, kTrackWhat,
+enum TrackMenuRow : int { kTrackGenerate, kTrackType, kTrackDensity, kTrackRange, kTrackLeap, kTrackWhat,
                           kTrackEvolve, kTrackMode, kTrackMutation, kTrackAmount, kTrackKeep,
                           kTrackHome, kTrackSpeed, kTrackPlay, kTrackFreeze, kTrackSample,
                           kTrackRowCount };
@@ -8354,7 +8354,14 @@ TEST(ui_layout_the_track_menu) {
         key(ENAGA_KEY_DOWN);
         check_layout(app, "track menu, scrolled");
     }
-    for (int t = 0; t < kTracks; t++) {                  // SPEED and PLAY at every value
+    for (int t = 0; t < kTracks; t++) {                  // TYPE, SPEED and PLAY at every value
+        track_menu_to(kTrackType);
+        for (int i = 0; i < int(GenType::count); i++) {
+            key(ENAGA_KEY_OK);
+            pump(2);
+            check_layout(app, "track menu, TYPE");
+        }
+        key(ENAGA_KEY_CLR);
         track_menu_to(kTrackSpeed);
         for (int i = 0; i < int(Speed::count); i++) {
             key(ENAGA_KEY_OK);
@@ -13777,11 +13784,11 @@ TEST(ui_hold_ok_in_grid_opens_the_track_menu_for_gen_and_evolve) {
 
     const uint8_t depth = app_engine().status().undo_depth.load(std::memory_order_relaxed);
     key(ENAGA_KEY_OK);
-    CHECK_EQ(UiProbe::notice(app), "GEN T1 BOTH");
+    CHECK_EQ(UiProbe::notice(app), "GEN T1 KICK BOTH");    // the kick's own type
     pump(2);
     CHECK_EQ(int(app_engine().status().undo_depth.load(std::memory_order_relaxed)), depth + 1);
 
-    for (int i = 0; i < 5; i++) key(ENAGA_KEY_DOWN);
+    for (int i = 0; i < 6; i++) key(ENAGA_KEY_DOWN);
     CHECK(screen_has(app, ">EVOLVE"));
     key(ENAGA_KEY_RIGHT);
     CHECK_EQ(UiProbe::notice(app), "EVOLVE T1 1 LOOP");
@@ -13810,6 +13817,58 @@ TEST(ui_hold_ok_in_grid_opens_the_track_menu_for_gen_and_evolve) {
     key(ENAGA_KEY_F4);
     pump(2);
     CHECK(!screen_has(app, "OK: RUN"));
+}
+
+// GEN's TYPE (core/generate.hpp, Roland 2026-11-29): the track's own, offered from its machine
+// until one is chosen, going round the six; LEAP reads FILL while the type is a drum's; GEN says
+// which type it wrote; a machine switch offers the new machine's.
+TEST(ui_the_track_menu_type_row_picks_the_gen_type_of_the_track) {
+    Strata &app = fresh();
+    const ProjectSettings &settings = app_engine().project().settings;
+    track_menu_to(kTrackType);                           // track 1, a kick
+    CHECK(screen_has(app, "KICK"));
+    CHECK(screen_has(app, " FILL"));
+    CHECK(!screen_has(app, " LEAP"));
+    CHECK_EQ(int(settings.gen_type[0]), int(kGenTypeMachine));
+    key(ENAGA_KEY_RIGHT);
+    CHECK_EQ(UiProbe::notice(app), "TYPE T1 SNARE");
+    pump(2);
+    CHECK(app_engine().gen_type(0) == GenType::snare);
+    CHECK_EQ(int(settings.gen_type[0]), 1 + int(GenType::snare));
+    key(ENAGA_KEY_LEFT);
+    pump(2);
+    key(ENAGA_KEY_LEFT);                                 // round from KICK to POLY
+    CHECK_EQ(UiProbe::notice(app), "TYPE T1 POLY");
+    pump(2);
+    CHECK(screen_has(app, "POLY"));
+    CHECK(screen_has(app, " LEAP"));
+    CHECK(!screen_has(app, " FILL"));
+    key(ENAGA_KEY_OK);                                   // OK steps forward, round to KICK
+    pump(2);
+    CHECK(app_engine().gen_type(0) == GenType::kick);
+    key(ENAGA_KEY_LEFT);
+    pump(2);
+
+    key(ENAGA_KEY_UP);                                   // GENERATE: a part of chords
+    key(ENAGA_KEY_OK);
+    CHECK_EQ(UiProbe::notice(app), "GEN T1 POLY BOTH");
+    pump(2);
+    int chords = 0;
+    const TrackPattern &t = app_engine().pattern().tracks[0];
+    for (int i = 0; i < int(t.length); i++) {
+        chords += (t.steps[i].flags & kStepTrig) != 0 && t.steps[i].chord != 0;
+    }
+    CHECK(chords > 0);
+
+    // Another track keeps its own: track 2 still offers its machine's.
+    CHECK(app_engine().gen_type(1) == gen_type_for_machine(app_engine().machine_id(1), 1));
+
+    // A machine switch offers the new machine's type again.
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::hat));
+    pump(2);
+    CHECK_EQ(int(settings.gen_type[0]), int(kGenTypeMachine));
+    CHECK(app_engine().gen_type(0) == GenType::hats);
+    key(ENAGA_KEY_CLR);
 }
 
 // JAM REC (app/storage.hpp, "jam recording"): the FUNC menu's second row, one DOWN from SAVE. OK
@@ -14111,7 +14170,7 @@ TEST(ui_hold_ok_in_keys_opens_the_track_menu) {
     CHECK_EQ(UiProbe::notice(app), "TRACK T1");
     check_layout(app, "KEYS track menu");
     key(ENAGA_KEY_DOWN);                                // the menu's row, not the track
-    CHECK(screen_has(app, ">DENSITY"));
+    CHECK(screen_has(app, ">TYPE"));
     CHECK_EQ(UiProbe::selected(app), 0);
     key(ENAGA_KEY_CLR);
     CHECK_EQ(UiProbe::notice(app), "KEYS");

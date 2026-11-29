@@ -412,10 +412,11 @@ the pads. There the pads stay the piano, and the arrows are the menu's until CLR
 
 | Row | Does | Says |
 | --- | --- | --- |
-| GENERATE | OK: a new part on the selected track, one undo level (CLR in GRID, or FUNC + CLR, takes it back) | `GEN T1 BOTH` |
-| DENSITY | 0-100 in tens: about 2 hits a bar at 20, 6 at 50, 11 at 100 | |
-| RANGE | 1-3 octaves above the track's own root (melodic tracks) | |
-| LEAP | 0-100 in tens: how often the melody jumps 2-5 degrees instead of stepping | |
+| GENERATE | OK: a new part of the track's TYPE, one undo level (CLR in GRID, or FUNC + CLR, takes it back) | `GEN T1 KICK BOTH` |
+| TYPE | KICK, SNARE, HATS, PERC, MONO, POLY: what GENERATE writes on this track (below). Goes round. Each track keeps its own, saved with the project; a track nobody has set offers its machine's | `TYPE T1 SNARE` |
+| DENSITY | 0-100 in tens: how busy, from the type's anchors at 25 up | |
+| RANGE | MONO: 1-3 octaves above the track's own root. POLY: 1 three-note chords, 2 or 3 four-note | |
+| LEAP | 0-100 in tens: how often the melody jumps 2-5 degrees or an octave instead of stepping (MONO); how often a POLY part moves through a progression. Reads **FILL** on a drum type: SNARE's fill at the end of the part, HATS' ratchets | |
 | WHAT | BOTH, RHYTHM (notes kept), NOTES (rhythm kept) | |
 | EVOLVE | OFF, 1, 2, 4 or 8 loops: this track mutates on its own every that many passes | `EVOLVE T1 4 LOOPS` |
 | MODE | ORBIT (every turn starts again from HOME) or DRIFT (the changes add up), every track | |
@@ -433,9 +434,18 @@ closes. A lower pad still selects the track, so one menu walks GEN over a kit; t
 row between openings. The list wraps: from GENERATE, UP reaches CAPTURE, RELOAD SAMPLE, FREEZE,
 PLAY and SPEED. While the menu is open in GRID, notices show as a toast over the page tabs' line.
 
-- **Drum or melodic** is the machine's: the VAs, WAVE, FM4, GRAIN, an unsliced SAMPLE and MID get
-  notes; the drums and a sliced SAMPLE get a rhythm with accents and ghosts, their notes kept.
-- **What GEN leaves**: locks, conditions, ratchets, micro-timing and probability, as Euclid does.
+- **TYPE** (Roland, 2026-11-29), each a part of its own kind: **KICK** four on the floor from
+  DENSITY 40 (the one and the three from 25) with pickups; **SNARE** two and four, ghosts on the
+  16ths, and FILL's rising 16th fill at the end of the part; **HATS** the off-beat 8ths with the
+  16ths filled in, strong and weak, FILL's 2- and 3-hit ratchets; **PERC** a 3+3+2 figure off the
+  beats; **MONO** a line in the key, octave jumps, slides and accents; **POLY** stabs with a chord
+  of the key on each, through a short progression, voiced close. The drum types keep the notes.
+  A track offers its machine's type (KCK KICK, SNR SNARE, HAT HATS, PRC PERC, a sliced SAMPLE
+  PERC, VA POLY, WAVE POLY and FM4 POLY, the rest MONO) until one is chosen, and again after a
+  machine switch. Any type runs on any track: KICK on a bass track gives the bass the kick's
+  rhythm, its notes kept.
+- **What GEN leaves**: locks, conditions, ratchets, micro-timing and probability, as Euclid does;
+  HATS with FILL above 0 writes the ratchets of its hits, and POLY the chord of each step.
 - **HOME** is taken when EVOLVE goes on, in RAM only. An edit made while a track evolves (a trig,
   a recorded note, a chord) goes into HOME at the next turn, so ORBIT never throws it away.
 - **A pattern change**: in ORBIT the pattern left goes back to HOME; every evolving track then

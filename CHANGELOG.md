@@ -8,6 +8,15 @@ the project file format or the controls.
 
 ### Added
 
+- **GENERATE has six types.** The track menu's new **TYPE** row picks what GENERATE writes on
+  the track: **KICK** (four on the floor, pickups), **SNARE** (two and four, ghost notes, a
+  rising fill at the end of the part), **HATS** (off-beat 8ths, 16ths filled in, ratchets),
+  **PERC** (a 3+3+2 figure off the beats), **MONO** (a line in the key with octave jumps, slides
+  and accents) or **POLY** (chord stabs of the key through a short progression, voiced close).
+  Each track keeps its own type, saved with the project; a track starts on its machine's type
+  and returns to it when the machine changes. On a drum type LEAP reads FILL. Projects from
+  before open with every track on its machine's type.
+
 - **Techno sounds, measured against sample libraries.** Every factory sound was benchmarked
   against 400+ techno one-shots and loops (octave bands over the whole hit and its first 20 ms).
   KCK adds TECHNO, WHOUSE, HEAVY and MINIM: the full sweep and click, the chain's drive, a long

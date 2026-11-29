@@ -684,6 +684,10 @@ struct ProjectSettings {
     uint8_t evolve_mode = 0;             // EvolveMode: 0 ORBIT, 1 DRIFT
     uint8_t evolve_kind = kEvolveKindDefault;
     uint8_t evolve_amount = 50;
+    // GEN's TYPE per track (core/generate.hpp), saved on the end of EVOLVE's section: 0 none
+    // chosen yet (the track offers its machine's type), else 1 + GenType. A machine switch puts
+    // it back to 0, so a track switched from KCK to VA POLY offers POLY.
+    uint8_t gen_type[kTracks] = {};
 
     // Track Launch (core/launch.hpp): what each lane plays, 0 its own part in the playing
     // pattern or 1-128 the same track of pattern A01-H16 (lane_source), and which lanes are

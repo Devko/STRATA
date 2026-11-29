@@ -217,6 +217,9 @@ public:
     uint8_t evolve_period(int track) const {
         return track >= 0 && track < kTracks ? evolve_[track].period : uint8_t(0);
     }
+    // GEN's TYPE on a track (core/generate.hpp): the user's choice, or the machine's while none
+    // is chosen. For the track menu's row; GEN reads the same thing.
+    GenType gen_type(int track) const;
     EvolveMode evolve_mode() const { return evolve_mode_; }
     Mutation evolve_kind() const { return evolve_kind_; }
     int evolve_amount() const { return int(evolve_amount_); }

@@ -87,8 +87,8 @@ is pretty safe as long as the bootloader is left alone
   morph, ENERGY, TRANSPOSE, the tempo and the mutes as it starts. ARR REC writes a jam into it as
   you play, and Track Launch plays one track from another pattern, captured into a free slot when
   you want to keep it.
-- **Parts that write and move themselves:** GENERATE writes a drum or melodic part in the key,
-  and EVOLVE mutates it every few loops, orbiting the part or drifting away from it. The
+- **Parts that write and move themselves:** GENERATE writes a kick, snare, hat or percussion part,
+  a line or chord stabs in the key, and EVOLVE mutates it every few loops, orbiting the part or drifting away from it. The
   arpeggiator has rhythms, accents, ratchets and fourteen factory arps.
 - **KEYS:** both lower pad rows become a pressure-sensitive keyboard with the pattern's scale lit.
 - **Performance:** fill, beat and note repeat, step stutter, mutes, scenes with an A/B morph,

@@ -326,6 +326,8 @@ void Engine::switch_machine(int track, uint8_t id) {
 
     machine_id_[track] = id;
     project_.kit.tracks[track].machine = id;
+    // GEN offers the new machine's type: a KICK chosen for a kick is no choice for a pad.
+    project_.settings.gen_type[track] = kGenTypeMachine;
     cc_known_[track] = false;     // a MID track's CCs start from what they are now
     rewire_machines();
 
@@ -1072,19 +1074,20 @@ bool Engine::apply_perform(const Command &command, int track, int step) {
         }
 
         case Cmd::generate: {
-            // Drum or melodic from the machine, as the sequencer folds: a SAMPLE track counts as
-            // melodic while unsliced, and MID does too (its notes go to an instrument in the key).
-            const bool melodic =
-                machine_folds_note(machine_id_[track], pool_[track].sampler.slices()) ||
-                machine_id_[track] == uint8_t(MachineId::midi);
+            // The track's TYPE: the user's, or the machine's while none is chosen.
             const GenSettings settings = GenSettings::make(int(command.a), int(command.b),
                                                            int(command.c), int(command.d));
-            if (!generate_track(live(), track, melodic, settings, command.u)) {
+            if (!generate_track(live(), track, gen_type(track), settings, command.u)) {
                 status_.bump_refused();
                 status_.bump_mutate_unchanged();
             }
             break;
         }
+
+        case Cmd::gen_type:
+            project_.settings.gen_type[track] =
+                command.a <= uint8_t(GenType::count) ? command.a : kGenTypeMachine;
+            break;
 
         // --- EVOLVE (core/evolve.hpp) ---
         case Cmd::evolve_set:
@@ -3224,6 +3227,12 @@ void Engine::evolve_stop_all() {
     for (int t = 0; t < kTracks; t++) evolve_keep(evolve_[t]);
     evolve_turned_ = 0;
     evolve_to_settings();
+}
+
+GenType Engine::gen_type(int track) const {
+    if (track < 0 || track >= kTracks) return GenType::mono;
+    return gen_type_resolve(project_.settings.gen_type[track], machine_id_[track],
+                            pool_[track].sampler.slices());
 }
 
 // The project's copy, which is what PROJECT.BIN saves (core/project.hpp). Written whenever the

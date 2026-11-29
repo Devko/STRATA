@@ -581,8 +581,9 @@ const Expect kTable[] = {
     {Cmd::resample_release, 0u, "resample_release"},
 
     // Which machine a track hosts is a KIT field -- KitTrack::machine, on disk since M4 -- which
-    // is why machine switching needed no change to the file format.
-    {Cmd::set_machine, kDirtyKit, "set_machine"},
+    // is why machine switching needed no change to the file format. It dirties the project too:
+    // the switch puts the track's GEN TYPE back to the machine's (core/project.hpp).
+    {Cmd::set_machine, kDirtyKit | kDirtyProject, "set_machine"},
 
     // MIDI OUT's channel per track is PROJECT.BIN's fifth section: cabling, not a sound, so not
     // the kit (core/project.hpp).
@@ -635,6 +636,7 @@ const Expect kTable[] = {
     // GEN writes steps, and HOME puts them back: the bank. EVOLVE's settings are PROJECT.BIN's
     // (core/project.hpp), and HOME stops EVOLVE too.
     {Cmd::generate, kDirtyBank, "generate"},
+    {Cmd::gen_type, kDirtyProject, "gen_type"},
     {Cmd::evolve_set, kDirtyProject, "evolve_set"},
     {Cmd::evolve_config, kDirtyProject, "evolve_config"},
     {Cmd::evolve_keep, kDirtyProject, "evolve_keep"},
@@ -834,8 +836,8 @@ TEST(storage_every_file_of_a_project_round_trips_through_the_card) {
 
     // The sizes tests/test_project.cpp pins from the serializer, reached here through the real
     // card protocol: a file that came out a different size means the two have drifted apart.
-    CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN")), 1000);
-    CHECK_EQ(project_bytes(), 1000u);
+    CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN")), 1008);
+    CHECK_EQ(project_bytes(), 1008u);
     CHECK_EQ(host.file_bytes(card_path("KIT.BIN")), 1550);
     CHECK_EQ(kit_bytes(), 1550u);
     CHECK_EQ(host.file_bytes(card_path("PERFORM.BIN")), 5773);
@@ -1747,7 +1749,7 @@ TEST(storage_an_autosave_writes_every_file_and_leaves_the_project_dirty) {
         }
         CHECK(host.has_file(card_path(kFiles[i], true)));
     }
-    CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN", true)), 1000);
+    CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN", true)), 1008);
     CHECK_EQ(host.file_bytes(card_path("KIT.BIN", true)), 1550);
     CHECK_EQ(host.file_bytes(card_path("PERFORM.BIN", true)), 5773);
 

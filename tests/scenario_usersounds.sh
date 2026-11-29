@@ -12,7 +12,7 @@
 # The steps, on the default beat (track 1 KICK, track 2 SNARE):
 #   PLAY, EDIT, OK: SOUNDS on track 1, the cursor on 909 (row 1).
 #   FUNC+DOWN: SAVE SOUND offering KCK 1; OK saves it and puts the cursor on its row, the last.
-#   UP, OK: HARD, the last factory kick. DOWN, OK: KCK 1 again.
+#   UP, OK: FAT, the last factory kick. DOWN, OK: KCK 1 again.
 #   FUNC+UP: copy. Screen key right: track 2, the cursor on CLAP (row 2, under PASTE).
 #   LEFT (a page up: row 0), DOWN, OK: PASTE. LEFT, OK: AS WAS. CLR: back to EDIT.
 #
@@ -97,9 +97,9 @@ check("run int" in log, "the transport started", f"log={log}")
 
 check("scr SOUNDS" in log, "OK in EDIT opened SOUNDS on the kick track", f"log={log}")
 actions = [line for line in log if line.startswith("snd ")]
-check(actions == ["snd saved KCK 1", "snd HARD", "snd KCK 1", "snd copy KCK", "snd paste KCK",
+check(actions == ["snd saved KCK 1", "snd FAT", "snd KCK 1", "snd copy KCK", "snd paste KCK",
                   "snd AS WAS"],
-      "saved, loaded HARD and KCK 1, copied, pasted, AS WAS, in order", f"lines={actions}")
+      "saved, loaded FAT and KCK 1, copied, pasted, AS WAS, in order", f"lines={actions}")
 check("sounds written" in log, "the bank's file was written to the card", f"log={log}")
 check("sounds write failed" not in log, "no write failed", f"log={log}")
 screens = [line for line in log if line.startswith("scr ")]

@@ -106,6 +106,7 @@
 #include "project.hpp"
 
 #include "clamp.hpp"
+#include "generate.hpp"   // GenType: the saved GEN TYPE's domain
 
 namespace strata {
 const char *machine_name(uint8_t id) {
@@ -348,8 +349,11 @@ constexpr uint32_t kProjectSongOffset = kProjectLiveOffset + kProjectLiveBytes;
 constexpr uint32_t kProjectMidiBytesV1 = uint32_t(kTracks);   // MIDI OUT channel per track
 constexpr uint32_t kProjectMidiBytes = kProjectMidiBytesV1 + 1;
 constexpr uint32_t kProjectMidiOffset = kProjectSongOffset + kProjectSongBytes;
-// EVOLVE: each track's period, then mode, mutation and amount.
-constexpr uint32_t kProjectEvolveBytes = uint32_t(kTracks) + 3;
+// EVOLVE: each track's period, then mode, mutation and amount; then (2026-11-29) each track's
+// GEN TYPE on the end, which a section from before it lacks: there every track offers its
+// machine's type.
+constexpr uint32_t kProjectEvolveBytesV1 = uint32_t(kTracks) + 3;
+constexpr uint32_t kProjectEvolveBytes = kProjectEvolveBytesV1 + uint32_t(kTracks);
 constexpr uint32_t kProjectEvolveOffset = kProjectMidiOffset + kProjectMidiBytes;
 // Track Launch: each lane's source, then the pin mask.
 constexpr uint32_t kProjectLaunchBytes = uint32_t(kTracks) + 1;
@@ -582,6 +586,7 @@ SerializeResult project_write(const Project &project, uint8_t *buffer, uint32_t 
     w.u8(s.evolve_mode);
     w.u8(s.evolve_kind);
     w.u8(s.evolve_amount);
+    for (int t = 0; t < kTracks; t++) w.u8(s.gen_type[t]);
     for (int t = 0; t < kTracks; t++) w.u8(s.lane_source[t]);
     w.u8(s.lane_pinned);
     for (int i = 0; i < kInputFields; i++) w.u8(s.input[i]);
@@ -677,7 +682,7 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
     if (offset[5] != 0 && length[5] < kProjectMidiBytesV1) {
         return refuse(SerializeResult::malformed);
     }
-    if (offset[6] != 0 && length[6] < kProjectEvolveBytes) {
+    if (offset[6] != 0 && length[6] < kProjectEvolveBytesV1) {
         return refuse(SerializeResult::malformed);
     }
     if (offset[7] != 0 && length[7] < kProjectLaunchBytes) {
@@ -857,6 +862,16 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
             s.evolve_mode = mode <= 1 ? mode : defaults.evolve_mode;
             s.evolve_kind = kind <= kEvolveKindMax ? kind : defaults.evolve_kind;
             s.evolve_amount = amount <= 100 ? amount : defaults.evolve_amount;
+        }
+        // GEN TYPE: a byte past the six types is damage, and the machine's type rather than
+        // some part nobody chose (core/generate.hpp, `gen_type_resolve`, reads it so anyway).
+        for (int t = 0; t < kTracks; t++) s.gen_type[t] = kGenTypeMachine;
+        if (offset[6] != 0 && length[6] >= kProjectEvolveBytes) {
+            for (int t = 0; t < kTracks; t++) {
+                const uint8_t type = r.u8();
+                s.gen_type[t] = type <= uint8_t(GenType::count) ? type : kGenTypeMachine;
+            }
+            if (!r.ok()) return refuse(SerializeResult::truncated);
         }
     }
 

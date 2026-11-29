@@ -15,9 +15,12 @@
     // walks GEN over a whole kit; the menu keeps its row between openings.
     //
     //   GENERATE      OK: a new part, one undo level (core/generate.hpp)
+    //   TYPE          KICK, SNARE, HATS, PERC, MONO, POLY: this track's, saved in the project;
+    //                 the machine's until one is chosen (Roland, 2026-11-29)
     //   DENSITY       0-100 in tens
-    //   RANGE         1-3 octaves; a melodic track's
-    //   LEAP          0-100 in tens: how often the melody jumps
+    //   RANGE         1-3 octaves on MONO; on POLY 1 three-note chords, 2-3 four
+    //   LEAP          0-100 in tens: how often the melody jumps; FILL on a drum type (SNARE's
+    //                 fill, HATS' ratchets)
     //   WHAT          BOTH, RHYTHM, NOTES
     //   EVOLVE        OFF, 1, 2, 4, 8 loops: this track's (core/evolve.hpp)
     //   MODE          ORBIT or DRIFT, for every track
@@ -35,7 +38,7 @@
     //                 playing bank (Track Launch's CAPTURE, core/launch.hpp; U2, D4). Last, so
     //                 UP from GENERATE reaches it: it is the answer to READ ONLY
     static constexpr uint32_t kTrackMenuHoldMs = 500;
-    enum class TrackRow : uint8_t { generate, density, range, leap, what, evolve, mode, kind,
+    enum class TrackRow : uint8_t { generate, type, density, range, leap, what, evolve, mode, kind,
                                     amount, keep, home, speed, play, freeze, sample,
                                     capture, count };
     static constexpr int kTrackRows = int(TrackRow::count);
@@ -44,6 +47,7 @@
     static const char *track_row_name(TrackRow row) {
         switch (row) {
             case TrackRow::generate: return "GENERATE";
+            case TrackRow::type:     return "TYPE";
             case TrackRow::density:  return "DENSITY";
             case TrackRow::range:    return "RANGE";
             case TrackRow::leap:     return "LEAP";
@@ -72,8 +76,15 @@
                !mutation_pending_;
     }
 
+    // A row's name as the menu draws it: LEAP is FILL while the track's type is a drum's.
+    const char *track_row_label(TrackRow row) const {
+        if (row == TrackRow::leap && !gen_type_melodic(engine_.gen_type(selected_))) return "FILL";
+        return track_row_name(row);
+    }
+
     void track_row_value(TrackRow row, char *out) {
         switch (row) {
+            case TrackRow::type:    append(out, gen_type_name(engine_.gen_type(selected_))); break;
             case TrackRow::density: append_number(out, uint32_t(gen_density_)); break;
             case TrackRow::range:
                 append_number(out, uint32_t(gen_range_));
@@ -140,6 +151,20 @@
             return wrap ? step_wrap(value, by, low, high) : step_stop(value, by, low, high);
         };
         switch (row) {
+            case TrackRow::type: {
+                // Always goes round: six names, and the user's choice from here on.
+                const int next = step_wrap(int(engine_.gen_type(selected_)), delta, 0,
+                                           int(GenType::count) - 1);
+                post(Cmd::gen_type, uint8_t(selected_), 0, uint8_t(1 + next));
+                char *out = notice_buffer_;
+                append(out, "TYPE T");
+                append_number(out, uint32_t(selected_ + 1));
+                *out++ = ' ';
+                append(out, gen_type_name(GenType(next)));
+                *out = 0;
+                notice_logged(notice_buffer_);
+                break;
+            }
             case TrackRow::density: gen_density_ = walk(gen_density_, delta * 10, 0, 100); break;
             case TrackRow::range:   gen_range_ = walk(gen_range_, delta, kGenRangeMin, kGenRangeMax); break;
             case TrackRow::leap:    gen_leap_ = walk(gen_leap_, delta * 10, 0, 100); break;
@@ -224,6 +249,8 @@
         char *out = notice_buffer_;
         append(out, "GEN T");
         append_number(out, uint32_t(selected_ + 1));
+        *out++ = ' ';
+        append(out, gen_type_name(engine_.gen_type(selected_)));
         *out++ = ' ';
         append(out, gen_what_name(GenWhat(gen_what_)));
         *out = 0;
@@ -348,7 +375,7 @@
             const bool here = i == track_menu_cursor_;
             char *out = line;
             *out++ = here ? '>' : ' ';
-            append(out, track_row_name(TrackRow(i)));
+            append(out, track_row_label(TrackRow(i)));
             *out = 0;
             const int y = 20 + row * 9;
             list_row(canvas, 0, y, line, here, 9);

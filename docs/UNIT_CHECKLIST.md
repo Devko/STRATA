@@ -717,8 +717,13 @@ hit, a 44.1 kHz loop and a long stem (a minute or more). Beat stopped, A01.
 
 **W52. GEN and EVOLVE (4 min).** Beat playing, A01, GRID.
 - Tap OK: nothing opens, the toast says `HOLD OK: TRACK MENU`. Hold OK half a second: the track menu, `>GENERATE`, footer `T1  OK: RUN`.
-  OK: `GEN T1 BOTH`, a new kick part that starts on step 1. OK again: another one. Close with CLR
-  and FUNC + CLR: the part before. `____`
+  OK: `GEN T1 KICK BOTH`, a new kick part, four on the floor with a pickup or two. OK again:
+  another one. Close with CLR and FUNC + CLR: the part before. `____`
+- TYPE (one DOWN) reads KICK on T1, and FILL stands where LEAP was. RIGHT: `TYPE T1 SNARE`; up to
+  GENERATE, OK: a backbeat on 5 and 13 with ghost notes. On T3 (the hats) GENERATE with FILL 100:
+  off-beat hats, some 16ths rolling. On T7 (VA POLY) TYPE reads POLY and LEAP is back; GENERATE
+  with LEAP 100: short chord stabs that change each bar and stay in the key, no voice dropping out.
+  Save and power cycle: T1 still reads SNARE. Switch T1 to another machine and back: KICK again. `____`
 - Screen key down to T6 (the bass), hold OK, OK: a bass line in the key (KEY on PROJECT), starting
   on the root. RANGE 2, LEAP 70, OK: wider and jumpier. WHAT to NOTES, OK: same rhythm, new notes. `____`
 - DOWN to EVOLVE, RIGHT twice: `EVOLVE T6 2 LOOPS`. Every second pass the line changes (the

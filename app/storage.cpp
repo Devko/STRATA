@@ -153,7 +153,10 @@ bool mutates_kit(Cmd cmd) {
 // pattern is live, the tempo, the mutes.
 bool mutates_project(Cmd cmd) {
     switch (cmd) {
-        // EVOLVE's periods, mode, mutation and amount are PROJECT.BIN's (core/project.hpp).
+        // EVOLVE's periods, mode, mutation and amount are PROJECT.BIN's (core/project.hpp), and
+        // so is GEN's TYPE per track, which a machine switch puts back to the machine's.
+        case Cmd::gen_type:
+        case Cmd::set_machine:
         case Cmd::evolve_set:
         case Cmd::evolve_config:
         case Cmd::evolve_keep:
