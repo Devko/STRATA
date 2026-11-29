@@ -796,6 +796,7 @@ private:
     TrackLfo lfo_[kTracks];
     LfoSettings lfo_settings_[kTracks];
     uint8_t lfo_bytes_[kTracks][kLfoParams] = {};
+    uint8_t lfo_slow_made_[kTracks] = {};       // the LFO SLOW lfo_settings_ was made with
     TrackParams modulated_[kTracks] = {};
     bool modulating_[kTracks] = {};
     float lfo_value_[kTracks] = {};

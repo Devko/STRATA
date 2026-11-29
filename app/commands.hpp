@@ -199,6 +199,9 @@ enum class Cmd : uint8_t {
     // the level OFF to kSlapToggle and back, the time one division on, round. MIXER's SLAP page,
     // on the selected track. A kit setting.
     set_slap,          // track, a: field, b: int8 delta; or c = 1: push
+    // A track's LFO SLOW (KitTrack::lfo_slow): a: 0 x1, 1 x4, 2 x16. Push WAV on the LFO page,
+    // which works the next value out on the UI side as LFO TRIG does. A kit setting.
+    set_lfo_slow,      // track, a: index
     // A track pad's pressure, for a mod slot on PRS: a: 0-127, 0 when the pad is let go. Played,
     // not stored.
     set_pressure,      // track, a: pressure

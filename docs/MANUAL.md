@@ -144,6 +144,14 @@ is one wobble and S+H picks a new value for each note and keeps it. RAT is its l
 over the rate (`2.0` Hz is half a second); synced, the note length. A synced LFO in RETRIG or
 ONE-SHOT counts from the note, not from the bar.
 
+**Push A (WAV's knob) for SLOW**: `X1` (as above), `X4` or `X16`. The LFO then runs four or
+sixteen times slower than RAT says: a synced `8B` becomes 32 or 128 bars, a free 16 s cycle 64 s
+or 256 s. That is the slow change a techno arrangement lives on: a filter opening over a whole
+build, a chord's tone drifting over a track. RAT then shows the cycle it really runs (`32B`,
+`1/8X4`, or a free one's period, `64S`). SLOW is the kit's, like TRIG, and every LFO in an older
+project runs at X1. A one-shot cycle is stretched too, so ONE-SHOT with SLOW is an envelope over
+many bars.
+
 The footer says `TRIG FREE`, `TRIG RETRIG` or `TRIG ONE-SHOT` at its right (`SYNC` before it
 on a synced rate), and the picture says `LFO OFF: SET DEP+DST` until both are up. A new track's LFO is off and
 FREE, and so is every track in a project saved before it existed.

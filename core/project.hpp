@@ -466,7 +466,18 @@ struct KitTrack {
     uint8_t slap_time = 2;        // kSlapDefaultTime, 1/16
     uint8_t slap_feedback = 40;   // kSlapDefaultFeedback, two or three echoes
     uint8_t slap_tone = 64;       // kSlapDefaultTone, about 1.1 kHz
+    // LFO SLOW (2026-11-29): how much slower the track's LFO runs than its RAT says, an index
+    // into kLfoSlowFactor -- x1 (as it always ran), x4, x16 -- so a synced 8 bars becomes 32 or
+    // 128 and a free 16 s cycle 64 s or 256 s: modulation over a whole arrangement. A kit setting
+    // on the LFO page (push WAV), not a parameter, for TRIG's reason; KIT.BIN's optional
+    // section 18.
+    uint8_t lfo_slow = 0;
 };
+
+constexpr int kLfoSlows = 3;
+constexpr uint32_t kLfoSlowFactor[kLfoSlows] = {1, 4, 16};
+// A byte past the last is damage and reads as x1, as an absent one does.
+constexpr uint8_t lfo_slow_sanitized(uint8_t v) { return v < kLfoSlows ? v : uint8_t(0); }
 
 // SLAP's divisions, shortest first, in clock ticks (96 PPQN) and as the screen names them. The
 // index is what KIT.BIN stores, so PERMANENT.
@@ -951,6 +962,9 @@ constexpr uint16_t kSectionKitScn = 16;
 // read: a KIT.BIN from before it loads every track's SLAP off, at the default time, feedback and
 // tone. An older build ignores it.
 constexpr uint16_t kSectionKitSlap = 17;
+// LFO SLOW, one byte per track (KitTrack::lfo_slow). Optional on read: a KIT.BIN from before it
+// runs every LFO at x1. An older build ignores it.
+constexpr uint16_t kSectionKitLfoSlow = 18;
 
 constexpr uint16_t kBankVersion = 1;
 constexpr uint16_t kSectionBankPatterns = 1;

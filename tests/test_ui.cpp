@@ -7410,6 +7410,36 @@ TEST(ui_projects_the_open_project_is_not_deleted) {
     key(ENAGA_KEY_F4);
 }
 
+// --- LFO SLOW: push WAV's knob on the LFO page ------------------------------------------------
+
+TEST(ui_pushing_wav_on_the_lfo_page_walks_lfo_slow_and_rat_shows_the_cycle) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    const KitTrack &kit = app_engine().project().kit.tracks[0];
+    key(ENAGA_KEY_F8);                                // EDIT, track 1
+    goto_edit_page(app, Page::lfo);
+    post_cmd_track_param(0, kLfoRate, 64);            // 8 bars, synced
+    pump(2);
+    CHECK_EQ(int(kit.lfo_slow), 0);
+    key(ENAGA_KEY_PUSH_A);
+    pump(2);
+    CHECK_EQ(int(kit.lfo_slow), 1);
+    CHECK(host.logged("LFO SLOW X4"));
+    CHECK(app_storage().dirty());
+    CHECK(screen_has(app, "32B"));                    // RAT shows the cycle it runs
+    key(ENAGA_KEY_PUSH_A);
+    pump(2);
+    CHECK_EQ(int(kit.lfo_slow), 2);
+    CHECK(screen_has(app, "128B"));
+    key(ENAGA_KEY_PUSH_A);
+    pump(2);
+    CHECK_EQ(int(kit.lfo_slow), 0);
+    CHECK(host.logged("LFO SLOW X1"));
+    post_cmd_track_param(0, kLfoRate, 0);
+    pump(2);
+    key(ENAGA_KEY_F4);
+}
+
 // --- LFO TRIG: push RAT's knob on the LFO page ------------------------------------------------
 
 TEST(ui_pushing_rat_on_the_lfo_page_walks_lfo_trig) {

@@ -187,7 +187,9 @@ struct LfoSettings {
 
     bool on() const { return dest >= 0 && depth != 0; }
 
-    static LfoSettings make(const uint8_t bytes[kLfoParams]);
+    // `slow`: LFO SLOW's factor (KitTrack::lfo_slow, kLfoSlowFactor), stretching a synced
+    // cycle's ticks and dividing a free one's rate. 1 is the LFO exactly as before.
+    static LfoSettings make(const uint8_t bytes[kLfoParams], uint32_t slow = 1);
 };
 
 // One track's oscillator. Wraps Enaga's `Lfo` (sine, triangle, saw, square, S&H) and adds the

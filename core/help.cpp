@@ -671,6 +671,7 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
         case 3: add_row(rows, count, "SENDS  MIXER DLY/REV"); break;
         case 4:
             add_row(rows, count, "ON WITH DEP AND DST");
+            add_row(rows, count, "PUSH A     SLOW X4 16");
             add_row(rows, count, "PUSH B     TRIG MODE");
             add_row(rows, count, "FREE RETRIG ONE-SHOT");
             add_row(rows, count, "PUSH C D   MOD SLOTS");

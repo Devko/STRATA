@@ -15,6 +15,10 @@ the project file format or the controls.
   128/132/135 BPM in 12 keys, claps, hats and crashes, 83 WAVs. KLNG scores 3.5 against
   RY_UNDRWRLD_TECHNO_KICK_004. The card builder puts it on the card with the starter files
   (`/SAMPLES/STRATA/KICKPACK/`), so the starter sample pack is now 14.3 MB zipped.
+- **Very slow LFOs.** Push WAV's knob on the LFO page for SLOW: X4 or X16 stretches the LFO's
+  cycle, so a synced 8 bars becomes 32 or 128 bars and a free one can take over four minutes, for
+  modulation over a whole arrangement. RAT shows the cycle it really runs. Saved in the kit; X1 in
+  older projects.
 - **Claps and cymbals get a page each.** SNARE's new **CLAP** page (EDIT's seventh, where the synths
   have ENV): BRS picks 2 to 5 bursts, HUM makes the gaps between them uneven so a clap sounds
   played, and VBR makes hard hits brighter and soft ones darker. HAT's new **CYM** page adds a

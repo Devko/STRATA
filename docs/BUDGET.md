@@ -169,6 +169,12 @@ as the DJ filter's cascade does) would take it to about 21.
 As with the shaping stages, the peaks carry the worst block's noise (2-3 points), so the loop
 figures are the cost.
 
+### LFO SLOW (2026-11-29)
+
+No audio cost: SLOW multiplies a synced cycle's ticks or divides a free rate once, when the
+LFO's settings are made (`LfoSettings::make`), and the LFO then steps once a block as before.
+`scenario_lfoslow` checks the pushes and the page on the C674x; its peak is the factory beat's.
+
 ### SNARE's CLAP and HAT's CYM (2026-11-29, emulator, Enaga v0.4.0)
 
 CLAP costs nothing measurable: HUM draws one random number a burst and VBR moves the noise band's

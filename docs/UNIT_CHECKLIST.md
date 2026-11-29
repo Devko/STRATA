@@ -1237,6 +1237,12 @@ A01 at 130.0, no chain.
   Track 4's open hat still chokes and cuts the tail too. TLV back to 0: the hat as before. MAX
   stays within a point. `____`
 
+**W91. LFO SLOW (3 min).** Beat playing, A01.
+- Track 6 (the bass), EDIT, the LFO page: WAV SIN, RAT to `8B`, DEP 80, DST CUT. Push A: `LFO SLOW
+  X4`, RAT now reads `32B`; push again: `X16`, `128B`. The cutoff now moves so slowly you only
+  notice it over minutes. Push A again: `X1`, the 8-bar sweep back. `____`
+- RAT down to `0.06` with SLOW X4: RAT reads `64S`. Save, power cycle, open: SLOW is kept. `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

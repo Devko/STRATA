@@ -331,7 +331,7 @@ every pattern change sends its number 0-127 as a program change on your MIDI CH.
 | PATTERN | `>LEN 16 STEPS`, `SWG 54%`, `FEEL DRIFT 3`, `3 PAT`, `>5 66%` | Master length; swing; FEEL; a track following SWG or with its own (`>` = field VALUE changes) |
 | EDIT | `A TUN G-1+  B FMA 072  C FMD 056`, `D CLK 072` | The knob line at the top (A-C) and the footer (D); a held step's lock lights its value |
 | EDIT | `LFO>CUT 40`, `VEL>RES +20`, `ENV>CUT +37` | The footer's second line: what moves the page's knobs (the LFO, a MOD slot, the filter envelope) |
-| EDIT LFO | `TRIG FREE`, `SYNC  TRIG ONE-SHOT`, `LFO OFF: SET DEP+DST` | TRIG (push B: FREE, RETRIG, ONE-SHOT), SYNC on a synced rate; DEP or DST is zero |
+| EDIT LFO | `TRIG FREE`, `SYNC  TRIG ONE-SHOT`, `LFO OFF: SET DEP+DST`, `LFO SLOW X4` | TRIG (push B: FREE, RETRIG, ONE-SHOT), SYNC on a synced rate; DEP or DST is zero; SLOW (push A: X1, X4, X16, RAT then shows `32B` or `64S`) |
 | EDIT LFO | `MOD1 LFO: TURN A KNOB`, `MOD1 VEL>CUT +40` | Push C / D: learning MOD slot 1 / 2; push again for the next source, turn a knob for the depth, OK or CLR ends |
 | EDIT LFO | `M1 VEL>CUT +40`, `M2 OFF` | The two MOD slots, in place of the picture; after a learn, what it set |
 | EDIT | `NO KNOB: M1 STAYS OFF`, `MOD: NOT LFO OR ARP` | A learn ended with no knob turned; an LFO or ARP knob turned while learning |

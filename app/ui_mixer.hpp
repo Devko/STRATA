@@ -749,6 +749,30 @@
                 return;
             case kScnFirst + 1:     // the WAVE pair's SPD: the LFO's RAT scale
             case kLfoRate:
+                if (index == kLfoRate &&
+                    lfo_slow_sanitized(engine_.project().kit.tracks[selected_].lfo_slow) != 0) {
+                    // LFO SLOW: the cycle it really runs, in bars when it is whole bars ("32B"),
+                    // else the RAT with its factor ("1/8X4"); a free one as its period ("64S").
+                    const uint32_t factor =
+                        kLfoSlowFactor[lfo_slow_sanitized(engine_.project().kit.tracks[selected_].lfo_slow)];
+                    if (value >= kLfoSyncFirst) {
+                        const uint32_t ticks = lfo_sync_ticks(value) * factor;
+                        if (ticks % 384u == 0) {
+                            append_number(out, ticks / 384u);
+                            append(out, "B");
+                        } else {
+                            append(out, lfo_sync_name(value));
+                            append(out, "X");
+                            append_number(out, factor);
+                        }
+                    } else {
+                        const float period = float(factor) / lfo_free_hz(value);
+                        if (period < 10.0f) append_tenths(out, uint32_t(period * 10.0f + 0.5f));
+                        else append_number(out, uint32_t(period + 0.5f));
+                        append(out, "S");
+                    }
+                    return;
+                }
                 if (value >= kLfoSyncFirst) {
                     append(out, lfo_sync_name(value));
                 } else {
