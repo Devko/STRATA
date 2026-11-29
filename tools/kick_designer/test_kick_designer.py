@@ -39,8 +39,10 @@ def test_filt_matches_direct_form():
 def test_inherit():
     sp = load_specs(SPECS)
     assert sp["KRMB"]["body_hz"] == sp["KLNG"]["body_hz"]
-    # KRMB overrides KLNG's quiet rumble (round 2) with a loud one; TOP1 inherits nothing.
-    assert sp["KRMB"]["rumble_db"] > sp["KLNG"]["rumble_db"] > -90
+    # KRMB takes KLNG's rumble (round 3: the full room on all three) and shortens the body;
+    # TOP1 inherits nothing.
+    assert sp["KRMB"]["rumble_db"] == sp["KLNG"]["rumble_db"] > -90
+    assert sp["KRMB"]["hold_ms"] < sp["KLNG"]["hold_ms"]
     assert sp["TOP1"]["rumble_db"] < -90
 
 

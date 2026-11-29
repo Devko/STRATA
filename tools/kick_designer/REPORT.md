@@ -10,19 +10,19 @@ For scale (same band measure, against the Underworld and Oblivion medians): STRA
 
 | Sound | RY004 | UWALL | PHANT | RIEMN | band vs RY004 | tail vs RY004 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| KLNG | 4.6 | 3.6 | 6.4 | 14.5 | 3.6 | 1.9 |
-| KTEC | 8.0 | 6.1 | 7.2 | 13.4 | 5.7 | 4.6 |
+| KLNG | 5.3 | 4.6 | 7.3 | 14.8 | 4.0 | 2.7 |
+| KTEC | 6.6 | 4.5 | 6.5 | 14.0 | 5.2 | 2.8 |
 | KRMB | 4.5 | 3.8 | 6.3 | 14.7 | 3.7 | 1.6 |
 
 Band errors of the A1 kicks against RY004 (dB, ours minus reference; 63 125 250 500 1k 2k 4k 8k):
 
 ```
-KLNG ATK    +1   -0   +2   -6   -3   -1   +0   -4
-KLNG LOOP   +0   +0   +1   -4   -1   +1   +3   -2
-KLNG TAIL   +1   -3   -1   (100-200, 200-300, 300-400 ms)
-KTEC ATK    +3   -3   +2   -8   -4   -3   -1   -4
-KTEC LOOP   +0   +2   +4   -1   +2   +3   +5   +2
-KTEC TAIL   +0   -6   -7   (100-200, 200-300, 300-400 ms)
+KLNG ATK    +2   -0   +2   -6   -3   -1   +0   -6
+KLNG LOOP   +0   +0   -0   -4   -1   +1   +2   -4
+KLNG TAIL   +2   -5   +1   (100-200, 200-300, 300-400 ms)
+KTEC ATK    +3   -3   +2   -8   -4   -3   -1   -5
+KTEC LOOP   +0   +1   +3   -2   +1   +2   +4   +0
+KTEC TAIL   +1   -3   -5   (100-200, 200-300, 300-400 ms)
 KRMB ATK    +1   -0   +2   -6   -3   -1   +0   -5
 KRMB LOOP   +0   +0   +0   -4   -1   +1   +2   -3
 KRMB TAIL   +1   -3   +1   (100-200, 200-300, 300-400 ms)
@@ -34,8 +34,8 @@ Total against UWALL for every key, and the settled pitch measured against the no
 
 | Sound | min | median | max | worst pitch error (cents) |
 | --- | ---: | ---: | ---: | ---: |
-| KLNG | 3.6 | 4.7 | 7.6 | +12 |
-| KTEC | 4.2 | 5.8 | 7.7 | +15 |
+| KLNG | 4.6 | 5.8 | 10.2 | +12 |
+| KTEC | 4.1 | 4.7 | 6.6 | +15 |
 | KRMB | 3.2 | 4.2 | 6.3 | +9 |
 
 ## Tops, rumble, drums

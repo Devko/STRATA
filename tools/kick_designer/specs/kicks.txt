@@ -31,7 +31,9 @@ clip_db = 1.9
 # Round 2 (blind test 1, 2026-11-29: KRMB passed as a sample, KLNG and KTEC were caught): what
 # KRMB has and these lacked is a darker top and a room under the body. Both now get a quiet
 # rumble tail and the 7 kHz roll-off; KLNG keeps its long body.
-rumble_db = -7
+# Round 3 (blind test 2: 4/6 again, KRMB passed again, a quiet room was not enough): KRMB's full
+# room, at -1 dB, on all three; the bodies keep their own lengths.
+rumble_db = -1
 rumble_lp = 120
 lp_hz = 7000
 
@@ -49,7 +51,6 @@ drive_db = 3.5
 bell_db = -1.85
 clip_db = 3.4
 lp_hz = 5500
-rumble_db = -4
 f_end_ratio = 0.99   # its shorter body is still falling where the pitch settles: a touch under
 
 # Rumble tail: KLNG with a shorter body, and the driven kick sent through a generated 2.2 s noise
