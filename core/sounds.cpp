@@ -95,6 +95,8 @@ constexpr SoundPreset kKickPresets[] = {
 };
 
 // --- SNARE: TUN SNP TON CLP / DEC SPR BDY LVL (dsp/snare.cpp) ------------
+// The fifth group is the CLAP page (slots 24-26, BRS HUM VBR): the burst count, how uneven the
+// gaps are, velocity to brightness. 0 0 0 is the clap as it always was.
 constexpr SoundPreset kSnarePresets[] = {
     // The factory clap: three bursts 10 ms apart, mostly noise, the band down (TON 22) to where
     // an 808/909 clap lives, about 2-3 kHz rather than 5-10.
@@ -115,16 +117,21 @@ constexpr SoundPreset kSnarePresets[] = {
     {"DIRTY", {58, 90, 50, 0}, {50, 127, 20, 0}, {64, 28, 50, 70}, NO_ASR, NO_OSC},
     // A short clap: three bursts close together (SPR 15), a short tail. Tight on the 2 and 4.
     {"SHORT", {64, 105, 30, 64}, FLAT, {30, 15, 20, 127}, NO_ASR, NO_OSC},
-    // A tight snare: tuned up a little, more drum than noise, short. Busy grooves.
-    {"TIGHT", {70, 60, 80, 0}, FLAT, {25, 28, 30, 104}, NO_ASR, NO_OSC},
-    // A noise wash: all noise, a bright band, a long tail. Ambient hits and risers' ends.
-    {"NOISE", {64, 127, 90, 0}, FLAT, {90, 28, 0, 58}, NO_ASR, NO_OSC},
+    // A tight snare: more drum than noise, short. Busy grooves. Tuned a little lower with more
+    // body (BDY 90): its 125-250 Hz were 15-20 dB under the library's snares.
+    {"TIGHT", {54, 54, 80, 0}, FLAT, {25, 28, 90, 113}, NO_ASR, NO_OSC},
+    // A noise wash: all noise, a bright band, a long tail. Ambient hits and risers' ends. TON 80
+    // takes off the 16 kHz fizz that stood 11 dB over the library's crashes.
+    {"NOISE", {50, 127, 80, 0}, FLAT, {90, 28, 0, 61}, NO_ASR, NO_OSC},
     // A dark clap: tuned down (so the noise reaches down to 1 kHz), the band low, a little drive.
-    // Deep and dub techno.
-    {"DARK", {30, 127, 0, 64}, {40, 127, 20, 0}, {50, 28, 10, 111}, NO_ASR, NO_OSC},
-    // The techno clap: three bursts, voiced like CLAP4 (TUN 40, the body nearly gone), short.
-    // Scored against the benchmark's claps: 8, where CLAP scores 18.
-    {"TCLAP", {40, 127, 12, 64}, FLAT, {48, 22, 10, 127}, NO_ASR, NO_OSC},
+    // Deep and dub techno. No drum body (BDY 0; it boomed 14 dB over the library's claps at 125
+    // Hz), the band a little up, and CLAP's HUM 50 so the bursts are not a machine's even 10 ms.
+    {"DARK", {36, 127, 24, 64}, {40, 127, 20, 0}, {50, 28, 0, 80}, {0, 50, 0, 0}, NO_OSC},
+    // The techno clap: voiced like CLAP4 (TUN 40, the body nearly gone), short. Scored against
+    // the benchmark's claps: 8, where CLAP scores 18. The CLAP page (2026-11-29): four bursts
+    // (BRS 70) at uneven gaps (HUM 50), and the band up (TON 40) for the 4-8 kHz the library's
+    // claps have (14-18 dB short before).
+    {"TCLAP", {40, 127, 40, 64}, FLAT, {48, 22, 10, 87}, {70, 50, 0, 0}, NO_OSC},
     // Hats on the snare's noise (the techno benchmark, 2026-11-28). Modern techno hats are
     // broadband noise rising to 8 kHz with real energy from 1 kHz up; HAT's 808 model is a narrow
     // band over six squares, and its CLOSED scores 33 against them (mean dB off, attack + loop).
@@ -137,31 +144,44 @@ constexpr SoundPreset kSnarePresets[] = {
 };
 
 // --- HAT: TUN TON NOI DTN / DEC CHO CHK LVL (dsp/hat.cpp) -----------------
-// CHK (slot 10) is never written (sound_preset_writes); the 64 here is only a placeholder.
+// CHK (slot 10) is never written (sound_preset_writes); the 64 here is only a placeholder. The
+// fifth group is the CYM page (slots 24-26, TLV TDC THP): a long high-passed tail with its own decay.
+//
+// The preset review of 2026-11-29 scored each hat against RY Phantom's and Oblivion's hats, rides,
+// shakers and crashes from 500 Hz up. The six squares' narrow band left most presets 15-45 dB thin
+// from 500 Hz to 2 kHz, where the library's hats have real energy. The re-voiced ones lower TON
+// and raise NOI (the noise fills the band the squares leave), and the long ones hand their ring to
+// CYM's tail rather than to DEC. CLOSED and OPEN, the factory kit's hats, are unchanged.
 constexpr SoundPreset kHatPresets[] = {
     // The factory closed hat: 3.8 kHz band, 17 ms time constant.
     {"CLOSED", {64, 104, 40, 64}, FLAT, {24, 64, 64, 84}, NO_ASR, NO_OSC},
     // The factory open hat: a little darker and fuller, 102 ms, choked by the closed one.
     {"OPEN", {64, 96, 48, 64}, FLAT, {70, 50, 64, 70}, NO_ASR, NO_OSC},
-    // Tight: brighter (6 kHz) and shorter, a fast choke. Busy 16ths.
-    {"TIGHT", {70, 116, 30, 64}, FLAT, {12, 40, 64, 84}, NO_ASR, NO_OSC},
-    // The 808's squares with no noise, darker, a little longer: the classic metallic tick.
-    {"808HH", {64, 90, 10, 64}, FLAT, {30, 60, 64, 88}, NO_ASR, NO_OSC},
-    // A shaker: almost all noise, high, short, squares nearly in unison.
-    {"SHAKE", {64, 110, 110, 40}, FLAT, {20, 30, 64, 78}, NO_ASR, NO_OSC},
-    // A ride: lower, clangy (DTN 110), long. Use it open, on the offbeat or on every beat.
-    {"RIDE", {50, 100, 40, 110}, FLAT, {100, 90, 64, 46}, NO_ASR, NO_OSC},
+    // Tight: short, a fast choke, for busy 16ths. More noise and the band lower than it was (TON
+    // 80, NOI 110): it scored 39 against the library's closed hats, a whistle more than a hat; 17 now.
+    {"TIGHT", {70, 80, 110, 64}, FLAT, {16, 40, 64, 66}, NO_ASR, NO_OSC},
+    // The 808's squares with a breath of noise, darker, a little longer: the classic metallic tick.
+    {"808HH", {64, 80, 30, 64}, FLAT, {30, 60, 64, 88}, NO_ASR, NO_OSC},
+    // A shaker: all noise, short, squares nearly in unison, the band down at TON 80 where a
+    // shaker's grains are (its 500 Hz-1 kHz were 15-25 dB under the library's shakers).
+    {"SHAKE", {64, 80, 127, 40}, FLAT, {26, 30, 64, 68}, NO_ASR, NO_OSC},
+    // A ride: lower, clangy (DTN 110), long. Use it open, on the offbeat or on every beat. The
+    // band lower and some noise for the stick's wash, and CYM's tail (TLV 80) for the ring.
+    {"RIDE", {50, 84, 60, 110}, FLAT, {90, 90, 64, 46}, {80, 60, 40, 0}, NO_OSC},
     // Trash: noisy and metallic, medium length. An industrial open hat.
     {"TRASH", {80, 84, 90, 127}, FLAT, {56, 60, 64, 52}, NO_ASR, NO_OSC},
     // Dark: a closed hat with the band down (TON 70), for deep and dub grooves.
     {"DARK", {58, 70, 40, 64}, FLAT, {22, 64, 64, 90}, NO_ASR, NO_OSC},
-    // A tick: the band at the top, almost no decay. 16ths that sit under everything.
-    {"TICK", {74, 124, 20, 64}, FLAT, {4, 30, 64, 92}, NO_ASR, NO_OSC},
-    // Sizzle: a long, noisy, bright open hat. The offbeat in a big room.
-    {"SIZZLE", {64, 118, 100, 64}, FLAT, {90, 70, 64, 52}, NO_ASR, NO_OSC},
-    // A shimmer: metallic squares spread wide (DTN 110), little noise, a long ring. A cymbal
-    // for ambient sections.
-    {"SHIMMR", {80, 110, 20, 110}, FLAT, {120, 100, 64, 40}, NO_ASR, NO_OSC},
+    // A tick: very short, 16ths that sit under everything. Noise and a lower band (TON 90) so it
+    // ticks rather than whistles: 48 against the library's closed hats before, 21 now.
+    {"TICK", {74, 90, 100, 64}, FLAT, {10, 30, 64, 66}, NO_ASR, NO_OSC},
+    // Sizzle: a long, noisy, bright open hat. The offbeat in a big room. The body shorter (DEC
+    // 60, it rang 4x longer than the library's open hats) and the sizzle in CYM's tail.
+    {"SIZZLE", {64, 92, 116, 64}, FLAT, {60, 70, 64, 52}, {70, 50, 50, 0}, NO_OSC},
+    // A shimmer: metallic squares spread wide (DTN 110), a long ring. A cymbal for ambient
+    // sections. The body about a second and the rest of the ring in CYM's tail (TLV 100, TDC 90),
+    // the band lower with noise: it had nothing under 2 kHz and rang for four seconds.
+    {"SHIMMR", {80, 90, 90, 110}, FLAT, {100, 100, 64, 37}, {100, 90, 30, 0}, NO_OSC},
 };
 
 // --- PERC: TUN RAT IDX IDD / DEC SWP SWT LVL (dsp/perc.cpp) ---------------
@@ -512,6 +532,7 @@ Bank bank_for(uint8_t machine) {
 
 constexpr uint64_t kSrcFltrAmp = 0x0FFFu;                       // params 0-11
 constexpr uint64_t kAsrBits = uint64_t(0xF) << kSoundAsrFirst;  // params 24-27
+constexpr uint64_t kDrumPageBits = uint64_t(0x7) << kSoundAsrFirst;  // params 24-26
 constexpr uint64_t kOscBits = uint64_t(0xF) << kSoundOscFirst;  // params 28-31
 constexpr uint64_t kScnBits = uint64_t(0xF) << kSoundScnFirst;  // params 40-43
 constexpr int kHatChoke = 10;
@@ -533,9 +554,10 @@ const SoundPreset *sound_preset(uint8_t machine, int index) {
 uint64_t sound_preset_writes(uint8_t machine) {
     switch (MachineId(machine)) {
         case MachineId::kick: return kSrcFltrAmp | kAsrBits | kOscBits;   // PNCH and CUT (dsp/kick.hpp)
-        case MachineId::snare:
+        // SNARE's CLAP and HAT's CYM pages (slots 24-26; slot 27 is not theirs).
+        case MachineId::snare: return kSrcFltrAmp | kDrumPageBits;
         case MachineId::perc: return kSrcFltrAmp;
-        case MachineId::hat: return kSrcFltrAmp & ~(uint64_t(1) << kHatChoke);
+        case MachineId::hat: return (kSrcFltrAmp | kDrumPageBits) & ~(uint64_t(1) << kHatChoke);
         case MachineId::va_mono:
         case MachineId::va_poly:
         case MachineId::fm: return kSrcFltrAmp | kAsrBits | kOscBits;

@@ -15,6 +15,7 @@
 #include "kick.hpp"
 #include "perc.hpp"
 #include "snare.hpp"
+#include "hat.hpp"
 #include "va.hpp"
 #include "chain.hpp"
 
@@ -150,9 +151,15 @@ TEST(sounds_a_preset_writes_its_pages_and_leaves_the_mix_the_lfo_and_the_arp) {
     }
     // HAT's choke group is wiring, not sound.
     CHECK(((sound_preset_writes(uint8_t(MachineId::hat)) >> (kFactoryAmp + 2)) & 1u) == 0);
-    // The synths read ASR; KICK reads its slots as PNCH, the other drums not at all.
+    // The synths read ASR; KICK reads its slots as PNCH, SNARE as CLAP and HAT as CYM (three
+    // slots, so the fourth is never written), PERC not at all.
     CHECK(((sound_preset_writes(uint8_t(MachineId::kick)) >> kSoundAsrFirst) & 1u) != 0);   // PNCH
-    CHECK(((sound_preset_writes(uint8_t(MachineId::snare)) >> kSoundAsrFirst) & 1u) == 0);
+    static const MachineId kPaged[] = {MachineId::snare, MachineId::hat};
+    for (MachineId drum : kPaged) {
+        CHECK(((sound_preset_writes(uint8_t(drum)) >> kSoundAsrFirst) & 1u) != 0);
+        CHECK(((sound_preset_writes(uint8_t(drum)) >> (kSoundAsrFirst + 3)) & 1u) == 0);
+    }
+    CHECK(((sound_preset_writes(uint8_t(MachineId::perc)) >> kSoundAsrFirst) & 1u) == 0);
     CHECK(((sound_preset_writes(uint8_t(MachineId::va_mono)) >> kSoundAsrFirst) & 1u) != 0);
     uint8_t params[kKitParams] = {};
     CHECK(!sound_preset_apply(uint8_t(MachineId::sample), 0, params));
@@ -645,4 +652,21 @@ TEST(sounds_re_voiced_basses_leave_the_kick_its_sub_and_have_a_top) {
         shares(named(MachineId::va_mono, name), &sub, &top);
         CHECK(top > roll_top);
     }
+}
+
+// The same review scored the hats from 500 Hz up against the library's hats, rides, shakers and
+// crashes: HAT's six squares sit in a narrow band and left 500 Hz-2 kHz 15-45 dB thin. The
+// re-voiced hats fill it with noise and a lower band. CLOSED, the factory hat, is unchanged and
+// is the yardstick; the long ones also ring on CYM's tail rather than on DEC alone.
+TEST(sounds_re_voiced_hats_fill_the_band_the_squares_leave) {
+    static float x[48000];
+    auto mid_share = [&](const SoundPreset &s) {
+        drum_hit<Hat>(s, x, 48000);
+        return band_pass_energy(x, 48000, 500.0f, 2000.0f) / band_energy(x, 0, 48000, 200.0f, true);
+    };
+    const float closed = mid_share(named(MachineId::hat, "CLOSED"));
+    static const char *const kHats[] = {"TIGHT", "TICK", "SHAKE", "SIZZLE", "RIDE", "SHIMMR"};
+    for (const char *name : kHats) CHECK(mid_share(named(MachineId::hat, name)) > 2.0f * closed);
+    static const char *const kTails[] = {"SIZZLE", "RIDE", "SHIMMR"};
+    for (const char *name : kTails) CHECK(named(MachineId::hat, name).asr[0] > 0);   // CYM's TLV
 }
