@@ -138,6 +138,24 @@ TEST(lfo_settings_take_the_free_rate_from_the_rat_byte) {
     CHECK_NEAR(s.inv_sync_ticks, 1.0f / 96.0f, 1e-6f);
 }
 
+// LFO SLOW: the factor stretches a synced cycle's ticks and divides a free rate; x1 is the
+// settings exactly as before.
+TEST(lfo_settings_slow_stretches_the_cycle) {
+    const uint8_t synced[kLfoParams] = {0, 64, 100, 5};      // 8 bars
+    const LfoSettings one = LfoSettings::make(synced);
+    const LfoSettings x1 = LfoSettings::make(synced, 1);
+    const LfoSettings x4 = LfoSettings::make(synced, kLfoSlowFactor[1]);
+    const LfoSettings x16 = LfoSettings::make(synced, kLfoSlowFactor[2]);
+    CHECK_EQ(x1.sync_ticks, one.sync_ticks);
+    CHECK_EQ(x4.sync_ticks, 4u * one.sync_ticks);
+    CHECK_EQ(x16.sync_ticks, 16u * one.sync_ticks);
+    CHECK_EQ(x4.sync_ticks, 32u * 384u);                     // 32 bars of 4/4 at 96 PPQN
+    CHECK_NEAR(x16.inv_sync_ticks, 1.0f / float(128 * 384), 1e-9f);
+    const uint8_t free_bytes[kLfoParams] = {0, 0, 100, 5};   // 1/16 Hz
+    CHECK_EQ(LfoSettings::make(free_bytes, 1).hz, LfoSettings::make(free_bytes).hz);
+    CHECK_NEAR(LfoSettings::make(free_bytes, 16).hz, 0.0625f / 16.0f, 1e-7f);
+}
+
 TEST(lfo_apply_moves_the_byte_by_depth_and_clamps) {
     CHECK_EQ(int(lfo_apply(64, 1.0f, 0)), 64);
     CHECK_EQ(int(lfo_apply(64, 1.0f, 127)), 127);

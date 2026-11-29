@@ -1190,6 +1190,123 @@ TEST(snare_clap_spread_sets_how_far_apart_the_bursts_are) {
     CHECK(span[0] < int(0.05f * kRate));
 }
 
+// SNARE's CLAP page (slots kAsrFirst + 0-2, 2026-11-29): BRS sets 2-5 bursts in clap mode, HUM
+// makes the gaps uneven, VBR makes a hard hit brighter than a soft one.
+TEST(snare_clap_page_sets_two_to_five_bursts_in_clap_mode_only) {
+    TrackParams p = uniform(64);
+    p.set(1, 127);
+    p.set(8, 0);
+    p.set(9, 127);   // 40 ms apart
+    p.set(3, 64);    // clap mode, three by CLP
+    const int blocks = 250;
+    const uint8_t brs[3] = {10, 120, 0};
+    const int wanted[3] = {2, 5, 3};
+    for (int i = 0; i < 3; i++) {
+        p.set(kAsrFirst, brs[i]);
+        Snare m;
+        m.init(kRate);
+        m.prepare(p);
+        m.trigger(hit(60, 127));
+        clear(g_buffer, blocks * kBlk);
+        render_blocks(m, p, g_buffer, blocks);
+        CHECK_EQ(count_bursts(g_buffer, blocks * kBlk, 128, 0.25f), wanted[i]);
+    }
+    // A snare (CLP off) ignores it: one hit, its hold.
+    p.set(3, 0);
+    p.set(kAsrFirst, 120);
+    Snare off;
+    off.init(kRate);
+    off.prepare(p);
+    off.trigger(hit(60, 127));
+    clear(g_buffer, blocks * kBlk);
+    render_blocks(off, p, g_buffer, blocks);
+    CHECK_EQ(count_bursts(g_buffer, blocks * kBlk, 128, 0.25f), 1);
+}
+
+TEST(snare_clap_hum_moves_the_bursts_off_the_clock) {
+    TrackParams p = uniform(64);
+    p.set(1, 127);
+    p.set(3, 127);   // four bursts
+    p.set(8, 0);
+    p.set(9, 127);
+    const int blocks = 250;
+    Snare even;
+    even.init(kRate);
+    even.prepare(p);
+    even.trigger(hit(60, 127));
+    clear(g_buffer, blocks * kBlk);
+    render_blocks(even, p, g_buffer, blocks);
+    p.set(kAsrFirst + 1, 127);
+    Snare uneven;
+    uneven.init(kRate);
+    uneven.prepare(p);
+    uneven.trigger(hit(60, 127));
+    clear(g_other, blocks * kBlk);
+    render_blocks(uneven, p, g_other, blocks);
+    // Same burst count, different timing: the first gap is the same draw-free start, after it the
+    // two diverge.
+    CHECK_EQ(count_bursts(g_other, blocks * kBlk, 128, 0.25f), 4);
+    int differ = 0;
+    for (int i = 0; i < blocks * kBlk; i++) differ += g_buffer[i] != g_other[i] ? 1 : 0;
+    CHECK(differ > 1000);
+}
+
+TEST(snare_vbr_makes_a_hard_hit_brighter_than_a_soft_one) {
+    TrackParams p = uniform(64);
+    p.set(1, 127);   // all noise
+    const int blocks = 20;
+    float ratio[2] = {};
+    for (int v = 0; v < 2; v++) {
+        p.set(kAsrFirst + 2, v == 0 ? 0 : 127);
+        int crossings[2] = {};
+        const uint8_t velocities[2] = {30, 127};
+        for (int k = 0; k < 2; k++) {
+            Snare m;
+            m.init(kRate);
+            m.prepare(p);
+            m.trigger(hit(60, velocities[k]));
+            clear(g_buffer, blocks * kBlk);
+            render_blocks(m, p, g_buffer, blocks);
+            crossings[k] = sign_changes(g_buffer, blocks * kBlk);
+        }
+        ratio[v] = float(crossings[1]) / float(crossings[0] > 0 ? crossings[0] : 1);
+    }
+    // Without VBR the velocity barely moves the brightness; with it the hard hit is much brighter.
+    CHECK(ratio[0] < 1.2f);
+    CHECK(ratio[1] > 1.5f);
+}
+
+// HAT's CYM page: TLV 0 is the hat as it was; up, a high tail rings on long after the ping.
+TEST(hat_cym_tail_rings_on_after_the_ping) {
+    TrackParams p = uniform(64);
+    p.set(8, 10);    // a short ping
+    const int blocks = 750;   // 1 s
+    Hat dry;
+    dry.init(kRate);
+    dry.prepare(p);
+    dry.trigger(hit(60, 110));
+    clear(g_buffer, blocks * kBlk);
+    render_blocks(dry, p, g_buffer, blocks);
+    const int from = int(0.5f * kRate);
+    const float dry_late = energy(g_buffer + from, blocks * kBlk - from);
+
+    p.set(kAsrFirst + 0, 100);   // TLV
+    p.set(kAsrFirst + 1, 110);   // TDC: about 3.6 s
+    p.set(kAsrFirst + 2, 40);    // THP: about 3.6 kHz
+    Hat ride;
+    ride.init(kRate);
+    ride.prepare(p);
+    ride.trigger(hit(60, 110));
+    clear(g_other, blocks * kBlk);
+    render_blocks(ride, p, g_other, blocks);
+    const float ride_late = energy(g_other + from, blocks * kBlk - from);
+    CHECK(ride_late > 1000.0f * (dry_late + 1e-12f));
+    CHECK(ride.active());                       // still ringing after a second
+    CHECK(finite_within(g_other, blocks * kBlk, 4.0f));
+    // The tail is high: far more crossings than the ping's body alone would give.
+    CHECK(sign_changes(g_other + from, kBlk * 50) > 600);
+}
+
 // --- HAT ------------------------------------------------------------------
 
 TEST(hat_carries_the_808_square_ratios) {

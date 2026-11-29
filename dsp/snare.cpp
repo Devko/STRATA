@@ -86,6 +86,12 @@ inline float root(float x) { return x <= 0.0f ? 0.0f : exp2(0.5f * log2(x)); }
 //           The early bursts' decay follows it so they stay distinct.
 //  10  BDY  the reference's fm_amount term on the drum envelope, 0 to +12 semitones of tail.
 //  11  LVL  output level, square law, 0-1.
+// CLAP (the ASR page's slots, kAsrFirst + 0-2; STRATA's own, 2026-11-29). 0 is the clap as it was.
+//  24  BRS  bursts in clap mode: 0 CLP's count, else 2 (1-31), 3, 4, 5 (96-127)
+//  25  HUM  how uneven the gaps are: each gap SPR x (1 +- HUM/2), drawn at random, so a clap
+//           sounds played by hands rather than clocked
+//  26  VBR  velocity to brightness: the noise band moves up to +-19 semitones with how hard the
+//           hit is (0 at velocity 102), so soft claps are dark and hard ones crack
 
 void Snare::init(float sample_rate) {
     rate_ = sample_rate > 1.0f ? sample_rate : 48000.0f;
@@ -126,6 +132,11 @@ void Snare::prepare(const TrackParams &params) {
 
     const uint8_t clap = params.get(3);
     clap_bursts_ = clap < 43 ? 0 : (clap < 85 ? 3 : 4);
+    const uint8_t bursts = params.get(kAsrFirst + 0);
+    bursts_override_ = bursts == 0 ? 0 : 2 + (int(bursts) * 4) / 128;
+    if (clap_bursts_ > 0 && bursts_override_ > 0) clap_bursts_ = bursts_override_;
+    hum_ = params.unit(kAsrFirst + 1);
+    vbr_semis_ = params.unit(kAsrFirst + 2) * 24.0f;
     const float spread_s = 0.002f + 0.038f * params.unit(9);
     burst_frames_ = int(spread_s * rate_);
     if (burst_frames_ < 1) burst_frames_ = 1;
@@ -222,8 +233,17 @@ void Snare::start(Voice &v) {
     // takes the 808's shell interval where a snare takes the 909 schematic's.
     v.hold = clap_bursts_ > 0 ? 0 : hold_frames_;
     v.bursts = clap_bursts_ > 0 ? clap_bursts_ - 1 : 0;
-    v.burst_wait = burst_frames_;
+    v.burst_wait = next_gap(burst_frames_);
+    // VBR: 0 at velocity 102 (the default hit), brighter above, darker below. Exactly 1 at VBR 0.
+    v.bright = vbr_semis_ > 0.0f ? semitones(vbr_semis_ * (accent - 0.8f)) : 1.0f;
     v.ratio = clap_bursts_ > 0 ? kClapRatio : kDrumRatio;
+}
+
+int Snare::next_gap(int gap) {
+    // HUM 0 is the clock it always was, and draws nothing.
+    if (hum_ <= 0.0f) return gap;
+    const int g = int(float(gap) * (1.0f + 0.5f * hum_ * hum_rng_.bipolar()));
+    return g < 1 ? 1 : g;
 }
 
 void Snare::silence(Voice &v) {
@@ -259,7 +279,7 @@ void Snare::render_voice(Voice &v, float *out, int n) {
             if (v.burst_wait == 0) {
                 v.noise.gate_on(true);
                 v.bursts--;
-                v.burst_wait = burst_frames_;
+                v.burst_wait = next_gap(burst_frames_);
             }
         }
         i += k;
@@ -276,9 +296,9 @@ void Snare::run(Voice &v, float *out, int n) {
     const float dp_a = f0_norm > 0.5f ? 0.5f : f0_norm;
     const float dp_b = clamp(f0_norm * v.ratio, 0.0f, 0.5f);
     const float drum_lp = clamp(3.0f * f0_norm, 0.0f, 1.0f);
-    const float band = clamp(35.0f * f0_norm * tone_ratio_, 0.001f, 0.49f);
+    const float band = clamp(35.0f * f0_norm * tone_ratio_ * v.bright, 0.001f, 0.49f);
     const SvfCoefficients band_coefficients = SvfCoefficients::from_g(tan_pi(band), noise_k_);
-    const float hp = clamp(10.0f * f0, 20.0f, 0.49f * rate_);
+    const float hp = clamp(10.0f * f0 * v.bright, 20.0f, 0.49f * rate_);
     const float hp_coefficient = OnePole::coefficient(hp, rate_);
 
     // The drum: the tuned pair through the soft sine, with the reference's -0.1 offset and its

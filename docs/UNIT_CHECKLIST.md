@@ -1232,6 +1232,23 @@ A01 at 130.0, no chain.
 - Track 7 (the chord), SOUNDS `BRASS` then `PLUCK`: both brighter than before, neither louder
   than STAB. MACHINE on track 7 to FM4, SOUNDS `DUBSTB`: a struck stab, not a dull sine thud. `____`
 - MAX on the CPU page stays where it was with these presets loaded (within 1 point). `____`
+**W90. SNARE's CLAP and HAT's CYM (6 min).** Beat playing, A01.
+- Lower pad 2 (track 2, SNR), SOUNDS: load TCLAP. EDIT, RIGHT to the seventh page: `CLAP`, A
+  `BRS CLP`, B `HUM 0%`, C `VBR 0%`. BRS up to 5: a longer flutter at the front of every clap. HUM
+  to about 60%: the flutter loosens, each clap a little different. All three back to 0: the clap
+  as before. `____`
+- VBR to about 80%, then play the clap on lower pad 2 softly and hard: soft hits darker, hard hits
+  crack. `____`
+- Lower pad 3 (track 3, closed hat), EDIT's seventh page: `CYM`, A `TLV OFF`. TLV to about 60,
+  TDC to about 3 s, DEC (AMP) short: every hat now carries a long, high shimmer under it, a ride.
+  Track 4's open hat still chokes and cuts the tail too. TLV back to 0: the hat as before. MAX
+  stays within a point. `____`
+
+**W91. LFO SLOW (3 min).** Beat playing, A01.
+- Track 6 (the bass), EDIT, the LFO page: WAV SIN, RAT to `8B`, DEP 80, DST CUT. Push A: `LFO SLOW
+  X4`, RAT now reads `32B`; push again: `X16`, `128B`. The cutoff now moves so slowly you only
+  notice it over minutes. Push A again: `X1`, the 8-bar sweep back. `____`
+- RAT down to `0.06` with SLOW X4: RAT reads `64S`. Save, power cycle, open: SLOW is kept. `____`
 
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.

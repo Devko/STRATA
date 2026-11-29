@@ -449,6 +449,8 @@
         if (index >= kAsrFirst) {
             if (!machine_reads_asr_slot(engine_.machine_id(track), index - kAsrFirst)) return "---";
             if (machine_is_kick(engine_.machine_id(track))) return kKickPunchNames[index - kAsrFirst];
+            if (machine_is_snare(engine_.machine_id(track))) return kSnareClapNames[index - kAsrFirst];
+            if (machine_is_hat(engine_.machine_id(track))) return kHatCymNames[index - kAsrFirst];
             // FM4's fourth ASR knob holds the index envelope, not a filter's: ISU. GRAIN has no
             // filter envelope, so it has no fourth; SAMPLE reads SUS and REL alone.
             if (index == kAsrFirst + 3 && machine_is_fm(engine_.machine_id(track))) return "ISU";
@@ -705,6 +707,31 @@
             }
             return;
         }
+        if (machine_has_drum_page(engine_.machine_id(selected_)) && index >= kAsrFirst &&
+            index < kAsrFirst + kAsrParams) {
+            const bool snare = machine_is_snare(engine_.machine_id(selected_));
+            if (index == kAsrFirst + 3) {
+                append(out, "---");
+            } else if (snare && index == kAsrFirst) {
+                // BRS: CLP's own count at 0, else 2-5 bursts (dsp/snare.cpp).
+                if (value == 0) append(out, "CLP");
+                else append_number(out, uint32_t(2 + (int(value) * 4) / 128));
+            } else if (!snare && index == kAsrFirst && value == 0) {
+                append(out, "OFF");
+            } else if (!snare && index == kAsrFirst + 1) {
+                append_seconds(out, 0.2f * enaga::dsp::exp2(4.9069f * float(value) * (1.0f / 127.0f)));
+            } else if (!snare && index == kAsrFirst + 2) {
+                const uint32_t hz = uint32_t(1500.0f * enaga::dsp::exp2(3.0f * float(value) * (1.0f / 127.0f)));
+                append_number(out, hz / 1000u);
+                append(out, ".");
+                append_number(out, (hz % 1000u) / 100u);
+                append(out, "K");
+            } else {
+                append_number(out, uint32_t((int(value) * 100 + 63) / 127));
+                *out++ = '%';
+            }
+            return;
+        }
         if (engine_.machine_id(selected_) == uint8_t(MachineId::sample)) {
             // SAMPLE's ASR page: SUS and REL alone, REL on its own curve (dsp/sample.cpp).
             if (index == kAsrFirst + 0 || index == kAsrFirst + 3) {
@@ -722,6 +749,30 @@
                 return;
             case kScnFirst + 1:     // the WAVE pair's SPD: the LFO's RAT scale
             case kLfoRate:
+                if (index == kLfoRate &&
+                    lfo_slow_sanitized(engine_.project().kit.tracks[selected_].lfo_slow) != 0) {
+                    // LFO SLOW: the cycle it really runs, in bars when it is whole bars ("32B"),
+                    // else the RAT with its factor ("1/8X4"); a free one as its period ("64S").
+                    const uint32_t factor =
+                        kLfoSlowFactor[lfo_slow_sanitized(engine_.project().kit.tracks[selected_].lfo_slow)];
+                    if (value >= kLfoSyncFirst) {
+                        const uint32_t ticks = lfo_sync_ticks(value) * factor;
+                        if (ticks % 384u == 0) {
+                            append_number(out, ticks / 384u);
+                            append(out, "B");
+                        } else {
+                            append(out, lfo_sync_name(value));
+                            append(out, "X");
+                            append_number(out, factor);
+                        }
+                    } else {
+                        const float period = float(factor) / lfo_free_hz(value);
+                        if (period < 10.0f) append_tenths(out, uint32_t(period * 10.0f + 0.5f));
+                        else append_number(out, uint32_t(period + 0.5f));
+                        append(out, "S");
+                    }
+                    return;
+                }
                 if (value >= kLfoSyncFirst) {
                     append(out, lfo_sync_name(value));
                 } else {

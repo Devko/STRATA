@@ -97,12 +97,13 @@ float lfo_pitch_semis(float value, uint8_t depth) {
     return counts * (24.0f / 64.0f);
 }
 
-LfoSettings LfoSettings::make(const uint8_t bytes[kLfoParams]) {
+LfoSettings LfoSettings::make(const uint8_t bytes[kLfoParams], uint32_t slow) {
     LfoSettings s;
+    const uint32_t factor = slow < 1 ? 1u : slow;
     s.wave = lfo_wave(bytes[0]);
-    s.sync_ticks = lfo_sync_ticks(bytes[1]);
+    s.sync_ticks = lfo_sync_ticks(bytes[1]) * factor;
     s.inv_sync_ticks = s.sync_ticks == 0 ? 0.0f : enaga::dsp::reciprocal(float(s.sync_ticks));
-    s.hz = s.sync_ticks == 0 ? lfo_free_hz(bytes[1]) : 0.0f;
+    s.hz = s.sync_ticks == 0 ? lfo_free_hz(bytes[1]) * enaga::dsp::reciprocal(float(factor)) : 0.0f;
     s.depth = bytes[2] > 127 ? uint8_t(127) : bytes[2];
     s.dest = lfo_dest(bytes[3]);
     return s;
