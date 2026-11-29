@@ -1,13 +1,20 @@
 // A STRATA project from als2strata.py's project.inc: the files, read back, and renders through the
 // real Engine (host build) with the project's samples loaded, as the unit would play them.
 //
-//   import_project OUTDIR [--no-render] [--stems]
+//   import_project OUTDIR [--no-render] [--stems] [--from DIR]
 //
 // writes OUTDIR/card/ENAGA/DATA/STRATA/PROJECTS/<kName>/*.BIN, OUTDIR/audio/<kName>_ARRANGEMENT.wav
 // (the chain, start to end) and with --stems one solo render of the chain per track,
 // OUTDIR/audio/STEM_T<n>_<NAME>.wav. Built by build_import.sh with -include of the generated
 // project.inc's folder on the include path; not part of the device or test build.
+//
+// OUTDIR/tweak.txt, when there is one, holds mixer and kit settings applied on top of the import
+// (tools/showcases/showcase_tweak.inc has the syntax): the master's CLP, MNO and DRUMS, WID,
+// SLAP, faders. The STRATA_TWEAK environment variable is applied after it, to try changes.
+// --from DIR renders the project saved in DIR (an older copy of the same song) in place of the
+// import, with the import's samples, and writes no files but audio.
 #include "showcase_head.inc"
+#include "showcase_tweak.inc"
 #include "imported.inc"
 #include "project.inc"
 
@@ -289,22 +296,75 @@ Stats play_chain(int bars, int *frames_out, int solo) {
 
 double db(double x) { return x > 0 ? 20.0 * std::log10(x) : -999.0; }
 
+uint32_t load_file(const char *dir, const char *leaf) {
+    char path[512];
+    std::snprintf(path, sizeof path, "%s/%s", dir, leaf);
+    FILE *f = std::fopen(path, "rb");
+    if (!f) { std::fprintf(stderr, "cannot read %s\n", path); std::exit(1); }
+    const size_t n = std::fread(g_buf, 1, sizeof g_buf - 1, f);
+    std::fclose(f);
+    return uint32_t(n);
+}
+
+void read_project(const char *dir) {
+    project_init(g_project);
+    CHECK(project_read(g_project, g_buf, load_file(dir, "PROJECT.BIN")) == SerializeResult::ok, "project_read");
+    CHECK(kit_read(g_project.kit, g_buf, load_file(dir, "KIT.BIN")) == SerializeResult::ok, "kit_read");
+    CHECK(perform_read(g_scenes, g_macros, g_buf, load_file(dir, "PERFORM.BIN")) == SerializeResult::ok,
+          "perform_read");
+    for (int b = 0; b < kBanks; b++) {
+        char leaf[16];
+        CHECK(bank_file_name(b, leaf, sizeof leaf), "bank name");
+        int refused = -1;
+        CHECK(bank_read(g_project, b, g_buf, load_file(dir, leaf), &refused) == SerializeResult::ok,
+              "bank_read");
+    }
+}
+
+// OUTDIR/tweak.txt, if it is there.
+void tweak_from_file(const char *out) {
+    char path[512];
+    std::snprintf(path, sizeof path, "%s/tweak.txt", out);
+    FILE *f = std::fopen(path, "rb");
+    if (!f) return;
+    static char text[8192];
+    const size_t n = std::fread(text, 1, sizeof text - 1, f);
+    std::fclose(f);
+    text[n] = '\0';
+    tweak_apply(g_project, text);
+    std::printf("tweak.txt applied\n");
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
-    if (argc < 2) { std::fprintf(stderr, "usage: %s OUTDIR [--no-render] [--stems]\n", argv[0]); return 2; }
+    if (argc < 2) {
+        std::fprintf(stderr, "usage: %s OUTDIR [--no-render] [--stems] [--from DIR]\n", argv[0]);
+        return 2;
+    }
     const char *out = argv[1];
+    const char *from = nullptr;
     bool render = true, stems = false;
     for (int i = 2; i < argc; i++) {
         if (std::strcmp(argv[i], "--no-render") == 0) render = false;
-        if (std::strcmp(argv[i], "--stems") == 0) stems = true;
+        else if (std::strcmp(argv[i], "--stems") == 0) stems = true;
+        else if (std::strcmp(argv[i], "--from") == 0 && i + 1 < argc) from = argv[++i];
     }
     build(g_project, g_scenes, g_macros);
-    char dir[512];
-    std::snprintf(dir, sizeof dir, "%s/card/ENAGA/DATA/STRATA/PROJECTS/%s", out, kName);
-    write_and_verify(dir);
-    std::printf("%s: %d patterns, chain of %d, %d bars; files verified\n", kName, kPatterns, kChainLength,
-                kArrangementBars);
+    if (from != nullptr) {
+        read_project(from);
+        std::printf("%s: read from %s\n", kName, from);
+    } else {
+        tweak_from_file(out);
+    }
+    tweak_from_env(g_project);
+    if (from == nullptr) {
+        char dir[512];
+        std::snprintf(dir, sizeof dir, "%s/card/ENAGA/DATA/STRATA/PROJECTS/%s", out, kName);
+        write_and_verify(dir);
+        std::printf("%s: %d patterns, chain of %d, %d bars; files verified\n", kName, kPatterns, kChainLength,
+                    kArrangementBars);
+    }
     if (!render) return 0;
 
     FakeHost::the().reset();

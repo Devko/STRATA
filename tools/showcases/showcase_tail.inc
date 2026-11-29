@@ -5,6 +5,8 @@
 //
 //   <genre> OUTDIR [--no-render]   writes OUTDIR/card/ENAGA/DATA/STRATA/PROJECTS/<kName>/*.BIN,
 //                                  OUTDIR/audio/*.wav
+#include "showcase_tweak.inc"
+
 namespace {
 
 static uint8_t g_buf[kBankMaxBytes + 65536];
@@ -194,16 +196,62 @@ void check_balance(const char *what, const Stats &s) {
 
 }  // namespace
 
+// --from DIR: the project as saved in DIR (an older copy of the same project, say the one in
+// content/starter/projects/), in place of what build() makes, so that the old and the new files
+// play through the same renders and the same performance moves. Nothing is written but audio.
+static uint32_t load_file(const char *dir, const char *leaf) {
+    char path[512];
+    std::snprintf(path, sizeof path, "%s/%s", dir, leaf);
+    FILE *f = std::fopen(path, "rb");
+    if (!f) { std::fprintf(stderr, "cannot read %s\n", path); std::exit(1); }
+    const size_t n = std::fread(g_buf, 1, sizeof g_buf, f);
+    std::fclose(f);
+    return uint32_t(n);
+}
+
+static void read_project(const char *dir) {
+    project_init(g_project);
+    CHECK(project_read(g_project, g_buf, load_file(dir, "PROJECT.BIN")) == SerializeResult::ok, "project_read");
+    CHECK(kit_read(g_project.kit, g_buf, load_file(dir, "KIT.BIN")) == SerializeResult::ok, "kit_read");
+    CHECK(perform_read(g_scenes, g_macros, g_buf, load_file(dir, "PERFORM.BIN")) == SerializeResult::ok,
+          "perform_read");
+    for (int b = 0; b < kBanks; b++) {
+        char leaf[16];
+        CHECK(bank_file_name(b, leaf, sizeof leaf), "bank name");
+        int refused = -1;
+        CHECK(bank_read(g_project, b, g_buf, load_file(dir, leaf), &refused) == SerializeResult::ok,
+              "bank_read");
+    }
+}
+
 int main(int argc, char **argv) {
-    if (argc < 2) { std::fprintf(stderr, "usage: %s OUTDIR [--no-render]\n", argv[0]); return 2; }
+    if (argc < 2) {
+        std::fprintf(stderr, "usage: %s OUTDIR [--no-render] [--from DIR] [--arrangement]\n", argv[0]);
+        return 2;
+    }
     const char *out = argv[1];
+    const char *from = nullptr;
+    bool render = true, arrangement_only = false;
+    for (int i = 2; i < argc; i++) {
+        if (std::strcmp(argv[i], "--no-render") == 0) render = false;
+        else if (std::strcmp(argv[i], "--arrangement") == 0) arrangement_only = true;
+        else if (std::strcmp(argv[i], "--from") == 0 && i + 1 < argc) from = argv[++i];
+        else { std::fprintf(stderr, "unknown option %s\n", argv[i]); return 2; }
+    }
     build(g_project, g_scenes, g_macros);
 
-    char dir[512];
-    std::snprintf(dir, sizeof dir, "%s/card/ENAGA/DATA/STRATA/PROJECTS/%s", out, kName);
-    write_and_verify(dir);
-    std::printf("files verified (read back with core/'s readers)\n");
-    if (argc > 2 && std::strcmp(argv[2], "--no-render") == 0) return 0;
+    if (from != nullptr) {
+        read_project(from);
+        std::printf("project read from %s\n", from);
+    }
+    tweak_from_env(g_project);
+    if (from == nullptr) {
+        char dir[512];
+        std::snprintf(dir, sizeof dir, "%s/card/ENAGA/DATA/STRATA/PROJECTS/%s", out, kName);
+        write_and_verify(dir);
+        std::printf("files verified (read back with core/'s readers)\n");
+    }
+    if (!render) return 0;
 
     FakeHost::the().reset();
     if (!g_engine.init(kRate)) { std::fprintf(stderr, "engine init failed\n"); return 1; }
@@ -212,7 +260,7 @@ int main(int argc, char **argv) {
     mkdirs(path);
 
     load_into_engine(false);
-    for (int slot = 0; slot < kPatterns; slot++) {
+    for (int slot = 0; slot < kPatterns && !arrangement_only; slot++) {
         int frames = 0;
         const Stats s = play(slot, 8, 1, &frames, nullptr, 0);
         std::snprintf(path, sizeof path, "%s/audio/A%02d_%s.wav", out, slot + 1, kPatternNames[slot]);
@@ -220,7 +268,7 @@ int main(int argc, char **argv) {
         std::printf("A%02d %-7s peak %6.1f dBFS rms %6.1f dBFS\n", slot + 1, kPatternNames[slot], db(s.peak), db(s.rms));
         check_balance(kPatternNames[slot], s);
     }
-    for (int t = 0; t < kTracks; t++) {
+    for (int t = 0; t < kTracks && !arrangement_only; t++) {
         int frames = 0;
         const Stats s = play(kStemSlot, 4, 1, &frames, nullptr, 0, t);
         std::snprintf(path, sizeof path, "%s/audio/STEM_A%02d_T%d_%s.wav", out, kStemSlot + 1, t + 1, kTrackNames[t]);
