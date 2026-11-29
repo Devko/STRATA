@@ -65,11 +65,16 @@ constexpr SoundPreset kKickPresets[] = {
     // references (mean dB off, attack + loop, 63 Hz-8 kHz) they land at 6-10 where the older kicks
     // land at 13-27. Long and driven, they are 4-6 dB louder than the older kicks: a modern techno
     // kick is.
-    // Modern techno: the sweep over 27 ms (FMD 56), a 61 ms body. Closest to the references of all.
-    {"TECHNO", {55, 127, 56, 127}, {70, 127, 20, 0}, {95, 100, 60, 95}, {127, 50, 40, 30}, NO_OSC},
-    // Warehouse: TECHNO with a longer body (DEC 102), nothing else. Three blind tests against
-    // library kicks (Roland, 2026-11-28): TECHNO and this passed as samples; variants with heavier
-    // drive or a big pitch fall were caught every time. So the family keeps TECHNO's recipe.
+    // Modern techno: the sweep over 27 ms (FMD 56). Closest to the references of all. The body is
+    // held at full level for ~130 ms (TAIL's HLD 41), then falls faster (DEC 72), and CHK 90 cuts
+    // it at the next hit. As first voiced (DEC 95, no hold, no choke) its low end still rang at
+    // -20 dB under the next hit, where library kicks are cut. Score against them 9.9 -> 8.4, the
+    // 2-8 kHz part of the attack 4 dB closer (2026-11-29).
+    {"TECHNO", {55, 127, 56, 127}, {70, 127, 20, 0}, {72, 100, 60, 95}, {127, 50, 40, 30}, {90, 0, 0, 41}},
+    // Warehouse: TECHNO as first voiced, with a longer body (DEC 102) and nothing else. Three
+    // blind tests against library kicks (Roland, 2026-11-28): TECHNO and this passed as samples;
+    // variants with heavier drive or a big pitch fall were caught every time. So the family keeps
+    // TECHNO's recipe.
     {"WHOUSE", {55, 127, 56, 127}, {70, 127, 20, 0}, {102, 100, 60, 88}, {127, 50, 40, 30}, {60, 0, 0, 0}},
     // Heavy: matched to the one library kick Roland singled out in the blind tests
     // (2026-11-28: "basically the thing we would need"), a massive layered techno kick that

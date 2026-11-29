@@ -1148,6 +1148,9 @@ A01 at 130.0, no chain.
 - Track 1, SOUNDS: TECHNO, WHOUSE, HEAVY, MINIM, FAT. Each knocks harder than 909 (a thud with a
   punch at its front, audible on small speakers too) and sits within a couple of dB of 909's
   level. `____`
+- Track 1, SOUNDS TECHNO, EDIT to `TAIL`: CHK 90, HLD 41. Each kick is full for a moment and
+  gone before the next, no low ring stacking up under the beat; CHK to `OFF` and DEC back to 95:
+  a faint boom hangs between the hits. `____`
 - Track 5, FUNC+EDIT to KCK, SOUNDS RUMBLE, duck it from track 1 (MIXER DCK): a low growl under
   the kick that breathes with it, no click of its own. `____`
 - Track 2, SOUNDS: TCLAP, CLAP4, DARK: the smack is in the middle (1-2 kHz), not a boxy 200 Hz

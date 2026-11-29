@@ -486,6 +486,8 @@ void drum_hit(const SoundPreset &s, float *out, int frames) {
         p.set(i, s.src[i]);
         p.set(4 + i, s.fltr[i]);
         p.set(8 + i, s.amp[i]);
+        p.set(24 + i, s.asr[i]);   // KICK's PNCH page
+        p.set(28 + i, s.osc[i]);   // KICK's TAIL page
     }
     p.set(kFx + 1, 64);    // centred
     M m;
@@ -570,6 +572,23 @@ TEST(sounds_techno_kicks_put_more_knock_in_the_attack_than_the_909) {
         const float knock = band_energy(b, 0, 960, 300.0f, true) / band_energy(b, 0, 960, 150.0f, false);
         CHECK(knock > 4.0f * base);   // at least 6 dB more of the attack above 300 Hz
     }
+}
+
+TEST(sounds_techno_kick_is_spent_before_the_next_hit) {
+    // Library techno kicks hold their body and are cut at the next beat. TECHNO as first voiced
+    // (DEC 95, no hold) still had its low end 15-20 dB under the first 50 ms when the next hit
+    // came at 132 BPM (455 ms); with TAIL's hold and a faster decay it is 24-34 dB under, and CHK
+    // cuts what is left. Mean power under 150 Hz, 300-450 ms against 0-50 ms.
+    static float x[21632];
+    const SoundPreset &techno = named(MachineId::kick, "TECHNO");
+    drum_hit<Kick>(techno, x, 21632);
+    const float head = band_energy(x, 0, 2400, 150.0f, false) / 2400.0f;
+    const float late = band_energy(x, 14400, 7200, 150.0f, false) / 7200.0f;
+    CHECK(late < 0.01f * head);      // more than 20 dB down
+    CHECK(techno.osc[0] > 0);        // and CHK cuts the rest at the next hit
+    // The hold keeps the body up first: 100-200 ms is within 6 dB of the head.
+    const float held = band_energy(x, 4800, 4800, 150.0f, false) / 4800.0f;
+    CHECK(held > 0.25f * head);
 }
 
 TEST(sounds_techno_claps_reach_down_to_one_kilohertz) {

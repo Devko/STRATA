@@ -41,6 +41,10 @@ the project file format or the controls.
 
 ### Changed
 
+- **TECHNO is cut at the next hit.** It now holds its body for about 130 ms (TAIL's HLD 41),
+  decays faster after (DEC 72) and is choked by the next kick (CHK 90). Its low end used to ring
+  15-20 dB under the next hit, where techno sample kicks are cut; its score against them goes
+  from 9.9 to 8.4 dB.
 - **Re-voiced from the benchmark:** RUMBLE is now a rumble layer for a second kick track (no
   click, driven, low-passed at 290 Hz, falling half an octave with DRP; duck it from the main
   kick). CLAP4 and DARK are tuned down
