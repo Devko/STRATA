@@ -103,7 +103,9 @@ def hold_ok():
 
 PRESSES = 3
 
-go(300 * M)
+# 400 M, not 300: since the drum bus (#273) boot takes a little longer in the emulator, and a
+# PLAY pressed before the app listens is lost.
+go(400 * M)
 tap(PLAY)
 go(200 * M)
 

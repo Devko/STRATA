@@ -1208,6 +1208,13 @@ A01 at 130.0, no chain.
   the kick and hat sound exactly as with WID off (no hollow or thin sound). `____`
 - Push A and C back to OFF: as before. MAX stays within a point of where it was with WID on
   all four drum strips. `____`
+**W87. The drum bus's OTT and KICK's TAPS (5 min).** Beat playing, A01, track 1 SOUNDS FAT.
+- MIXER, LEFT three times: DRUMS, D reads `OTT` at 0. OTT to about 90: the kick's low tail
+  between the hits comes up, fuller and longer, while the hits themselves get no louder. `____`
+- Stop the beat: no hum or noise comes up in the silence. OTT back to 0: as before. `____`
+- Track 1, EDIT, RIGHT to the ninth page: `TAPS`, TAP `OFF`, TDV `1/16`. TAP to about 70%: after
+  each kick a roll of quieter ghost hits at its pitch, on the 16ths, dying away before the next
+  kick; DRV up on FLTR: the roll growls. TDV to `1/8T`: the roll swings. TAP `OFF`: as before. `____`
 
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.

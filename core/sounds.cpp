@@ -555,7 +555,7 @@ bool machine_defaults_apply(uint8_t machine, uint8_t *params) {
             for (int p = 0; p < 4; p++) params[kSoundOscFirst + p] = s->osc[p];
         }
     }
-    if (machine_reads_scn(machine)) {
+    if (machine_has_scn_page(machine)) {
         for (int p = 0; p < 4; p++) params[kSoundScnFirst + p] = value_of(*s, kSoundScnFirst + p);
     }
     return true;

@@ -57,8 +57,17 @@
 //        hold; RY Divinity's layered kicks hold their sub near full for about 300 ms). 0: as
 //        before, the Enaga envelope from the first millisecond.
 //
-// It reads the SRC page (0-3), the AMP page (8-11), PNCH (24-27) and CUT (28); FLTR and FX
-// belong to the insert chain.
+// And the SCN page's four slots (40-43), on a page of its own, TAPS: the rolling rumble of
+// tempo-synced ghost hits (the "taps" rumble, 2026-11-29), beside TAIL's noise swell.
+//   TAP  the first ghost's level against the hit; 0: none (a kit from before TAPS loads 0)
+//   TDV  the division between ghosts: 1/32, 1/16, 1/8T, 1/8, 1/4
+//   TFB  each ghost against the one before, 20-75%
+//   TDC  a ghost's length, 10-120 ms
+// Each ghost is a sine at the kick's note, added before the chain's drive like the rumble, so
+// the drive and the drum bus make it a rolling growl. A new hit starts the run again.
+//
+// It reads the SRC page (0-3), the AMP page (8-11), PNCH (24-27), TAIL (28-31) and TAPS
+// (40-43); FLTR and FX belong to the insert chain.
 #pragma once
 
 #include <enaga/dsp.hpp>
@@ -186,9 +195,20 @@ private:
     int hold_frames_amp_ = 0;          // HLD, in frames; 0 is the old envelope
     float hold_decay_ = 0.999f;        // DEC's time constant as a per-sample multiplier
     uint8_t tail_bytes_[3] = {0xFF, 0xFF, 0xFF};
+    // TAPS (TAP TDV TFB TDC) and the tempo it divides.
+    uint8_t taps_bytes_[4] = {0xFF, 0xFF, 0xFF, 0xFF};
+    float tick_frames_ = 0.0f, taps_tick_made_ = -1.0f;
+    float taps_amount_ = 0.0f, taps_feedback_ = 0.5f, taps_decay_ = 0.999f;
+    int taps_period_ = 1;
+    float taps_phase_ = 0.0f, taps_env_ = 0.0f, taps_level_ = 0.0f, taps_inc_ = 0.0f;
+    int taps_count_ = 0;
     enaga::dsp::Random rumble_rng_{0x7A3C91E5u};   // the rumble's own noise (rendered into noise_)
     bool active_ = false;
 
+public:
+    void set_tick_frames(float frames) override { tick_frames_ = frames; }
+
+private:
     float body_[kBlock] = {};
     float env_[kBlock] = {};
     float transient_env_[kBlock] = {};
