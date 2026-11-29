@@ -507,7 +507,7 @@ constexpr Text kMixer[kHelpMixerPages] = {
     {"MIXER CLIP:", {"A CLP SOFT CLIPPER", "B MNO MONO BELOW HZ", "CLP ROUNDS PEAKS",
                      "PSH THEN LIFTS IT", nullptr}},
     {"MIXER DRUMS:", {"A DRV BUS DRIVE", "B BOM BOOM AT KICK", "C GLU GLUE COMP",
-                      "KCK SNR HAT PRC DRY", "ALL 0 = NO BUS", nullptr}},
+                      "D OTT LIFT THE LOWS", "KCK SNR HAT PRC DRY", "ALL 0 = NO BUS", nullptr}},
     {"MIXER MST:", {"A DJ  DJ FILTER", "B CMP COMPRESSOR", "C LIM LIMITER", "D LVL LEVEL",
                     nullptr}},
     {"MIXER EQ:", {"A LOW BELOW 250 HZ", "B MID MIDDLE", "C HI  ABOVE 2.5 KHZ", "D PSH INTO LIMITER",
@@ -577,7 +577,7 @@ const char *const kEditPageNames[kHelpEditPages] = {"SRC", "FLTR", "AMP", "FX", 
 bool reads_page(uint8_t machine, int page) {
     if (page == 6) return machine_has_asr_page(machine);
     if (page == 7) return machine_has_osc_page(machine);
-    return page == kScanHelpPage && machine_reads_scn(machine);
+    return page == kScanHelpPage && machine_has_scn_page(machine);
 }
 
 const char *osc_words(uint8_t machine, int slot) {
@@ -704,6 +704,12 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
             }
             break;
         case kScanHelpPage:
+            if (machine_is_kick(place.machine)) {
+                add_row(rows, count, "GHOSTS AFTER EACH");
+                add_row(rows, count, "HIT AT THE KICK NOTE");
+                add_row(rows, count, "TAP 0  NONE");
+                break;
+            }
             add_row(rows, count, "POS TO END EACH NOTE");
             add_row(rows, count, "MOD OFF FWD REV LOOP");
             add_row(rows, count, "LREV PING RET SINE");
@@ -732,9 +738,10 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
 // The title of a page that names the EDIT page: "EDIT SRC KCK".
 void edit_title(const char *screen, const HelpPlace &place, char title[kHelpChars + 1]) {
     const int page = place.page < kHelpEditPages ? place.page : 0;
-    const char *name = page == 6 && machine_is_kick(place.machine)   ? "PNCH"
-                       : page == 7 && machine_is_kick(place.machine) ? "TAIL"
-                                                                     : kEditPageNames[page];
+    const char *name = page == 6 && machine_is_kick(place.machine)               ? "PNCH"
+                       : page == 7 && machine_is_kick(place.machine)             ? "TAIL"
+                       : page == kScanHelpPage && machine_is_kick(place.machine) ? "TAPS"
+                                                                                 : kEditPageNames[page];
     Line(title).add(screen).add(" ").add(name).add(" ").add(machine_name(place.machine));
 }
 
@@ -896,7 +903,12 @@ const char *help_param_words(uint8_t machine, int index) {
                    : machine == uint8_t(MachineId::sample)   ? kSampleAsrWords[slot]
                                                              : kAsrWords[slot];
         case 7: return osc_words(machine, slot);
-        case kScanHelpPage: return machine_reads_scn(machine) ? kScnWords[slot] : "";
+        case kScanHelpPage:
+            if (machine_is_kick(machine)) {
+                static const char *const taps[4] = {"GHOST HITS", "DIVISION", "EACH TO NEXT", "GHOST LENGTH"};
+                return taps[slot];
+            }
+            return machine_reads_scn(machine) ? kScnWords[slot] : "";
         default: return "";
     }
 }

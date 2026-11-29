@@ -460,7 +460,10 @@
                 else if (!machine_reads_osc(id)) add("NOT ON THIS MACHINE");
                 break;
             case Page::scn:
-                if (!machine_reads_scn(id)) {
+                if (machine_is_kick(id)) {
+                    add("TAP  GHOST HITS");
+                    add("TDV  EVERY 1/16 ...");
+                } else if (!machine_reads_scn(id)) {
                     add("NOT ON THIS MACHINE");
                 } else if (va_scan_mode(kit.v[kScnFirst]) == ScanMode::off) {
                     add("SCAN OFF: TURN MOD");

@@ -896,6 +896,48 @@ TEST(kick_drop_keeps_the_pitch_falling_below_tun) {
     CHECK(drop_early >= plain_early - 1 && drop_early <= plain_early + 1);
 }
 
+TEST(kick_taps_add_ghost_hits_a_division_apart) {
+    // TAPS (dsp/kick.hpp): one short hit, then ghosts every 1/16 at 120 BPM (6000 frames: 24
+    // ticks of 250 frames). With TAP up, each 1/16 after the hit gains a ghost, each a little
+    // quieter than the one before.
+    static float plain[38400], tapped[38400];
+    TrackParams p = kick_909();
+    p.set(3, 0);                 // CLK off
+    p.set(8, 0);                 // the shortest decay: the hit is over within the first 1/16
+    p.set(kScnFirst + 1, 28);    // TDV 1/16
+    p.set(kScnFirst + 2, 64);    // TFB about 48%
+    p.set(kScnFirst + 3, 64);    // TDC about 35 ms
+    auto run = [&](const TrackParams &q, float *out) {
+        Kick m;
+        m.init(kRate);
+        m.set_tick_frames(250.0f);
+        m.prepare(q);
+        clear(out, 38400);
+        m.trigger(hit(60, 110, 0));
+        for (int b = 0; b < 38400 / kBlk; b++) {
+            m.prepare(q);
+            m.render_add(out + b * kBlk, kBlk);
+        }
+    };
+    p.set(kScnFirst, 0);
+    run(p, plain);
+    TrackParams t = p;
+    t.set(kScnFirst, 100);       // TAP
+    run(t, tapped);
+    // What TAPS added, a 1/16 at a time.
+    auto added = [&](int from, int to) {
+        float e = 0.0f;
+        for (int i = from; i < to; i++) e += (tapped[i] - plain[i]) * (tapped[i] - plain[i]);
+        return e;
+    };
+    const float first = added(6000, 12000), second = added(12000, 18000);
+    CHECK(first > 1e-3f);                         // the first ghost
+    CHECK(second > 0.0f && second < first);       // the second, quieter
+    // Before the first ghost, the two renders are the same hit.
+    for (int i = 0; i < 5000; i++) CHECK_NEAR(tapped[i], plain[i], 1e-6f);
+    CHECK(finite_within(tapped, 38400, 4.0f));
+}
+
 TEST(kick_choke_cuts_a_ringing_hit_at_the_next_one) {
     // CHK (dsp/kick.hpp, CUT): a long kick hit twice 200 ms apart. Without the choke the first
     // rings on under the second; with it, the first is gone within the choke's fade, so 50 ms

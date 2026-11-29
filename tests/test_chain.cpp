@@ -1308,7 +1308,8 @@ TEST(mixer_mono_low_folds_the_lows_to_the_middle_and_leaves_the_highs_wide) {
 
 namespace {
 // Track 0 as a drum track (`member`) or not, its sine at `hz` through the drum bus as `master`
-// sets it; the sum of both sides' energy and the peak over the last 20 of 40 blocks.
+// sets it; the sum of both sides' energy and the peak over the last 100 of 400 blocks (0.53 s,
+// so OTT's 100 ms rise has settled).
 StereoEnergy drum_bus_run(const MasterSettings &master, bool member, float hz, float level) {
     TrackParams p = neutral_params();
     ChainMix mix;
@@ -1317,11 +1318,11 @@ StereoEnergy drum_bus_run(const MasterSettings &master, bool member, float hz, f
     static float out[2 * kFrames];
     float mono[kFrames];
     StereoEnergy e;
-    for (int b = 0; b < 40; b++) {
+    for (int b = 0; b < 400; b++) {
         fill_sine(mono, kFrames, b * kFrames, hz, level);
         mixer.set_drum_bus(member ? 1 : 0, 55.0f);
         mixer_block(mixer, silent_sends(), master, p, mix, mono, out);
-        if (b >= 20) {
+        if (b >= 300) {
             for (int i = 0; i < kFrames; i++) {
                 e.left += out[2 * i] * out[2 * i] + out[2 * i + 1] * out[2 * i + 1];
                 const float a = absolute(out[2 * i]);
@@ -1374,6 +1375,23 @@ TEST(mixer_drum_bus_boom_rings_at_the_kick_note) {
     const float away = drum_bus_run(boom, true, 220.0f, 0.2f).left / drum_bus_run(off, true, 220.0f, 0.2f).left;
     CHECK(at > 1.5f);
     CHECK(away < 1.15f);
+}
+
+TEST(mixer_drum_bus_ott_lifts_a_quiet_low_end_and_leaves_a_loud_one) {
+    const MasterSettings off = transparent_master();
+    MasterSettings ott = off;
+    ott.drum_low = 1.0f;
+    // A quiet 50 Hz (-32 dB): lifted, by up to +12 dB.
+    const float quiet = drum_bus_run(ott, true, 50.0f, 0.025f).left / drum_bus_run(off, true, 50.0f, 0.025f).left;
+    CHECK(quiet > 4.0f);          // more than +6 dB of energy
+    CHECK(quiet < 17.0f);         // and not past the +12 dB ceiling
+    // A loud one, over the target, is left alone, but for the bus's 27 Hz high-pass (about
+    // -0.2 dB at 50 Hz).
+    const float loud = drum_bus_run(ott, true, 50.0f, 0.4f).left / drum_bus_run(off, true, 50.0f, 0.4f).left;
+    CHECK_NEAR(loud, 0.95f, 0.05f);
+    // And a quiet 2 kHz tone is above the band: not lifted.
+    const float high = drum_bus_run(ott, true, 2000.0f, 0.025f).left / drum_bus_run(off, true, 2000.0f, 0.025f).left;
+    CHECK_NEAR(high, 1.0f, 0.1f);
 }
 
 TEST(mixer_return_rumble_stage_makes_the_reverb_a_mono_low_growl) {

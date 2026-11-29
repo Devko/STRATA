@@ -81,6 +81,11 @@ constexpr float kRumbleGain = 1.0f;
 constexpr float kRumbleFloor = 1.0e-4f;
 // HLD's top: 400 ms.
 constexpr float kHoldMaxSeconds = 0.4f;
+// TAPS: TDV's divisions in clock ticks (96 PPQN): 1/32, 1/16, 1/8T, 1/8, 1/4, so the default
+// byte 28 (kKitScnDefault) is 1/16. The run stops once a ghost is under this.
+constexpr int kTapTicks[5] = {12, 24, 32, 48, 96};
+constexpr float kTapFloor = 1.0e-3f;
+constexpr float kTapGain = 0.7f;
 
 // ln(100): EnvelopeShape::make wants the time to reach 1% of the target, where the reference
 // gives time constants. One is ln(100) of the other, and the per-sample coefficient comes out
@@ -154,6 +159,9 @@ void Kick::init(float sample_rate) {
     tick_decay_ = exp(-inv_rate_ * reciprocal(kTickTau));
     for (uint8_t &b : punch_bytes_) b = 0xFF;   // a new rate: PNCH's coefficients are made again
     for (uint8_t &b : tail_bytes_) b = 0xFF;
+    for (uint8_t &b : taps_bytes_) b = 0xFF;
+    taps_tick_made_ = -1.0f;
+    taps_env_ = taps_level_ = 0.0f;
     rumble_lp_[0] = rumble_lp_[1] = 0.0f;
     rumble_slow_ = rumble_fast_ = 0.0f;
     choke_byte_ = 0;
@@ -215,6 +223,26 @@ void Kick::prepare(const TrackParams &params) {
             rumble_fast_decay_ = exp(-inv_rate_ * reciprocal(kRumbleFastTau));
             hold_frames_amp_ = int(kHoldMaxSeconds * float(tb[2]) * (1.0f / 127.0f) * rate_);
             hold_decay_ = exp(-inv_rate_ * reciprocal(hold_tau));
+        }
+    }
+    // TAPS (kick.hpp): TAP TDV TFB TDC, the SCN page's four slots; made again when one moves or
+    // the tempo does.
+    {
+        const uint8_t tb[4] = {params.get(kScnFirst), params.get(kScnFirst + 1),
+                               params.get(kScnFirst + 2), params.get(kScnFirst + 3)};
+        if (tb[0] != taps_bytes_[0] || tb[1] != taps_bytes_[1] || tb[2] != taps_bytes_[2] ||
+            tb[3] != taps_bytes_[3] || tick_frames_ != taps_tick_made_) {
+            for (int i = 0; i < 4; i++) taps_bytes_[i] = tb[i];
+            taps_tick_made_ = tick_frames_;
+            const float amount = float(tb[0]) * (1.0f / 127.0f);
+            taps_amount_ = kTapGain * amount * amount;
+            const int division = int(tb[1]) * 5 / 128;
+            const float ticks = float(kTapTicks[division < 5 ? division : 4]);
+            const int period = int(ticks * tick_frames_);
+            taps_period_ = period > 64 ? period : 64;
+            taps_feedback_ = 0.2f + 0.55f * float(tb[2]) * (1.0f / 127.0f);
+            const float length = 0.010f * exp2(3.585f * float(tb[3]) * (1.0f / 127.0f));   // 10-120 ms
+            taps_decay_ = exp(-inv_rate_ * reciprocal(length));
         }
     }
     // PNCH (kick.hpp): KNK KND TCK DRP, the ASR page's four slots. Made again only when one of
@@ -305,11 +333,16 @@ void Kick::render_add(float *out, int frames) {
                                &rumble_lp_[1], &rumble_slow_, &rumble_fast_, rumble_slow_decay_,
                                rumble_fast_decay_, &rumble_phase_, rumble_inc_, out_gain_);
         }
+        // TAPS: the ghost hits, while the run lasts.
+        if (taps_level_ > kTapFloor || taps_env_ > kTapFloor) {
+            strata_kick_taps(out + done, n, &taps_phase_, taps_inc_, &taps_env_, taps_decay_,
+                             &taps_level_, taps_feedback_, &taps_count_, taps_period_, out_gain_);
+        }
         done += n;
     }
     bool busy = false;
     for (const Voice &v : voices_) busy = busy || v.busy();
-    active_ = busy || rumble_slow_ > kRumbleFloor;
+    active_ = busy || rumble_slow_ > kRumbleFloor || taps_level_ > kTapFloor || taps_env_ > kTapFloor;
 }
 
 const char *Kick::param_name(int index) const {
@@ -349,6 +382,12 @@ void Kick::start(Voice &v) {
         rumble_slow_ = rumble_gain_ * v.trigger_level;
         rumble_fast_ = rumble_slow_;
         rumble_inc_ = clamp(base_hz_ * v.note_ratio * inv_rate_, 0.0f, 0.25f);
+    }
+    // TAPS: the run starts again from this hit, its first ghost a division later.
+    if (taps_amount_ > 0.0f && tick_frames_ > 0.0f) {
+        taps_level_ = taps_amount_ * v.trigger_level;
+        taps_count_ = taps_period_;
+        taps_inc_ = clamp(base_hz_ * v.note_ratio * inv_rate_, 0.0f, 0.25f);
     }
     v.held = hold_frames_amp_ > 0;
     v.hold_level = v.trigger_level;

@@ -216,3 +216,32 @@ void strata_return_drive(const float *restrict left, const float *restrict right
     int i;
     for (i = 0; i < n; i++) mono[i] = makeup * enaga_soft_clip(g * (left[i] + right[i]));
 }
+
+float strata_low_band(const float *restrict left, const float *restrict right, float *restrict low,
+                      int n, const float *restrict c, float *restrict state) {
+    const float a1 = c[0], a2 = c[1], a3 = c[2];
+    float s1 = state[0], s2 = state[1];
+    float energy = 0.0f;
+    int i;
+    for (i = 0; i < n; i++) {
+        const float mid = 0.5f * (left[i] + right[i]);
+        float lo, bd;
+        STRATA_SVF(mid, a1, a2, a3, s1, s2, lo, bd);
+        (void)bd;
+        low[i] = lo;
+        energy += lo * lo;
+    }
+    state[0] = s1;
+    state[1] = s2;
+    return energy;
+}
+
+void strata_low_lift(float *restrict left, float *restrict right, const float *restrict low, int n,
+                     float gain, float step) {
+    int i;
+    for (i = 0; i < n; i++) {
+        gain += step;
+        left[i] += (gain - 1.0f) * low[i];
+        right[i] += (gain - 1.0f) * low[i];
+    }
+}
