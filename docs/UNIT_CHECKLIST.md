@@ -1251,6 +1251,15 @@ A01 at 130.0, no chain.
   than STAB. MACHINE on track 7 to FM4, SOUNDS `DUBSTB`: a struck stab, not a dull sine thud. `____`
 - MAX on the CPU page stays where it was with these presets loaded (within 1 point). `____`
 
+**W93. Re-voiced hat, snare and perc presets (5 min).** Beat playing, A01, track 3 (the closed
+hat) selected.
+- SOUNDS on track 3: `TIGHT`, `TICK`, `SHAKE`: each a full, noisy hat rather than a thin whistle,
+  none jumping out in level against `CLOSED`. `RIDE`, `SIZZLE`, `SHIMMR`: a ring that carries on
+  in a high, airy tail; SHIMMR fades in about a second, not four. `____`
+- Track 2 (the clap), SOUNDS `TCLAP`: four quick claps, not quite evenly spaced; EDIT's CLAP
+  page shows `BRS` and `HUM` up. `DARK`: no boom under it. Track 5, SOUNDS `TOM` then `COWBEL`. `____`
+- MAX stays within 2 points with SHIMMR on track 3. `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 
