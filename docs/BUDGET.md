@@ -151,6 +151,37 @@ No DSP changed. Measured on `main` at f3e8d87 against the branch:
 
 +0.47 points with cl6x on A01, most of it the chord's per-voice drive and the two TON filters.
 
+### The demo projects reworked (2026-11-29, emulator, Enaga v0.4.0)
+
+No DSP changed: the factory project and the starter projects turn on stages that were already
+measured (CLP, MNO, the drum bus with OTT, WID on mono tracks). The factory master has PSH 40,
+CLP 16, MNO 60, DRV 24, GLU 40, OTT 20, and WID on both hats and the rim. Measured in one session,
+`main` at c191053 (a detached worktree) against the branch:
+
+| Scenario, peak load | cl6x, main | cl6x, reworked | GCC-only, main | GCC-only, reworked |
+| --- | --- | --- | --- | --- |
+| `factory` | 24.90% | 27.71% | 47.69% | 56.06% |
+| `m3` | 23.48% | 26.86% | | |
+
++2.8 points with cl6x on A01, about what the stages' own figures add up to (CLP 0.30, MNO 0.27,
+OTT 0.3, the drum bus's DRV and GLU, three WID tracks at 0.32): inside the 15-28% asked of A01,
+near its top. GCC-only grows more (+8.4), as the stages' loops are cl6x's best case. If A01
+needs the room back, the rim's WID and OTT are the cheapest to drop (about 0.6 points together).
+
+The starter projects, A05 for 8 s (`tools/showcases/runtest.sh`'s route), the files on `main`
+against the regenerated ones, cl6x:
+
+| Project | main | reworked |
+| --- | --- | --- |
+| TECHNO | 28.81% | 32.89% |
+| DEEP | 42.82% | 46.77% |
+| DRIFT (MNO and one WID only) | 41.92% | 43.42% |
+| CHAOS | 37.85% | 40.73% |
+| DUB, ELECTRO, BREAKS, SMASH, NIGHT, STEEL | | 30.81, 30.02, 31.69, 34.52, 37.32, 33.88% |
+
+DEEP is the heaviest at 46.8% (the unit reads 1.2-1.8x: the CPU guard may shed POLY voices
+there, as before).
+
 ### KICK's TAPS (2026-11-29, emulator, Enaga v0.4.0)
 
 One loop a block per kick track while a roll rings, `strata_kick_taps`: 11 cycles a frame with
