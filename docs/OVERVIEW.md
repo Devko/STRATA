@@ -84,7 +84,7 @@ any machine. The factory kit:
 - **ARR REC** writes a jam into the chain as you play it, a section for each change of pattern,
   mutes, scene, morph, ENERGY, TRANSPOSE or tempo, launched tracks included, to replay and edit
   afterwards; ARR UNDO swaps the chain from before the take back in
-- **GENERATE** a drum or melodic part in the key, and **EVOLVE** it every few loops, orbiting
+- **GENERATE** a kick, snare, hat or percussion part, a line or chord stabs in the key, and **EVOLVE** it every few loops, orbiting
   the part or drifting away from it (hold OK in GRID)
 - 16 levels of undo
 

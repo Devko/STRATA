@@ -430,17 +430,31 @@ level: OK keeps it, CLR takes it back.
 
 ### The track menu: GEN, EVOLVE and the track's settings
 
-<p><img src="screens/trackmenu.png" width="256" alt="The track menu, held OK in GRID: GENERATE and its settings, EVOLVE, MODE, MUTATION, AMOUNT"></p>
+<p><img src="screens/trackmenu.png" width="256" alt="The track menu, held OK in GRID: GENERATE, TYPE and its settings, EVOLVE, MODE, MUTATION, AMOUNT"></p>
 
 **Hold OK in GRID** (or in KEYS) for the track menu: everything that belongs to the selected track. A lower
 pad picks another track with the menu open. Its last four rows are the track's **SPEED** and
 **PLAY** (see "Length, speed and swing"), **FREEZE** (see "Freeze") and **RELOAD SAMPLE**, which
 loads the track's sample again after a `FAIL` or a card that was out; the list wraps, so UP from
-GENERATE reaches them. **GENERATE** writes a new part on the selected track: on
-a drum track a rhythm, busier on the beats than between them, with accents and ghost notes; on a
-melodic track a line in the pattern's key and scale too, starting on the root. DENSITY sets how
-busy, RANGE how many octaves the line may climb, LEAP how often it jumps, and WHAT whether to
-replace the rhythm, the notes or both. Every press is a new part and one undo level.
+GENERATE reaches them. **GENERATE** writes a new part on the selected track, of the kind its
+**TYPE** row names:
+
+| TYPE | The part |
+| --- | --- |
+| KICK | Four on the floor from DENSITY 40, the one and the three below it, pickups into the beats |
+| SNARE | Two and four, ghost notes on the 16ths, and a rising 16th fill at the end of the part (FILL) |
+| HATS | The off-beat 8ths, the 16ths filled in by DENSITY, strong and weak hits, ratchets (FILL) |
+| PERC | A 3+3+2 figure off the beats, where the kick is not, and hits around it |
+| MONO | A line in the pattern's key and scale, starting on the root, with octave jumps, slides and accents |
+| POLY | Stabs on the off-beats, each a chord of the key, through a short progression, voiced close |
+
+Each track keeps its own TYPE, saved with the project. A track starts on the one that suits its
+machine (a KCK track KICK, VA POLY POLY, a bass MONO) and goes back to it when its machine
+changes; any type runs on any track, and the drum types keep the track's notes. DENSITY sets how
+busy, RANGE how many octaves a MONO line may climb (on POLY, 1 is three-note chords and 2 or 3
+four-note ones), LEAP how often the line jumps or the chords move, and WHAT whether to replace
+the rhythm, the notes or both. On a drum type LEAP reads **FILL**: how often SNARE fills and HATS
+ratchet. Every press is a new part and one undo level.
 
 **EVOLVE** makes the track mutate on its own, every 1, 2, 4 or 8 loops, with the mutation and
 amount PERFORM's MUTATE uses. In **ORBIT** each change starts again from the part as it was when
