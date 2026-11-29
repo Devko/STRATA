@@ -192,6 +192,10 @@ struct MasterSettings {
     float drum_drive = 0.0f;
     float drum_boom = 0.0f;
     float drum_glue = 0.0f;
+    //   OTT  upward compression of the bus's low band (under 120 Hz), 0 off to 1: a quiet low end
+    //        (the kick's tail, its rumble) lifted towards -18 dB, up to +12 dB, a loud one left
+    //        alone. The fat, held low end of a layered techno kick.
+    float drum_low = 0.0f;
 
     bool operator==(const MasterSettings &) const = default;
 };
@@ -200,7 +204,7 @@ struct MasterSettings {
 // SendField above: the kill EQ's bands were added at the END.
 enum class MasterField : uint8_t {
     dj = 0, compressor, limit, level, eq_low, eq_mid, eq_high, push, clip, mono_low,
-    drum_drive, drum_boom, drum_glue, count
+    drum_drive, drum_boom, drum_glue, drum_low, count
 };
 
 // The kill EQ's bands, in `MasterSettings::kills` bit order and MasterField order.
@@ -473,6 +477,7 @@ private:
     enaga::dsp::SvfCoefficients return_lp_coefficients_{};
     // The drum bus.
     void drum_bus(int frames);
+    float inv_frames_for(int frames);   // 1 / frames, cached in inv_frames_
     uint8_t drum_tracks_ = 0;
     float boom_hz_ = 55.0f, boom_hz_made_ = 0.0f;
     bool drum_on_ = false, drum_drive_on_ = false, drum_boom_on_ = false, drum_glue_on_ = false;
@@ -485,6 +490,13 @@ private:
     enaga::dsp::SvfCoefficients drum_hp_coefficients_{};
     float drum_glue_slope_ = 0.0f, drum_glue_gain_ = 1.0f, drum_gain_ = 1.0f;
     float drum_glue_attack_ = 0.5f, drum_glue_release_ = 0.05f;
+    bool drum_low_on_ = false;
+    float drum_low_amount_ = 0.0f, drum_low_gain_ = 1.0f;
+    float drum_low_rise_ = 0.05f, drum_low_fall_ = 0.5f, drum_low_detect_ = 0.04f;
+    float drum_low_env_ = 0.0f;   // the band's smoothed mean square
+    float drum_low_state_[2] = {0.0f, 0.0f};
+    enaga::dsp::SvfCoefficients drum_low_coefficients_{};
+    float drum_low_[kMaxFrames] = {};
     float drum_l_[kMaxFrames] = {};
     float drum_r_[kMaxFrames] = {};
     // CLP and MNO.

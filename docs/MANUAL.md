@@ -1718,9 +1718,13 @@ instrument, the way a producer glues the drums together on a bus:
   every drum hit, tuned to the kick.
 - **GLU** (C): a glue compressor, up to 4:1 above -18 dB, 10 ms attack and 120 ms release: the
   hats and the snare duck a little under the kick and the pattern moves as one.
+- **OTT** (D): upward compression of the bus's lows (under 120 Hz). A quiet low end, the kick's
+  tail and its rumble, is lifted towards -18 dB, up to +12 dB; a loud one is left alone. This is
+  the held, fat low end of a layered techno kick: with TAIL's HLD it keeps the sub up between
+  the hits. Silence is never lifted.
 
-With any of the three up, a 12 dB high-pass at 27 Hz keeps the sub's rumble out of the clip. All
-three at 0, the default and what every older project opens with, is no bus at all: the drums go to
+With any of the four up, a 12 dB high-pass at 27 Hz keeps the sub's rumble out of the clip. All
+four at 0, the default and what every older project opens with, is no bus at all: the drums go to
 the mix as before. The sends (SNA, SNB, the chorus) still take each track's own sound, so the
 reverb is not driven by DRV. SAMPLE, GRAIN and the synths never go through the bus.
 

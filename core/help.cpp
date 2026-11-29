@@ -507,7 +507,7 @@ constexpr Text kMixer[kHelpMixerPages] = {
     {"MIXER CLIP:", {"A CLP SOFT CLIPPER", "B MNO MONO BELOW HZ", "CLP ROUNDS PEAKS",
                      "PSH THEN LIFTS IT", nullptr}},
     {"MIXER DRUMS:", {"A DRV BUS DRIVE", "B BOM BOOM AT KICK", "C GLU GLUE COMP",
-                      "KCK SNR HAT PRC DRY", "ALL 0 = NO BUS", nullptr}},
+                      "D OTT LIFT THE LOWS", "KCK SNR HAT PRC DRY", "ALL 0 = NO BUS", nullptr}},
     {"MIXER MST:", {"A DJ  DJ FILTER", "B CMP COMPRESSOR", "C LIM LIMITER", "D LVL LEVEL",
                     nullptr}},
     {"MIXER EQ:", {"A LOW BELOW 250 HZ", "B MID MIDDLE", "C HI  ABOVE 2.5 KHZ", "D PSH INTO LIMITER",

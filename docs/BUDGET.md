@@ -138,6 +138,13 @@ same effect explains `factory`'s +0.46 after the TAIL rewrite (ef9b116, 24.34% a
 share of the samples. A mean load per run from the emulator would settle such questions; its
 report has only the peak.
 
+### The drum bus's OTT (2026-11-29, emulator, Enaga v0.4.0)
+
+OTT adds two loops to the bus while it is up (`tools/ti_loops.py`, cl6x): the low band and its
+detector, `strata_low_band`, 21 cycles a frame (one SVF's recurrence), and the lift,
+`strata_low_lift`, 4: **25 cycles, about 0.3 points**. `drumbus` with all four up read 28.11%
+cl6x, `factory` 24.01% in the same run (the peak's noise again; the loops are the figure).
+
 ### The drum bus: DRV, BOM, GLU (2026-11-29, emulator, Enaga v0.4.0)
 
 On while any of its three is up; otherwise the drum tracks add straight into the mix as before

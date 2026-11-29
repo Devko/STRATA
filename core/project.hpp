@@ -566,7 +566,7 @@ constexpr int kSendFieldsV3 = 23;
 // And before the return's rumble stage (RDR RLP, 2026-11-29): RDK was the last. The two new
 // bytes go at the very END of the mixer section, after PSH, with CLP and MNO after them.
 constexpr int kSendFieldsV4 = 24;
-constexpr int kMasterFields = 13;
+constexpr int kMasterFields = 14;
 // What a PROJECT.BIN written before the kill EQ holds: the DJ filter, compressor, limiter and
 // level. The three EQ bands were appended after them, so a short mixer section is an older file.
 constexpr int kMasterFieldsV1 = 4;
@@ -578,6 +578,8 @@ constexpr int kMasterFieldsV2 = 7;
 constexpr int kMasterFieldsV3 = 8;
 // And before the drum bus (DRV BOM GLU, 2026-11-29): CLP and MNO were the last.
 constexpr int kMasterFieldsV4 = 10;
+// And before OTT, the drum bus's low-band lift (2026-11-29): GLU was the last.
+constexpr int kMasterFieldsV5 = 13;
 
 // The delay's default division: dotted 1/8, index 5 of dsp/buses.hpp's table, as the byte an
 // encoder at that position produces. Named here because `ProjectSettings` needs it as an
@@ -734,7 +736,7 @@ struct ProjectSettings {
     // kill EQ's three bands at their flat (bypassed) centre.
     // No push, no clipper (CLP), full-width lows (MNO off).
     // No drum bus (DRV BOM GLU at 0).
-    uint8_t master[kMasterFields] = {64, 38, 101, 127, 64, 64, 64, 0, 0, 0, 0, 0, 0};
+    uint8_t master[kMasterFields] = {64, 38, 101, 127, 64, 64, 64, 0, 0, 0, 0, 0, 0, 0};
     // The kill EQ's kill switches, bit 0 LOW, bit 1 MID, bit 2 HIGH. Live only: PROJECT.BIN
     // keeps their byte, after the master bytes, but writes it as 0 and ignores it on read
     // (Roland, 2026-11-22), so a project never opens with a band killed.

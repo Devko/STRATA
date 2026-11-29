@@ -198,7 +198,7 @@ constexpr MixerPage kMixerPages[] = {
     {"CLIP", true, {int8_t(MasterField::clip), int8_t(MasterField::mono_low), -1, -1}},
     // The drum bus: every KICK, SNARE, HAT and PERC track's dry sound, driven, boomed, glued.
     {"DRUMS", true, {int8_t(MasterField::drum_drive), int8_t(MasterField::drum_boom),
-                     int8_t(MasterField::drum_glue), -1}},
+                     int8_t(MasterField::drum_glue), int8_t(MasterField::drum_low)}},
     {"MST", true, {int8_t(MasterField::dj), int8_t(MasterField::compressor),
                    int8_t(MasterField::limit), int8_t(MasterField::level)}},
     // The kill EQ, next to the master it sits in. Push A, B or C to throw that band's kill

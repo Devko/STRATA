@@ -60,6 +60,10 @@ the project file format or the controls.
   27 Hz high-pass in front. All three at 0 is no bus, as before. Three more bytes at the end of
   PROJECT.BIN's mixer section (1015 bytes).
 
+- **OTT on the drum bus** (MIXER DRUMS D): upward compression of the bus's lows under 120 Hz, a
+  quiet low end lifted towards -18 dB by up to +12 dB, a loud one left alone. One more byte at
+  the end of PROJECT.BIN's mixer section (1016 bytes).
+
 ### Changed
 
 - **TECHNO is cut at the next hit.** It now holds its body for about 130 ms (TAIL's HLD 41),

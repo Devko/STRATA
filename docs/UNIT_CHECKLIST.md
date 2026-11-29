@@ -1199,6 +1199,11 @@ A01 at 130.0, no chain.
 - All three back to 0: the beat exactly as before. MAX stays within 2 points with all three
   up. `____`
 
+**W87. The drum bus's OTT (3 min).** Beat playing, A01, track 1 SOUNDS FAT.
+- MIXER, LEFT three times: DRUMS, D reads `OTT` at 0. OTT to about 90: the kick's low tail
+  between the hits comes up, fuller and longer, while the hits themselves get no louder. `____`
+- Stop the beat: no hum or noise comes up in the silence. OTT back to 0: as before. `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 
