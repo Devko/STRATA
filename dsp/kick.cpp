@@ -297,9 +297,11 @@ void Kick::render_add(float *out, int frames) {
         for (Voice &v : voices_) render_voice(v, out + done, n);
         // TAIL's rumble, on top of the voices, before the chain's drive.
         if (rumble_slow_ > kRumbleFloor) {
-            enaga_clear(rumble_noise_, n);
-            rumble_rng_.add_noise(rumble_noise_, n, 1.0f);
-            strata_kick_rumble(out + done, rumble_noise_, n, kRumbleLpCoef, &rumble_lp_[0],
+            // noise_ is the click's scratch, free once the voices are done: a block of its own
+            // would grow every Kick by 256 bytes for nothing.
+            enaga_clear(noise_, n);
+            rumble_rng_.add_noise(noise_, n, 1.0f);
+            strata_kick_rumble(out + done, noise_, n, kRumbleLpCoef, &rumble_lp_[0],
                                &rumble_lp_[1], &rumble_slow_, &rumble_fast_, rumble_slow_decay_,
                                rumble_fast_decay_, &rumble_phase_, rumble_inc_, out_gain_);
         }
