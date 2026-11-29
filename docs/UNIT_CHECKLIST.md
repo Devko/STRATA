@@ -1216,6 +1216,15 @@ A01 at 130.0, no chain.
   the kick and hat sound exactly as with WID off (no hollow or thin sound). `____`
 - Push A and C back to OFF: as before. MAX stays within a point of where it was with WID on
   all four drum strips. `____`
+**W89. SLAP, a track's own echo (5 min).** Beat playing, A01.
+- Lower pad 3 (track 3, the closed hat) to select it. MIXER, RIGHT seven times: `SLAP`, the footer
+  reads `TRACK 3`. Push A: `T3 SLAP 48`, the hat gets a ticking 1/16 echo. Turn B to `1/8D`: the
+  echo moves to a dotted eighth, gliding there without a click. `____`
+- C (FBK) to about 100: a long train of echoes; D (TON) down to about `400`: each echo darker and
+  thinner than the last. Stop the beat: the echoes ring out and fade, they are not cut. `____`
+- Lower pad 1 (track 1), push A: the kick gets its own 1/16 echo while the hat keeps its 1/8D.
+  Both off (push A on each): as before. MAX stays within 2 points with both on. `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

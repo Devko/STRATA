@@ -91,6 +91,13 @@ struct ChainMix {
     // widen (InsertChain::process), and L + R is the track as it was. A POLY track's WID is its
     // voices' (core/width.hpp), so the engine leaves this 0 there.
     float width = 0.0f;
+    // SLAP, the track's own echo (KitTrack::slap*): the level 0 off ... 1, the echo time in
+    // frames (the engine turns the division into frames at the tempo), the feedback 0 ... 0.9
+    // and the band-pass every echo goes through, in Hz.
+    float slap = 0.0f;
+    float slap_frames = 0.0f;
+    float slap_feedback = 0.0f;
+    float slap_tone_hz = 1000.0f;
 };
 
 // Where one chain adds its block. The mixer clears these, hands the same set to all eight
@@ -118,6 +125,8 @@ public:
     // App::init() ONLY (through Mixer::init): the width's short delay line, from the pool. A
     // chain never given one (the line input's) ignores ChainMix::width.
     void allocate_width();
+    // And SLAP's line (kSlapMaxSeconds), the same way. 128 KiB a track.
+    void allocate_slap();
 
     // Control rate, once per block, before process(). Every coefficient, gain and reciprocal
     // this chain needs is computed here; the hot loops below only multiply and add.
@@ -158,7 +167,14 @@ public:
     // Clears it once, then costs a compare.
     void idle() {
         if (width_dirty_) clear_width();
+        clear_slap_step();
     }
+
+    // SLAP's echoes outlive the notes that made them. While tail() is true the engine keeps the
+    // chain running on silence through process_tail(), which counts the tail down; process()
+    // starts it again on every block the machine plays.
+    bool tail() const { return slap_tail_ > 0 && slap_on(); }
+    void process_tail(float *silence, int frames, const ChainOut &out);
 
     // The width stage's constants (process): where the highs start, the side's delay, and the
     // side's gain at full width (below 1, so neither channel can cancel to silence).
@@ -166,6 +182,22 @@ public:
     static constexpr float kWidthDelayMs = 12.0f;
     static constexpr float kWidthSideMax = 0.8f;
     bool width_on() const { return width_target_ > 0.0f || width_gain_ > 0.0f; }
+
+    // SLAP (process, after the lo-fi): each echo read off the line through a band-pass at the
+    // tone, added to the block at the level, and fed back into the line with the block. The
+    // time glides (kSlapGlide a frame) so a tempo or division change bends like tape instead of
+    // clicking. The line holds kSlapMaxSeconds; a longer division at a slow tempo is clamped.
+    static constexpr float kSlapMaxSeconds = 0.66f;
+    static constexpr float kSlapGlide = 0.0005f;
+    static constexpr float kSlapFeedbackMax = 0.9f;
+    static constexpr int kSlapClearChunk = 4096;   // floats cleared a block once a tail is over
+    bool slap_on() const { return slap_target_ > 0.0f || slap_gain_ > 0.0f; }
+    // What the two lines took from the pool, for tests/test_memory.cpp.
+    uint32_t line_bytes() const {
+        return uint32_t(sizeof(float)) * ((width_allocated_ ? width_line_.capacity() : 0u) +
+                                          (slap_allocated_ ? slap_line_.capacity() : 0u));
+    }
+    float slap_delay() const { return slap_delay_; }
 
     // The three-letter encoder label for one of the 16 slots; "---" for the ones a machine owns.
     static const char *param_name(int index);
@@ -232,6 +264,23 @@ private:
     static constexpr int kChainFrames = int(ENAGA_BLOCK_FRAMES);
     float width_highs_[kChainFrames] = {};
     float width_side_[kChainFrames] = {};
+
+    // slap
+    void run_slap(float *mono, int frames);
+    void clear_slap_step();
+    enaga::dsp::DelayLine slap_line_{};
+    bool slap_allocated_ = false;
+    bool slap_dirty_ = false;                   // the line holds sound
+    int slap_clear_ = -1;                       // the next float to clear, -1 none pending
+    float slap_max_frames_ = 0.0f;
+    float slap_target_ = 0.0f, slap_gain_ = 0.0f;
+    float slap_delay_target_ = 0.0f, slap_delay_ = 0.0f;
+    float slap_feedback_ = 0.0f;
+    int slap_tail_frames_ = 0, slap_tail_ = 0;
+    enaga::dsp::SvfCoefficients slap_band_{};
+    enaga::dsp::Svf slap_bp_{};
+    float slap_taps_[kChainFrames] = {};
+    float slap_delays_[kChainFrames] = {};
 };
 
 }  // namespace strata

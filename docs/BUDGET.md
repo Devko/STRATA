@@ -169,6 +169,24 @@ as the DJ filter's cascade does) would take it to about 21.
 As with the shaping stages, the peaks carry the worst block's noise (2-3 points), so the loop
 figures are the cost.
 
+### SLAP, a track's own echo (2026-11-29, emulator, Enaga v0.4.0)
+
+SLAP runs in a track's chain after the lo-fi while its level is up, and on after the track's last
+note until its echoes reach -60 dB (`InsertChain::tail`); off, it costs one compare. Per frame with
+cl6x (`tools/ti_loops.py`), once the time has settled: the line's block read and write about 3, the
+band-pass in the loop 21 (its recurrence), the mix and feedback (`strata_slap_mix`) 4: **about 28
+cycles a frame, 0.36 points per track with SLAP on**. While the time glides (a tempo or division
+change) `strata_slap_glide` (12) and the interpolated read add about 16. Each track's line is
+0.66 s, 128 KiB, so the eight take 1 MiB of the heap's spare at init (`tests/test_memory.cpp`).
+
+| Scenario, peak | cl6x | GCC-only |
+| --- | --- | --- |
+| `slap` (default beat, the kick's SLAP on at 1/8T) | 24.47% | 46.55% |
+| `m7` (the same beat, dry) | 24.07% | 45.74% |
+
+The peaks were taken before the settled-time read replaced the glide on every block; the
+difference is inside their noise either way.
+
 ### Width on mono tracks (2026-11-29, emulator, Enaga v0.4.0)
 
 WID on a mono track runs one more stage in its chain, after the duck: a copy of the block through

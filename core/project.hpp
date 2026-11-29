@@ -446,7 +446,39 @@ struct KitTrack {
     // On every other (mono) machine 1-127 widens the track's highs in its insert chain, no zones
     // (dsp/chain.hpp, ChainMix::width; 2026-11-29). KIT.BIN's optional section 15.
     uint8_t width = 0;
+    // SLAP, the track's own short echo (dsp/chain.hpp, 2026-11-29): separate from send A, so a
+    // rim's 1/16 and a dub chord's dotted 1/8 can differ. Four kit settings on MIXER's SLAP page
+    // (the selected track), not parameters, for TRIG's reason; KIT.BIN's optional section 17.
+    //   slap         level 0-127: 0 off (the stage is skipped), 127 the echo as loud as the track
+    //   slap_time    which division (kSlapDivisions): 1/32 ... 1/4
+    //   slap_feedback 0-127: one echo at 0, up to 0.9 a pass at 127
+    //   slap_tone    0-127: the band-pass every echo goes through, 200 Hz ... 6 kHz
+    uint8_t slap = 0;
+    uint8_t slap_time = 2;        // kSlapDefaultTime, 1/16
+    uint8_t slap_feedback = 40;   // kSlapDefaultFeedback, two or three echoes
+    uint8_t slap_tone = 64;       // kSlapDefaultTone, about 1.1 kHz
 };
+
+// SLAP's divisions, shortest first, in clock ticks (96 PPQN) and as the screen names them. The
+// index is what KIT.BIN stores, so PERMANENT.
+constexpr int kSlapDivisions = 8;
+constexpr uint8_t kSlapTicks[kSlapDivisions] = {12, 16, 24, 32, 36, 48, 72, 96};
+constexpr const char *kSlapDivisionNames[kSlapDivisions] = {"1/32", "1/16T", "1/16", "1/8T",
+                                                            "1/16D", "1/8", "1/8D", "1/4"};
+constexpr uint8_t kSlapMax = 127;
+constexpr uint8_t kSlapDefaultTime = 2;
+constexpr uint8_t kSlapDefaultFeedback = 40;
+constexpr uint8_t kSlapDefaultTone = 64;
+// TON's band-pass, 200 Hz at 0 to 6 kHz at 127, exponential: log2(6000 / 200) octaves.
+constexpr float kSlapToneLowHz = 200.0f;
+constexpr float kSlapToneOctaves = 4.9069f;
+// Where a push on SLAP's A sets the level from OFF: an echo you hear.
+constexpr uint8_t kSlapToggle = 48;
+// A byte past its field's top is damage and reads as the top.
+constexpr uint8_t slap_sanitized(uint8_t v) { return v <= kSlapMax ? v : kSlapMax; }
+constexpr uint8_t slap_time_sanitized(uint8_t v) {
+    return v < kSlapDivisions ? v : uint8_t(kSlapDivisions - 1);
+}
 
 // The chorus send (KitTrack::chorus): 0-127, a byte past it is damage and reads as the top.
 constexpr uint8_t kChorusSendMax = 127;
@@ -906,6 +938,10 @@ constexpr uint16_t kSectionKitWidth = 15;
 // read: a KIT.BIN from before it loads kKitScnDefault on every track, which scans nothing. An
 // older build ignores it.
 constexpr uint16_t kSectionKitScn = 16;
+// SLAP, four bytes per track (KitTrack::slap, slap_time, slap_feedback, slap_tone). Optional on
+// read: a KIT.BIN from before it loads every track's SLAP off, at the default time, feedback and
+// tone. An older build ignores it.
+constexpr uint16_t kSectionKitSlap = 17;
 
 constexpr uint16_t kBankVersion = 1;
 constexpr uint16_t kSectionBankPatterns = 1;

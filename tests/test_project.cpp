@@ -51,7 +51,7 @@ using namespace strata;
 // of the mixer section. 1008 since GEN TYPE: one byte per track on the end of
 // the EVOLVE section. 1012 since RDR RLP CLP MNO: four on the end of the mixer section. 1015 since the drum bus: three more. 1016 since its OTT.
 constexpr uint32_t kProjectFileBytes = 1016;
-constexpr uint32_t kKitFileBytes = 1550;   // 1506 before the SCN page (12 + 32), 1486 before the widths (12 + 8), 1466 before the chorus sends (12 + 8), 1453 before the LFO layout (12 + 1), 1409 before the arp settings (12 + 32), 1389 before the choke groups (12 + 8), 1329 before the mod slots (12 + 48), 1309 before LFO TRIG (12 + 8), 1296 before the filter layout (12 + 1), 1076 before the LFO and arp (12 + 8 x 4 each), 1164 before SLC AUTO (12 + 8), 1184 before ASR (12 + 32), 1228 before the duck (12 + 12), 1252 before OSC (12 + 32)
+constexpr uint32_t kKitFileBytes = 1594;   // 1550 before SLAP (12 + 32), 1506 before the SCN page (12 + 32), 1486 before the widths (12 + 8), 1466 before the chorus sends (12 + 8), 1453 before the LFO layout (12 + 1), 1409 before the arp settings (12 + 32), 1389 before the choke groups (12 + 8), 1329 before the mod slots (12 + 48), 1309 before LFO TRIG (12 + 8), 1296 before the filter layout (12 + 1), 1076 before the LFO and arp (12 + 8 x 4 each), 1164 before SLC AUTO (12 + 8), 1184 before ASR (12 + 32), 1228 before the duck (12 + 12), 1252 before OSC (12 + 32)
 
 // Room past the end of every file, filled with a sentinel, so that a writer going one byte long
 // is caught by value rather than by luck.
@@ -2064,8 +2064,15 @@ uint32_t fresh_kit_file() {
 // been (lfo_migrated()).
 void drop_lfo_layout_section();
 
-// g_kit_file as a build from before the SCN page wrote it: its section, the last, dropped.
+// g_kit_file as a build from before SLAP wrote it: its section, the last, dropped.
+void drop_slap_section() {
+    CHECK_EQ(drop_last_section(g_kit_file, g_kit_alt), 1550u);
+    for (uint32_t i = 0; i < 1550u; i++) g_kit_file[i] = g_kit_alt[i];
+}
+
+// g_kit_file as a build from before the SCN page wrote it: its section and SLAP's dropped.
 void drop_scn_section() {
+    drop_slap_section();
     CHECK_EQ(drop_last_section(g_kit_file, g_kit_alt), 1506u);
     for (uint32_t i = 0; i < 1506u; i++) g_kit_file[i] = g_kit_alt[i];
 }
@@ -2221,7 +2228,7 @@ TEST(kit_write_refuses_a_buffer_one_byte_short_and_touches_nothing) {
              int(SerializeResult::ok));
     CHECK_EQ(written, kKitFileBytes);
     CHECK_EQ(int(peek_u16(g_kit_file, kVersionOffset)), int(kKitVersion));
-    CHECK_EQ(int(peek_u16(g_kit_file, 6)), 16);    // the tracks, the LFO, the arp, SLC AUTO, ASR, the duck, OSC, the filter layout, LFO TRIG, the mod slots, the choke groups, the arp settings, the LFO layout, the chorus sends, the widths
+    CHECK_EQ(int(peek_u16(g_kit_file, 6)), 17);    // SLAP, the SCN page, the tracks, the LFO, the arp, SLC AUTO, ASR, the duck, OSC, the filter layout, LFO TRIG, the mod slots, the choke groups, the arp settings, the LFO layout, the chorus sends, the widths
 }
 
 TEST(kit_a_parameter_a_file_cannot_hold_is_clamped_to_127) {
@@ -3723,8 +3730,9 @@ TEST(kit_the_scn_page_round_trips_and_an_older_file_loads_it_off) {
     CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
     CHECK_EQ(int(g_kit_loaded.tracks[3].params[kKitScnFirst]), kKitScanModes - 1);
 
-    // A kit from before the page.
+    // A kit from before the page (and so before SLAP, the section after it).
     fresh_kit_file();
+    drop_slap_section();
     const uint32_t old_size = drop_last_section(g_kit_file, g_kit_alt);
     CHECK_EQ(old_size, 1506u);
     for (int t = 0; t < kTracks; t++) {
@@ -3740,6 +3748,56 @@ TEST(kit_the_scn_page_round_trips_and_an_older_file_loads_it_off) {
     // Present but short is damage, not an old file.
     fresh_kit_file();
     const uint32_t entry = section_entry_at(g_kit_file, kSectionKitScn);
+    poke_u32(g_kit_file, entry + 8, peek_u32(g_kit_file, entry + 8) - 1);
+    refresh_crc(g_kit_file);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)),
+             int(SerializeResult::malformed));
+}
+
+// SLAP (KitTrack::slap*, section 17): four bytes a track round trip; a kit from before it loads
+// every track off at the defaults; a damaged byte reads as its field's top; short is damage.
+TEST(kit_slap_round_trips_and_an_older_file_has_it_off) {
+    fill_kit(g_kit_source);
+    for (int t = 0; t < kTracks; t++) {
+        KitTrack &track = g_kit_source.tracks[t];
+        track.slap = uint8_t(10 * t + 1);
+        track.slap_time = uint8_t(t % kSlapDivisions);
+        track.slap_feedback = uint8_t(127 - 9 * t);
+        track.slap_tone = uint8_t(5 * t);
+    }
+    CHECK_EQ(int(kit_write(g_kit_source, g_kit_file, uint32_t(sizeof(g_kit_file)), nullptr)),
+             int(SerializeResult::ok));
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
+    for (int t = 0; t < kTracks; t++) {
+        CHECK_EQ(int(g_kit_loaded.tracks[t].slap), 10 * t + 1);
+        CHECK_EQ(int(g_kit_loaded.tracks[t].slap_time), t % kSlapDivisions);
+        CHECK_EQ(int(g_kit_loaded.tracks[t].slap_feedback), 127 - 9 * t);
+        CHECK_EQ(int(g_kit_loaded.tracks[t].slap_tone), 5 * t);
+    }
+
+    // Damage: a time past the last division and a level past 127 read as the tops.
+    const uint32_t slap = section_at(g_kit_file, kSectionKitSlap);
+    g_kit_file[slap + 0] = 200;
+    g_kit_file[slap + 1] = 99;
+    refresh_crc(g_kit_file);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_kit_loaded.tracks[0].slap), int(kSlapMax));
+    CHECK_EQ(int(g_kit_loaded.tracks[0].slap_time), kSlapDivisions - 1);
+
+    // A kit from before SLAP: off, at the defaults.
+    drop_slap_section();
+    for (int t = 0; t < kTracks; t++) g_kit_loaded.tracks[t].slap = 99;
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, 1550u)), int(SerializeResult::ok));
+    for (int t = 0; t < kTracks; t++) {
+        CHECK_EQ(int(g_kit_loaded.tracks[t].slap), 0);
+        CHECK_EQ(int(g_kit_loaded.tracks[t].slap_time), int(kSlapDefaultTime));
+        CHECK_EQ(int(g_kit_loaded.tracks[t].slap_feedback), int(kSlapDefaultFeedback));
+        CHECK_EQ(int(g_kit_loaded.tracks[t].slap_tone), int(kSlapDefaultTone));
+    }
+
+    // Present but short is damage, not an old file.
+    fresh_kit_file();
+    const uint32_t entry = section_entry_at(g_kit_file, kSectionKitSlap);
     poke_u32(g_kit_file, entry + 8, peek_u32(g_kit_file, entry + 8) - 1);
     refresh_crc(g_kit_file);
     CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)),

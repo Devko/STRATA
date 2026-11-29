@@ -3933,6 +3933,49 @@ TEST(engine_width_on_a_mono_track_makes_its_two_sides_differ) {
     pump();
 }
 
+// SLAP (2026-11-29): a short hat with its echo on. Its echoes go on sounding after the hat's
+// voice is spent and its machine idle, and stop once the tail is over.
+TEST(engine_slap_echoes_ring_on_after_the_machine_stops) {
+    clean();
+    const uint8_t was = strata::test::engine().project().kit.tracks[2].machine;
+    post(Cmd::set_machine, 2, 0, uint8_t(MachineId::hat));
+    post(Cmd::set_param, 2, 0, kDec, 0);                    // the shortest hat
+    strata::test::post_delta(Cmd::set_slap, 2, 0, 0, 127);  // level, all the way
+    strata::test::post_delta(Cmd::set_slap, 2, 0, 2, 60);   // feedback 100
+    pump();
+    CHECK(int(strata::test::engine().project().kit.tracks[2].slap) >= 120);
+    post(Cmd::trigger_note, 2, 0, 60, 127);
+    int spent = 0;
+    while (strata::test::engine().machine(2)->active() && spent < 2000) {
+        pump();
+        spent++;
+    }
+    CHECK(!strata::test::engine().machine(2)->active());
+    // Past the hat: the echoes, 1/16 apart at the tempo, still sound.
+    float late = 0.0f;
+    for (int b = 0; b < 400; b++) {
+        pump();
+        const float *out = strata::test::last_block();
+        for (int i = 0; i < 128; i++) late = out[i] > late ? out[i] : (-out[i] > late ? -out[i] : late);
+    }
+    CHECK(late > 0.001f);
+    // And they end: well after the tail, the track is silent again.
+    pump(3000);
+    float after = 0.0f;
+    for (int b = 0; b < 20; b++) {
+        pump();
+        const float *out = strata::test::last_block();
+        for (int i = 0; i < 128; i++) after = out[i] > after ? out[i] : (-out[i] > after ? -out[i] : after);
+    }
+    CHECK(after < 1e-4f);
+    CHECK(!strata::test::engine().chain(2).tail());
+    strata::test::post_delta(Cmd::set_slap, 2, 0, 0, -120);
+    strata::test::post_delta(Cmd::set_slap, 2, 0, 2, -60);
+    post(Cmd::set_param, 2, 0, kDec, 64);
+    post(Cmd::set_machine, 2, 0, was);
+    pump();
+}
+
 TEST(engine_a_note_on_a_choking_voice_counts_against_the_budget_at_once) {
     clean();
     const uint8_t tracks[3] = {2, 3, 4};

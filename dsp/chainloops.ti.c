@@ -97,3 +97,27 @@ void strata_ramp_width_add(const float *restrict mono, const float *restrict sid
     *gain_r = r;
     *width = w;
 }
+
+void strata_slap_glide(float *restrict delay, int n, float *current, float target, float rate) {
+    float d = *current;
+    int i;
+    for (i = 0; i < n; i++) {
+        d += (target - d) * rate;
+        delay[i] = d;
+    }
+    *current = d;
+}
+
+void strata_slap_mix(float *restrict mono, float *restrict taps, int n, float feedback,
+                     float *gain, float step) {
+    float g = *gain;
+    int i;
+    for (i = 0; i < n; i++) {
+        g += step;
+        const float x = mono[i];
+        const float echo = taps[i];
+        mono[i] = x + g * echo;
+        taps[i] = x + feedback * echo;
+    }
+    *gain = g;
+}

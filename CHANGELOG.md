@@ -8,6 +8,12 @@ the project file format or the controls.
 
 ### Added
 
+- **SLAP, a track's own echo.** MIXER's new SLAP page (after WID 5-8) gives the selected track an
+  echo of its own, separate from the delay on send A: LVL, TIM (1/32 to 1/4 at the tempo), FBK
+  and TON (a band-pass in the echo's loop, 200 Hz to 6 kHz, so each echo is thinner than the
+  last). Push A turns it on and off, push B steps the time. It goes through the track's duck, pan,
+  WID and sends, a bounce records it, and it rings out after the last note. Saved in the kit; off
+  in older projects.
 - **WID works on every track.** On a mono machine (the drums, VA and WAVE MONO, SAMPLE, GRAIN,
   STRING), MIXER's WID 1-4 / 5-8 now widens the track's highs: everything above about 150 Hz is
   copied 12 ms late, added to the left and taken from the right, so hats, claps, rides and stabs

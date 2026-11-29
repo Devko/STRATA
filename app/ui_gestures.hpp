@@ -474,6 +474,10 @@
                 edit_width(mixer_bank_, encoder, delta);
                 return;
             }
+            if (mixer_bank_ == kMixerSlapPage) {
+                edit_slap(encoder, delta);
+                return;
+            }
             if (mixer_bank_ < kMixerDelayPage) {
                 edit_duck(mixer_bank_, encoder, delta);
                 return;

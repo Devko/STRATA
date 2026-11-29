@@ -482,6 +482,8 @@ constexpr Text kMixer[kHelpMixerPages] = {
                         "PUSH OFF SPREAD UNI", "MONO: WIDER HIGHS", nullptr}},
     {"MIXER WID 5-8:", {"A-D  WIDTH 5-8", "1-63 SPREAD VOICES", "64+  UNISON 2 VOICES",
                         "PUSH OFF SPREAD UNI", "MONO: WIDER HIGHS", nullptr}},
+    {"MIXER SLAP:", {"THE SELECTED TRACK", "A LVL ECHO LEVEL", "B TIM 1/32 TO 1/4",
+                     "C FBK  D TON TONE", "PUSH A ON  B TIME", nullptr}},
     {"MIXER DLY:", {"A TIM TIME", "B FBK FEEDBACK", "C TON TONE", "D LVL LEVEL",
                     "SEND  EDIT FX SNA", nullptr}},
     {"MIXER DLY+:", {"A TYP CLAS OR LONG", "B MUL LONG TIME X1-X8", "C WOW TAPE WOBBLE",

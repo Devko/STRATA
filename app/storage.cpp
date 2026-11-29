@@ -136,6 +136,7 @@ bool mutates_kit(Cmd cmd) {
         case Cmd::set_choke:
         case Cmd::set_chorus:
         case Cmd::set_width:
+        case Cmd::set_slap:
         case Cmd::set_duck:
         case Cmd::clear_sample:
         case Cmd::set_sample:
