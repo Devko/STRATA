@@ -186,8 +186,7 @@ private:
     int hold_frames_amp_ = 0;          // HLD, in frames; 0 is the old envelope
     float hold_decay_ = 0.999f;        // DEC's time constant as a per-sample multiplier
     uint8_t tail_bytes_[3] = {0xFF, 0xFF, 0xFF};
-    enaga::dsp::Random rumble_rng_{0x7A3C91E5u};   // the rumble's own noise
-    float rumble_noise_[kBlock] = {};
+    enaga::dsp::Random rumble_rng_{0x7A3C91E5u};   // the rumble's own noise (rendered into noise_)
     bool active_ = false;
 
     float body_[kBlock] = {};
