@@ -15,6 +15,7 @@
 #include "kick.hpp"
 #include "perc.hpp"
 #include "snare.hpp"
+#include "va.hpp"
 #include "chain.hpp"
 
 #include <cmath>
@@ -480,7 +481,7 @@ const SoundPreset &named(MachineId machine, const char *name) {
 // One hit of a drum preset through its machine and the insert chain's drive and filter (the
 // chain's tap: before the fader, pan and sends), `frames` frames, a multiple of 64.
 template <class M>
-void drum_hit(const SoundPreset &s, float *out, int frames) {
+void drum_hit(const SoundPreset &s, float *out, int frames, uint8_t note = 60, uint32_t gate = 0) {
     TrackParams p{};
     for (int i = 0; i < 4; i++) {
         p.set(i, s.src[i]);
@@ -496,8 +497,9 @@ void drum_hit(const SoundPreset &s, float *out, int frames) {
     InsertChain chain;
     chain.init(48000.0f);
     Trig t;
-    t.note = 60;
+    t.note = note;
     t.velocity = 100;
+    t.gate_frames = gate;
     m.trigger(t);
     static float block[64], dry_l[64], dry_r[64];
     ChainOut to;
@@ -611,5 +613,36 @@ TEST(sounds_techno_claps_reach_down_to_one_kilohertz) {
         shares(named(MachineId::snare, name), &mid, &low);
         CHECK(mid > clap_mid);
         CHECK(low < clap_low);
+    }
+}
+
+// The preset review of 2026-11-29 played the basses on a rolling C2 line against RY Oblivion's bass
+// loops: the triangle sub an octave down stood 13-18 dB over them at 31 Hz, under the kick's
+// fundamental, and the top was 20-50 dB short. The re-voiced basses high-pass the sub's rumble with
+// TON and put harmonics back with drive and the filter. ROLL, the factory bass, is unchanged, so it
+// is the yardstick: each re-voiced bass has less of its energy under 40 Hz than ROLL, and the two
+// long ones (FAT, REESE), which had almost nothing over 1 kHz, have more there than ROLL.
+TEST(sounds_re_voiced_basses_leave_the_kick_its_sub_and_have_a_top) {
+    static float x[19200];
+    auto shares = [&](const SoundPreset &s, float *sub, float *top) {
+        drum_hit<VaMono>(s, x, 19200, 36, 12000);   // C2, held 250 ms
+        const float total = band_energy(x, 0, 19200, 1.0f, true);
+        *sub = band_energy(x, 0, 19200, 40.0f, false) / total;
+        *top = band_energy(x, 0, 19200, 1000.0f, true) / total;
+    };
+    float roll_sub, roll_top;
+    shares(named(MachineId::va_mono, "ROLL"), &roll_sub, &roll_top);
+    static const char *const kBasses[] = {"FAT", "REESE", "RUBBER", "GLIDE", "DUBBAS"};
+    for (const char *name : kBasses) {
+        float sub, top;
+        shares(named(MachineId::va_mono, name), &sub, &top);
+        CHECK(sub < roll_sub);
+        CHECK(named(MachineId::va_mono, name).fltr[1] > kToneFlat);   // TON's high-pass
+    }
+    static const char *const kLong[] = {"FAT", "REESE"};
+    for (const char *name : kLong) {
+        float sub, top;
+        shares(named(MachineId::va_mono, name), &sub, &top);
+        CHECK(top > roll_top);
     }
 }
