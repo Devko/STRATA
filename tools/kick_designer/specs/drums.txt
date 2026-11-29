@@ -1,0 +1,94 @@
+# STRATA kick pack: claps, hats, crash. Keys per type are read in designer.render_perc.
+# Fitted with fit.py against library one-shots (measurement only).
+
+# Four noise bursts 8-10 ms apart, band-passed at 1.6 kHz with a 1.5 kHz body, a short room.
+[CLAP1]
+type = clap
+length_ms = 450
+bursts = 0 8 17 27
+burst_ms = 4
+tail_ms = 50
+bp_hz = 1600
+bp_q = 0.65
+hp_hz = 450
+body_hz = 1500
+body_db = -9
+room_db = -9
+room_t60 = 0.2
+seed = 11
+clip_db = 3
+
+# Wider and longer: bursts spread over 40 ms and a 0.6 s room.
+[CLAP2]
+inherit = CLAP1
+bursts = 0 11 23 38
+tail_ms = 90
+room_db = -4
+room_t60 = 0.6
+bp_hz = 1250
+seed = 12
+
+# Six square oscillators at 808 metal ratios on 470 Hz, a little noise, high-passed at 1.75 kHz.
+[HATC1]
+type = hat
+length_ms = 160
+metal_hz = 470
+noise_db = -18
+attack_ms = 0.2
+decay_ms = 23
+hp_hz = 1750
+bell_hz = 11250
+bell_db = 9
+lp_hz = 0
+seed = 21
+clip_db = 1.6
+
+# Noisier closed hat.
+[HATC2]
+inherit = HATC1
+noise_db = -8
+decay_ms = 30
+metal_hz = 520
+hp_hz = 750
+bell_hz = 8750
+bell_db = 8.25
+seed = 23
+
+[HATO1]
+inherit = HATC1
+length_ms = 700
+metal_hz = 520
+noise_db = -22.75
+decay_ms = 240
+hp_hz = 2000
+bell_hz = 10500
+bell_db = 4.9
+clip_db = 0.5
+seed = 22
+
+# Metal on 530 Hz and as much noise, a 0.9 s decay, high-passed at 400 Hz so the crash keeps
+# some body, a presence bell at 5.75 kHz.
+[CRSH1]
+type = crash
+length_ms = 2600
+metal_hz = 530
+noise_db = -3
+attack_ms = 1
+decay_ms = 875
+decay2_ms = 0
+hp_hz = 400
+bell_hz = 5750
+bell_db = 3.1
+lp_hz = 14000
+seed = 31
+clip_db = 0.5
+
+# Longer, darker ride-like wash: a second, slower decay under the first.
+[CRSH2]
+inherit = CRSH1
+length_ms = 3500
+decay_ms = 500
+decay2_ms = 1600
+decay2_db = -9
+lp_hz = 10000
+seed = 32
