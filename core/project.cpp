@@ -337,8 +337,9 @@ constexpr uint32_t kProjectMixerBytesV6 = kProjectMixerBytesV5 + uint32_t(kMaste
 // And the return's rumble stage (RDR RLP) then CLP and MNO (2026-11-29), after PSH.
 constexpr uint32_t kProjectMixerBytesV7 = kProjectMixerBytesV6 + uint32_t(kSendFields - kSendFieldsV4) +
                                           uint32_t(kMasterFieldsV4 - kMasterFieldsV3);
-// And the drum bus (DRV BOM GLU, 2026-11-29), the last three.
-constexpr uint32_t kProjectMixerBytes = kProjectMixerBytesV7 + uint32_t(kMasterFields - kMasterFieldsV4);
+// And the drum bus (DRV BOM GLU, 2026-11-29), then its OTT, the last.
+constexpr uint32_t kProjectMixerBytesV8 = kProjectMixerBytesV7 + uint32_t(kMasterFieldsV5 - kMasterFieldsV4);
+constexpr uint32_t kProjectMixerBytes = kProjectMixerBytesV8 + uint32_t(kMasterFields - kMasterFieldsV5);
 constexpr uint32_t kProjectMixerBytesV1 = uint32_t(kSendFieldsV1) + uint32_t(kMasterFieldsV1);
 constexpr uint32_t kProjectTableBytes = kProjectSections * kSectionEntryBytes;
 constexpr uint32_t kProjectSettingsOffset = kProjectTableBytes;
@@ -774,7 +775,8 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
         const bool has_reverb_duck = length[2] >= kProjectMixerBytesV5;
         const bool has_push = length[2] >= kProjectMixerBytesV6;
         const bool has_shaping = length[2] >= kProjectMixerBytesV7;
-        const bool has_drum_bus = length[2] >= kProjectMixerBytes;
+        const bool has_drum_bus = length[2] >= kProjectMixerBytesV8;
+        const bool has_drum_low = length[2] >= kProjectMixerBytes;
         const ProjectSettings defaults;
         const int master_fields = has_eq ? kMasterFieldsV2 : kMasterFieldsV1;
         for (int i = 0; i < master_fields; i++) s.master[i] = clamp_u8(r.u8(), 0, 127);
@@ -808,8 +810,12 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
             s.master[i] = has_shaping ? clamp_u8(r.u8(), 0, 127) : defaults.master[i];
         }
         // The drum bus, last; an older file has none.
-        for (int i = kMasterFieldsV4; i < kMasterFields; i++) {
+        for (int i = kMasterFieldsV4; i < kMasterFieldsV5; i++) {
             s.master[i] = has_drum_bus ? clamp_u8(r.u8(), 0, 127) : defaults.master[i];
+        }
+        // OTT, last; an older file lifts nothing.
+        for (int i = kMasterFieldsV5; i < kMasterFields; i++) {
+            s.master[i] = has_drum_low ? clamp_u8(r.u8(), 0, 127) : defaults.master[i];
         }
         if (!r.ok()) return refuse(SerializeResult::truncated);
     }

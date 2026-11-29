@@ -76,6 +76,16 @@ void strata_master_mono_low(float *left, float *right, int n, const float *c, fl
 void strata_return_drive(const float *left, const float *right, float *mono, int n, float drive,
                          float makeup);
 
+/* OTT on the drum bus, its low band: low = a 12 dB SVF low-pass (`c` as a1 a2 a3 k, `state` 2
+ * floats) of the middle, (left + right) / 2, written to `low`; the return is the band's energy
+ * (sum of squares) over the block, the detector. */
+float strata_low_band(const float *left, const float *right, float *low, int n, const float *c,
+                      float *state);
+
+/* And the lift: left += (gain - 1) * low, right the same, `gain` stepping by `step` BEFORE each
+ * sample, as strata_master_ramp does. */
+void strata_low_lift(float *left, float *right, const float *low, int n, float gain, float step);
+
 #ifdef __cplusplus
 }
 #endif

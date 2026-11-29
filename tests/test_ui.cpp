@@ -860,9 +860,9 @@ TEST(ui_the_parameter_page_decides_which_parameter_an_encoder_writes) {
     // The pages wrap, so the four of them are reachable in either direction.
     key(ENAGA_KEY_SELECT_LEFT);
     CHECK_EQ(UiProbe::param_page(app), int(Page::src));
-    // KICK has eight of the pages (its ENV slot is PNCH, its OSC slot TAIL): the keys step over
-    // the hole and SCAN.
-    for (int i = 0; i < 8; i++) key(ENAGA_KEY_SELECT_LEFT);
+    // KICK has nine of the pages (its ENV slot is PNCH, its OSC slot TAIL, its SCAN slot TAPS):
+    // the keys step over the hole.
+    for (int i = 0; i < 9; i++) key(ENAGA_KEY_SELECT_LEFT);
     CHECK_EQ(UiProbe::param_page(app), int(Page::src));
 
     // And a lock follows the same page. The step page is not open and the mode is GRID, but
@@ -5857,6 +5857,8 @@ TEST(ui_asr_on_sample_shows_sus_and_rel_only) {
 // LIN or signed. Every value fits.
 TEST(ui_scan_is_the_wave_pairs_ninth_page_and_names_its_modes) {
     Strata &app = fresh();
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::snare));   // a drum without TAPS
+    pump(4);
     key(ENAGA_KEY_F8);                                // EDIT, track 1: a drum
     for (int i = 0; i < 2 * kEditPages; i++) {
         app.on_key(ENAGA_KEY_SELECT_RIGHT, true);

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The drum bus in the emulator (2026-11-29): MIXER's DRUMS page (DRV, BOM, GLU) draws on the
-# C674x, and the factory beat with all three turned up stays inside the target. The factory kit's
-# kick, snare, hats and perc go through the bus, so its high-pass, boom, clip and glue all run.
+# The drum bus in the emulator (2026-11-29): MIXER's DRUMS page (DRV, BOM, GLU, OTT) draws on the
+# C674x, and the factory beat with all four turned up stays inside the target. The factory kit's
+# kick, snare, hats and perc go through the bus, so its high-pass, low-band lift, boom, clip and glue all run.
 #
 # DRUMS is three SELECT_LEFT presses from TRK 1-4 going round (EQ, MST, DRUMS). Each knob gets
 # 30 detents up (a byte of about 60, if the emulator drops none). Nothing logs a mixer turn;
@@ -9,14 +9,14 @@
 # "The drum bus"): it moves by more than that between builds running the same events.
 #
 # Keys (third_party/enaga/include/enaga/abi.h): F5 = 22, F7 = 21, SELECT_LEFT = 8.
-# Encoders 0, 1 and 2 are A, B and C. The first press must come LATE (tests/scenario_m1.sh).
+# Encoders 0-3 are A-D. The first press must come LATE (tests/scenario_m1.sh).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 # shellcheck source=tools/env.sh
 source tools/env.sh
 
-CYCLES=1600000000
+CYCLES=1700000000
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -38,12 +38,12 @@ STAGE="$ENAGA_BUILD/stage/STRATA"
 mkdir -p "$ENAGA_BUILD"
 LOG="$ENAGA_BUILD/scenario_drumbus.log"
 
-echo "running the emulator for $CYCLES cycles: play, MIXER DRUMS, all three up ..."
+echo "running the emulator for $CYCLES cycles: play, MIXER DRUMS, all four up ..."
 python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
     --key 22@300000000 \
     --key 21@380000000 \
     --key 8@600000000 --key 8@640000000 --key 8@680000000 \
-    --turn 0:30@720000000 --turn 1:30@860000000 --turn 2:30@1000000000 \
+    --turn 0:30@720000000 --turn 1:30@860000000 --turn 2:30@1000000000 --turn 3:30@1140000000 \
     > "$LOG" 2>&1 || {
     echo "FAIL: emulate.py exited non-zero" >&2
     tail -30 "$LOG" >&2
