@@ -167,6 +167,9 @@ constexpr MixerPage kMixerPages[] = {
     // track's highs, dsp/chain.hpp): kit bytes, handled on their own like the duck's depths.
     {"WID 1-4", false, {-1, -1, -1, -1}},
     {"WID 5-8", false, {-1, -1, -1, -1}},
+    // SLAP, the selected track's own echo (KitTrack::slap*, dsp/chain.hpp): kit bytes, handled on
+    // their own like the duck's.
+    {"SLAP", false, {-1, -1, -1, -1}},
     {"DLY", false, {int8_t(SendField::delay_seconds), int8_t(SendField::delay_feedback),
                     int8_t(SendField::delay_tone), int8_t(SendField::delay_level)}},
     // The ambient modes (dsp/ambient.hpp), each beside its send: TYP switches the mode, and the
@@ -227,8 +230,13 @@ constexpr bool mixer_width_page(int page) {
     return page == kMixerWidthPage || page == kMixerWidthPage + 1;
 }
 
+// SLAP's page, after the widths: the selected track's echo.
+constexpr int kMixerSlapPage = kMixerWidthPage + 2;
+static_assert(kMixerPages[kMixerSlapPage].name[0] == 'S' && kMixerPages[kMixerSlapPage].name[1] == 'L',
+              "kMixerSlapPage no longer names SLAP");
+
 // The delay's two pages, which show the delay's time in milliseconds.
-constexpr int kMixerDelayPage = kMixerWidthPage + 2;
+constexpr int kMixerDelayPage = kMixerSlapPage + 1;
 
 // The ambient modes' pages, whose push A throws the mode switch (TYP) like turning it does.
 constexpr int kMixerLongPage = kMixerDelayPage + 1;

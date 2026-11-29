@@ -207,8 +207,13 @@ TEST(memory_init_is_what_the_budget_says) {
     // as one array.
     const uint64_t locks = uint64_t(LockStore::kStates + 1) * sizeof(LiveState);
 
+    // The tracks' own lines: WID's 12 ms and SLAP's 0.66 s, in each insert chain.
+    uint64_t chain_lines = 0;
+    for (int t = 0; t < kTracks; t++) chain_lines += g_engine.mixer().chain(t).line_bytes();
+    CHECK(chain_lines >= uint64_t(kTracks) * 0.66 * 48000.0 * 4.0);
+
     const uint64_t itemised = region + raw + src + file + rings + audition + jam + repeat + capture + freeze + tape +
-                              long_delay + hall + waves + locks;
+                              long_delay + hall + waves + locks + chain_lines;
     CHECK(f.requested >= itemised);
 
     // The rest is Enaga's master delay and reverb lines, sized inside Enaga. docs/SPEC.md budgets
@@ -217,7 +222,7 @@ TEST(memory_init_is_what_the_budget_says) {
     std::printf("    region %.2f, loader staging %.2f, file %.2f, stream rings %.2f, repeat %.2f, "
                 "audition %.2f, jam %.2f, capture %.2f, freeze %.2f, tape stop %.2f, long delay %.2f, "
                 "hall %.2f, "
-                "wavetables %.2f, locks %.2f, delay+reverb %.2f MiB\n",
+                "wavetables %.2f, locks %.2f, chain lines %.2f, delay+reverb %.2f MiB\n",
                 double(region) / double(kMiB), double(raw + src) / double(kMiB),
                 double(file) / double(kMiB), double(rings) / double(kMiB),
                 double(repeat) / double(kMiB), double(audition) / double(kMiB),
@@ -225,7 +230,7 @@ TEST(memory_init_is_what_the_budget_says) {
                 double(freeze) / double(kMiB), double(tape) / double(kMiB),
                 double(long_delay) / double(kMiB), double(hall) / double(kMiB),
                 double(waves) / double(kMiB), double(locks) / double(kMiB),
-                double(buses) / double(kMiB));
+                double(chain_lines) / double(kMiB), double(buses) / double(kMiB));
     CHECK(buses > 0);
     CHECK(buses <= 2u * kMiB);
 }

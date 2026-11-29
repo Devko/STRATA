@@ -1199,6 +1199,14 @@ A01 at 130.0, no chain.
 - All three back to 0: the beat exactly as before. MAX stays within 2 points with all three
   up. `____`
 
+**W87. The drum bus's OTT and KICK's TAPS (5 min).** Beat playing, A01, track 1 SOUNDS FAT.
+- MIXER, LEFT three times: DRUMS, D reads `OTT` at 0. OTT to about 90: the kick's low tail
+  between the hits comes up, fuller and longer, while the hits themselves get no louder. `____`
+- Stop the beat: no hum or noise comes up in the silence. OTT back to 0: as before. `____`
+- Track 1, EDIT, RIGHT to the ninth page: `TAPS`, TAP `OFF`, TDV `1/16`. TAP to about 70%: after
+  each kick a roll of quieter ghost hits at its pitch, on the 16ths, dying away before the next
+  kick; DRV up on FLTR: the roll growls. TDV to `1/8T`: the roll swings. TAP `OFF`: as before. `____`
+
 **W88. WID on a mono track (4 min).** Beat playing, A01, headphones on.
 - MIXER, RIGHT five times: `WID 1-4`, every strip a number now (no `---`). Push C (track 3, the
   closed hat): `T3 WIDTH 48`, the hat spreads out of the middle into a wide shimmer; push again
@@ -1208,13 +1216,14 @@ A01 at 130.0, no chain.
   the kick and hat sound exactly as with WID off (no hollow or thin sound). `____`
 - Push A and C back to OFF: as before. MAX stays within a point of where it was with WID on
   all four drum strips. `____`
-**W87. The drum bus's OTT and KICK's TAPS (5 min).** Beat playing, A01, track 1 SOUNDS FAT.
-- MIXER, LEFT three times: DRUMS, D reads `OTT` at 0. OTT to about 90: the kick's low tail
-  between the hits comes up, fuller and longer, while the hits themselves get no louder. `____`
-- Stop the beat: no hum or noise comes up in the silence. OTT back to 0: as before. `____`
-- Track 1, EDIT, RIGHT to the ninth page: `TAPS`, TAP `OFF`, TDV `1/16`. TAP to about 70%: after
-  each kick a roll of quieter ghost hits at its pitch, on the 16ths, dying away before the next
-  kick; DRV up on FLTR: the roll growls. TDV to `1/8T`: the roll swings. TAP `OFF`: as before. `____`
+**W89. SLAP, a track's own echo (5 min).** Beat playing, A01.
+- Lower pad 3 (track 3, the closed hat) to select it. MIXER, RIGHT seven times: `SLAP`, the footer
+  reads `TRACK 3`. Push A: `T3 SLAP 48`, the hat gets a ticking 1/16 echo. Turn B to `1/8D`: the
+  echo moves to a dotted eighth, gliding there without a click. `____`
+- C (FBK) to about 100: a long train of echoes; D (TON) down to about `400`: each echo darker and
+  thinner than the last. Stop the beat: the echoes ring out and fade, they are not cut. `____`
+- Lower pad 1 (track 1), push A: the kick gets its own 1/16 echo while the hat keeps its 1/8D.
+  Both off (push A on each): as before. MAX stays within 2 points with both on. `____`
 
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.

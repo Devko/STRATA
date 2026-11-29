@@ -194,6 +194,11 @@ enum class Cmd : uint8_t {
     // 0-127 byte, clamped; or c = 1: a push, stepping OFF, kWidthSpreadStep, kWidthUnisonStep,
     // OFF. MIXER's WID 1-4 / 5-8. A kit setting; only the POLY machines read it.
     set_width,         // track, b: int8 delta; or c = 1: step
+    // A track's SLAP (KitTrack::slap, slap_time, slap_feedback, slap_tone): a: which (0 level,
+    // 1 time, 2 feedback, 3 tone), b: an int8 encoder delta onto it, clamped; or c = 1: a push,
+    // the level OFF to kSlapToggle and back, the time one division on, round. MIXER's SLAP page,
+    // on the selected track. A kit setting.
+    set_slap,          // track, a: field, b: int8 delta; or c = 1: push
     // A track pad's pressure, for a mod slot on PRS: a: 0-127, 0 when the pad is let go. Played,
     // not stored.
     set_pressure,      // track, a: pressure

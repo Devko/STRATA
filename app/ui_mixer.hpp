@@ -101,6 +101,71 @@
         enaga::log(notice_buffer_);
     }
 
+    // --- SLAP, the selected track's echo --------------------------------------------------------
+
+    uint8_t slap_byte(int field) const {
+        const KitTrack &kt = engine_.project().kit.tracks[selected_];
+        return field == 0 ? slap_sanitized(kt.slap)
+               : field == 1 ? slap_time_sanitized(kt.slap_time)
+               : field == 2 ? slap_sanitized(kt.slap_feedback)
+                            : slap_sanitized(kt.slap_tone);
+    }
+
+    // One encoder on SLAP: two counts a click on the knobs, one division on the time, said as
+    // "T3 SLAP 1/8D" and so on. Logged: the emulator cannot read the screen (scenario_slap.sh).
+    void edit_slap(int slot, int delta) {
+        if (slot < 0 || slot >= 4) return;
+        const int click = slot == 1 ? 1 : 2;
+        post_delta(Cmd::set_slap, selected_, 0, uint8_t(slot), delta * click);
+        const int top = slot == 1 ? kSlapDivisions - 1 : int(kSlapMax);
+        const int now = int(slap_byte(slot)) + delta * click;
+        slap_notice(slot, now < 0 ? 0 : (now > top ? top : now));
+    }
+
+    void push_slap(int slot) {
+        post(Cmd::set_slap, uint8_t(selected_), 0, uint8_t(slot), 0, 1);
+        const uint8_t now = slap_byte(slot);
+        slap_notice(slot, slot == 0 ? (now == 0 ? int(kSlapToggle) : 0)
+                                    : (now + 1 >= kSlapDivisions ? 0 : now + 1));
+    }
+
+    // A SLAP value as the knob line and the notices write it: OFF or the level, the division,
+    // the feedback, the tone in Hz or kHz.
+    void append_slap_value(char *&out, int slot, int value) {
+        if (slot == 0) {
+            if (value == 0) append(out, "OFF");
+            else append_number(out, uint32_t(value));
+        } else if (slot == 1) {
+            append(out, kSlapDivisionNames[slap_time_sanitized(uint8_t(value))]);
+        } else if (slot == 2) {
+            append_number(out, uint32_t(value));
+        } else {
+            const float hz = kSlapToneLowHz *
+                             enaga::dsp::exp2(float(value) * (kSlapToneOctaves / float(kSlapMax)));
+            if (hz < 1000.0f) {
+                append_number(out, uint32_t(hz + 0.5f));
+            } else {
+                const uint32_t tenths = uint32_t(hz * 0.01f + 0.5f);
+                append_number(out, tenths / 10u);
+                append(out, ".");
+                append_number(out, tenths % 10u);
+                append(out, "K");
+            }
+        }
+    }
+
+    void slap_notice(int slot, int value) {
+        static const char *const names[4] = {" SLAP ", " SLAP TIME ", " SLAP FBK ", " SLAP TONE "};
+        char *out = notice_buffer_;
+        append(out, "T");
+        append_number(out, uint32_t(selected_ + 1));
+        append(out, names[slot]);
+        append_slap_value(out, slot, value);
+        *out = 0;
+        notice(notice_buffer_);
+        enaga::log(notice_buffer_);
+    }
+
     // --- the line input's strip (IN and IN+) -------------------------------------------------
 
     uint8_t input_byte(InputField field) const {

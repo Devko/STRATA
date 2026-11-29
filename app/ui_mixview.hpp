@@ -20,6 +20,7 @@
 
         draw_knob_line(canvas, kKnobY, 0x7u);
         if (mixer_bank_ == kMixerDuckPage) draw_duck_view(canvas);
+        else if (mixer_bank_ == kMixerSlapPage) draw_slap_view(canvas);
         else if (mixer_bank_ == kMixerDelayPage || mixer_bank_ == kMixerLongPage) draw_echo_view(canvas, mixer_bank_ == kMixerLongPage);
         else if (mixer_bank_ == kMixerEqPage) draw_eq_view(canvas);
         else if (mixer_bank_ == kMixerChorusPage) draw_chorus_view(canvas);
@@ -54,6 +55,10 @@
             }
         } else if (mixer_input_page(mixer_bank_)) {
             input_knob_parts(slot, n, v);
+        } else if (mixer_bank_ == kMixerSlapPage) {
+            static const char *const names[4] = {"LVL", "TIM", "FBK", "TON"};
+            append(n, names[slot]);
+            append_slap_value(v, slot, int(slap_byte(slot)));
         } else {
             const int8_t field = kMixerPages[mixer_bank_].field[slot];
             if (field < 0) {
@@ -76,6 +81,9 @@
             append_number(out, uint32_t(engine_.project().kit.duck.source) + 1u);
         } else if (mixer_input_page(mixer_bank_)) {
             append(out, input_byte(InputField::on) != 0 ? "IN ON" : "IN OFF");
+        } else if (mixer_bank_ == kMixerSlapPage) {
+            append(out, "TRACK ");
+            append_number(out, uint32_t(selected_ + 1));
         }
         *out = 0;
     }
@@ -116,6 +124,7 @@
         else if (mixer_bank_ == kMixerLongPage && !sends.delay_long) append(out, "PUSH A: LONG DELAY");
         else if (mixer_bank_ == kMixerDuckPage) append(out, "TRACKS DUCK ON DCK 1-4 5-8");
         else if (mixer_bank_ == kMixerChorusPage) append(out, "TRACKS SEND ON CHO 1-4 5-8");
+        else if (mixer_bank_ == kMixerSlapPage) append(out, slap_byte(0) != 0 ? "PUSH A OFF  B TIME" : "PUSH A ON  B TIME");
         else if (mixer_bank_ == kMixerInputPage) append(out, input_byte(InputField::on) != 0 ? "PUSH A: OFF" : "PUSH A: ON");
         else if (mixer_bank_ == kMixerInputPage + 1) append(out, "PUSH A ON/OFF D GAIN");
         else if (kMixerPages[mixer_bank_].name[0] == 'R' && kMixerPages[mixer_bank_].name[3] == '+' && !sends.reverb_hall) {
@@ -482,6 +491,39 @@
     // the fader's slot and its cap at the level; a strip that is off is dim and its cap hollow.
     // Beside it the jack and its gain, the pan as a tick on a line and the three sends as bars,
     // and the duck as a bar hanging from the top that dips with the source while the beat plays.
+    // SLAP: the selected track's hit and its echoes, as bars along a bar of 4/4 at the tempo,
+    // each the last's height times the feedback through the level; dim while the echo is off.
+    void draw_slap_view(enaga::Canvas &canvas) {
+        uint8_t *px = canvas.data();
+        constexpr int kBase = 92, kTall = 56, kLeft = 4, kWidth = 116;
+        const bool on = slap_byte(0) != 0;
+        const uint8_t shade = uint8_t(on ? 12 : 4);
+        char name[24];
+        char *out = name;
+        append(out, "T");
+        append_number(out, uint32_t(selected_ + 1));
+        append(out, " ");
+        append(out, machine_name(engine_.machine_id(selected_)));
+        *out = 0;
+        paint::small_text(px, 0, 27, name, 12);
+        paint::dotted_h(px, kLeft, kLeft + kWidth, kBase, 3, 3);
+        // A bar of 4/4 is 384 ticks across the picture: the beats as dotted lines.
+        for (int beat = 1; beat < 4; beat++) {
+            paint::dotted_v(px, kLeft + beat * kWidth / 4, kBase - kTall, kBase, 3, 3);
+        }
+        canvas.rect(kLeft, kBase - kTall, 2, kTall, 15);   // the hit
+        const int spacing = int(kSlapTicks[slap_byte(1)]) * kWidth / 384;
+        float height = float(slap_byte(0)) * (1.0f / float(kSlapMax));
+        const float feedback = float(slap_byte(2)) * (0.9f / float(kSlapMax));
+        int x = kLeft + spacing;
+        for (int k = 0; k < 24 && x <= kLeft + kWidth; k++) {
+            const int rows = on ? int(height * float(kTall)) : kTall / (k + 3);
+            if (rows > 0) canvas.rect(x, kBase - rows, 2, rows, shade);
+            height *= feedback;
+            x += spacing > 0 ? spacing : 1;
+        }
+    }
+
     void draw_input_view(enaga::Canvas &canvas) {
         uint8_t *px = canvas.data();
         const bool on = input_byte(InputField::on) != 0;

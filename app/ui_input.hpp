@@ -380,6 +380,14 @@
             return;
         }
 
+        // SLAP: push A throws the selected track's echo between OFF and kSlapToggle, push B steps
+        // its time one division on, round.
+        if ((key == ENAGA_KEY_PUSH_A || key == ENAGA_KEY_PUSH_B) && mode_ == Mode::mixer &&
+            mixer_bank_ == kMixerSlapPage && !shift_) {
+            if (down) push_slap(key == ENAGA_KEY_PUSH_A ? 0 : 1);
+            return;
+        }
+
         // The chorus sends: push A-D on CHO 1-4 or CHO 5-8 throws that strip's send between OFF
         // and half (64), and from any other amount back to OFF; turning sets it anywhere.
         if ((key == ENAGA_KEY_PUSH_A || key == ENAGA_KEY_PUSH_B || key == ENAGA_KEY_PUSH_C ||

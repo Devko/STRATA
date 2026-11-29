@@ -56,6 +56,15 @@ void strata_ramp_width_add(const float *mono, const float *side, float *out_l, f
                            float *gain_l, float *gain_r, float *width, float step_l, float step_r,
                            float step_w);
 
+/* SLAP's time, a frame at a time: `current` glides towards `target` by `rate` of the gap each
+ * frame (a one-pole, so a change bends like tape), and each frame's delay goes into `delay` for
+ * DelayLine::read_linear. *current carries on. */
+void strata_slap_glide(float *delay, int n, float *current, float target, float rate);
+
+/* SLAP's mix, in place: `mono` += gain * echo, and `taps` becomes what the line takes next,
+ * mono (as it was) + feedback * echo. The gain ramps by `step` before each frame. */
+void strata_slap_mix(float *mono, float *taps, int n, float feedback, float *gain, float step);
+
 /* The pair's middle, in place into `left`: (left + right) / 2. What a stereo track sends and
  * what a bounce of it records: for a voice in the middle, exactly the mono track's block. */
 void strata_pair_mid(float *left, const float *right, int n);

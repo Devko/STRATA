@@ -631,6 +631,118 @@ TEST(chain_width_idle_forgets_the_last_note) {
     }
 }
 
+// SLAP (ChainMix::slap*): an impulse through a chain with the line, the left channel of every
+// block into g_capture. `tail_blocks` more blocks run through process_tail, as the engine runs a
+// chain whose machine went idle.
+namespace {
+int run_slap_impulse(const ChainMix &mix, int blocks, InsertChain &chain) {
+    chain.init(kRate);
+    chain.allocate_slap();
+    TrackParams p = neutral_params();
+    float mono[kFrames];
+    Buses buses;
+    int at = 0;
+    for (int b = 0; b < blocks; b++) {
+        fill_signal(Signal::impulse, mono, kFrames, b, 1.0f);
+        buses.clear();
+        chain.prepare(p, mix);
+        chain.process(mono, kFrames, buses.out());
+        for (int i = 0; i < kFrames; i++) g_capture[at++] = buses.l[i];
+    }
+    return at;
+}
+}  // namespace
+
+TEST(chain_slap_off_is_the_chain_without_it) {
+    Buses plain, lined;
+    TrackParams p = neutral_params();
+    ChainMix mix;
+    mix.slap_frames = 2400.0f;
+    mix.slap_feedback = 0.5f;
+    run_chain(p, mix, Signal::sine, 0.5f, 6, plain);
+    InsertChain chain;
+    chain.init(kRate);
+    chain.allocate_slap();
+    float mono[kFrames];
+    for (int b = 0; b < 6; b++) {
+        fill_signal(Signal::sine, mono, kFrames, b, 0.5f);
+        lined.clear();
+        chain.prepare(p, mix);
+        chain.process(mono, kFrames, lined.out());
+    }
+    CHECK(!chain.slap_on());
+    CHECK(!chain.tail());
+    for (int i = 0; i < kFrames; i++) CHECK_EQ(lined.l[i], plain.l[i]);
+}
+
+TEST(chain_slap_echoes_at_its_time_and_feedback_repeats_it_quieter) {
+    ChainMix mix;
+    mix.slap = 1.0f;
+    mix.slap_frames = 2400.0f;   // 50 ms
+    mix.slap_feedback = 0.5f;
+    mix.slap_tone_hz = 1000.0f;
+    static InsertChain chain;
+    const int n = run_slap_impulse(mix, 120, chain);
+    // Nothing between the hit and the echo: the line started silent.
+    CHECK(peak_of(g_capture + 8, 2300) < 1e-6f);
+    // The first echo, band-passed (it rings, so measure around it), then the second, quieter.
+    const float first = peak_of(g_capture + 2350, 400);
+    const float second = peak_of(g_capture + 4750, 400);
+    const float third = peak_of(g_capture + 7150, 400);
+    CHECK(first > 0.01f);
+    CHECK(second > 0.0f && second < first);
+    CHECK(third < second);
+    CHECK(n == 120 * kFrames);
+}
+
+TEST(chain_slap_rings_on_through_its_tail_and_then_stops) {
+    ChainMix mix;
+    mix.slap = 1.0f;
+    mix.slap_frames = 2400.0f;
+    mix.slap_feedback = 0.5f;
+    static InsertChain chain;
+    run_slap_impulse(mix, 4, chain);
+    CHECK(chain.tail());
+    // The machine stops: the engine runs the chain on silence while tail() holds.
+    TrackParams p = neutral_params();
+    float silence[kFrames];
+    Buses buses;
+    float heard = 0.0f;
+    int blocks = 0;
+    while (chain.tail() && blocks < 10000) {
+        for (int i = 0; i < kFrames; i++) silence[i] = 0.0f;
+        buses.clear();
+        chain.prepare(p, mix);
+        chain.process_tail(silence, kFrames, buses.out());
+        heard = std::fmax(heard, peak_of(buses.l, kFrames));
+        blocks++;
+    }
+    CHECK(heard > 0.01f);                // the echoes went on after the hit
+    CHECK(blocks > 10 && blocks < 1000); // to -60 dB at 0.5 a pass: about 11 passes of 50 ms
+    // Then the idle chain clears its line a chunk a block, and a later hit's gap is silent.
+    for (int b = 0; b < 40; b++) chain.idle();
+    float mono[kFrames];
+    float gap = 0.0f;
+    for (int b = 0; b < 30; b++) {
+        fill_signal(Signal::impulse, mono, kFrames, b, 1.0f);
+        buses.clear();
+        chain.prepare(p, mix);
+        chain.process(mono, kFrames, buses.out());
+        if (b > 0) gap = std::fmax(gap, peak_of(buses.l, kFrames));
+    }
+    CHECK(gap < 1e-6f);
+}
+
+TEST(chain_slap_without_its_line_does_nothing) {
+    InsertChain chain;
+    chain.init(kRate);
+    ChainMix mix;
+    mix.slap = 1.0f;
+    mix.slap_frames = 2400.0f;
+    chain.prepare(neutral_params(), mix);
+    CHECK(!chain.slap_on());
+}
+
 TEST(chain_level_zero_is_silent) {
     TrackParams p = neutral_params();
     p.set(kSna, 127);
