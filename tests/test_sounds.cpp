@@ -564,6 +564,14 @@ float band_pass_energy(const float *x, int n, float low_hz, float high_hz) {
 
 }  // namespace
 
+// The factory sounds as they were before the preset review of 2026-11-29 re-voiced them. The
+// tests below measured the re-voiced presets against these, so they stay the yardstick.
+constexpr SoundPreset kOld909 = {"909", {55, 72, 56, 72}, {28, 127, 20, 0}, {72, 60, 44, 110}, {}, {}};
+constexpr SoundPreset kOldClap = {"CLAP", {64, 100, 22, 64}, {0, 127, 20, 0}, {54, 28, 40, 127}, {}, {}};
+constexpr SoundPreset kOldClosed = {"CLOSED", {64, 104, 40, 64}, {0, 127, 20, 0}, {24, 64, 64, 84}, {}, {}};
+constexpr SoundPreset kOldRoll = {"ROLL", {64, 40, 46, 56}, {0, kToneFlat, 0, 0}, {46, 72, 18, 127}, {},
+                                  {0, 0, 90, 24}};
+
 // The techno benchmark (2026-11-28) measured the presets against techno one-shots from sample
 // libraries. These pin the two findings presets could fix, as properties of the sound rather
 // than as bytes: a later re-voicing can move every number as long as these still hold.
@@ -572,10 +580,10 @@ TEST(sounds_techno_kicks_put_more_knock_in_the_attack_than_the_909) {
     // with the chain's drive and the PNCH page their presets turn up, must beat it there by more
     // than 6 dB (measured: 11-15).
     static float a[9600], b[9600];
-    drum_hit<Kick>(named(MachineId::kick, "909"), a, 9600);
+    drum_hit<Kick>(kOld909, a, 9600);
     // The first 20 ms above 300 Hz against the same 20 ms under 150 Hz: the knock against the body.
     const float base = band_energy(a, 0, 960, 300.0f, true) / band_energy(a, 0, 960, 150.0f, false);
-    static const char *const kTechno[] = {"TECHNO", "WHOUSE", "HEAVY", "MINIM"};
+    static const char *const kTechno[] = {"909", "TECHNO", "WHOUSE", "HEAVY", "MINIM"};
     for (const char *name : kTechno) {
         drum_hit<Kick>(named(MachineId::kick, name), b, 9600);
         const float knock = band_energy(b, 0, 960, 300.0f, true) / band_energy(b, 0, 960, 150.0f, false);
@@ -603,7 +611,7 @@ TEST(sounds_techno_kick_is_spent_before_the_next_hit) {
 TEST(sounds_techno_claps_reach_down_to_one_kilohertz) {
     // The old voicing at TUN 64 high-passed the noise at about 2 kHz (ten times TUN) and filled
     // 200 Hz with the drum body; the references peak at 1-2 kHz with 250 Hz 20 dB down. So: more
-    // of each techno clap sits between 700 Hz and 2 kHz than the factory CLAP's, and less of it
+    // of each techno clap sits between 700 Hz and 2 kHz than the old factory CLAP's, and less of it
     // under 400 Hz.
     static float x[9600];
     auto shares = [&](const SoundPreset &s, float *mid, float *low) {
@@ -613,8 +621,8 @@ TEST(sounds_techno_claps_reach_down_to_one_kilohertz) {
         *low = band_energy(x, 0, 9600, 400.0f, false) / total;
     };
     float clap_mid, clap_low;
-    shares(named(MachineId::snare, "CLAP"), &clap_mid, &clap_low);
-    static const char *const kClaps[] = {"TCLAP", "CLAP4", "DARK"};
+    shares(kOldClap, &clap_mid, &clap_low);
+    static const char *const kClaps[] = {"CLAP", "TCLAP", "CLAP4", "DARK"};
     for (const char *name : kClaps) {
         float mid, low;
         shares(named(MachineId::snare, name), &mid, &low);
@@ -626,9 +634,9 @@ TEST(sounds_techno_claps_reach_down_to_one_kilohertz) {
 // The preset review of 2026-11-29 played the basses on a rolling C2 line against RY Oblivion's bass
 // loops: the triangle sub an octave down stood 13-18 dB over them at 31 Hz, under the kick's
 // fundamental, and the top was 20-50 dB short. The re-voiced basses high-pass the sub's rumble with
-// TON and put harmonics back with drive and the filter. ROLL, the factory bass, is unchanged, so it
-// is the yardstick: each re-voiced bass has less of its energy under 40 Hz than ROLL, and the two
-// long ones (FAT, REESE), which had almost nothing over 1 kHz, have more there than ROLL.
+// TON and put harmonics back with drive and the filter. ROLL as it was is the yardstick: each
+// re-voiced bass, ROLL itself too, has less of its energy under 40 Hz, and the two long ones
+// (FAT, REESE), which had almost nothing over 1 kHz, have more there.
 TEST(sounds_re_voiced_basses_leave_the_kick_its_sub_and_have_a_top) {
     static float x[19200];
     auto shares = [&](const SoundPreset &s, float *sub, float *top) {
@@ -638,8 +646,8 @@ TEST(sounds_re_voiced_basses_leave_the_kick_its_sub_and_have_a_top) {
         *top = band_energy(x, 0, 19200, 1000.0f, true) / total;
     };
     float roll_sub, roll_top;
-    shares(named(MachineId::va_mono, "ROLL"), &roll_sub, &roll_top);
-    static const char *const kBasses[] = {"FAT", "REESE", "RUBBER", "GLIDE", "DUBBAS"};
+    shares(kOldRoll, &roll_sub, &roll_top);
+    static const char *const kBasses[] = {"ROLL", "FAT", "REESE", "RUBBER", "GLIDE", "DUBBAS"};
     for (const char *name : kBasses) {
         float sub, top;
         shares(named(MachineId::va_mono, name), &sub, &top);
@@ -656,16 +664,16 @@ TEST(sounds_re_voiced_basses_leave_the_kick_its_sub_and_have_a_top) {
 
 // The same review scored the hats from 500 Hz up against the library's hats, rides, shakers and
 // crashes: HAT's six squares sit in a narrow band and left 500 Hz-2 kHz 15-45 dB thin. The
-// re-voiced hats fill it with noise and a lower band. CLOSED, the factory hat, is unchanged and
-// is the yardstick; the long ones also ring on CYM's tail rather than on DEC alone.
+// re-voiced hats, the factory's two too, fill it with noise and a lower band, measured against
+// CLOSED as it was; the long ones also ring on CYM's tail rather than on DEC alone.
 TEST(sounds_re_voiced_hats_fill_the_band_the_squares_leave) {
     static float x[48000];
     auto mid_share = [&](const SoundPreset &s) {
         drum_hit<Hat>(s, x, 48000);
         return band_pass_energy(x, 48000, 500.0f, 2000.0f) / band_energy(x, 0, 48000, 200.0f, true);
     };
-    const float closed = mid_share(named(MachineId::hat, "CLOSED"));
-    static const char *const kHats[] = {"TIGHT", "TICK", "SHAKE", "SIZZLE", "RIDE", "SHIMMR"};
+    const float closed = mid_share(kOldClosed);
+    static const char *const kHats[] = {"CLOSED", "OPEN", "TIGHT", "TICK", "SHAKE", "SIZZLE", "RIDE", "SHIMMR"};
     for (const char *name : kHats) CHECK(mid_share(named(MachineId::hat, name)) > 2.0f * closed);
     static const char *const kTails[] = {"SIZZLE", "RIDE", "SHIMMR"};
     for (const char *name : kTails) CHECK(named(MachineId::hat, name).asr[0] > 0);   // CYM's TLV

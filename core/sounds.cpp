@@ -30,8 +30,9 @@ namespace {
 
 // --- KICK: TUN FMA FMD CLK / DEC TON DRT LVL (dsp/kick.cpp) ---------------
 constexpr SoundPreset kKickPresets[] = {
-    // The factory kick: a 909-ish techno kick, 27 ms pitch drop, 280 ms to -40 dB, a little drive.
-    {"909", {55, 72, 56, 72}, {28, 127, 20, 0}, {72, 60, 44, 110}, NO_ASR, NO_OSC},
+    // The factory kick: a 909-ish techno kick, 27 ms pitch drop, 280 ms to -40 dB, a little drive,
+    // and since 2026-11-29 a wider sweep and the PNCH page's knock and tick (core/factory.cpp).
+    {"909", {55, 90, 56, 72}, {28, 127, 20, 0}, {72, 60, 44, 108}, {110, 50, 40, 0}, NO_OSC},
     // The long one: DEC 118 is a 400 ms time constant, little click and sweep, a clean sine.
     {"808", {55, 30, 40, 20}, FLAT, {118, 40, 10, 94}, NO_ASR, NO_OSC},
     // Deep house: a rounder, slower drop (FMD 70) and a dark top, a little longer than the 909.
@@ -98,9 +99,9 @@ constexpr SoundPreset kKickPresets[] = {
 // The fifth group is the CLAP page (slots 24-26, BRS HUM VBR): the burst count, how uneven the
 // gaps are, velocity to brightness. 0 0 0 is the clap as it always was.
 constexpr SoundPreset kSnarePresets[] = {
-    // The factory clap: three bursts 10 ms apart, mostly noise, the band down (TON 22) to where
-    // an 808/909 clap lives, about 2-3 kHz rather than 5-10.
-    {"CLAP", {64, 100, 22, 64}, FLAT, {54, 28, 40, 127}, NO_ASR, NO_OSC},
+    // The factory clap: three bursts about 10 ms apart (HUM 50 makes them uneven), all noise,
+    // tuned down so the noise reaches 1 kHz without a drum body's boom (core/factory.cpp).
+    {"CLAP", {40, 127, 36, 64}, FLAT, {54, 28, 0, 111}, {0, 50, 0, 0}, NO_OSC},
     // The 909 snare: 200 Hz (TUN 64), more drum than noise, a bright band, no clap.
     {"909SN", {64, 70, 70, 0}, FLAT, {50, 28, 40, 100}, NO_ASR, NO_OSC},
     // The 808 snare: tuned higher, less snap, a darker band, a short body.
@@ -151,12 +152,12 @@ constexpr SoundPreset kSnarePresets[] = {
 // shakers and crashes from 500 Hz up. The six squares' narrow band left most presets 15-45 dB thin
 // from 500 Hz to 2 kHz, where the library's hats have real energy. The re-voiced ones lower TON
 // and raise NOI (the noise fills the band the squares leave), and the long ones hand their ring to
-// CYM's tail rather than to DEC. CLOSED and OPEN, the factory kit's hats, are unchanged.
+// CYM's tail rather than to DEC. CLOSED and OPEN, the factory kit's hats, moved the same way.
 constexpr SoundPreset kHatPresets[] = {
-    // The factory closed hat: 3.8 kHz band, 17 ms time constant.
-    {"CLOSED", {64, 104, 40, 64}, FLAT, {24, 64, 64, 84}, NO_ASR, NO_OSC},
-    // The factory open hat: a little darker and fuller, 102 ms, choked by the closed one.
-    {"OPEN", {64, 96, 48, 64}, FLAT, {70, 50, 64, 70}, NO_ASR, NO_OSC},
+    // The factory closed hat: the band at about 2.8 kHz, noise filling under it, short.
+    {"CLOSED", {64, 86, 90, 64}, FLAT, {22, 64, 64, 77}, NO_ASR, NO_OSC},
+    // The factory open hat: a little less noise, longer, choked by the closed one.
+    {"OPEN", {64, 86, 70, 64}, FLAT, {60, 50, 64, 73}, NO_ASR, NO_OSC},
     // Tight: short, a fast choke, for busy 16ths. More noise and the band lower than it was (TON
     // 80, NOI 110): it scored 39 against the library's closed hats, a whistle more than a hat; 17 now.
     {"TIGHT", {70, 80, 110, 64}, FLAT, {16, 40, 64, 66}, NO_ASR, NO_OSC},
@@ -188,8 +189,8 @@ constexpr SoundPreset kHatPresets[] = {
 // RAT 0-63 picks one of sixteen ratios four knob steps wide (kRatioTable); the values below sit
 // in the middle of their step.
 constexpr SoundPreset kPercPresets[] = {
-    // The factory rimshot: high, short, inharmonic (ratio pi).
-    {"RIM", {85, 48, 75, 20}, FLAT, {12, 30, 10, 100}, NO_ASR, NO_OSC},
+    // The factory rimshot: high, short, inharmonic (ratio pi), a softer index than it had.
+    {"RIM", {76, 48, 45, 20}, FLAT, {16, 30, 10, 106}, NO_ASR, NO_OSC},
     // A tom: 120 Hz, ratio 2 (tuned), a soft index that dies fast, a body and a boing. Shorter
     // (DEC 70: it rang twice as long as the library's toms) with more index for the stick's
     // attack, its 1-8 kHz 15-20 dB under them before (2026-11-29).
@@ -234,11 +235,11 @@ constexpr SoundPreset kPercPresets[] = {
 // re-voiced ones below take TON's high-pass to 74-78, so the sub stays a weight rather than a
 // rumble under the kick, and put the harmonics back with drive, a higher CUT and FDE. LVL makes
 // up what the high-pass takes (K-weighted, loudest 400 ms of the line). ROLL, the factory bass,
-// is left as it is: changing it would change how A01 and every new VA MONO track sounds.
+// followed on Roland's word (2026-11-29), with TON 72 and less drive so it keeps its level.
 constexpr SoundPreset kMonoPresets[] = {
-    // The factory bass: 24 dB at 290 Hz with some resonance, a short three-octave "wow", and
-    // the sub under it for the weight.
-    {"ROLL", {64, 40, 46, 56}, VOICE, {46, 72, 18, 127}, NO_ASR, {0, 0, 90, 24}},
+    // The factory bass: 24 dB at 450 Hz with some resonance, a short three-octave "wow" on its
+    // own filter decay, the sub under it for the weight and TON 72 under the sub's rumble.
+    {"ROLL", {64, 40, 58, 56}, {45, 72, 0, 0}, {46, 72, 18, 127}, NO_ASR, {0, 0, 80, 30}},
     // Acid: the 303 move. CUT 40 (about 220 Hz) with the resonance up, the envelope wide, the saw
     // driven hard into the filter. SUS holds each note for its LEN, so DEC is only the filter's
     // sweep: accent and slide do the rest. A raw saw, no sub. Write the line around C3: the
@@ -294,8 +295,9 @@ constexpr SoundPreset kMonoPresets[] = {
 // 200 ms stab (core/factory.cpp's A05 PAD measured it: 5 dB). A sub on every note of a chord is
 // mud, so only the stab and the keys keep a little.
 constexpr SoundPreset kPolyPresets[] = {
-    // The factory stab: 12 dB at 870 Hz, 210 ms, a little detune. The dub-techno chord.
-    {"STAB", {64, 70, 70, 36}, VOICE, {66, 56, 28, 92}, NO_ASR, {0, 0, 50, 0}},
+    // The factory stab: 12 dB at 1 kHz, 210 ms, a little detune, no sub, a little drive, TON 78
+    // under it. The dub-techno chord.
+    {"STAB", {64, 70, 78, 36}, {0, 78, 0, 0}, {66, 56, 28, 93}, NO_ASR, {0, 0, 0, 30}},
     // A05 PAD's sound: 0.4 s swell, 70% sustain, 2 s release, darker, wider: two saws a voice.
     {"PAD", {64, 70, 58, 30}, VOICE, {96, 56, 80, 60}, {85, 89, 91, 0}, {0, 40, 0, 0}},
     // Strings: brighter and wider than PAD, a slower swell, the filter held open (FSU).
