@@ -61,6 +61,18 @@ constexpr float kDrumGlueThreshold = 0.125f;  // -18 dB
 constexpr float kDrumGlueSlopeMax = 0.75f;    // 1 - 1/4: 4:1
 constexpr float kDrumGlueAttackS = 0.010f;
 constexpr float kDrumGlueReleaseS = 0.120f;
+// OTT: the band's corner, the level it lifts towards (-18 dB RMS), its ceiling (+12 dB), the
+// level under which it does nothing (-60 dB: silence is not lifted), and how fast the lift rises
+// as the band falls (100 ms) and drops as it rises (5 ms).
+constexpr float kDrumLowHz = 120.0f;
+constexpr float kDrumLowTarget = 0.125f;
+constexpr float kDrumLowMaxGain = 4.0f;
+constexpr float kDrumLowFloor = 0.001f;
+constexpr float kDrumLowRiseS = 0.100f;
+constexpr float kDrumLowFallS = 0.005f;
+// Its detector: the band's mean square smoothed over 30 ms. A block is 1.3 ms, a fraction of a
+// 50 Hz cycle, so one block's level alone swings from nothing to the peak and back.
+constexpr float kDrumLowDetectS = 0.030f;
 // MNO's span: 40 Hz (the kick's fundamental alone) to 200 Hz (a bass line's body too).
 constexpr float kMonoLowLowHz = 40.0f;
 constexpr float kMonoLowHighHz = 200.0f;
@@ -256,6 +268,9 @@ bool master_field_set(MasterSettings &settings, uint8_t field, float value) {
         case MasterField::drum_glue:
             settings.drum_glue = clamp_to(value, 0.0f, 1.0f);
             return true;
+        case MasterField::drum_low:
+            settings.drum_low = clamp_to(value, 0.0f, 1.0f);
+            return true;
         default:
             return false;
     }
@@ -276,6 +291,7 @@ float master_field_get(const MasterSettings &settings, uint8_t field) {
         case MasterField::drum_drive: return settings.drum_drive;
         case MasterField::drum_boom:  return settings.drum_boom;
         case MasterField::drum_glue:  return settings.drum_glue;
+        case MasterField::drum_low:   return settings.drum_low;
         default:                      return 0.0f;
     }
 }
@@ -283,7 +299,7 @@ float master_field_get(const MasterSettings &settings, uint8_t field) {
 const char *master_field_name(uint8_t field) {
     static const char *const names[] = {"DJ",  "CMP", "LIM", "LVL", "LOW",
                                         "MID", "HI",  "PSH", "CLP", "MNO",
-                                        "DRV", "BOM", "GLU"};
+                                        "DRV", "BOM", "GLU", "OTT"};
     static_assert(sizeof(names) / sizeof(names[0]) == std::size_t(MasterField::count),
                   "a master field without a name");
     return field < uint8_t(MasterField::count) ? names[field] : "---";
@@ -497,7 +513,8 @@ float master_value_from_byte(uint8_t field, uint8_t byte) {
                                                                 (1.0f / 126.0f));
         case MasterField::drum_drive:
         case MasterField::drum_boom:
-        case MasterField::drum_glue:  return byte_unit(byte);
+        case MasterField::drum_glue:
+        case MasterField::drum_low:   return byte_unit(byte);
         default:                      return 0.0f;
     }
 }
@@ -581,7 +598,10 @@ void Mixer::init(float sample_rate) {
     chorus_.init(sample_rate);
 
     duck_.init(sample_rate);
-    for (int t = 0; t < kTracks; t++) chains_[t].init(sample_rate);
+    for (int t = 0; t < kTracks; t++) {
+        chains_[t].init(sample_rate);
+        chains_[t].allocate_width();   // WID on a mono track: 12 ms of line each
+    }
     input_chain_.init(sample_rate);
 
     reverb_high_pass_.reset();
@@ -756,11 +776,20 @@ void Mixer::resolve_master(const MasterSettings &master_settings) {
     const float drum_drive = ed::clamp(master_settings.drum_drive, 0.0f, 1.0f);
     const float drum_boom = ed::clamp(master_settings.drum_boom, 0.0f, 1.0f);
     const float drum_glue = ed::clamp(master_settings.drum_glue, 0.0f, 1.0f);
+    const float drum_low = ed::clamp(master_settings.drum_low, 0.0f, 1.0f);
     const bool drum_was_on = drum_on_;
     drum_drive_on_ = drum_drive > 0.0f;
     drum_boom_on_ = drum_boom > 0.0f;
     drum_glue_on_ = drum_glue > 0.0f;
-    drum_on_ = drum_drive_on_ || drum_boom_on_ || drum_glue_on_;
+    drum_low_on_ = drum_low > 0.0f;
+    drum_on_ = drum_drive_on_ || drum_boom_on_ || drum_glue_on_ || drum_low_on_;
+    // OTT: the lift's exponent, 0 to 1 (the band pulled all the way to the target at the top).
+    drum_low_amount_ = drum_low;
+    drum_low_rise_ = 1.0f - ed::exp(-block_s * ed::reciprocal(kDrumLowRiseS));
+    drum_low_fall_ = 1.0f - ed::exp(-block_s * ed::reciprocal(kDrumLowFallS));
+    drum_low_detect_ = 1.0f - ed::exp(-block_s * ed::reciprocal(kDrumLowDetectS));
+    drum_low_coefficients_ = ed::SvfCoefficients::from_g(
+        ed::tan_pi(kDrumLowHz * ed::reciprocal(rate_)), kReturnLowPassK);
     // DRV: up to +12 dB into the asymmetric clip, half of it in dB taken back after.
     drum_drive_pos_ = ed::exp2(kDrumDriveOctaves * drum_drive);
     drum_drive_neg_ = drum_drive_pos_ * kDrumAsymmetry;
@@ -779,7 +808,11 @@ void Mixer::resolve_master(const MasterSettings &master_settings) {
         drum_hp_r_.reset();
         drum_glue_gain_ = 1.0f;
         drum_gain_ = drum_makeup_;
+        drum_low_gain_ = 1.0f;
+        drum_low_state_[0] = drum_low_state_[1] = 0.0f;
+        drum_low_env_ = 0.0f;
     }
+    if (!drum_low_on_) drum_low_gain_ = 1.0f;
     if (!drum_glue_on_) drum_glue_gain_ = 1.0f;
 
     // --- master: CLP and MNO, each bypassed outright at 0 ------------------------------------
@@ -1048,10 +1081,39 @@ void Mixer::freeze_delay(bool held) {
     else freeze_.hold(false, delay_loop_frames_);
 }
 
+float Mixer::inv_frames_for(int n) {
+    if (n != ramp_frames_) {
+        ramp_frames_ = n;
+        inv_frames_ = ed::reciprocal(float(n));
+    }
+    return inv_frames_;
+}
+
 void Mixer::drum_bus(int n) {
     // The sub's rumble out first, so it does not drive the clip.
     strata_svf_inplace(&drum_hp_l_.state_, &drum_hp_coefficients_, ed::Svf::high_pass, drum_l_, n);
     strata_svf_inplace(&drum_hp_r_.state_, &drum_hp_coefficients_, ed::Svf::high_pass, drum_r_, n);
+
+    // OTT: the low band's level this block, and the lift that would bring it to the target,
+    // ramped from the last block's. Loud blocks fall back fast; quiet ones rise slowly.
+    if (drum_low_on_) {
+        const float energy = strata_low_band(drum_l_, drum_r_, drum_low_, n,
+                                             &drum_low_coefficients_.a1, drum_low_state_);
+        drum_low_env_ += drum_low_detect_ * (energy * inv_frames_for(n) - drum_low_env_);
+        const float rms = drum_low_env_ > 1e-12f ? ed::exp2(0.5f * ed::log2(drum_low_env_)) : 0.0f;
+        float target = 1.0f;
+        if (rms > kDrumLowFloor && rms < kDrumLowTarget) {
+            target = ed::exp2(drum_low_amount_ * ed::log2(kDrumLowTarget * ed::reciprocal(rms)));
+            target = target < kDrumLowMaxGain ? target : kDrumLowMaxGain;
+        }
+        const float from = drum_low_gain_;
+        const float coefficient = target > from ? drum_low_rise_ : drum_low_fall_;
+        drum_low_gain_ = from + coefficient * (target - from);
+        if (from != 1.0f || drum_low_gain_ != 1.0f) {
+            strata_low_lift(drum_l_, drum_r_, drum_low_, n, from,
+                            (drum_low_gain_ - from) * inv_frames_for(n));
+        }
+    }
 
     // BOM: the bus's middle through a resonance at the kick's note, added back to both sides.
     // The coefficients follow the note only when it has moved.

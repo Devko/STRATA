@@ -82,19 +82,18 @@
                                                    : (now < kWidthUnisonStep ? kWidthUnisonStep : 0));
     }
 
-    // "T7 WIDTH 40", "T7 UNISON 96" or "T7 WIDTH OFF"; "T1 WIDTH: POLY ONLY" on a track whose
-    // machine does not read it (the byte is kept for when it does). Logged too: the emulator
-    // cannot read the screen (tests/scenario_width.sh).
+    // "T7 WIDTH 40", "T7 UNISON 96" or "T7 WIDTH OFF". On a mono track (every machine but the
+    // POLYs) WID widens the highs (InsertChain::process) and has no unison: "T1 WIDTH 96". Logged
+    // too: the emulator cannot read the screen (tests/scenario_width.sh).
     void width_notice(int track, int value) {
         char *out = notice_buffer_;
         append(out, "T");
         append_number(out, uint32_t(track + 1));
-        if (!machine_is_poly(engine_.machine_id(track))) {
-            append(out, " WIDTH: POLY ONLY");
-        } else if (value == 0) {
+        if (value == 0) {
             append(out, " WIDTH OFF");
         } else {
-            append(out, value >= int(kWidthUnison) ? " UNISON " : " WIDTH ");
+            const bool unison = value >= int(kWidthUnison) && machine_is_poly(engine_.machine_id(track));
+            append(out, unison ? " UNISON " : " WIDTH ");
             append_number(out, uint32_t(value));
         }
         *out = 0;
@@ -377,6 +376,7 @@
     const char *track_param_name_on(int track, int index) const {
         if (!track_param_real(index)) return "---";
         if (index >= kScnFirst) {
+            if (machine_is_kick(engine_.machine_id(track))) return kKickTapNames[index - kScnFirst];
             if (!machine_reads_scn(engine_.machine_id(track))) return "---";
             return kScnNames[index - kScnFirst];
         }
@@ -599,6 +599,29 @@
                 append(out, "OFF");
             } else {
                 append_seconds(out, kick_choke_seconds(value));
+            }
+            return;
+        }
+        if (machine_is_kick(engine_.machine_id(selected_)) && index >= kScnFirst &&
+            index < kScnFirst + kScnParams) {
+            // KICK's TAPS (dsp/kick.hpp): TAP OFF or a percent, TDV the division, TFB a percent
+            // (20-75), TDC the ghost's length.
+            if (index == kScnFirst) {
+                if (value == 0) {
+                    append(out, "OFF");
+                } else {
+                    append_number(out, uint32_t((int(value) * 100 + 63) / 127));
+                    *out++ = '%';
+                }
+            } else if (index == kScnFirst + 1) {
+                static const char *const divisions[5] = {"1/32", "1/16", "1/8T", "1/8", "1/4"};
+                const int d = int(value) * 5 / 128;
+                append(out, divisions[d < 5 ? d : 4]);
+            } else if (index == kScnFirst + 2) {
+                append_number(out, uint32_t(20 + (int(value) * 55 + 63) / 127));
+                *out++ = '%';
+            } else {
+                append_seconds(out, 0.010f * enaga::dsp::exp2(3.585f * float(value) * (1.0f / 127.0f)));
             }
             return;
         }

@@ -512,12 +512,17 @@ void Engine::prepare_chain(int track) {
     // Send C, the chorus: a kit byte read here, at control rate, so nothing else has to copy it.
     mix.chorus = float(chorus_send_sanitized(project_.kit.tracks[track].chorus)) *
                  (1.0f / float(kChorusSendMax));
+    // WID on a mono track widens its highs in the chain; a POLY track's WID is its voices'.
+    mix.width = polys_[track] != nullptr
+                    ? 0.0f
+                    : float(width_sanitized(project_.kit.tracks[track].width)) * (1.0f / float(kWidthMax));
     // A VA or WAVE track's chain is TON alone (D8): its FLTR page is the machine's filter.
     const bool tone = machine_has_voice_filter(machine_id(track));
     if (prepare_memo_ && chain_prepared_valid_[track] && chain_prepared_tone_[track] == tone &&
         chain_prepared_mix_[track].level == mix.level &&
         chain_prepared_mix_[track].duck == mix.duck &&
         chain_prepared_mix_[track].chorus == mix.chorus &&
+        chain_prepared_mix_[track].width == mix.width &&
         __builtin_memcmp(chain_prepared_[track].v, params.v, kParams) == 0) {
         return;
     }
@@ -4833,6 +4838,7 @@ void Engine::process(const float *in, float *out, uint32_t frames) {
                 choke_at_[t] = kNoChokeFrame;
                 choke_gain_[t] = 1.0f;
             }
+            mixer_.chain(t).idle();   // WID's short line, silent for the next note
             continue;
         }
 

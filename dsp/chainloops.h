@@ -48,6 +48,14 @@ float strata_choke_fade(float *mono, int n, float gain, float step);
 void strata_ramp_pair_add(const float *left, const float *right, float *out_l, float *out_r, int n,
                           float *gain_l, float *gain_r, float step_l, float step_r);
 
+/* A mono track's pan and level with WIDTH (InsertChain::process): `mono` x and `side` s, the
+ * delayed highs, into out_l += gain_l (x + w s) and out_r += gain_r (x - w s). All three gains
+ * ramp by their steps before each sample; *gain_l, *gain_r and *width carry on. At the middle
+ * L + R is exactly the track without the side. */
+void strata_ramp_width_add(const float *mono, const float *side, float *out_l, float *out_r, int n,
+                           float *gain_l, float *gain_r, float *width, float step_l, float step_r,
+                           float step_w);
+
 /* The pair's middle, in place into `left`: (left + right) / 2. What a stereo track sends and
  * what a bounce of it records: for a voice in the middle, exactly the mono track's block. */
 void strata_pair_mid(float *left, const float *right, int n);

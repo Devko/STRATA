@@ -3902,6 +3902,37 @@ TEST(engine_a_width_push_steps_off_spread_unison_off) {
     CHECK_EQ(int(w), 0);
 }
 
+// WID on a mono track (2026-11-29): the chain widens the machine's highs, so a lone HAT track
+// comes out with two different sides, where at WID 0 they are the same.
+TEST(engine_width_on_a_mono_track_makes_its_two_sides_differ) {
+    clean();
+    const uint8_t was = strata::test::engine().project().kit.tracks[2].machine;
+    post(Cmd::set_machine, 2, 0, uint8_t(MachineId::hat));
+    pump();
+    auto side_difference = [](int blocks) {
+        float diff = 0.0f;
+        for (int b = 0; b < blocks; b++) {
+            pump();
+            const float *out = strata::test::last_block();
+            for (int i = 0; i < 64; i++) {
+                const float d = out[2 * i] - out[2 * i + 1];
+                diff += d < 0.0f ? -d : d;
+            }
+        }
+        return diff;
+    };
+    post(Cmd::trigger_note, 2, 0, 60, 127);
+    CHECK_EQ(side_difference(20), 0.0f);
+    strata::test::post_delta(Cmd::set_width, 2, 0, 0, 100);
+    pump();
+    CHECK_EQ(int(strata::test::engine().project().kit.tracks[2].width), 100);
+    post(Cmd::trigger_note, 2, 0, 60, 127);
+    CHECK(side_difference(20) > 0.01f);
+    strata::test::post_delta(Cmd::set_width, 2, 0, 0, -127);
+    post(Cmd::set_machine, 2, 0, was);
+    pump();
+}
+
 TEST(engine_a_note_on_a_choking_voice_counts_against_the_budget_at_once) {
     clean();
     const uint8_t tracks[3] = {2, 3, 4};

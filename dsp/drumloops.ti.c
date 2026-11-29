@@ -263,3 +263,25 @@ void strata_mix_ramp(float *restrict out, const float *restrict in, int n, float
         gain += step;
     }
 }
+
+void strata_kick_taps(float *restrict out, int n, float *phase, float inc, float *env, float decay,
+                      float *level, float feedback, int *count, int period, float gain) {
+    float p = *phase, e = *env, l = *level;
+    int c = *count;
+    int i;
+    for (i = 0; i < n; i++) {
+        const int fire = c <= 0;
+        e = fire ? l : e;
+        l = fire ? l * feedback : l;
+        c = fire ? period : c;
+        out[i] += e * enaga_sin_turns(p) * gain;
+        p += inc;
+        p -= p >= 1.0f ? 1.0f : 0.0f;
+        e *= decay;
+        c -= 1;
+    }
+    *phase = p;
+    *env = e;
+    *level = l;
+    *count = c;
+}

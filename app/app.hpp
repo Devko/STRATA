@@ -163,8 +163,8 @@ constexpr MixerPage kMixerPages[] = {
     {"DCK 1-4", false, {-1, -1, -1, -1}},
     {"DCK 5-8", false, {-1, -1, -1, -1}},
     {"DUCK", false, {-1, -1, -1, -1}},
-    // The stereo width of each POLY track (KitTrack::width, core/width.hpp): kit bytes, handled on
-    // their own like the duck's depths.
+    // The stereo width of each track (KitTrack::width: a POLY's voices, core/width.hpp; a mono
+    // track's highs, dsp/chain.hpp): kit bytes, handled on their own like the duck's depths.
     {"WID 1-4", false, {-1, -1, -1, -1}},
     {"WID 5-8", false, {-1, -1, -1, -1}},
     {"DLY", false, {int8_t(SendField::delay_seconds), int8_t(SendField::delay_feedback),
@@ -198,7 +198,7 @@ constexpr MixerPage kMixerPages[] = {
     {"CLIP", true, {int8_t(MasterField::clip), int8_t(MasterField::mono_low), -1, -1}},
     // The drum bus: every KICK, SNARE, HAT and PERC track's dry sound, driven, boomed, glued.
     {"DRUMS", true, {int8_t(MasterField::drum_drive), int8_t(MasterField::drum_boom),
-                     int8_t(MasterField::drum_glue), -1}},
+                     int8_t(MasterField::drum_glue), int8_t(MasterField::drum_low)}},
     {"MST", true, {int8_t(MasterField::dj), int8_t(MasterField::compressor),
                    int8_t(MasterField::limit), int8_t(MasterField::level)}},
     // The kill EQ, next to the master it sits in. Push A, B or C to throw that band's kill
@@ -560,10 +560,13 @@ const char *page_name(Page page) {
 const char *page_name_on(Page page, uint8_t machine) {
     if (machine_is_kick(machine) && page == Page::asr) return "PNCH";
     if (machine_is_kick(machine) && page == Page::osc) return "TAIL";
+    if (machine_is_kick(machine) && page == Page::scn) return "TAPS";
     return page_name(page);
 }
 // KICK's PNCH page's encoder names.
 constexpr const char *kKickPunchNames[kAsrParams] = {"KNK", "KND", "TCK", "DRP"};
+// And its TAPS page's (the SCN slots).
+constexpr const char *kKickTapNames[kScnParams] = {"TAP", "TDV", "TFB", "TDC"};
 
 // The ASR page's encoder names (dsp/va.cpp's table). Only the VAs read the page; on any other
 // machine its four slots show "---".

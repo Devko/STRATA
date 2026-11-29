@@ -516,6 +516,121 @@ TEST(chain_pan_centre_is_balanced) {
     CHECK_NEAR(out.l[kFrames - 1], 0.5f * 0.7071f, 0.002);
 }
 
+// WID on a mono track (ChainMix::width): the highs, delayed, go left and come off the right.
+// Runs `blocks` of a sine through one chain with the width line, collecting L and R from the
+// last `keep` blocks.
+namespace {
+void run_wide(float hz, float width, int blocks, int keep, float *l, float *r, float *dry) {
+    InsertChain chain;
+    chain.init(kRate);
+    chain.allocate_width();
+    TrackParams p = neutral_params();
+    ChainMix mix;
+    mix.width = width;
+    float mono[kFrames];
+    Buses buses;
+    int at = 0;
+    for (int b = 0; b < blocks; b++) {
+        fill_sine(mono, kFrames, b * kFrames, hz, 0.5f);
+        const bool kept = b >= blocks - keep;
+        if (kept) for (int i = 0; i < kFrames; i++) dry[at + i] = mono[i];
+        buses.clear();
+        chain.prepare(p, mix);
+        chain.process(mono, kFrames, buses.out());
+        if (kept) {
+            for (int i = 0; i < kFrames; i++) {
+                l[at + i] = buses.l[i];
+                r[at + i] = buses.r[i];
+            }
+            at += kFrames;
+        }
+    }
+}
+}  // namespace
+
+TEST(chain_width_off_is_the_chain_without_it) {
+    // A chain with the line but WID 0 is bit-identical to one without the line.
+    Buses plain, lined;
+    TrackParams p = neutral_params();
+    ChainMix mix;
+    run_chain(p, mix, Signal::sine, 0.5f, 6, plain);
+    InsertChain chain;
+    chain.init(kRate);
+    chain.allocate_width();
+    float mono[kFrames];
+    for (int b = 0; b < 6; b++) {
+        fill_signal(Signal::sine, mono, kFrames, b, 0.5f);
+        lined.clear();
+        chain.prepare(p, mix);
+        chain.process(mono, kFrames, lined.out());
+    }
+    CHECK(!chain.width_on());
+    for (int i = 0; i < kFrames; i++) {
+        CHECK_EQ(lined.l[i], plain.l[i]);
+        CHECK_EQ(lined.r[i], plain.r[i]);
+    }
+}
+
+TEST(chain_width_spreads_the_highs_keeps_the_lows_and_sums_to_mono) {
+    constexpr int kKeep = 16;
+    static float l[kKeep * kFrames], r[kKeep * kFrames], dry[kKeep * kFrames];
+    // 3 kHz at full width: the sides differ by a large fraction of the signal...
+    run_wide(3000.0f, 1.0f, 40, kKeep, l, r, dry);
+    float diff = 0.0f, sum_err = 0.0f;
+    for (int i = 0; i < kKeep * kFrames; i++) {
+        diff += (l[i] - r[i]) * (l[i] - r[i]);
+        const float mono = 0.5f * (l[i] + r[i]);
+        sum_err = std::fmax(sum_err, absolute(mono - 0.70710678f * dry[i]));
+    }
+    // ...and the middle is the track as it was, to the rounding.
+    CHECK(sum_err < 1e-5f);
+    const float wide = diff / energy_of(dry, kKeep * kFrames);
+    CHECK(wide > 0.3f);
+
+    // 40 Hz: the split keeps it in the middle.
+    run_wide(40.0f, 1.0f, 200, kKeep, l, r, dry);
+    float diff_low = 0.0f;
+    for (int i = 0; i < kKeep * kFrames; i++) diff_low += (l[i] - r[i]) * (l[i] - r[i]);
+    CHECK(diff_low / energy_of(dry, kKeep * kFrames) < 0.02f);
+}
+
+TEST(chain_width_without_its_line_does_nothing) {
+    // The line input's chain has no line: a width there is ignored.
+    InsertChain chain;
+    chain.init(kRate);
+    ChainMix mix;
+    mix.width = 1.0f;
+    chain.prepare(neutral_params(), mix);
+    CHECK(!chain.width_on());
+}
+
+TEST(chain_width_idle_forgets_the_last_note) {
+    // A note, then the engine stops running the chain (the machine went idle), then silence
+    // with the width on: nothing of the old note comes out of the line.
+    InsertChain chain;
+    chain.init(kRate);
+    chain.allocate_width();
+    TrackParams p = neutral_params();
+    ChainMix mix;
+    mix.width = 1.0f;
+    float mono[kFrames];
+    Buses buses;
+    for (int b = 0; b < 20; b++) {
+        fill_sine(mono, kFrames, b * kFrames, 5000.0f, 0.5f);
+        chain.prepare(p, mix);
+        chain.process(mono, kFrames, buses.out());
+    }
+    chain.idle();
+    for (int b = 0; b < 20; b++) {
+        for (int i = 0; i < kFrames; i++) mono[i] = 0.0f;
+        buses.clear();
+        chain.prepare(p, mix);
+        chain.process(mono, kFrames, buses.out());
+        CHECK_EQ(peak_of(buses.l, kFrames), 0.0f);
+        CHECK_EQ(peak_of(buses.r, kFrames), 0.0f);
+    }
+}
+
 TEST(chain_level_zero_is_silent) {
     TrackParams p = neutral_params();
     p.set(kSna, 127);
@@ -1193,7 +1308,8 @@ TEST(mixer_mono_low_folds_the_lows_to_the_middle_and_leaves_the_highs_wide) {
 
 namespace {
 // Track 0 as a drum track (`member`) or not, its sine at `hz` through the drum bus as `master`
-// sets it; the sum of both sides' energy and the peak over the last 20 of 40 blocks.
+// sets it; the sum of both sides' energy and the peak over the last 100 of 400 blocks (0.53 s,
+// so OTT's 100 ms rise has settled).
 StereoEnergy drum_bus_run(const MasterSettings &master, bool member, float hz, float level) {
     TrackParams p = neutral_params();
     ChainMix mix;
@@ -1202,11 +1318,11 @@ StereoEnergy drum_bus_run(const MasterSettings &master, bool member, float hz, f
     static float out[2 * kFrames];
     float mono[kFrames];
     StereoEnergy e;
-    for (int b = 0; b < 40; b++) {
+    for (int b = 0; b < 400; b++) {
         fill_sine(mono, kFrames, b * kFrames, hz, level);
         mixer.set_drum_bus(member ? 1 : 0, 55.0f);
         mixer_block(mixer, silent_sends(), master, p, mix, mono, out);
-        if (b >= 20) {
+        if (b >= 300) {
             for (int i = 0; i < kFrames; i++) {
                 e.left += out[2 * i] * out[2 * i] + out[2 * i + 1] * out[2 * i + 1];
                 const float a = absolute(out[2 * i]);
@@ -1259,6 +1375,23 @@ TEST(mixer_drum_bus_boom_rings_at_the_kick_note) {
     const float away = drum_bus_run(boom, true, 220.0f, 0.2f).left / drum_bus_run(off, true, 220.0f, 0.2f).left;
     CHECK(at > 1.5f);
     CHECK(away < 1.15f);
+}
+
+TEST(mixer_drum_bus_ott_lifts_a_quiet_low_end_and_leaves_a_loud_one) {
+    const MasterSettings off = transparent_master();
+    MasterSettings ott = off;
+    ott.drum_low = 1.0f;
+    // A quiet 50 Hz (-32 dB): lifted, by up to +12 dB.
+    const float quiet = drum_bus_run(ott, true, 50.0f, 0.025f).left / drum_bus_run(off, true, 50.0f, 0.025f).left;
+    CHECK(quiet > 4.0f);          // more than +6 dB of energy
+    CHECK(quiet < 17.0f);         // and not past the +12 dB ceiling
+    // A loud one, over the target, is left alone, but for the bus's 27 Hz high-pass (about
+    // -0.2 dB at 50 Hz).
+    const float loud = drum_bus_run(ott, true, 50.0f, 0.4f).left / drum_bus_run(off, true, 50.0f, 0.4f).left;
+    CHECK_NEAR(loud, 0.95f, 0.05f);
+    // And a quiet 2 kHz tone is above the band: not lifted.
+    const float high = drum_bus_run(ott, true, 2000.0f, 0.025f).left / drum_bus_run(off, true, 2000.0f, 0.025f).left;
+    CHECK_NEAR(high, 1.0f, 0.1f);
 }
 
 TEST(mixer_return_rumble_stage_makes_the_reverb_a_mono_low_growl) {

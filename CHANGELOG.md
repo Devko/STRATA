@@ -15,6 +15,13 @@ the project file format or the controls.
   128/132/135 BPM in 12 keys, claps, hats and crashes, 83 WAVs. KLNG scores 3.5 against
   RY_UNDRWRLD_TECHNO_KICK_004. The pack is rendered, not committed, and not on the card builder
   yet.
+- **WID works on every track.** On a mono machine (the drums, VA and WAVE MONO, SAMPLE, GRAIN,
+  STRING), MIXER's WID 1-4 / 5-8 now widens the track's highs: everything above about 150 Hz is
+  copied 12 ms late, added to the left and taken from the right, so hats, claps, rides and stabs
+  open up while the lows stay in the middle, and a mono sum is the track exactly as it was. POLY
+  tracks keep their spread and unison. Off by default; a project that kept a WID on a mono track
+  (from a POLY machine swapped out) now hears it.
+
 - **GENERATE has six types.** The track menu's new **TYPE** row picks what GENERATE writes on
   the track: **KICK** (four on the floor, pickups), **SNARE** (two and four, ghost notes, a
   rising fill at the end of the part), **HATS** (off-beat 8ths, 16ths filled in, ratchets),
@@ -66,6 +73,15 @@ the project file format or the controls.
   resonance at the first kick's note, GLU a glue compressor (up to 4:1 above -18 dB), with a
   27 Hz high-pass in front. All three at 0 is no bus, as before. Three more bytes at the end of
   PROJECT.BIN's mixer section (1015 bytes).
+
+- **OTT on the drum bus** (MIXER DRUMS D): upward compression of the bus's lows under 120 Hz, a
+  quiet low end lifted towards -18 dB by up to +12 dB, a loud one left alone. One more byte at
+  the end of PROJECT.BIN's mixer section (1016 bytes).
+
+- **KICK's TAPS page** (EDIT, ninth page): the rolling techno rumble, ghost hits at the kick's
+  note on a tempo division (1/32 to 1/4) after each hit, each TFB of the last, TDC long, before
+  the chain's drive. TAP 0 (every older kit, every preset) is the kick as before. It uses the
+  SCAN page's four slots, which KICK did not read.
 
 ### Changed
 

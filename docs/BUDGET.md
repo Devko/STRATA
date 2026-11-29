@@ -138,6 +138,19 @@ same effect explains `factory`'s +0.46 after the TAIL rewrite (ef9b116, 24.34% a
 share of the samples. A mean load per run from the emulator would settle such questions; its
 report has only the peak.
 
+### KICK's TAPS (2026-11-29, emulator, Enaga v0.4.0)
+
+One loop a block per kick track while a roll rings, `strata_kick_taps`: 11 cycles a frame with
+cl6x (`tools/ti_loops.py`), **about 0.14 points a kick track**, nothing once the ghosts are under
+-60 dB or with TAP at 0. No preset uses it, so no scenario's figure moves.
+
+### The drum bus's OTT (2026-11-29, emulator, Enaga v0.4.0)
+
+OTT adds two loops to the bus while it is up (`tools/ti_loops.py`, cl6x): the low band and its
+detector, `strata_low_band`, 21 cycles a frame (one SVF's recurrence), and the lift,
+`strata_low_lift`, 4: **25 cycles, about 0.3 points**. `drumbus` with all four up read 28.11%
+cl6x, `factory` 24.01% in the same run (the peak's noise again; the loops are the figure).
+
 ### The drum bus: DRV, BOM, GLU (2026-11-29, emulator, Enaga v0.4.0)
 
 On while any of its three is up; otherwise the drum tracks add straight into the mix as before
@@ -155,6 +168,26 @@ as the DJ filter's cascade does) would take it to about 21.
 
 As with the shaping stages, the peaks carry the worst block's noise (2-3 points), so the loop
 figures are the cost.
+
+### Width on mono tracks (2026-11-29, emulator, Enaga v0.4.0)
+
+WID on a mono track runs one more stage in its chain, after the duck: a copy of the block through
+a 12 dB high-pass at 150 Hz, the 12 ms delay line's block read and write, and the pan's add with a
+side term (`strata_ramp_width_add`) in place of Enaga's. Per frame with cl6x (`tools/ti_loops.py`):
+the high-pass 21 (its recurrence), the add 4 against the plain add's 4, the copy and the line about
+3: **about 25 cycles a frame, 0.32 points per wide track**, nothing at WID 0 (one compare). The
+side's split is the largest part; a one-pole (13) would halve it at the price of more low end in
+the side.
+
+| Scenario, peak | cl6x | GCC-only |
+| --- | --- | --- |
+| `width --mono` (default beat, tracks 1-4 at WID 48) | 24.85% | 47.42% |
+| `m7` (the same beat, all mono) | 24.07% | 45.74% |
+
+Four wide drum tracks are about 1.3 points by the loop figures; the peaks differ by less than
+their worst-block noise (2-3 points, "The techno shaping" below). `m7` fails its page checks on
+`main` since the RUMBLE, CLIP and DRUMS pages (#272, #273) moved ROUTE out of its walk; its load
+figure stands.
 
 ### Everything turned up (2026-11-28, emulator, Enaga v0.4.0)
 
