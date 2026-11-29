@@ -1225,6 +1225,14 @@ A01 at 130.0, no chain.
 - Lower pad 1 (track 1), push A: the kick gets its own 1/16 echo while the hat keeps its 1/8D.
   Both off (push A on each): as before. MAX stays within 2 points with both on. `____`
 
+**W92. Re-voiced synth presets (5 min).** Beat playing, A01, track 6 (the bass) selected.
+- SOUNDS on track 6, turn to `FAT`, then `REESE`, then `RUBBER`: each plays the line with a
+  clear top and its low end under the kick, not booming over it; flipping between them and
+  `ROLL` does not jump in level by more than a couple of dB. `____`
+- Track 7 (the chord), SOUNDS `BRASS` then `PLUCK`: both brighter than before, neither louder
+  than STAB. MACHINE on track 7 to FM4, SOUNDS `DUBSTB`: a struck stab, not a dull sine thud. `____`
+- MAX on the CPU page stays where it was with these presets loaded (within 1 point). `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

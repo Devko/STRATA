@@ -91,6 +91,15 @@ the project file format or the controls.
 
 ### Changed
 
+- **23 synth presets re-voiced against the sample library.** Every factory sound was rendered on a
+  phrase and scored against RY Oblivion's loops and one-shots. On VA MONO, FAT, REESE, DUBBAS,
+  RUBBER, GLIDE, ACID, ACIDSQ and PLUCK; on VA POLY, PLUCK and BRASS; on WAVE MONO, SWEEP, RESO,
+  WARP, FMBASS, ACIDWV, FOLD and SCANLD; on WAVE POLY, STAB and PLUCK; on FM4, DUBSTB, BRASS, ORGAN
+  and BASS. The basses keep their sub as weight but high-pass its rumble under the kick (TON
+  74-78) and get their top back (drive, CUT, the filter's own decay FDE); the chords and leads
+  open up. Levels stay matched within each list. The factory sounds (ROLL, STAB and the drums) are
+  unchanged, so existing projects and A01 sound as before; a project only changes if you load one
+  of these presets again. Switching a track to WAVE MONO now loads the new SWEEP.
 - **TECHNO is cut at the next hit.** It now holds its body for about 130 ms (TAIL's HLD 41),
   decays faster after (DEC 72) and is choked by the next kick (CHK 90). Its low end used to ring
   15-20 dB under the next hit, where techno sample kicks are cut; its score against them goes
