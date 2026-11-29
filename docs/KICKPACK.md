@@ -117,6 +117,30 @@ The earlier lab on branch `claude/project-thread-xmdjbp` (`tools/kick_lab`, host
 engine's KICK plus scipy rumble recipes) was the starting point for the rumble chain and the ADAA
 tanh; the designer here is its own code and needs neither the engine nor scipy.
 
+## Blind tests
+
+Three blind tests with Roland (2026-11-29), each three of ours against three library kicks he had
+not heard blind before, four bars at 132 BPM, loudness-matched (`tools/kick_designer/blind.py
+--round N`):
+
+| Round | What changed | Result | Passed as a sample |
+| --- | --- | --- | --- |
+| 1 | the first pack | 4/6 right | KRMB |
+| 2 | KLNG and KTEC: darker top (7 / 5.5 kHz), a quiet room (-7 / -4 dB), less drive on KTEC | 4/6 | KRMB |
+| 3 | the full room (-1 dB) on all three | 4/6 | KRMB |
+
+Roland then pointed out the flaw in that setup: our three share one recipe while the library's
+come from three packs, so ours can be picked out as a family. Round 4 (`pairs.py`) asked one
+question per kick instead: each of ours against the library kick that measures closest to it, at
+the same note and loudness. **KLNG (against RY_UNDRWRLD_TECHNO_KICK_005) and KRMB (against
+RY_UNDRWRLD_TECHNO_KICK_015) could not be told apart; KTEC (against _013) was.** Roland kept the
+pack as it is.
+
+**KRMB is the kick to start from**: it passed every time. KLNG (its long body) and KTEC (the knock
+and drive layer) were caught every time. In each round one library kick was taken for ours, so
+the misses are not guessing at random. The scores did not predict this: KRMB scores 4.5 against
+RY_UNDRWRLD_TECHNO_KICK_004, KLNG scored 3.5 in round 1 and was still caught.
+
 ## Licences
 
 All synthesis code here is STRATA's own. Projects read for ideas only, no code taken: Geonkick

@@ -28,23 +28,30 @@ drive_bias = 0.4
 bell_db = -3
 bell_hz = 255
 clip_db = 1.9
+# Round 2 (blind test 1, 2026-11-29: KRMB passed as a sample, KLNG and KTEC were caught): what
+# KRMB has and these lacked is a darker top and a room under the body. Both now get a quiet
+# rumble tail and the 7 kHz roll-off; KLNG keeps its long body.
+# Round 3 (blind test 2: 4/6 again, KRMB passed again, a quiet room was not enough): KRMB's full
+# room, at -1 dB, on all three; the bodies keep their own lengths.
+rumble_db = -1
+rumble_lp = 120
+lp_hz = 7000
 
 # Tight: the same family. Shorter hold and decay, a lower body stage, a stronger knock, more
 # saturation (6.5 dB, still light) and a 6 kHz top roll-off; 340 ms long.
 [KTEC]
 inherit = KLNG
 length_ms = 340
-hold_ms = 160
-decay_ms = 90
-body_hz = 215
-body_tau_ms = 31
-knock_db = -6
+hold_ms = 120
+decay_ms = 110
+knock_db = -9
 knock_hz = 210
 knock_ms = 57
-drive_db = 6.5
+drive_db = 3.5
 bell_db = -1.85
 clip_db = 3.4
-lp_hz = 6000
+lp_hz = 5500
+f_end_ratio = 0.99   # its shorter body is still falling where the pitch settles: a touch under
 
 # Rumble tail: KLNG with a shorter body, and the driven kick sent through a generated 2.2 s noise
 # IR -> 12 dB drive -> 35-120 Hz band -> ducked 60 ms under the hit, 160 ms release.
@@ -53,8 +60,6 @@ inherit = KLNG
 hold_ms = 110
 decay_ms = 120
 rumble_db = -1
-rumble_lp = 120
-lp_hz = 7000
 
 # Rumble loop source (pack.py renders this through the rumble chain at 128/132/135 BPM, one bar,
 # seamless): the KLNG body, a longer and darker room than KRMB's tail.
@@ -68,6 +73,7 @@ rumble_drive_db = 14
 duck_hold_ms = 50
 duck_rel_ms = 200
 clip_db = 3
+lp_hz = 0       # the loops as before round 2: no top roll-off
 
 # Kick tops: the top layer alone, to layer over another kick or the engine's KICK. Like the
 # library's top kicks they are a short pitched punch (a tone falling to about 400 Hz, gone in

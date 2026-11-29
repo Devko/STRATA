@@ -100,6 +100,7 @@ KICK_REFS = ["RY004", "UWALL", "PHANT", "RIEMN"]
 
 def write_report(root, files, lib):
     from score import metrics, ref_profile, score
+    sp = specs()
     sets = ref_sets(lib)
     prof = {}
     for name, globs in sets.items():
@@ -133,18 +134,19 @@ def write_report(root, files, lib):
         L.append(f"{k} TAIL " + " ".join(f"{v:+4.0f}" for v in s["dt"]) + "   (100-200, 200-300, 300-400 ms)")
     L += ["```", "", "## Kicks across the keys", "",
           "Total against UWALL for every key, and the settled pitch measured against the note "
-          "(cents; KRMB's rumble pulls the reading, so it is not checked).", "",
+          "(cents), read from a render with the rumble tail off: the room under the body pulls "
+          "the zero-crossing reading, not the body's pitch.", "",
           "| Sound | min | median | max | worst pitch error (cents) |", "| --- | ---: | ---: | ---: | ---: |"]
     for k in KICKS:
         tots, cents = [], []
         for key in KEYS:
             m = metrics(by[f"{k}/{k}_{keyname(key)}.WAV"])
             tots.append(score(m, prof["UWALL"][0])["total"])
-            if m["f0"] > 0:
-                cents.append(1200 * np.log2(m["f0"] / note_hz(key)))
-        worst = max(cents, key=abs) if cents and k != "KRMB" else float("nan")
-        L.append(f"| {k} | {min(tots):.1f} | {np.median(tots):.1f} | {max(tots):.1f} | "
-                 + ("-" if k == "KRMB" else f"{worst:+.0f}") + " |")
+            dry = metrics(render(dict(sp[k], rumble_db=-99.0), key))
+            if dry["f0"] > 0:
+                cents.append(1200 * np.log2(dry["f0"] / note_hz(key)))
+        worst = max(cents, key=abs) if cents else float("nan")
+        L.append(f"| {k} | {min(tots):.1f} | {np.median(tots):.1f} | {max(tots):.1f} | {worst:+.0f} |")
     L += ["", "## Tops, rumble, drums", "", "| Sound | Reference | total | band | tail |", "| --- | --- | ---: | ---: | ---: |"]
     rows = [(f"TOPS/{t}.WAV", "UWTOP") for t in TOPS]
     refmap = {"CLAP": "PHCLP", "HATC": "PHHHC", "HATO": "PHHHO", "CRSH": "PHCRS"}
