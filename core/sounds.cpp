@@ -200,6 +200,18 @@ constexpr SoundPreset kPercPresets[] = {
 // RES: about +12 dB of peak at 64, self-oscillating from 124. OSC is WAV OS2 SUB DRV: WAV 0-31
 // saw, 32 square, up to a thin pulse at 127; OS2 0 off, 1-63 detune (D14 at 30, D46 at 55),
 // 64-127 sync (S+0 to S+24); SUB the triangle an octave down; DRV the drive into the filter.
+// TON (slot 5) above 64 is a 12 dB high-pass after the voice: 74 is about 40 Hz, 76 45 Hz, 80 60 Hz.
+// FDE (slot 4) gives the filter its own decay, DEC's curve: 40 is about 75 ms, 50 110 ms, 70 250 ms.
+//
+// The preset review of 2026-11-29 played every bass on a rolling 16th line at C2 (the factory
+// patterns' register) against RY Oblivion's bass loops at 135 BPM, and the leads and acid lines
+// against its synth and acid loops (mean dB off per octave band). Two things stood out on nearly
+// every bass: the triangle sub an octave down put 13-18 dB more into the 31 Hz band than those
+// loops have, where the kick's fundamental lives, and 2-16 kHz sat 20-50 dB under them. The
+// re-voiced ones below take TON's high-pass to 74-78, so the sub stays a weight rather than a
+// rumble under the kick, and put the harmonics back with drive, a higher CUT and FDE. LVL makes
+// up what the high-pass takes (K-weighted, loudest 400 ms of the line). ROLL, the factory bass,
+// is left as it is: changing it would change how A01 and every new VA MONO track sounds.
 constexpr SoundPreset kMonoPresets[] = {
     // The factory bass: 24 dB at 290 Hz with some resonance, a short three-octave "wow", and
     // the sub under it for the weight.
@@ -209,25 +221,34 @@ constexpr SoundPreset kMonoPresets[] = {
     // sweep: accent and slide do the rest. A raw saw, no sub. Write the line around C3: the
     // benchmark's 303 loops (2026-11-28) have 125 Hz-1 kHz within 6 dB and their fundamental
     // band 18 dB down, and so does this an octave up. At CUT 26 the old voicing had its 63 Hz band
-    // loudest and 500 Hz-1 kHz 23 dB under the references: a dull bass rather than acid.
-    {"ACID", {64, 20, 40, 90}, VOICE, {50, 80, 0, 93}, {0, 100, 8, 0}, {0, 0, 0, 90}},
-    // The same line on a square: hollower, rubberier.
-    {"ACIDSQ", {64, 20, 44, 90}, VOICE, {50, 80, 0, 81}, {0, 100, 8, 0}, {40, 0, 0, 80}},
-    // A thick bass: two saws 14 cents apart, the sub at the top, driven into a 24 dB filter.
-    // Holds for its LEN.
-    {"FAT", {64, 30, 42, 36}, VOICE, {70, 40, 0, 101}, {0, 100, 24, 24}, {0, 30, 110, 72}},
-    // A reese: wider detune (46 cents), slower beating, darker, long. Drum and bass, dubstep.
-    {"REESE", {64, 30, 50, 30}, VOICE, {80, 24, 0, 92}, {0, 110, 30, 60}, {0, 55, 70, 56}},
+    // loudest and 500 Hz-1 kHz 23 dB under the references: a dull bass rather than acid. FDE 50
+    // holds the sweep open a little longer than the old tie: 1-4 kHz of the line 2-5 dB closer
+    // to the acid loops (2026-11-29).
+    {"ACID", {64, 20, 40, 90}, {50, 64, 0, 0}, {50, 80, 0, 94}, {0, 100, 8, 0}, {0, 0, 0, 90}},
+    // The same line on a square: hollower, rubberier. FDE 50 and more drive, as ACID.
+    {"ACIDSQ", {64, 20, 44, 90}, {50, 64, 0, 0}, {50, 80, 0, 96}, {0, 100, 8, 0}, {40, 0, 0, 100}},
+    // A thick bass: two saws 14 cents apart, the sub under them, driven hard into a 24 dB filter
+    // that opens higher (CUT 58) and closes slowly (FDE 70). Holds for its LEN. It was the sub at
+    // the top into a filter at 220 Hz: 2-8 kHz 30-50 dB under the bass loops. Now within 6 dB of
+    // them up to 2 kHz, the sub's rumble under 45 Hz high-passed (TON 76).
+    {"FAT", {64, 30, 58, 36}, {70, 76, 0, 0}, {70, 60, 0, 127}, {0, 100, 24, 24}, {0, 30, 60, 100}},
+    // A reese: wider detune (46 cents), slower beating, long, driven hard so the beating grinds.
+    // CUT 72 and the drive bring 2-4 kHz up about 40 dB, to the bass loops'; TON 78 keeps the sub
+    // from booming under the kick. Drum and bass, dubstep, dark techno.
+    {"REESE", {64, 40, 72, 30}, {0, 78, 0, 0}, {80, 40, 0, 126}, {0, 110, 30, 60}, {0, 55, 40, 100}},
     // A sub: 12 dB at 100 Hz, the triangle sub at full and little else. Weight under a busy kit.
     {"SUB", {64, 70, 22, 0}, VOICE, {90, 10, 0, 112}, NO_ASR, {0, 0, 127, 0}},
-    // A pluck: a 33% pulse, brighter, short, a fast sweep with some bite. Lines and arps.
-    {"PLUCK", {64, 40, 52, 64}, VOICE, {30, 90, 0, 127}, NO_ASR, {64, 0, 0, 20}},
+    // A pluck: a 33% pulse, brighter, short, a fast sweep with some bite. Lines and arps. FDE 40
+    // and a little more drive and CUT for the top the synth loops have; TON 80 (60 Hz) thins the
+    // low end a lead line does not need.
+    {"PLUCK", {64, 40, 58, 64}, {40, 80, 0, 0}, {30, 90, 0, 127}, NO_ASR, {64, 0, 0, 50}},
     // A growl: the band-pass, nasal and hollow, driven in the voice. It was driven in the chain
     // too until D8 gave the synths one filter and no chain drive; LVL went to the top to make up
     // part of the level that took (about 9 dB at peak; it is still the quieter for it). Mid bass.
     {"GROWL", {64, 100, 46, 40}, VOICE, {84, 60, 10, 127}, NO_ASR, {0, 20, 60, 80}},
-    // A glide bass: portamento on every note (GLD 64, about 40 ms), a rounder filter, the sub.
-    {"GLIDE", {64, 40, 56, 50}, VOICE, {60, 70, 64, 122}, NO_ASR, {0, 0, 80, 16}},
+    // A glide bass: portamento on every note (GLD 64, about 40 ms), a rounder filter, the sub,
+    // its rumble under 45 Hz high-passed (TON 76).
+    {"GLIDE", {64, 40, 56, 50}, {0, 76, 0, 0}, {60, 70, 64, 127}, NO_ASR, {0, 0, 80, 16}},
     // A sync lead: OSC 2 synced an octave and a bit above (S+14), held, a little glide. Play it
     // an octave or two up.
     {"SYNC", {64, 70, 88, 30}, VOICE, {80, 40, 30, 80}, {0, 110, 40, 80}, {0, 100, 0, 40}},
@@ -237,10 +258,12 @@ constexpr SoundPreset kMonoPresets[] = {
     // filter held half open (FSU), two saws beating slowly. Long notes, one or two a bar.
     {"DRONE", {64, 40, 60, 50}, VOICE, {80, 40, 20, 74}, {40, 110, 80, 64}, {0, 40, 60, 0}},
     // A dub bass: the 24 dB filter nearly closed, a soft sweep, the sub strong, held for its
-    // LEN. Round and deep under a dub chord.
-    {"DUBBAS", {64, 30, 34, 20}, VOICE, {90, 30, 0, 88}, {0, 100, 30, 0}, {0, 0, 110, 0}},
-    // A rubber bass: a square, short, resonant, a quick sweep. The offbeat techno bass.
-    {"RUBBER", {64, 40, 40, 80}, VOICE, {38, 80, 0, 123}, NO_ASR, {32, 0, 60, 30}},
+    // LEN. Round and deep under a dub chord. A touch of drive and CUT 42 so it is heard on small
+    // speakers too (it had nothing above 500 Hz), TON 74 under 40 Hz.
+    {"DUBBAS", {64, 30, 42, 20}, {0, 74, 0, 0}, {90, 30, 0, 96}, {0, 100, 30, 0}, {0, 0, 110, 40}},
+    // A rubber bass: a square, short, resonant, a quick sweep. The offbeat techno bass. More
+    // drive and its own filter decay (FDE 40) for bite, TON 76 under the kick.
+    {"RUBBER", {64, 40, 46, 80}, {40, 76, 0, 0}, {38, 80, 0, 127}, NO_ASR, {32, 0, 60, 70}},
 };
 
 // --- VA POLY: TUN MOD CUT RES / DEC ENV DET LVL, ASR, OSC (dsp/vapoly.cpp) ----
@@ -259,9 +282,14 @@ constexpr SoundPreset kPolyPresets[] = {
     // The rave stab: two saws a voice, open, a short decay, resonance, driven. 5TH OCT chords.
     {"RAVE", {64, 64, 90, 56}, VOICE, {50, 70, 60, 88}, NO_ASR, {0, 45, 0, 50}},
     // A poly pluck: a 33% pulse, the 24 dB filter, a fast deep sweep. Arps and chord riffs.
-    {"PLUCK", {64, 40, 50, 64}, VOICE, {40, 80, 30, 88}, NO_ASR, {64, 0, 0, 16}},
-    // Brass: a swell on two saws, the 24 dB filter opening with it and holding (FSU).
-    {"BRASS", {64, 40, 56, 30}, VOICE, {70, 50, 50, 57}, {40, 100, 40, 60}, {0, 20, 0, 30}},
+    // Re-voiced 2026-11-29 against RY Oblivion's synth loops: CUT 66, FDE 40 and more drive for
+    // 4-8 kHz (19-33 dB under them before, 7-10 now), TON 82 (70 Hz) to keep a chord's low notes
+    // off the bass.
+    {"PLUCK", {64, 40, 66, 64}, {40, 82, 0, 0}, {40, 80, 30, 90}, NO_ASR, {64, 0, 0, 40}},
+    // Brass: a swell on two saws, the 24 dB filter opening with it and holding (FSU). Opened up
+    // (CUT 76, ENV 60) and driven (2026-11-29): 4-8 kHz of a chord line had sat 36-61 dB under
+    // RY Oblivion's stab loops, 17-27 now. TON 78 keeps the chord's low end off the bass.
+    {"BRASS", {64, 40, 76, 30}, {0, 78, 0, 0}, {70, 60, 50, 61}, {40, 100, 40, 60}, {0, 20, 0, 60}},
     // The dub chord: like STAB but darker, longer and more resonant, OSC 2 a little apart.
     // Put the delay send up and filter it.
     {"DUBCHD", {64, 70, 60, 50}, VOICE, {80, 50, 30, 70}, NO_ASR, {0, 20, 40, 0}},
@@ -286,11 +314,18 @@ constexpr SoundPreset kPolyPresets[] = {
 // POS 0-127 is frames 0-15. MOT 64 is none: above it the filter envelope moves the position up,
 // below it down. The filter is the VA's 24 dB one, so CUT, RES, DEC and ENV read as on VA MONO.
 // DET 0 is one reader; 40 is 6 cents between two, 80 is 24.
+//
+// The basses here were measured as VA MONO's were (2026-11-29, a rolling C2 line against RY
+// Oblivion's bass loops) and showed the same two gaps: the sub a rumble 12-18 dB over theirs at
+// 31 Hz, and the top dull. This machine has no DRV, so the re-voiced ones take the sub down, TON
+// 76 (45 Hz) under it, and CUT up; LVL was already at or near the top, so a few are 1-2 dB under
+// their old level. SWEEP, the default for a new WAVE MONO track, is one of them.
 constexpr SoundPreset kWaveMonoPresets[] = {
     // The envelope sweeps the classic table from its sine to its square: a wavetable "wow".
-    {"SWEEP", {4, 0, 70, 40}, VOICE, {60, 40, 110, 120}, NO_ASR, {0, 0, 60, 0}},
+    // 4 kHz of the line 12 dB closer to the bass loops than it was, the 31 Hz rumble gone.
+    {"SWEEP", {4, 0, 80, 40}, {0, 76, 0, 0}, {60, 40, 110, 127}, NO_ASR, {0, 0, 30, 0}},
     // A resonant sweep with no filter in it: the RESO SAW table's peak moves with the envelope.
-    {"RESO", {36, 10, 100, 0}, VOICE, {60, 10, 120, 127}, NO_ASR, {0, 0, 80, 0}},
+    {"RESO", {36, 10, 100, 0}, {0, 76, 0, 0}, {60, 10, 120, 127}, NO_ASR, {0, 0, 40, 0}},
     // A growl bass: the GROWL table half way, held, the envelope pulling it into the snarl.
     {"GROWL", {100, 40, 60, 50}, VOICE, {70, 50, 100, 98}, {0, 100, 20, 0}, {0, 0, 70, 0}},
     // A talking lead: FORMANT, two readers a little apart, a touch of glide.
@@ -299,21 +334,28 @@ constexpr SoundPreset kWaveMonoPresets[] = {
     {"DIGI", {84, 30, 110, 30}, VOICE, {56, 40, 100, 127}, NO_ASR, {0, 0, 0, 0}},
     // A vowel lead: VOWELS opening from "oo" as the envelope rises, glide on every note.
     {"VOWEL", {92, 20, 90, 20}, VOICE, {80, 20, 120, 82}, {0, 110, 30, 60}, {0, 40, 0, 40}},
-    // A bent bass: PHASE DIST with WRP bending the cycle as well. CZ-style.
-    {"WARP", {60, 40, 70, 50}, VOICE, {60, 60, 90, 127}, NO_ASR, {60, 0, 80, 0}},
-    // An FM bass: the FM RATIO table, the sub under it.
-    {"FMBASS", {68, 50, 70, 30}, VOICE, {60, 50, 40, 127}, NO_ASR, {0, 0, 100, 0}},
-    // Acid on a wavetable: the SYNC table, resonant and closed, held, the envelope wide.
-    {"ACIDWV", {20, 30, 30, 100}, VOICE, {44, 100, 64, 71}, {0, 100, 8, 0}, {0, 0, 0, 0}},
+    // A bent bass: PHASE DIST with WRP bending the cycle as well. CZ-style. CUT 80 opens 8 kHz by
+    // 14 dB; the sub and TON 76 as the others.
+    {"WARP", {60, 40, 80, 50}, {0, 76, 0, 0}, {60, 60, 90, 127}, NO_ASR, {60, 0, 40, 0}},
+    // An FM bass: the FM RATIO table, the sub under it (half what it was, TON 76 under 45 Hz),
+    // the filter more open.
+    {"FMBASS", {68, 50, 82, 30}, {0, 76, 0, 0}, {60, 50, 40, 127}, NO_ASR, {0, 0, 50, 0}},
+    // Acid on a wavetable: the SYNC table, resonant and closed, held, the envelope wide. CUT 46
+    // rather than 30: at 30 its fourth to eighth harmonics were 33-38 dB under the library's acid
+    // one-shots, a thud more than a squelch (2026-11-29); the 500 Hz-2 kHz of a line 5-7 dB closer.
+    {"ACIDWV", {20, 30, 46, 96}, VOICE, {44, 100, 64, 81}, {0, 100, 8, 0}, {0, 0, 0, 0}},
     // A harmonic bass: HARMONICS, the envelope adding partials, the sub under it.
     {"HARMBS", {44, 20, 60, 30}, VOICE, {60, 40, 90, 120}, NO_ASR, {0, 20, 100, 0}},
-    // A fold lead: the FOLD table pushed by the envelope, held, a little glide.
-    {"FOLD", {52, 30, 90, 30}, VOICE, {70, 40, 110, 82}, {0, 100, 30, 0}, {30, 30, 0, 30}},
+    // A fold lead: the FOLD table pushed by the envelope, held, a little glide. CUT 106 lets its
+    // highest partials through (17 dB more), TON 80 (60 Hz) thins the low end a lead does not use.
+    {"FOLD", {52, 30, 106, 30}, {0, 80, 0, 0}, {70, 40, 110, 82}, {0, 100, 30, 0}, {30, 30, 0, 30}},
     // A tine: FM TINE from its sine, short, bright: a bell pluck for lines.
     {"TINE", {76, 10, 110, 10}, VOICE, {70, 20, 100, 110}, NO_ASR, {0, 0, 0, 0}},
     // A scanning lead: each note runs HARMONICS from its sine to its brightest over one beat,
     // slow to start (SCN FWD, synced). MOT stays out of it, so the scan is the only movement.
-    {"SCANLD", {44, 0, 90, 20}, VOICE, {70, 20, 64, 127}, {0, 100, 30, 0}, {0, 30, 0, 30},
+    // CUT 110, so the scan reaches its brightest partials (its 4-8 kHz were 44-58 dB under the
+    // synth loops, now about 33), and TON 80 as FOLD.
+    {"SCANLD", {44, 0, 110, 20}, {0, 80, 0, 0}, {70, 20, 64, 127}, {0, 100, 30, 0}, {0, 30, 0, 30},
      {1, 96, 127, 90}},
     // A wobble bass: GROWL scanned up and back once a beat (SCN PING, synced), held.
     {"WOBBLE", {100, 20, 70, 50}, VOICE, {70, 40, 64, 98}, {0, 100, 20, 0}, {0, 0, 70, 0},
@@ -331,8 +373,10 @@ constexpr SoundPreset kWavePolyPresets[] = {
     {"BELL", {76, 0, 110, 10}, VOICE, {110, 20, 110, 62}, NO_ASR, {0, 30, 0, 0}},
     // Mallets: the MALLET table at marimba, struck brighter. Chords and patterns.
     {"MALLET", {124, 30, 110, 10}, VOICE, {80, 20, 100, 79}, NO_ASR, {0, 0, 0, 0}},
-    // A pluck: PLUCK from its bright end to its dull one as the envelope falls.
-    {"PLUCK", {116, 127, 100, 20}, VOICE, {70, 20, 0, 110}, NO_ASR, {0, 0, 0, 0}},
+    // A pluck: PLUCK from its bright end to its dull one as the envelope falls. The filter more
+    // open (CUT 120: its top harmonics were 22-27 dB under the library's synth one-shots, about 13
+    // now) and TON 80 (60 Hz) under it (2026-11-29).
+    {"PLUCK", {116, 127, 120, 20}, {0, 80, 0, 0}, {70, 20, 0, 110}, NO_ASR, NO_OSC},
     // A choir: VOWELS held, two readers, a slow swell.
     {"CHOIR", {92, 50, 80, 10}, VOICE, {100, 20, 80, 64}, {90, 100, 96, 50}, {0, 50, 0, 0}},
     // A PWM pad: the PWM table's widths, two readers, held.
@@ -343,8 +387,9 @@ constexpr SoundPreset kWavePolyPresets[] = {
     {"DIGPAD", {84, 40, 70, 20}, VOICE, {100, 30, 100, 64}, {90, 100, 100, 40}, {0, 50, 0, 0}},
     // A resonant pad: RESO SAW's moving peak, held, a long slow sweep.
     {"RESOPD", {36, 20, 90, 20}, VOICE, {110, 20, 110, 64}, {90, 95, 100, 30}, {0, 50, 0, 0}},
-    // A stab on HARMONICS: short, warm, for dub chords.
-    {"STAB", {44, 60, 80, 30}, VOICE, {64, 50, 80, 88}, NO_ASR, {0, 20, 0, 0}},
+    // A stab on HARMONICS: short, warm, for dub chords. CUT 100 (its top harmonic was 26 dB
+    // under the library's stabs, 7 now) and TON 78 to keep the chord off the bass (2026-11-29).
+    {"STAB", {44, 60, 100, 30}, {0, 78, 0, 0}, {64, 50, 80, 88}, NO_ASR, {0, 20, 0, 0}},
     // A vowel stab: VOWELS opening on the strike. Chord hits that talk.
     {"VOXSTB", {92, 40, 90, 20}, VOICE, {60, 30, 100, 90}, NO_ASR, {0, 30, 0, 0}},
     // A drifting pad: VOWELS gliding between random vowels about every five seconds (SCN DRFT).
@@ -369,12 +414,17 @@ constexpr SoundPreset kFmPresets[] = {
     {"EPIANO", {72, 24, 95, 10}, FLAT, {96, 127, 120, 80}, NO_ASR, {30, 64, 60, 13}},
     // A bell: 1:3.5, inharmonic, ringing for seconds while the index falls away.
     {"BELL", {72, 72, 60, 0}, FLAT, {115, 110, 60, 72}, NO_ASR, {40, 64, 30, 13}},
-    // A bass: the full stack with feedback, short and growling, the index snapping shut.
-    {"BASS", {8, 24, 70, 40}, FLAT, {60, 110, 70, 127}, NO_ASR, {0, 64, 0, 13}},
-    // Brass: a slow index rise to a held, half-open tone. Chords.
-    {"BRASS", {40, 24, 55, 30}, FLAT, {80, 90, 60, 72}, {40, 100, 30, 80}, {20, 64, 40, 13}},
-    // An organ: four sines at 1 and 2, detuned into a chorus, held.
-    {"ORGAN", {120, 40, 0, 0}, FLAT, {64, 0, 0, 72}, {0, 127, 20, 0}, {30, 64, 0, 13}},
+    // A bass: the full stack with feedback, short and growling, the index snapping shut. More
+    // index and feedback (2026-11-29): 4-8 kHz of a rolling line had sat 7-23 dB under RY
+    // Oblivion's bass loops, now level with them.
+    {"BASS", {8, 24, 80, 55}, FLAT, {60, 110, 70, 122}, NO_ASR, {0, 64, 0, 13}},
+    // Brass: a slow index rise to a held, half-open tone. Chords. IDX 75 and feedback for the
+    // rasp: 4-8 kHz of a chord line had been 19-58 dB under the stab loops, now 7-12 (2026-11-29).
+    {"BRASS", {40, 24, 75, 50}, FLAT, {80, 90, 60, 61}, {40, 100, 30, 80}, {20, 64, 40, 13}},
+    // An organ: four sines at 1 and 2, detuned into a chorus, held, with feedback (and the index
+    // where an algorithm has a modulator) adding the upper drawbars: 1-2 kHz of a chord line had
+    // been 31-54 dB under the stab loops, a flute more than an organ (2026-11-29).
+    {"ORGAN", {120, 40, 30, 30}, FLAT, {64, 0, 0, 72}, {0, 127, 20, 0}, {30, 64, 0, 13}},
     // Mallets: 1:4, the index all in the strike.
     {"MALLET", {72, 88, 40, 0}, FLAT, {75, 127, 80, 100}, NO_ASR, {0, 64, 40, 13}},
     // A pad: one modulator under three carriers, a slow swell, detuned, held.
@@ -385,8 +435,10 @@ constexpr SoundPreset kFmPresets[] = {
     {"BLIP", {72, 24, 60, 0}, FLAT, {55, 127, 80, 127}, NO_ASR, {0, 64, 40, 13}},
     // A chime: 1:14, high glassy partials over a long ring.
     {"CHIME", {72, 120, 40, 0}, FLAT, {120, 110, 60, 72}, NO_ASR, {30, 64, 30, 13}},
-    // A dub stab: pairs at 1:1, a soft index falling over a medium decay, a touch of detune.
-    {"DUBSTB", {72, 24, 45, 10}, FLAT, {70, 80, 60, 110}, NO_ASR, {20, 64, 50, 13}},
+    // A dub stab: pairs at 1:1, the index falling over a medium decay, a touch of detune and of
+    // feedback. At IDX 45 it was a sine thud, its fourth harmonic up 26-44 dB under the
+    // library's stabs; IDX 80 with IEN 110 puts the strike back (2026-11-29).
+    {"DUBSTB", {72, 24, 80, 30}, FLAT, {70, 110, 60, 99}, NO_ASR, {20, 64, 50, 13}},
     // A drone: three carriers over one modulator, a slow swell, the index held, feedback for
     // breath. Long notes.
     {"DRONE", {88, 40, 50, 40}, FLAT, {100, 30, 30, 72}, {60, 120, 100, 90}, {50, 70, 30, 13}},

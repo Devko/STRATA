@@ -1243,6 +1243,14 @@ A01 at 130.0, no chain.
   notice it over minutes. Push A again: `X1`, the 8-bar sweep back. `____`
 - RAT down to `0.06` with SLOW X4: RAT reads `64S`. Save, power cycle, open: SLOW is kept. `____`
 
+**W92. Re-voiced synth presets (5 min).** Beat playing, A01, track 6 (the bass) selected.
+- SOUNDS on track 6, turn to `FAT`, then `REESE`, then `RUBBER`: each plays the line with a
+  clear top and its low end under the kick, not booming over it; flipping between them and
+  `ROLL` does not jump in level by more than a couple of dB. `____`
+- Track 7 (the chord), SOUNDS `BRASS` then `PLUCK`: both brighter than before, neither louder
+  than STAB. MACHINE on track 7 to FM4, SOUNDS `DUBSTB`: a struck stab, not a dull sine thud. `____`
+- MAX on the CPU page stays where it was with these presets loaded (within 1 point). `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 
