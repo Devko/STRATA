@@ -264,6 +264,9 @@ constexpr bool machine_is_wave(uint8_t id) {
 }
 // The SCN page (the wavetable scan) is the WAVE pair's alone.
 constexpr bool machine_reads_scn(uint8_t id) { return machine_is_wave(id); }
+// Does this machine have the page at all, as the scan or as KICK's TAPS (dsp/kick.hpp)? What
+// shows, names, saves and presets the page's bytes asks here.
+constexpr bool machine_has_scn_page(uint8_t id) { return machine_reads_scn(id) || machine_is_kick(id); }
 
 // FM4: four sine operators in one of eight algorithms (dsp/fm.hpp).
 constexpr bool machine_is_fm(uint8_t id) { return id == uint8_t(MachineId::fm); }

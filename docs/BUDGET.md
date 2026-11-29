@@ -138,6 +138,12 @@ same effect explains `factory`'s +0.46 after the TAIL rewrite (ef9b116, 24.34% a
 share of the samples. A mean load per run from the emulator would settle such questions; its
 report has only the peak.
 
+### KICK's TAPS (2026-11-29, emulator, Enaga v0.4.0)
+
+One loop a block per kick track while a roll rings, `strata_kick_taps`: 11 cycles a frame with
+cl6x (`tools/ti_loops.py`), **about 0.14 points a kick track**, nothing once the ghosts are under
+-60 dB or with TAP at 0. No preset uses it, so no scenario's figure moves.
+
 ### The drum bus's OTT (2026-11-29, emulator, Enaga v0.4.0)
 
 OTT adds two loops to the bus while it is up (`tools/ti_loops.py`, cl6x): the low band and its

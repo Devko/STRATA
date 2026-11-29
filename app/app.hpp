@@ -560,10 +560,13 @@ const char *page_name(Page page) {
 const char *page_name_on(Page page, uint8_t machine) {
     if (machine_is_kick(machine) && page == Page::asr) return "PNCH";
     if (machine_is_kick(machine) && page == Page::osc) return "TAIL";
+    if (machine_is_kick(machine) && page == Page::scn) return "TAPS";
     return page_name(page);
 }
 // KICK's PNCH page's encoder names.
 constexpr const char *kKickPunchNames[kAsrParams] = {"KNK", "KND", "TCK", "DRP"};
+// And its TAPS page's (the SCN slots).
+constexpr const char *kKickTapNames[kScnParams] = {"TAP", "TDV", "TFB", "TDC"};
 
 // The ASR page's encoder names (dsp/va.cpp's table). Only the VAs read the page; on any other
 // machine its four slots show "---".

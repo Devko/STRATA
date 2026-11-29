@@ -680,6 +680,7 @@ distorted. Two voices, so a ratchet does not cut itself off.
 | AMP | **DEC** decay, 20-640 ms time constant | **TON** body low-pass: thud to open | **DRT** dirt: clean sine to soft-clipped | **LVL** |
 | PNCH | **KNK** knock: a fast second sweep, up to four octaves over the body | **KND** knock time, 1-16 ms | **TCK** tick: a 3 kHz click at the very front | **DRP** drop: the pitch keeps falling, up to an octave (in cents) |
 | TAIL | **CHK** choke: `OFF`, or the next hit cuts this one over 60 ms down to 1 ms | **RMB** rumble | **RLN** rumble length, 0.1-1.2 s | **HLD** hold: the body at full level for up to 400 ms before DEC |
+| TAPS | **TAP** ghost hits: `OFF`, or the first ghost's level | **TDV** division: 1/32, 1/16, 1/8T, 1/8, 1/4 | **TFB** each ghost against the last, 20-75% | **TDC** a ghost's length, 10-120 ms |
 
 The trig note transposes the kick, so a kick follows the key. FMD in the middle of the knob is
 where the classic click lives. Add DRV on FLTR for more 909 grit.
@@ -701,6 +702,14 @@ in before the track's DRV, so the kick and its rumble distort together, the way 
 rumble (kick, reverb, distortion, low-pass, sidechain) growls, without the shared reverb. **HLD**
 holds the body at full level before DEC's decay starts: the held, fat sub of a layered techno
 kick, stopped by CHK at the next hit. HEAVY and FAT use all three.
+
+**TAPS** (the ninth page) is the other kind of techno rumble, the rolling one: after each hit,
+ghost hits at the kick's note follow on a tempo division, each a little quieter than the one
+before, like a kick fed through a synced delay into a distortion. **TAP** sets the first ghost's
+level (`OFF` at 0, where every older kit and every preset sits), **TDV** the division (1/16 is
+the classic roll), **TFB** how much each ghost keeps of the last, **TDC** how long each rings.
+They go in before the track's DRV like the rumble, so drive them for the growl; a new hit starts
+the roll again. With CHK up the ghosts still play: only the body is cut.
 
 ### SNR: SNARE
 

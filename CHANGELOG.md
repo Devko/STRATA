@@ -64,6 +64,11 @@ the project file format or the controls.
   quiet low end lifted towards -18 dB by up to +12 dB, a loud one left alone. One more byte at
   the end of PROJECT.BIN's mixer section (1016 bytes).
 
+- **KICK's TAPS page** (EDIT, ninth page): the rolling techno rumble, ghost hits at the kick's
+  note on a tempo division (1/32 to 1/4) after each hit, each TFB of the last, TDC long, before
+  the chain's drive. TAP 0 (every older kit, every preset) is the kick as before. It uses the
+  SCAN page's four slots, which KICK did not read.
+
 ### Changed
 
 - **TECHNO is cut at the next hit.** It now holds its body for about 130 ms (TAIL's HLD 41),
