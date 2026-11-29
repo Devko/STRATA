@@ -64,6 +64,11 @@ void kit(Kit &kit) {
     kit.tracks[kHiss].params[kAmp3] = 30;
     kit.tracks[kHiss].params[kSnb] = 50;
 
+    // WID (2026-11-29): the highs of these tracks out of the middle, the mono sum unchanged.
+    kit.tracks[kClosed].width = 40;
+    kit.tracks[kOpen].width = 40;
+    kit.tracks[kHiss].width = 48;
+
     const uint8_t duck[kTracks] = {0, 0, 10, 10, 10, 50, 35, 30};
     for (int t = 0; t < kTracks; t++) kit.tracks[t].duck = duck[t];
     kit.duck.source = 0;
@@ -82,7 +87,16 @@ void mixer(ProjectSettings &s) {
     x[sRevDecay] = 86; x[sRevDamp] = 92; x[sRevHp] = 70; x[sRevLevel] = 112;
     for (int i = 0; i < kMasterFields; i++) s.master[i] = defaults.master[i];
     s.master[1] = 44;
-    s.master[3] = 118;
+    s.master[mLevel] = 122;
+    // The 2026-11-29 master stages (MIXER CLIP and DRUMS), set by rendering the arrangement
+    // against the project before them. A gentle hand: the echoes are the point, so less push and
+    // more air than the breaks.
+    s.master[mPush] = 44;
+    s.master[mClip] = 16;
+    s.master[mMonoLow] = 60;
+    s.master[mDrumDrive] = 12;
+    s.master[mDrumGlue] = 30;
+    s.master[mDrumOtt] = 20;
 }
 
 void kicks(Pattern &p, uint8_t vel) {

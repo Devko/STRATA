@@ -54,7 +54,26 @@ enum SendByte : int {
     sRevDecay, sRevDamp, sRevHp, sRevLevel,
     sDelayMode, sDelayMult, sDelayWow, sDelayDiff, sDelayLowCut,
     sRevMode, sRevSize, sRevMod, sRevShimmer,
+    sChorusRate, sChorusDepth, sChorusLevel, sChorusToRev,
+    sRevDuck, sRevDrive, sRevLowPass,
 };
+static_assert(int(sRevLowPass) + 1 == kSendFields, "SendByte follows dsp/buses.hpp's SendField");
+
+// Master fields (dsp/buses.hpp MasterField order). The last seven are the 2026-11-28/29 stages:
+// PSH the push into the limiter, CLP the soft clipper, MNO mono lows, and the drum bus (DRV BOM
+// GLU OTT) that the KICK, SNARE, HAT and PERC tracks go through.
+enum MasterByte : int {
+    mDj = 0, mGlue, mLimit, mLevel, mEqLow, mEqMid, mEqHigh, mPush, mClip, mMonoLow,
+    mDrumDrive, mDrumBoom, mDrumGlue, mDrumOtt,
+};
+static_assert(int(mDrumOtt) + 1 == kMasterFields, "MasterByte follows dsp/buses.hpp's MasterField");
+
+// A fader moved by `db`: the presets re-voiced on 2026-11-29 came out louder or quieter than the
+// sounds these projects were balanced with. KIT.BIN holds a level up to 2.0.
+void trim(KitTrack &k, float db) {
+    const float level = k.level * std::pow(10.0f, db / 20.0f);
+    k.level = level > 1.99f ? 1.99f : level;
+}
 
 void apply(KitTrack &k, uint8_t machine, int preset) {
     k.machine = machine;

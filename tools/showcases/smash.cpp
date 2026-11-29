@@ -38,7 +38,6 @@ void kit(Kit &kit) {
     kit.tracks[kOpen].params[kAmp3] = 60;
     kit.tracks[kOpen].params[kPan] = 54;
     preset(kit.tracks[kGhost], MachineId::snare, "SHORT");
-    kit.tracks[kGhost].params[kSrc2] = 75;    // TON as heard (SHORT's TON was 75 before the preset review)
     kit.tracks[kGhost].params[kAmp3] = 72;
     kit.tracks[kGhost].params[kPan] = 46;
     kit.tracks[kGhost].params[kSna] = 24;
@@ -59,6 +58,18 @@ void kit(Kit &kit) {
     kit.tracks[kMetal].params[kPan] = 30;
     kit.tracks[kMetal].params[kSna] = 30;
 
+    // Levels after the preset review of 2026-11-29 (PRs 280-282), from each track rendered alone
+    // before and after it: TIGHT came out 5 dB louder (fuller under 2 kHz), REESE 2 dB, METAL 3 dB quieter.
+    trim(kit.tracks[kClosed], -4.0f);
+    trim(kit.tracks[kGhost], 3.5f);       // SHORT: 4 dB quieter, darker
+    trim(kit.tracks[kBass], -1.5f);
+    trim(kit.tracks[kMetal], 2.5f);
+
+    // WID (2026-11-29): the highs of these tracks out of the middle, the mono sum unchanged.
+    kit.tracks[kClosed].width = 40;
+    kit.tracks[kOpen].width = 40;
+    kit.tracks[kGhost].width = 32;
+
     const uint8_t duck[kTracks] = {0, 0, 0, 0, 0, 25, 20, 0};
     for (int t = 0; t < kTracks; t++) kit.tracks[t].duck = duck[t];
     kit.duck.source = 0;
@@ -75,7 +86,15 @@ void mixer(ProjectSettings &s) {
     x[sRevDecay] = 46; x[sRevLevel] = 96;
     for (int i = 0; i < kMasterFields; i++) s.master[i] = defaults.master[i];
     s.master[1] = 58;
-    s.master[3] = 92;
+    s.master[mLevel] = 112;
+    // The 2026-11-29 master stages (MIXER CLIP and DRUMS), set by rendering the arrangement
+    // against the project before them: PSH drives the mix into a soft clip at
+    // -1.5 dB (CLP), the lows in mono under 85 Hz (MNO), and the drum bus glues the kit.
+    s.master[mPush] = 32;
+    s.master[mClip] = 16;
+    s.master[mMonoLow] = 60;
+    s.master[mDrumDrive] = 24;
+    s.master[mDrumGlue] = 40;
 }
 
 // How hard a pattern hits the break: 0 straight, 1 shredded, 2 rolls everywhere.

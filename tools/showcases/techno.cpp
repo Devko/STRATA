@@ -136,6 +136,20 @@ void techno_kit(Kit &kit) {
     kit.tracks[kStab].params[kLfoDep] = 44;
     kit.tracks[kStab].params[kLfoDst] = lfo_dest_byte(kSrc2);
 
+    // Faders after the preset review of 2026-11-29 (PRs 280-282), from each track rendered alone
+    // before and after it: the re-voiced CLAP4, TIGHT, 808HH and RIM came out 4-7 dB louder (full
+    // under 2 kHz where they were thin), RIDE 15 dB (its long CYM tail).
+    kit.tracks[kClap].level = 0.63f;
+    kit.tracks[kClosed].level = 0.5f;
+    kit.tracks[kOpen].level = 0.5f;
+    kit.tracks[kPerc].level = 0.63f;
+    kit.tracks[kRide].level = 0.16f;
+    // WID (2026-11-29): the hats', rim's and ride's highs out of the middle, mono sum unchanged.
+    kit.tracks[kClosed].width = 40;
+    kit.tracks[kOpen].width = 40;
+    kit.tracks[kPerc].width = 32;
+    kit.tracks[kRide].width = 48;
+
     // The sidechain: everything but the kick ducks a little, the bass and the stab a lot.
     const uint8_t duck[kTracks] = {0, 10, 20, 30, 25, 45, 50, 30};
     for (int t = 0; t < kTracks; t++) kit.tracks[t].duck = duck[t];
@@ -156,7 +170,17 @@ void techno_mixer(ProjectSettings &s) {
     x[6] = 66; x[7] = 76; x[8] = 64; x[9] = 120;
     for (int i = 0; i < kMasterFields; i++) s.master[i] = defaults.master[i];
     s.master[1] = 52;   // more glue
-    s.master[3] = 116;  // a little headroom under the limiter
+    s.master[3] = 127;
+    // The 2026-11-29 master stages (MIXER CLIP and DRUMS, dsp/buses.hpp MasterField order), set
+    // by rendering the arrangement against the project before them, which sat 5 dB under the
+    // other showcases: PSH drives the mix into a soft clip at -1.5 dB, the lows in mono under
+    // 85 Hz, and the drum bus glues the kit and lifts the kick's tail a little (OTT).
+    s.master[7] = 64;   // PSH
+    s.master[8] = 16;   // CLP
+    s.master[9] = 60;   // MNO
+    s.master[10] = 24;  // drum bus DRV
+    s.master[12] = 40;  // drum bus GLU
+    s.master[13] = 30;  // drum bus OTT
 }
 
 // --- patterns ---

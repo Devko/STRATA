@@ -71,6 +71,13 @@ void kit(Kit &kit) {
     kit.tracks[kShimmer].params[kPan] = 30;
     kit.tracks[kShimmer].params[kSnb] = 110;
 
+    // Levels after the preset review of 2026-11-29 (PRs 280-282), from each track rendered alone
+    // before and after it: TICK came out 6 dB louder (fuller under 2 kHz).
+    trim(kit.tracks[kTick], -5.0f);
+
+    // WID (2026-11-29): the highs of these tracks out of the middle, the mono sum unchanged.
+    kit.tracks[kTick].width = 40;
+
     for (int t = 0; t < kTracks; t++) kit.tracks[t].duck = 0;   // no pumping here
 }
 
@@ -87,6 +94,10 @@ void mixer(ProjectSettings &s) {
     for (int i = 0; i < kMasterFields; i++) s.master[i] = defaults.master[i];
     s.master[1] = 30;
     s.master[3] = 122;
+    // The 2026-11-29 master stages (MIXER CLIP and DRUMS), set by rendering the arrangement
+    // against the project before them. Ambient keeps its dynamics: no push, clipper or drum bus,
+    // only the lows in mono.
+    s.master[mMonoLow] = 60;
 }
 
 void drift_begin(Pattern &p, uint32_t seed) {

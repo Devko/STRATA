@@ -34,6 +34,8 @@
 using namespace strata;
 using strata::test::FakeHost;
 
+#include "showcase_tweak.inc"
+
 namespace {
 
 // --- parameter slots (dsp/track.hpp's layout, as core/factory.cpp names them) ---
@@ -103,10 +105,10 @@ void deep_kit(Kit &kit) {
 
     // CLAP: the classic clap, a touch longer, into the reverb.
     apply(kit.tracks[kClap], SN, preset_index(SN, "CLAP"));
-    kit.tracks[kClap].params[kSrc2] = 64;      // TON as heard (CLAP's was 64 before the preset review)
     kit.tracks[kClap].params[kAmp0] = 60;
     kit.tracks[kClap].params[kAmp3] = 84;
     kit.tracks[kClap].params[kSnb] = 52;
+    kit.tracks[kClap].level = 1.35f;           // CLAP re-voiced (2026-11-29): 3 dB quieter, darker
 
     // OPEN hat on track 3 (it chokes track 4, the shaker: harmless, the shaker is short).
     apply(kit.tracks[kOpen], HAT, preset_index(HAT, "OPEN"));
@@ -120,6 +122,7 @@ void deep_kit(Kit &kit) {
     apply(kit.tracks[kShaker], HAT, preset_index(HAT, "SHAKE"));
     kit.tracks[kShaker].params[kAmp3] = 70;
     kit.tracks[kShaker].params[kPan] = 54;
+    kit.tracks[kShaker].level = 0.75f;         // SHAKE re-voiced (2026-11-29) came out 3.5 dB up
 
     // CONGA: the FM perc's conga, pitched by locks into a two-drum figure, a little delay.
     apply(kit.tracks[kConga], PERC, preset_index(PERC, "CONGA"));
@@ -136,19 +139,15 @@ void deep_kit(Kit &kit) {
     kit.tracks[kBass].params[kAmp1] = 36;      // ENV: a soft pluck
     kit.tracks[kBass].params[kRel] = 14;       // REL: short, the notes stay apart
     kit.tracks[kBass].params[kOscDrv] = 40;
-    kit.tracks[kBass].level = 1.3f;
+    kit.tracks[kBass].level = 1.1f;            // 1.3 before FAT's re-voice (2026-11-29) lifted it 2 dB
 
     // KEYS: FM4's EPIANO, the deep house Rhodes. A synced sine on PAN (a half note) is the
     // electric piano's tremolo, gentle; a little delay and reverb.
     apply(kit.tracks[kKeys], FM, preset_index(FM, "EPIANO"));
-    // EPIANO as heard: IDX FBK and IEN VEL from before the preset review.
-    kit.tracks[kKeys].params[kSrc2] = 50;
-    kit.tracks[kKeys].params[kSrc3] = 0;
-    kit.tracks[kKeys].params[kAmp1] = 100;
-    kit.tracks[kKeys].params[kAmp2] = 90;
     kit.tracks[kKeys].params[kAmp0] = 84;      // DEC: shorter, so a chord is gone before the next
     kit.tracks[kKeys].params[kSna] = 44;
     kit.tracks[kKeys].params[kSnb] = 56;
+    kit.tracks[kKeys].level = 0.86f;           // EPIANO re-voiced (2026-11-29): brighter, 1.3 dB up
     kit.tracks[kKeys].params[kLfoWav] = lfo_wave_byte(LfoWave::sine);
     kit.tracks[kKeys].params[kLfoRat] = uint8_t(kLfoSyncFirst + 4 * 5);   // 1/2 (dsp/lfo.cpp)
     kit.tracks[kKeys].params[kLfoDep] = 34;
@@ -166,6 +165,11 @@ void deep_kit(Kit &kit) {
     kit.tracks[kPad].params[kLfoRat] = uint8_t(kLfoSyncFirst + 4 * 1);    // 4B
     kit.tracks[kPad].params[kLfoDep] = 20;
     kit.tracks[kPad].params[kLfoDst] = lfo_dest_byte(kSrc2);
+
+    // WID (2026-11-29): the open hat, shaker and conga's highs out of the middle, mono sum unchanged.
+    kit.tracks[kOpen].width = 40;
+    kit.tracks[kShaker].width = 48;
+    kit.tracks[kConga].width = 24;
 
     // The sidechain: gentler than TECHNO's. The bass and the pad breathe with the kick.
     const uint8_t duck[kTracks] = {0, 0, 10, 10, 10, 40, 20, 45};
@@ -191,7 +195,15 @@ void deep_mixer(ProjectSettings &s) {
     x[18] = 0;        // reverb_shimmer
     for (int i = 0; i < kMasterFields; i++) s.master[i] = defaults.master[i];
     s.master[1] = 46;   // glue
-    s.master[3] = 118;
+    s.master[3] = 120;
+    // The 2026-11-29 master stages (MIXER CLIP and DRUMS, dsp/buses.hpp MasterField order), set
+    // by rendering the arrangement against the project before them: PSH drives the mix into a
+    // soft clip at -1.5 dB, the lows in mono under 85 Hz, a light drum bus.
+    s.master[7] = 44;   // PSH
+    s.master[8] = 16;   // CLP
+    s.master[9] = 60;   // MNO
+    s.master[10] = 10;  // drum bus DRV
+    s.master[12] = 30;  // drum bus GLU
 }
 
 // --- patterns ---
@@ -677,6 +689,7 @@ Stats play(int slot, int bars, int tail_bars, int *frames_out, const Event *even
         }
         for (float &x : g_block) x = 0.0f;
         g_engine.process(nullptr, g_block, uint32_t(kBlock));
+        for (int i = 0; i < 4 && g_engine.step_waves(); i++) {}
         for (int i = 0; i < 2 * kBlock; i++) {
             const float x = g_block[i];
             peak = std::fmax(peak, std::fabs(double(x)));
@@ -710,16 +723,61 @@ void check_balance(const char *what, const Stats &s) {
 
 }  // namespace
 
+// --from DIR: the project as saved in DIR, in place of what build() makes, so that an older copy
+// plays through the same renders and moves (showcase_tail.inc has the same option).
+static uint32_t load_file(const char *dir, const char *leaf) {
+    char path[512];
+    std::snprintf(path, sizeof path, "%s/%s", dir, leaf);
+    FILE *f = std::fopen(path, "rb");
+    if (!f) { std::fprintf(stderr, "cannot read %s\n", path); std::exit(1); }
+    const size_t n = std::fread(g_buf, 1, sizeof g_buf, f);
+    std::fclose(f);
+    return uint32_t(n);
+}
+
+static void read_project(const char *dir) {
+    project_init(g_project);
+    CHECK(project_read(g_project, g_buf, load_file(dir, "PROJECT.BIN")) == SerializeResult::ok, "project_read");
+    CHECK(kit_read(g_project.kit, g_buf, load_file(dir, "KIT.BIN")) == SerializeResult::ok, "kit_read");
+    CHECK(perform_read(g_scenes, g_macros, g_buf, load_file(dir, "PERFORM.BIN")) == SerializeResult::ok,
+          "perform_read");
+    for (int b = 0; b < kBanks; b++) {
+        char leaf[16];
+        CHECK(bank_file_name(b, leaf, sizeof leaf), "bank name");
+        int refused = -1;
+        CHECK(bank_read(g_project, b, g_buf, load_file(dir, leaf), &refused) == SerializeResult::ok,
+              "bank_read");
+    }
+}
+
 int main(int argc, char **argv) {
-    if (argc < 2) { std::fprintf(stderr, "usage: %s OUTDIR [--no-render]\n", argv[0]); return 2; }
+    if (argc < 2) {
+        std::fprintf(stderr, "usage: %s OUTDIR [--no-render] [--from DIR] [--arrangement]\n", argv[0]);
+        return 2;
+    }
     const char *out = argv[1];
+    const char *from = nullptr;
+    bool render = true, arrangement_only = false;
+    for (int i = 2; i < argc; i++) {
+        if (std::strcmp(argv[i], "--no-render") == 0) render = false;
+        else if (std::strcmp(argv[i], "--arrangement") == 0) arrangement_only = true;
+        else if (std::strcmp(argv[i], "--from") == 0 && i + 1 < argc) from = argv[++i];
+        else { std::fprintf(stderr, "unknown option %s\n", argv[i]); return 2; }
+    }
     build(g_project, g_scenes, g_macros);
 
-    char dir[512];
-    std::snprintf(dir, sizeof dir, "%s/card/ENAGA/DATA/STRATA/PROJECTS/DEEP", out);
-    write_and_verify(dir);
-    std::printf("files verified (read back with core/'s readers)\n");
-    if (argc > 2 && std::strcmp(argv[2], "--no-render") == 0) return 0;
+    if (from != nullptr) {
+        read_project(from);
+        std::printf("project read from %s\n", from);
+    }
+    tweak_from_env(g_project);
+    if (from == nullptr) {
+        char dir[512];
+        std::snprintf(dir, sizeof dir, "%s/card/ENAGA/DATA/STRATA/PROJECTS/DEEP", out);
+        write_and_verify(dir);
+        std::printf("files verified (read back with core/'s readers)\n");
+    }
+    if (!render) return 0;
 
     FakeHost::the().reset();
     if (!g_engine.init(kRate)) { std::fprintf(stderr, "engine init failed\n"); return 1; }
@@ -729,7 +787,7 @@ int main(int argc, char **argv) {
 
     static const char *names[6] = {"INTRO", "GROOVE", "KEYS", "BREAK", "PEAK", "OUTRO"};
     load_into_engine(false);
-    for (int slot = 0; slot < 6; slot++) {
+    for (int slot = 0; slot < 6 && !arrangement_only; slot++) {
         int frames = 0;
         const Stats s = play(slot, 8, 1, &frames, nullptr, 0);
         std::snprintf(path, sizeof path, "%s/audio/A%02d_%s.wav", out, slot + 1, names[slot]);
@@ -739,7 +797,7 @@ int main(int argc, char **argv) {
     }
     static const char *tracks[kTracks] = {"KICK", "CLAP", "OPEN", "SHAKER", "CONGA", "BASS", "KEYS", "PAD"};
     for (int stem_slot : {3, 4}) {
-        for (int t = 0; t < kTracks; t++) {
+        for (int t = 0; t < kTracks && !arrangement_only; t++) {
             int frames = 0;
             const Stats s = play(stem_slot, 4, 1, &frames, nullptr, 0, t);
             std::snprintf(path, sizeof path, "%s/audio/STEM_A%02d_T%d_%s.wav", out, stem_slot + 1, t + 1, tracks[t]);

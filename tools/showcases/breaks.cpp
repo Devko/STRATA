@@ -62,6 +62,16 @@ void kit(Kit &kit) {
     kit.tracks[kTom].params[kPan] = 44;
     kit.tracks[kTom].params[kSnb] = 30;
 
+    // Levels after the preset review of 2026-11-29 (PRs 280-282), from each track rendered alone
+    // before and after it: TIGHT came out 5 dB louder (fuller under 2 kHz) and TOM 4 dB quieter.
+    trim(kit.tracks[kClosed], -4.0f);
+    trim(kit.tracks[kTom], 3.5f);
+
+    // WID (2026-11-29): the highs of these tracks out of the middle, the mono sum unchanged.
+    kit.tracks[kClosed].width = 40;
+    kit.tracks[kOpen].width = 40;
+    kit.tracks[kGhost].width = 32;
+
     const uint8_t duck[kTracks] = {0, 0, 0, 0, 0, 40, 30, 0};
     for (int t = 0; t < kTracks; t++) kit.tracks[t].duck = duck[t];
     kit.duck.source = 0;
@@ -78,7 +88,15 @@ void mixer(ProjectSettings &s) {
     x[sRevDecay] = 54; x[sRevLevel] = 104;
     for (int i = 0; i < kMasterFields; i++) s.master[i] = defaults.master[i];
     s.master[1] = 52;
-    s.master[3] = 106;
+    s.master[mLevel] = 127;
+    // The 2026-11-29 master stages (MIXER CLIP and DRUMS), set by rendering the arrangement
+    // against the project before them: PSH drives the mix into a soft clip at
+    // -1.5 dB (CLP), the lows in mono under 85 Hz (MNO), and the drum bus glues the kit.
+    s.master[mPush] = 48;
+    s.master[mClip] = 16;
+    s.master[mMonoLow] = 60;
+    s.master[mDrumDrive] = 24;
+    s.master[mDrumGlue] = 40;
 }
 
 // The break, two bars that repeat over four, varied by conditions and chance.
