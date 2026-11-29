@@ -138,6 +138,19 @@ same effect explains `factory`'s +0.46 after the TAIL rewrite (ef9b116, 24.34% a
 share of the samples. A mean load per run from the emulator would settle such questions; its
 report has only the peak.
 
+### A01's sounds re-voiced (2026-11-29, emulator, Enaga v0.4.0)
+
+The preset review moved the factory kit: PNCH on the kick, the CLAP page's HUM, TON's chain filter
+on the bass and the chord, FDE and drive on the bass, drive on every chord voice (STAB's sub gone).
+No DSP changed. Measured on `main` at f3e8d87 against the branch:
+
+| Scenario, peak load | cl6x, main | cl6x, re-voiced | GCC-only, main | GCC-only, re-voiced |
+| --- | --- | --- | --- | --- |
+| `factory` | 24.43% | 24.90% | 46.08% | 47.69% |
+| `sounds` | 24.43% | 24.44% | 46.39% | 46.75% |
+
++0.47 points with cl6x on A01, most of it the chord's per-voice drive and the two TON filters.
+
 ### KICK's TAPS (2026-11-29, emulator, Enaga v0.4.0)
 
 One loop a block per kick track while a roll rings, `strata_kick_taps`: 11 cycles a frame with
