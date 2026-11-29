@@ -414,12 +414,17 @@ constexpr SoundPreset kFmPresets[] = {
     {"EPIANO", {72, 24, 95, 10}, FLAT, {96, 127, 120, 80}, NO_ASR, {30, 64, 60, 13}},
     // A bell: 1:3.5, inharmonic, ringing for seconds while the index falls away.
     {"BELL", {72, 72, 60, 0}, FLAT, {115, 110, 60, 72}, NO_ASR, {40, 64, 30, 13}},
-    // A bass: the full stack with feedback, short and growling, the index snapping shut.
-    {"BASS", {8, 24, 70, 40}, FLAT, {60, 110, 70, 127}, NO_ASR, {0, 64, 0, 13}},
-    // Brass: a slow index rise to a held, half-open tone. Chords.
-    {"BRASS", {40, 24, 55, 30}, FLAT, {80, 90, 60, 72}, {40, 100, 30, 80}, {20, 64, 40, 13}},
-    // An organ: four sines at 1 and 2, detuned into a chorus, held.
-    {"ORGAN", {120, 40, 0, 0}, FLAT, {64, 0, 0, 72}, {0, 127, 20, 0}, {30, 64, 0, 13}},
+    // A bass: the full stack with feedback, short and growling, the index snapping shut. More
+    // index and feedback (2026-11-29): 4-8 kHz of a rolling line had sat 7-23 dB under RY
+    // Oblivion's bass loops, now level with them.
+    {"BASS", {8, 24, 80, 55}, FLAT, {60, 110, 70, 122}, NO_ASR, {0, 64, 0, 13}},
+    // Brass: a slow index rise to a held, half-open tone. Chords. IDX 75 and feedback for the
+    // rasp: 4-8 kHz of a chord line had been 19-58 dB under the stab loops, now 7-12 (2026-11-29).
+    {"BRASS", {40, 24, 75, 50}, FLAT, {80, 90, 60, 61}, {40, 100, 30, 80}, {20, 64, 40, 13}},
+    // An organ: four sines at 1 and 2, detuned into a chorus, held, with feedback (and the index
+    // where an algorithm has a modulator) adding the upper drawbars: 1-2 kHz of a chord line had
+    // been 31-54 dB under the stab loops, a flute more than an organ (2026-11-29).
+    {"ORGAN", {120, 40, 30, 30}, FLAT, {64, 0, 0, 72}, {0, 127, 20, 0}, {30, 64, 0, 13}},
     // Mallets: 1:4, the index all in the strike.
     {"MALLET", {72, 88, 40, 0}, FLAT, {75, 127, 80, 100}, NO_ASR, {0, 64, 40, 13}},
     // A pad: one modulator under three carriers, a slow swell, detuned, held.
@@ -430,8 +435,10 @@ constexpr SoundPreset kFmPresets[] = {
     {"BLIP", {72, 24, 60, 0}, FLAT, {55, 127, 80, 127}, NO_ASR, {0, 64, 40, 13}},
     // A chime: 1:14, high glassy partials over a long ring.
     {"CHIME", {72, 120, 40, 0}, FLAT, {120, 110, 60, 72}, NO_ASR, {30, 64, 30, 13}},
-    // A dub stab: pairs at 1:1, a soft index falling over a medium decay, a touch of detune.
-    {"DUBSTB", {72, 24, 45, 10}, FLAT, {70, 80, 60, 110}, NO_ASR, {20, 64, 50, 13}},
+    // A dub stab: pairs at 1:1, the index falling over a medium decay, a touch of detune and of
+    // feedback. At IDX 45 it was a sine thud, its fourth harmonic up 26-44 dB under the
+    // library's stabs; IDX 80 with IEN 110 puts the strike back (2026-11-29).
+    {"DUBSTB", {72, 24, 80, 30}, FLAT, {70, 110, 60, 99}, NO_ASR, {20, 64, 50, 13}},
     // A drone: three carriers over one modulator, a slow swell, the index held, feedback for
     // breath. Long notes.
     {"DRONE", {88, 40, 50, 40}, FLAT, {100, 30, 30, 72}, {60, 120, 100, 90}, {50, 70, 30, 13}},
