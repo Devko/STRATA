@@ -203,10 +203,10 @@ void Kick::prepare(const TrackParams &params) {
         // RMB RLN HLD, made again only when one moves (or DEC, which HLD's decay follows).
         const uint8_t tb[3] = {params.get(kOscFirst + 1), params.get(kOscFirst + 2),
                                params.get(kOscFirst + 3)};
-        const float decay_u = params.unit(8);
-        const float hold_tau = 0.020f * exp2(5.0f * decay_u * decay_u);
         if (tb[0] != tail_bytes_[0] || tb[1] != tail_bytes_[1] || tb[2] != tail_bytes_[2] ||
             params.get(8) != punch_bytes_[4]) {
+            const float decay_u = params.unit(8);
+            const float hold_tau = 0.020f * exp2(5.0f * decay_u * decay_u);
             for (int i = 0; i < 3; i++) tail_bytes_[i] = tb[i];
             const float level = float(tb[0]) * (1.0f / 127.0f);
             rumble_gain_ = kRumbleGain * level * level;

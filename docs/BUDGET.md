@@ -92,12 +92,19 @@ only when its bytes move (a first build made them every block and cost the facto
 points with cl6x). `scenario_sounds` now also loads TECHNO, which plays with KNK, TCK and DRP
 up, so its peak includes them.
 
-| Scenario, peak load | cl6x (main before) | cl6x | GCC-only |
-| --- | --- | --- | --- |
-| `sounds` (now with TECHNO) | 23.84% | 23.86% | 45.98% |
-| `factory` | 23.84% | 23.87% | 45.57% |
-| `m3` | | 22.90% | 40.77% |
-| `m7` | | 23.87% | 45.57% |
+| Scenario, peak load | cl6x (main before) | cl6x, PNCH only | cl6x, with TAIL (2026-11-29) | GCC-only, PNCH only |
+| --- | --- | --- | --- | --- |
+| `sounds` (TECHNO; with TAIL, HEAVY: hold, rumble, choke) | 23.84% | 23.86% | 24.19% | 45.98% |
+| `factory` | 23.84% | 23.87% | 24.34% | 45.57% |
+| `m3` | | 22.90% | | 40.77% |
+| `m7` | | 23.87% | 24.34% | 45.57% |
+
+TAIL (CHK, the rumble swell, HLD) costs nothing measurable while it is at 0 by design, yet the
+factory beat's peak moved by 0.46 points with it merged (23.88% before, 24.34% after; the
+factory kit does not use TAIL). Not explained yet: moving TAIL's one per-block exponential
+inside its change check did not move it. Open item: profile `factory` with
+`tools/profile_guest.py` before and after the TAIL commit. HEAVY itself, with everything on,
+peaks below the factory beat.
 
 PSH, the master push into the limiter, adds no pass: it is one more factor in the gain ramp
 the master already runs. With it up the limiter runs on more blocks, which `factory` already
