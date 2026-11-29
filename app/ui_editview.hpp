@@ -388,6 +388,12 @@
                 if (Page(param_page_) == Page::asr && machine_is_kick(id)) {
                     add("KNK KND  MID PUNCH");
                     add("TCK TOP  DRP FALL");
+                } else if (Page(param_page_) == Page::asr && machine_is_snare(id)) {
+                    add(kit.v[3] < 43 ? "CLAP MODE: CLP UP" : "BRS HUM  THE BURSTS");
+                    add("VBR  VEL > BRIGHT");
+                } else if (Page(param_page_) == Page::asr && machine_is_hat(id)) {
+                    add(kit.v[kAsrFirst] == 0 ? "TLV 0: NO TAIL" : "TAIL UNDER THE PING");
+                    add("RIDE CRASH: TDC UP");
                 } else if (Page(param_page_) == Page::asr && !has_asr(selected_)) {
                     add("NOT ON THIS MACHINE");
                 } else if (has_asr(selected_)) {

@@ -245,16 +245,25 @@ constexpr bool machine_reads_osc(uint8_t id) {
 // KICK reads the ASR page's four slots as a page of its own, PNCH (KNK KND TCK DRP, dsp/kick.hpp):
 // not an envelope, so it is not in machine_reads_asr, which everything about held notes asks.
 constexpr bool machine_is_kick(uint8_t id) { return id == uint8_t(MachineId::kick); }
-// Does this machine have the page at all, as an envelope or as KICK's PNCH? What shows, names,
-// saves and presets the page's bytes asks here.
-constexpr bool machine_has_asr_page(uint8_t id) { return machine_reads_asr(id) || machine_is_kick(id); }
+// SNARE and HAT read the ASR page's slots as a page of their own too (2026-11-29): SNARE's CLAP
+// (BRS HUM VBR: bursts, unevenness, velocity to brightness, dsp/snare.hpp) and HAT's CYM (TLV TDC
+// THP: a high-passed tail band with its own decay, dsp/hat.hpp). Three knobs each; 0 is the
+// machine as it always was.
+constexpr bool machine_is_snare(uint8_t id) { return id == uint8_t(MachineId::snare); }
+constexpr bool machine_is_hat(uint8_t id) { return id == uint8_t(MachineId::hat); }
+constexpr bool machine_has_drum_page(uint8_t id) { return machine_is_snare(id) || machine_is_hat(id); }
+// Does this machine have the page at all, as an envelope or as a drum's own (KICK's PNCH,
+// SNARE's CLAP, HAT's CYM)? What shows, names, saves and presets the page's bytes asks here.
+constexpr bool machine_has_asr_page(uint8_t id) {
+    return machine_reads_asr(id) || machine_is_kick(id) || machine_has_drum_page(id);
+}
 // And the OSC page: the synths and GRAIN, and KICK's CUT (CHK, dsp/kick.hpp) on its first slot.
 constexpr bool machine_has_osc_page(uint8_t id) {
     return (machine_reads_asr(id) && id != uint8_t(MachineId::sample)) || machine_is_kick(id);
 }
 // SAMPLE's ASR page is SUS and REL alone: ATK is AMP's, and there is no fourth.
 constexpr bool machine_reads_asr_slot(uint8_t id, int slot) {
-    return machine_is_kick(id) ||
+    return machine_is_kick(id) || (machine_has_drum_page(id) && slot < 3) ||
            (machine_reads_asr(id) && (id != uint8_t(MachineId::sample) || slot == 1 || slot == 2));
 }
 

@@ -1225,6 +1225,18 @@ A01 at 130.0, no chain.
 - Lower pad 1 (track 1), push A: the kick gets its own 1/16 echo while the hat keeps its 1/8D.
   Both off (push A on each): as before. MAX stays within 2 points with both on. `____`
 
+**W90. SNARE's CLAP and HAT's CYM (6 min).** Beat playing, A01.
+- Lower pad 2 (track 2, SNR), SOUNDS: load TCLAP. EDIT, RIGHT to the seventh page: `CLAP`, A
+  `BRS CLP`, B `HUM 0%`, C `VBR 0%`. BRS up to 5: a longer flutter at the front of every clap. HUM
+  to about 60%: the flutter loosens, each clap a little different. All three back to 0: the clap
+  as before. `____`
+- VBR to about 80%, then play the clap on lower pad 2 softly and hard: soft hits darker, hard hits
+  crack. `____`
+- Lower pad 3 (track 3, closed hat), EDIT's seventh page: `CYM`, A `TLV OFF`. TLV to about 60,
+  TDC to about 3 s, DEC (AMP) short: every hat now carries a long, high shimmer under it, a ride.
+  Track 4's open hat still chokes and cuts the tail too. TLV back to 0: the hat as before. MAX
+  stays within a point. `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

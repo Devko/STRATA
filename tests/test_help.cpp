@@ -118,7 +118,9 @@ TEST(help_knob_words_fit_beside_a_three_letter_name) {
     CHECK(std::strcmp(help_param_words(uint8_t(MachineId::grain), 8), "PITCH") == 0);
     CHECK(std::strcmp(help_param_words(uint8_t(MachineId::va_poly), 24), "ATTACK") == 0);
     CHECK(std::strcmp(help_param_words(uint8_t(MachineId::kick), 24), "KNOCK") == 0);  // PNCH
-    CHECK(std::strcmp(help_param_words(uint8_t(MachineId::snare), 24), "") == 0);  // no ASR
+    CHECK(std::strcmp(help_param_words(uint8_t(MachineId::snare), 24), "BURSTS") == 0);  // CLAP
+    CHECK(std::strcmp(help_param_words(uint8_t(MachineId::hat), 26), "TAIL HIGH-PASS") == 0);  // CYM
+    CHECK(std::strcmp(help_param_words(uint8_t(MachineId::perc), 24), "") == 0);  // no page
 }
 
 TEST(help_the_last_five_pages_are_the_same_everywhere) {
@@ -158,7 +160,10 @@ TEST(help_starts_on_the_screens_own_page) {
     CHECK(!first_page_has(place_of(HelpScreen::grid, 0, int(MachineId::sample)), "SLC AUTO"));
     // ASR: what SUS does on a VA, and that it is a VA page elsewhere.
     CHECK(first_page_has(place_of(HelpScreen::edit, 6, int(MachineId::va_poly)), "SUS 0  ONE-SHOT"));
-    CHECK(first_page_has(place_of(HelpScreen::edit, 6, int(MachineId::snare)), "ASR: SYN GRN SMP KCK"));
+    CHECK(first_page_has(place_of(HelpScreen::edit, 6, int(MachineId::perc)), "ENV: NOT ON PRC MID"));
+    // SNARE and HAT read it as pages of their own.
+    CHECK(first_page_has(place_of(HelpScreen::edit, 6, int(MachineId::snare)), "EDIT CLAP SNR"));
+    CHECK(first_page_has(place_of(HelpScreen::edit, 6, int(MachineId::hat)), "EDIT CYM HAT"));
     // KICK reads the page as PNCH: its title says so, and what the knobs are for.
     CHECK(first_page_has(place_of(HelpScreen::edit, 6, int(MachineId::kick)), "EDIT PNCH KCK"));
     CHECK(first_page_has(place_of(HelpScreen::edit, 6, int(MachineId::kick)), "ALL 0  THE OLD KICK"));

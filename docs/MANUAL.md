@@ -719,8 +719,12 @@ A 909-style snare: a tuned pair under filtered noise, with a clap mode. Two voic
 | --- | --- | --- | --- | --- |
 | SRC | **TUN** 90-439 Hz (200 Hz at 64) | **SNP** snappy: body to noise | **TON** noise band, ±2 octaves | **CLP** clap: under 43 off, 43-84 three bursts, 85+ four |
 | AMP | **DEC** decay | **SPR** clap spread, 2-40 ms between bursts | **BDY** longer body tail | **LVL** |
+| CLAP | **BRS** bursts in clap mode: 0 CLP's own count, else 2, 3, 4 or 5 | **HUM** uneven gaps: each one SPR ± up to half, at random, so the clap sounds played rather than clocked | **VBR** velocity to brightness: soft hits darker, hard hits crack (up to ±19 semitones on the noise band) | - |
 
-The factory clap is CLP 64 with SNP high and SPR around 10 ms.
+The factory clap is CLP 64 with SNP high and SPR around 10 ms. **CLAP** is the seventh EDIT page
+(where the synths have ENV): all three at 0 is the clap as it always was. A loose techno clap is
+BRS 4-5, SPR 8-12 ms, HUM 40-80; VBR with velocity or accent on the steps makes a ghost clap
+quieter and darker at once. BRS and HUM act only in clap mode (CLP 43 and up); VBR on any hit.
 
 ### HAT
 
@@ -732,6 +736,13 @@ closes an open one.
 | --- | --- | --- | --- | --- |
 | SRC | **TUN** 180-940 Hz | **TON** band-pass, 150 Hz-9.6 kHz | **NOI** squares to noise | **DTN** detune: near unison, 808 (64), clangy |
 | AMP | **DEC** decay, 7 ms-0.9 s | **CHO** how fast a choke cuts it, 2-120 ms | **CHK** choke group, 0-4 (shown; the choke itself is track 3 onto track 4) | **LVL** |
+| CYM | **TLV** tail level, 0 off | **TDC** tail decay, 0.2-6 s | **THP** tail high-pass, 1.5-12 kHz | - |
+
+**CYM** (the seventh EDIT page) adds the second band a ride or crash has and a hat does not: the
+same metallic source, high-passed and given its own, much longer decay, under the band-passed
+ping. TLV 0 is the hat as it always was. A ride is a short DEC with TLV 50-70, TDC around 90 and
+THP 30-60; a crash is TON high, TLV 90-110 and TDC 110 and up. The tail takes the hit's accent and
+is cut by a choke like the ping.
 
 ### PRC: PERC
 

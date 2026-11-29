@@ -567,12 +567,17 @@ const char *page_name(Page page) {
 // The same, on a machine: KICK's ASR page is PNCH, its knock, tick and drop (dsp/kick.hpp).
 const char *page_name_on(Page page, uint8_t machine) {
     if (machine_is_kick(machine) && page == Page::asr) return "PNCH";
+    if (machine_is_snare(machine) && page == Page::asr) return "CLAP";
+    if (machine_is_hat(machine) && page == Page::asr) return "CYM";
     if (machine_is_kick(machine) && page == Page::osc) return "TAIL";
     if (machine_is_kick(machine) && page == Page::scn) return "TAPS";
     return page_name(page);
 }
 // KICK's PNCH page's encoder names.
 constexpr const char *kKickPunchNames[kAsrParams] = {"KNK", "KND", "TCK", "DRP"};
+// SNARE's CLAP page's and HAT's CYM page's (the ASR slots; the fourth is not read).
+constexpr const char *kSnareClapNames[kAsrParams] = {"BRS", "HUM", "VBR", "---"};
+constexpr const char *kHatCymNames[kAsrParams] = {"TLV", "TDC", "THP", "---"};
 // And its TAPS page's (the SCN slots).
 constexpr const char *kKickTapNames[kScnParams] = {"TAP", "TDV", "TFB", "TDC"};
 

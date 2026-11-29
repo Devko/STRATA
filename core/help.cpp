@@ -567,6 +567,9 @@ constexpr const char *kGrainAsrWords[4] = {"ATTACK", "SUSTAIN", "RELEASE", ""};
 constexpr const char *kSampleAsrWords[4] = {"", "SUSTAIN", "RELEASE", ""};
 // KICK's PNCH page (dsp/kick.hpp): the knock, its time, the tick and the fall.
 constexpr const char *kKickPunchWords[4] = {"KNOCK", "KNOCK TIME", "TICK", "PITCH DROP"};
+// SNARE's CLAP and HAT's CYM pages (dsp/snare.hpp, dsp/hat.hpp).
+constexpr const char *kSnareClapWords[4] = {"BURSTS", "UNEVEN GAPS", "VEL > BRIGHT", ""};
+constexpr const char *kHatCymWords[4] = {"TAIL LEVEL", "TAIL DECAY", "TAIL HIGH-PASS", ""};
 constexpr const char *kGrainOscWords[4] = {"SCAN SPEED", "PITCH SPRAY", "", ""};
 // The WAVE pair's SCAN page (dsp/va.cpp, "SCN").
 constexpr const char *kScnWords[4] = {"SCAN MODE", "SCAN SPEED", "SCAN END FRAME", "SCAN CURVE"};
@@ -644,7 +647,7 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
                int &count) {
     const int page = place.page < kHelpEditPages ? place.page : 0;
     if (page >= 6 && !reads_page(place.machine, page)) {
-        add_row(rows, count, page == 6   ? "ASR: SYN GRN SMP KCK"
+        add_row(rows, count, page == 6   ? "ENV: NOT ON PRC MID"
                              : page == 7 ? "OSC: VA WAVE FM GRN"
                                          : "SCAN: WAVE ONLY");
         return;
@@ -682,6 +685,16 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
             if (machine_is_kick(place.machine)) {
                 add_row(rows, count, "ALL 0  THE OLD KICK");
                 add_row(rows, count, "DRP UP  FALLS LOWER");
+                break;
+            }
+            if (machine_is_snare(place.machine)) {
+                add_row(rows, count, "ALL 0  THE OLD CLAP");
+                add_row(rows, count, "IN CLAP MODE: CLP UP");
+                break;
+            }
+            if (machine_is_hat(place.machine)) {
+                add_row(rows, count, "TLV 0  NO TAIL");
+                add_row(rows, count, "RIDE: TLV 60 TDC 90");
                 break;
             }
             add_row(rows, count,
@@ -741,6 +754,8 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
 void edit_title(const char *screen, const HelpPlace &place, char title[kHelpChars + 1]) {
     const int page = place.page < kHelpEditPages ? place.page : 0;
     const char *name = page == 6 && machine_is_kick(place.machine)               ? "PNCH"
+                       : page == 6 && machine_is_snare(place.machine)            ? "CLAP"
+                       : page == 6 && machine_is_hat(place.machine)              ? "CYM"
                        : page == 7 && machine_is_kick(place.machine)             ? "TAIL"
                        : page == kScanHelpPage && machine_is_kick(place.machine) ? "TAPS"
                                                                                  : kEditPageNames[page];
@@ -900,6 +915,8 @@ const char *help_param_words(uint8_t machine, int index) {
         case 6:
             if (!machine_has_asr_page(machine)) return "";
             return machine_is_kick(machine)                  ? kKickPunchWords[slot]
+                   : machine_is_snare(machine)               ? kSnareClapWords[slot]
+                   : machine_is_hat(machine)                 ? kHatCymWords[slot]
                    : machine_is_fm(machine)                  ? kFmAsrWords[slot]
                    : machine_is_grain(machine)               ? kGrainAsrWords[slot]
                    : machine == uint8_t(MachineId::sample)   ? kSampleAsrWords[slot]

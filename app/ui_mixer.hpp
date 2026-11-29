@@ -449,6 +449,8 @@
         if (index >= kAsrFirst) {
             if (!machine_reads_asr_slot(engine_.machine_id(track), index - kAsrFirst)) return "---";
             if (machine_is_kick(engine_.machine_id(track))) return kKickPunchNames[index - kAsrFirst];
+            if (machine_is_snare(engine_.machine_id(track))) return kSnareClapNames[index - kAsrFirst];
+            if (machine_is_hat(engine_.machine_id(track))) return kHatCymNames[index - kAsrFirst];
             // FM4's fourth ASR knob holds the index envelope, not a filter's: ISU. GRAIN has no
             // filter envelope, so it has no fourth; SAMPLE reads SUS and REL alone.
             if (index == kAsrFirst + 3 && machine_is_fm(engine_.machine_id(track))) return "ISU";
@@ -699,6 +701,31 @@
                 const int cents = kick_drop_cents(value);
                 if (cents < 0) *out++ = '-';
                 append_number(out, uint32_t(-cents));
+            } else {
+                append_number(out, uint32_t((int(value) * 100 + 63) / 127));
+                *out++ = '%';
+            }
+            return;
+        }
+        if (machine_has_drum_page(engine_.machine_id(selected_)) && index >= kAsrFirst &&
+            index < kAsrFirst + kAsrParams) {
+            const bool snare = machine_is_snare(engine_.machine_id(selected_));
+            if (index == kAsrFirst + 3) {
+                append(out, "---");
+            } else if (snare && index == kAsrFirst) {
+                // BRS: CLP's own count at 0, else 2-5 bursts (dsp/snare.cpp).
+                if (value == 0) append(out, "CLP");
+                else append_number(out, uint32_t(2 + (int(value) * 4) / 128));
+            } else if (!snare && index == kAsrFirst && value == 0) {
+                append(out, "OFF");
+            } else if (!snare && index == kAsrFirst + 1) {
+                append_seconds(out, 0.2f * enaga::dsp::exp2(4.9069f * float(value) * (1.0f / 127.0f)));
+            } else if (!snare && index == kAsrFirst + 2) {
+                const uint32_t hz = uint32_t(1500.0f * enaga::dsp::exp2(3.0f * float(value) * (1.0f / 127.0f)));
+                append_number(out, hz / 1000u);
+                append(out, ".");
+                append_number(out, (hz % 1000u) / 100u);
+                append(out, "K");
             } else {
                 append_number(out, uint32_t((int(value) * 100 + 63) / 127));
                 *out++ = '%';

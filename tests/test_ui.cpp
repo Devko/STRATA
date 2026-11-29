@@ -5827,7 +5827,7 @@ TEST(ui_the_arp_is_edits_sixth_page_and_keys_play_it) {
 
 TEST(ui_asr_is_edits_seventh_page_and_speaks_for_the_vas_only) {
     Strata &app = fresh();
-    post_track(Cmd::set_machine, 0, uint8_t(MachineId::snare));   // a drum with no ASR page
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::perc));    // a drum with no ASR page
     pump(4);
     key(ENAGA_KEY_F8);                                // EDIT, track 1
     goto_edit_page(app, Page::asr);
@@ -11653,8 +11653,8 @@ TEST(ui_envelope_on_asr_holds_when_sus_is_up) {
     for (int x = 0; x < kWaveColumns; x++) plateau += pixel_at(x, 67) >= 9 ? 1 : 0;
     CHECK(plateau >= 15);
     check_layout(app, "EDIT ASR, VA POLY holding");
-    // A drum has no ASR: the page says so and draws nothing.
-    post_track(Cmd::set_machine, 0, uint8_t(MachineId::snare));
+    // PERC has no ASR: the page says so and draws nothing.
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::perc));
     pump(4);
     CHECK(screen_has(app, "NOT ON THIS MACHINE"));
     key(ENAGA_KEY_F4);
