@@ -5827,7 +5827,7 @@ TEST(ui_the_arp_is_edits_sixth_page_and_keys_play_it) {
 
 TEST(ui_asr_is_edits_seventh_page_and_speaks_for_the_vas_only) {
     Strata &app = fresh();
-    post_track(Cmd::set_machine, 0, uint8_t(MachineId::snare));   // a drum with no ASR page
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::perc));    // a drum with no ASR page
     pump(4);
     key(ENAGA_KEY_F8);                                // EDIT, track 1
     goto_edit_page(app, Page::asr);
@@ -7407,6 +7407,36 @@ TEST(ui_projects_the_open_project_is_not_deleted) {
     CHECK(std::strcmp(UiProbe::notice(app), "ALREADY OPEN") == 0);
     CHECK(!app_storage().project_op_pending());
     key(ENAGA_KEY_CLR);
+    key(ENAGA_KEY_F4);
+}
+
+// --- LFO SLOW: push WAV's knob on the LFO page ------------------------------------------------
+
+TEST(ui_pushing_wav_on_the_lfo_page_walks_lfo_slow_and_rat_shows_the_cycle) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    const KitTrack &kit = app_engine().project().kit.tracks[0];
+    key(ENAGA_KEY_F8);                                // EDIT, track 1
+    goto_edit_page(app, Page::lfo);
+    post_cmd_track_param(0, kLfoRate, 64);            // 8 bars, synced
+    pump(2);
+    CHECK_EQ(int(kit.lfo_slow), 0);
+    key(ENAGA_KEY_PUSH_A);
+    pump(2);
+    CHECK_EQ(int(kit.lfo_slow), 1);
+    CHECK(host.logged("LFO SLOW X4"));
+    CHECK(app_storage().dirty());
+    CHECK(screen_has(app, "32B"));                    // RAT shows the cycle it runs
+    key(ENAGA_KEY_PUSH_A);
+    pump(2);
+    CHECK_EQ(int(kit.lfo_slow), 2);
+    CHECK(screen_has(app, "128B"));
+    key(ENAGA_KEY_PUSH_A);
+    pump(2);
+    CHECK_EQ(int(kit.lfo_slow), 0);
+    CHECK(host.logged("LFO SLOW X1"));
+    post_cmd_track_param(0, kLfoRate, 0);
+    pump(2);
     key(ENAGA_KEY_F4);
 }
 
@@ -11653,8 +11683,8 @@ TEST(ui_envelope_on_asr_holds_when_sus_is_up) {
     for (int x = 0; x < kWaveColumns; x++) plateau += pixel_at(x, 67) >= 9 ? 1 : 0;
     CHECK(plateau >= 15);
     check_layout(app, "EDIT ASR, VA POLY holding");
-    // A drum has no ASR: the page says so and draws nothing.
-    post_track(Cmd::set_machine, 0, uint8_t(MachineId::snare));
+    // PERC has no ASR: the page says so and draws nothing.
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::perc));
     pump(4);
     CHECK(screen_has(app, "NOT ON THIS MACHINE"));
     key(ENAGA_KEY_F4);

@@ -90,10 +90,17 @@ private:
     // The VCA leaves the signal inside +-1 and mostly below it, so one trim puts the default
     // near full scale.
     static constexpr float kMakeup = 1.6f;
+    // CYM's tail at TLV 127: the source's squares swing +-1, the high-pass keeps their top, and
+    // this puts a full tail about level with the ping's body.
+    static constexpr float kTailMakeup = 0.35f;
 
     struct Voice {
         enaga::dsp::Envelope amp;
         enaga::dsp::Svf band, high;
+        // CYM's tail band (2026-11-29): its own envelope and high-pass, only while TLV is up.
+        enaga::dsp::Envelope tail;
+        enaga::dsp::Svf tail_hp;
+        float tail_level = 0.0f;   // latched at the hit: TLV x the accent
         uint32_t phase[kOscillators] = {};
         uint32_t sample_hold_phase = 0;
         float sample_hold = 0.0f;
@@ -114,7 +121,7 @@ private:
             return s == enaga::dsp::Envelope::idle ||
                    (s != enaga::dsp::Envelope::attack && e.level() < 1e-4f);
         }
-        bool sounding() const { return !done(amp); }
+        bool sounding() const { return !done(amp) || (tail_level > 0.0f && !done(tail)); }
         bool busy() const { return pending || sounding(); }
     };
 
@@ -139,6 +146,12 @@ private:
     float sample_hold_ratio_ = 32.0f;         // 16 + 16 * (1 - NOI)
     float decay_ = 0.5f;                      // DEC, for the trigger level
     float out_gain_ = 0.25f;                  // LVL
+    // CYM (slots 24-26): the tail's level (0 off), its envelope and its high-pass.
+    float tail_gain_ = 0.0f;
+    enaga::dsp::EnvelopeShape tail_shape_{};
+    enaga::dsp::SvfCoefficients tail_hp_{};
+    float tail_[kBlock] = {};
+    float tail_env_[kBlock] = {};
     int choke_group_ = 0;                     // CHK
     bool active_ = false;
 

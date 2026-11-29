@@ -245,16 +245,25 @@ constexpr bool machine_reads_osc(uint8_t id) {
 // KICK reads the ASR page's four slots as a page of its own, PNCH (KNK KND TCK DRP, dsp/kick.hpp):
 // not an envelope, so it is not in machine_reads_asr, which everything about held notes asks.
 constexpr bool machine_is_kick(uint8_t id) { return id == uint8_t(MachineId::kick); }
-// Does this machine have the page at all, as an envelope or as KICK's PNCH? What shows, names,
-// saves and presets the page's bytes asks here.
-constexpr bool machine_has_asr_page(uint8_t id) { return machine_reads_asr(id) || machine_is_kick(id); }
+// SNARE and HAT read the ASR page's slots as a page of their own too (2026-11-29): SNARE's CLAP
+// (BRS HUM VBR: bursts, unevenness, velocity to brightness, dsp/snare.hpp) and HAT's CYM (TLV TDC
+// THP: a high-passed tail band with its own decay, dsp/hat.hpp). Three knobs each; 0 is the
+// machine as it always was.
+constexpr bool machine_is_snare(uint8_t id) { return id == uint8_t(MachineId::snare); }
+constexpr bool machine_is_hat(uint8_t id) { return id == uint8_t(MachineId::hat); }
+constexpr bool machine_has_drum_page(uint8_t id) { return machine_is_snare(id) || machine_is_hat(id); }
+// Does this machine have the page at all, as an envelope or as a drum's own (KICK's PNCH,
+// SNARE's CLAP, HAT's CYM)? What shows, names, saves and presets the page's bytes asks here.
+constexpr bool machine_has_asr_page(uint8_t id) {
+    return machine_reads_asr(id) || machine_is_kick(id) || machine_has_drum_page(id);
+}
 // And the OSC page: the synths and GRAIN, and KICK's CUT (CHK, dsp/kick.hpp) on its first slot.
 constexpr bool machine_has_osc_page(uint8_t id) {
     return (machine_reads_asr(id) && id != uint8_t(MachineId::sample)) || machine_is_kick(id);
 }
 // SAMPLE's ASR page is SUS and REL alone: ATK is AMP's, and there is no fourth.
 constexpr bool machine_reads_asr_slot(uint8_t id, int slot) {
-    return machine_is_kick(id) ||
+    return machine_is_kick(id) || (machine_has_drum_page(id) && slot < 3) ||
            (machine_reads_asr(id) && (id != uint8_t(MachineId::sample) || slot == 1 || slot == 2));
 }
 
@@ -457,7 +466,18 @@ struct KitTrack {
     uint8_t slap_time = 2;        // kSlapDefaultTime, 1/16
     uint8_t slap_feedback = 40;   // kSlapDefaultFeedback, two or three echoes
     uint8_t slap_tone = 64;       // kSlapDefaultTone, about 1.1 kHz
+    // LFO SLOW (2026-11-29): how much slower the track's LFO runs than its RAT says, an index
+    // into kLfoSlowFactor -- x1 (as it always ran), x4, x16 -- so a synced 8 bars becomes 32 or
+    // 128 and a free 16 s cycle 64 s or 256 s: modulation over a whole arrangement. A kit setting
+    // on the LFO page (push WAV), not a parameter, for TRIG's reason; KIT.BIN's optional
+    // section 18.
+    uint8_t lfo_slow = 0;
 };
+
+constexpr int kLfoSlows = 3;
+constexpr uint32_t kLfoSlowFactor[kLfoSlows] = {1, 4, 16};
+// A byte past the last is damage and reads as x1, as an absent one does.
+constexpr uint8_t lfo_slow_sanitized(uint8_t v) { return v < kLfoSlows ? v : uint8_t(0); }
 
 // SLAP's divisions, shortest first, in clock ticks (96 PPQN) and as the screen names them. The
 // index is what KIT.BIN stores, so PERMANENT.
@@ -942,6 +962,9 @@ constexpr uint16_t kSectionKitScn = 16;
 // read: a KIT.BIN from before it loads every track's SLAP off, at the default time, feedback and
 // tone. An older build ignores it.
 constexpr uint16_t kSectionKitSlap = 17;
+// LFO SLOW, one byte per track (KitTrack::lfo_slow). Optional on read: a KIT.BIN from before it
+// runs every LFO at x1. An older build ignores it.
+constexpr uint16_t kSectionKitLfoSlow = 18;
 
 constexpr uint16_t kBankVersion = 1;
 constexpr uint16_t kSectionBankPatterns = 1;

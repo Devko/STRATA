@@ -78,6 +78,7 @@ private:
         int hold = 0;          // frames the noise envelope is still held at full level
         int bursts = 0;        // clap bursts still to fire after this one
         int burst_wait = 0;    // frames until the next clap burst
+        float bright = 1.0f;   // VBR: this hit's ratio on the noise band, latched at the hit
         int fade = 0;
         int wait = 0;
         bool pending = false;
@@ -121,6 +122,13 @@ private:
     int hold_frames_ = 2640;       // 0.04 + 0.03 * decay seconds
     int clap_bursts_ = 0;          // CLP: 0 for a snare, else 3 or 4
     int burst_frames_ = 480;       // SPR
+    // The CLAP page (slots 24-26, 2026-11-29): BRS's burst count (0 leaves CLP's), HUM's
+    // unevenness as a fraction of the gap, VBR's semitones of noise band per unit of velocity.
+    int bursts_override_ = 0;
+    float hum_ = 0.0f;
+    float vbr_semis_ = 0.0f;
+    enaga::dsp::Random hum_rng_{0x5EED0C1Au};   // its own stream: the noise's stays as it was
+    int next_gap(int gap);
     float out_gain_ = 0.25f;       // LVL
     bool active_ = false;
 

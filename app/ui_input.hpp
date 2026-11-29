@@ -270,6 +270,20 @@
                 if (down) mod_push(edit_index(encoder) == kLfoDepth ? 0 : 1);
                 return;
             }
+            // LFO SLOW (KitTrack::lfo_slow): push WAV for x1, x4, x16 and round again.
+            if (edit_index(encoder) == kLfoWave) {
+                if (!down) return;
+                const uint8_t now = lfo_slow_sanitized(engine_.project().kit.tracks[selected_].lfo_slow);
+                const uint8_t next = uint8_t((now + 1) % kLfoSlows);
+                post(Cmd::set_lfo_slow, uint8_t(selected_), 0, next);
+                char *out = notice_buffer_;
+                append(out, "LFO SLOW X");
+                append_number(out, kLfoSlowFactor[next]);
+                *out = 0;
+                notice(notice_buffer_);
+                enaga::log(notice_buffer_);   // the emulator cannot read the screen
+                return;
+            }
             if (edit_index(encoder) == kLfoRate) {
                 if (!down) return;
                 const uint8_t next = uint8_t((int(lfo_trig_of(selected_)) + 1) % kLfoTrigs);

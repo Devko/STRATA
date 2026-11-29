@@ -772,6 +772,11 @@ bool Engine::apply_sound(const Command &command, int track, int) {
             arp_ext_set(project_.kit.tracks[track].arp, command.a, command.b);
             break;
 
+        case Cmd::set_lfo_slow:
+            // LFO SLOW (KitTrack::lfo_slow): run_lfos remakes the settings on its next block.
+            project_.kit.tracks[track].lfo_slow = lfo_slow_sanitized(command.a);
+            break;
+
         case Cmd::set_lfo_trig: {
             // LFO TRIG (KitTrack::lfo_trig): the next note starts the cycle; a change to FREE
             // carries on from wherever the cycle is.
@@ -2356,6 +2361,7 @@ bool Engine::apply_project(const Command &command, int, int) {
                     to.slap_time = from.slap_time;
                     to.slap_feedback = from.slap_feedback;
                     to.slap_tone = from.slap_tone;
+                    to.lfo_slow = from.lfo_slow;
                     lfo_[t].rest();          // a new TRIG starts as Cmd::set_lfo_trig's does
                     mod_env_[t].rest();
                     // The arp's kit settings go with the ARP bytes they shape.
@@ -4510,9 +4516,11 @@ void Engine::metronome_tick(uint32_t tick, uint32_t frame) {
 void Engine::run_lfos(uint32_t frames, bool running, uint32_t position, float fraction_in) {
     for (int t = 0; t < kTracks; t++) {
         const uint8_t *bytes = &effective_[t].v[kParams];
-        if (__builtin_memcmp(lfo_bytes_[t], bytes, kLfoParams) != 0) {
+        const uint8_t slow = lfo_slow_sanitized(project_.kit.tracks[t].lfo_slow);
+        if (__builtin_memcmp(lfo_bytes_[t], bytes, kLfoParams) != 0 || lfo_slow_made_[t] != slow) {
             for (int i = 0; i < kLfoParams; i++) lfo_bytes_[t][i] = bytes[i];
-            lfo_settings_[t] = LfoSettings::make(bytes);
+            lfo_slow_made_[t] = slow;
+            lfo_settings_[t] = LfoSettings::make(bytes, kLfoSlowFactor[slow]);
         }
         const LfoSettings &s = lfo_settings_[t];
         // A note since the last block (note_started): taken whether or not the LFO is on now,

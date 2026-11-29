@@ -331,7 +331,7 @@ every pattern change sends its number 0-127 as a program change on your MIDI CH.
 | PATTERN | `>LEN 16 STEPS`, `SWG 54%`, `FEEL DRIFT 3`, `3 PAT`, `>5 66%` | Master length; swing; FEEL; a track following SWG or with its own (`>` = field VALUE changes) |
 | EDIT | `A TUN G-1+  B FMA 072  C FMD 056`, `D CLK 072` | The knob line at the top (A-C) and the footer (D); a held step's lock lights its value |
 | EDIT | `LFO>CUT 40`, `VEL>RES +20`, `ENV>CUT +37` | The footer's second line: what moves the page's knobs (the LFO, a MOD slot, the filter envelope) |
-| EDIT LFO | `TRIG FREE`, `SYNC  TRIG ONE-SHOT`, `LFO OFF: SET DEP+DST` | TRIG (push B: FREE, RETRIG, ONE-SHOT), SYNC on a synced rate; DEP or DST is zero |
+| EDIT LFO | `TRIG FREE`, `SYNC  TRIG ONE-SHOT`, `LFO OFF: SET DEP+DST`, `LFO SLOW X4` | TRIG (push B: FREE, RETRIG, ONE-SHOT), SYNC on a synced rate; DEP or DST is zero; SLOW (push A: X1, X4, X16, RAT then shows `32B` or `64S`) |
 | EDIT LFO | `MOD1 LFO: TURN A KNOB`, `MOD1 VEL>CUT +40` | Push C / D: learning MOD slot 1 / 2; push again for the next source, turn a knob for the depth, OK or CLR ends |
 | EDIT LFO | `M1 VEL>CUT +40`, `M2 OFF` | The two MOD slots, in place of the picture; after a learn, what it set |
 | EDIT | `NO KNOB: M1 STAYS OFF`, `MOD: NOT LFO OR ARP` | A learn ended with no knob turned; an LFO or ARP knob turned while learning |
@@ -378,8 +378,8 @@ MNO VA mono · PLY VA poly · WMN wavetable mono · WPL wavetable poly · FM4 fo
 | Machine | SRC (A B C D) | AMP (A B C D) |
 | --- | --- | --- |
 | KCK | TUN tune, FMA FM amount, FMD FM decay, CLK click | DEC decay, TON tone, DRT dirt, LVL level; PNCH: KNK knock, KND knock time, TCK tick, DRP pitch drop; TAIL: CHK choke (the next hit cuts), RMB rumble, RLN rumble length, HLD hold; TAPS: TAP ghost hits, TDV division, TFB each to the next, TDC ghost length |
-| SNR | TUN, SNP snappy, TON noise tone, CLP clap mode | DEC, SPR clap spread, BDY body, LVL |
-| HAT | TUN, TON tone, NOI noise, DTN detune | DEC, CHO choke time, CHK choke group, LVL |
+| SNR | TUN, SNP snappy, TON noise tone, CLP clap mode | DEC, SPR clap spread, BDY body, LVL; CLAP: BRS bursts (0 CLP's, 2-5), HUM uneven gaps, VBR velocity to brightness |
+| HAT | TUN, TON tone, NOI noise, DTN detune | DEC, CHO choke time, CHK choke group, LVL; CYM: TLV tail level (0 off), TDC tail decay 0.2-6 s, THP tail high-pass 1.5-12 kHz |
 | PRC | TUN, RAT ratio, IDX FM index, IDD index decay | DEC, SWP pitch sweep, SWT sweep time, LVL |
 | SMP | PIT pitch, STA start, LEN length, SLC slices (1 = one-shot; push D: AUTO cuts at the hits) | ATK attack, DEC, PLY play mode (fwd/loop/rev/rev loop), LVL |
 | GRN | POS position, SIZ grain size, DEN density, SPR spray | DEC (127 HOLD), PIT pitch, SHP grain shape, LVL; ENV: ATK SUS REL; OSC: SCN scan, PSP pitch spray |

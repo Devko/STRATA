@@ -169,6 +169,31 @@ as the DJ filter's cascade does) would take it to about 21.
 As with the shaping stages, the peaks carry the worst block's noise (2-3 points), so the loop
 figures are the cost.
 
+### LFO SLOW (2026-11-29)
+
+No audio cost: SLOW multiplies a synced cycle's ticks or divides a free rate once, when the
+LFO's settings are made (`LfoSettings::make`), and the LFO then steps once a block as before.
+`scenario_lfoslow` checks the pushes and the page on the C674x; its peak is the factory beat's.
+
+### SNARE's CLAP and HAT's CYM (2026-11-29, emulator, Enaga v0.4.0)
+
+CLAP costs nothing measurable: HUM draws one random number a burst and VBR moves the noise band's
+cutoff once a voice a block. CYM's tail runs per voice while TLV is up: a copy of the metallic
+source, a high-pass (21 cycles a frame with cl6x, its recurrence), an envelope and a mix, about
+**28 cycles a frame a voice**. The real cost is that a long tail keeps the voice sounding: a closed
+hat on 16ths with a 1.3 s tail has both its voices busy all the time, where a short hat idles
+between hits. Once a voice's ping is spent its filters are skipped, so a voice under a tail costs
+the squares (7) and the tail (28). Worst case, both voices on: **about 1.0-1.4 points** for that
+track by the loop figures.
+
+| Scenario, peak | cl6x | GCC-only |
+| --- | --- | --- |
+| `cym` (default beat, track 3's closed hat with TLV and TDC at about 60) | 27.52% | 48.50% |
+| `m7` (the same beat, no tail) | 24.42% | 45.74% |
+
+The peak difference (+3.1 cl6x) is larger than the loop figures and includes the worst block's
+noise; `cym` also runs 1.5 times as many blocks as `m7`. The unit's MAX on W90 settles it.
+
 ### SLAP, a track's own echo (2026-11-29, emulator, Enaga v0.4.0)
 
 SLAP runs in a track's chain after the lo-fi while its level is up, and on after the track's last

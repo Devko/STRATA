@@ -100,6 +100,13 @@ static_assert(Hat::kOscillators == STRATA_HAT_OSCILLATORS,
 //   9  CHO  choke tail, 2-120 ms exponential: how fast choke() takes the sound away.
 //  10  CHK  choke group, 0 (none) to 4. Advisory; the app wires the choking, see choke().
 //  11  LVL  output level, square law, 0-1.
+// CYM (the ASR page's slots, kAsrFirst + 0-2; 2026-11-29): the second band a convincing ride or
+// crash has and a hat does not -- the metallic source again, high-passed, with its own longer
+// decay, summed under the ping (808 split bands; SOS's ping-plus-tail cymbal). 0 is the hat as
+// it was.
+//  24  TLV  the tail's level, square law, 0 off (nothing runs)
+//  25  TDC  the tail's decay, 0.2-6 s exponential, time to 1%
+//  26  THP  the tail's high-pass, 1.5-12 kHz exponential
 
 void Hat::init(float sample_rate) {
     rate_ = sample_rate > 1.0f ? sample_rate : 48000.0f;
@@ -143,6 +150,13 @@ void Hat::prepare(const TrackParams &params) {
     choke_group_ = (int(params.get(10)) * 5) / 128;
     const float level = params.unit(11);
     out_gain_ = level * level * kMakeup;
+
+    const float tail = params.unit(kAsrFirst + 0);
+    tail_gain_ = tail * tail * kTailMakeup;
+    const float tail_s = 0.2f * exp2(4.9069f * params.unit(kAsrFirst + 1));      // log2(30)
+    tail_shape_ = EnvelopeShape::make(0.002f, tail_s, 0.0f, 0.001f, rate_);
+    const float tail_hz = 1500.0f * exp2(3.0f * params.unit(kAsrFirst + 2));   // to 12 kHz
+    tail_hp_ = SvfCoefficients::make(clamp(tail_hz, 20.0f, 0.45f * rate_), 0.2f, rate_);
 }
 
 float Hat::detune_ratio(int index) const {
@@ -243,10 +257,21 @@ void Hat::start(Voice &v) {
     v.band.reset();
     v.high.reset();
     v.amp.gate_on(true);
+    // CYM: the tail strikes with the ping, at its level times the hit's accent; off, it is not
+    // touched at all.
+    v.tail_level = tail_gain_ * (0.3f + 0.7f * accent);
+    if (v.tail_level > 0.0f) {
+        v.tail_hp.reset();
+        v.tail.gate_on(true);
+    } else {
+        v.tail.kill();
+    }
 }
 
 void Hat::silence(Voice &v) {
     v.amp.kill();
+    v.tail.kill();
+    v.tail_level = 0.0f;
     v.fade = 0;
     v.gain = 1.0f;
     v.choked = false;
@@ -291,8 +316,23 @@ void Hat::run(Voice &v, float *out, int n) {
     // soft clipped, which is where the trigger level turns into brightness rather than only
     // level -- then the high-pass, in one cl6x-built loop (strata_hat_back): the two filters'
     // recurrences overlap there. The envelope does not hear the signal, so it renders first.
-    v.amp.render(env_, n, v.choked ? choke_shape_ : amp_shape_);
-    strata_hat_back(mix_, env_, n, &v.band.state_, &band_, &v.high.state_, &high_, v.trigger_level);
+    // CYM's tail takes the source before the ping's filters do.
+    const bool tail = v.tail_level > 0.0f;
+    if (tail) {
+        for (int i = 0; i < n; i++) tail_[i] = mix_[i];
+        strata_svf_inplace(&v.tail_hp.state_, &tail_hp_, Svf::high_pass, tail_, n);
+        v.tail.render(tail_env_, n, v.choked ? choke_shape_ : tail_shape_);
+    }
+
+    // The ping, while it sounds. Once it is spent under a long tail its filters are skipped: the
+    // tail alone is what such a voice costs.
+    if (!tail || !Voice::done(v.amp)) {
+        v.amp.render(env_, n, v.choked ? choke_shape_ : amp_shape_);
+        strata_hat_back(mix_, env_, n, &v.band.state_, &band_, &v.high.state_, &high_, v.trigger_level);
+    } else {
+        enaga_clear(mix_, n);
+    }
+    if (tail) enaga_mix_product(mix_, tail_, tail_env_, n, v.tail_level);
 
     if (v.fade > 0) {
         strata_mix_ramp(out, mix_, n, out_gain_ * v.gain, -out_gain_ * kFadeStep);
