@@ -100,6 +100,14 @@ the project file format or the controls.
 
 ### Changed
 
+- **Hat, snare and perc presets re-voiced, and they can use the CLAP and CYM pages.** A SNARE or
+  HAT preset now carries its CLAP or CYM page (older presets set them off). HAT's six squares had
+  left most hats 15-45 dB thin from 500 Hz to 2 kHz against the library's: TIGHT, TICK, SHAKE,
+  808HH, SIZZLE, RIDE and SHIMMR take noise and a lower band, and SIZZLE, RIDE and SHIMMR ring on
+  CYM's tail (SHIMMR rings for about a second now, not four). On SNARE, TIGHT gets its body, DARK
+  loses its boom, TCLAP has four uneven bursts and more top, NOISE less fizz; on PERC, TOM is
+  shorter and COWBEL clanks. Levels matched. CLOSED, OPEN, CLAP and RIM (the factory kit) are
+  unchanged.
 - **23 synth presets re-voiced against the sample library.** Every factory sound was rendered on a
   phrase and scored against RY Oblivion's loops and one-shots. On VA MONO, FAT, REESE, DUBBAS,
   RUBBER, GLIDE, ACID, ACIDSQ and PLUCK; on VA POLY, PLUCK and BRASS; on WAVE MONO, SWEEP, RESO,
