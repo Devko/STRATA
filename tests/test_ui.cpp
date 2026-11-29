@@ -3228,8 +3228,8 @@ TEST(ui_the_mixer_pages_walk_the_faders_the_sends_and_the_master) {
 
     // The selection keys page through: two pages of faders, two of duck depths and the duck's
     // own page, the widths' two, then DLY, DLY+, REV, REV+, ROUTE, the chorus's three, the line
-    // input's two, RUMBLE, CLIP, MST and EQ.
-    CHECK_EQ(kMixerPageCount, 21);
+    // input's two, RUMBLE, CLIP, DRUMS, MST and EQ.
+    CHECK_EQ(kMixerPageCount, 22);
     for (int i = 1; i < kMixerPageCount; i++) {
         app.on_key(ENAGA_KEY_SELECT_RIGHT, true);
         app.on_key(ENAGA_KEY_SELECT_RIGHT, false);

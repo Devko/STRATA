@@ -1179,7 +1179,7 @@ A01 at 130.0, no chain.
   `+0DB` it is as before. `____`
 
 **W85. The techno shaping: CLIP and RUMBLE (6 min).** Beat playing, A01.
-- MIXER, LEFT three times: the page reads `CLIP`, A `CLP OFF`, B `MNO OFF`. CLP to `+6DB`: the
+- MIXER, LEFT four times: the page reads `CLIP`, A `CLP OFF`, B `MNO OFF`. CLP to `+6DB`: the
   kick's front softens a little and nothing else changes in level; PSH (EQ, D) to `+4DB` on top:
   louder and denser than PSH alone, no fizz or crackle. CLP back to `OFF`: as before. `____`
 - MNO to `120HZ`, headphones on: the chord's low notes sit in the middle, its top stays wide. No
@@ -1188,6 +1188,16 @@ A01 at 130.0, no chain.
   DEC long. RDR to `+12DB`, RLP to about `100HZ`: a low, gritty growl rolls under the kick in
   place of the reverb wash; ROUTE's RDK up: it breathes with the kick. Both back to `OFF`: the
   plain reverb again. MAX stays within 2 points of where it was. `____`
+
+**W86. The drum bus (5 min).** Beat playing, A01.
+- MIXER, LEFT three times from TRK 1-4 (past EQ and MST): the page reads `DRUMS`, A DRV, B BOM, C GLU
+  at 0. GLU to about 80: the hats and the clap sit back a little under each kick and the beat
+  sounds tighter, not quieter. `____`
+- DRV to about 60: kick and clap denser and a little louder, with grit on the clap, no crackle.
+  BOM to about 60: a low boom on every drum hit, at the kick's pitch; change the kick's TUN and
+  the boom follows. `____`
+- All three back to 0: the beat exactly as before. MAX stays within 2 points with all three
+  up. `____`
 
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.

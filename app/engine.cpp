@@ -4755,6 +4755,25 @@ void Engine::process(const float *in, float *out, uint32_t frames) {
     // The performance mixer's plan over the sends and the master (core/perffx.hpp): copies, so
     // the project's settings are untouched and amount 0 hands the mixer exactly what it had.
     // The tracks' send raise is in apply_performance, with the rest of the performance layer.
+    // The drum bus's members (dsp/buses.hpp): the KICK, SNARE, HAT and PERC tracks; and its BOM
+    // at the first KICK track's note, from TUN as dsp/kick.cpp maps it (25-120 Hz, 64 = 55 Hz).
+    {
+        uint8_t drums = 0;
+        float boom_hz = 55.0f;
+        bool kick_found = false;
+        for (int t = 0; t < kTracks; t++) {
+            const uint8_t id = project_.kit.tracks[t].machine;
+            const bool drum = id == uint8_t(MachineId::kick) || id == uint8_t(MachineId::snare) ||
+                              id == uint8_t(MachineId::hat) || id == uint8_t(MachineId::perc);
+            drums = uint8_t(drums | (drum ? 1u << t : 0u));
+            if (id == uint8_t(MachineId::kick) && !kick_found) {
+                kick_found = true;
+                boom_hz = 25.0f * enaga::dsp::exp2(2.2572390f * float(project_.kit.tracks[t].params[0]) *
+                                                   (1.0f / 127.0f));
+            }
+        }
+        mixer_.set_drum_bus(drums, boom_hz);
+    }
     if (perf_plan_ == PerfPlan{}) {
         mixer_.prepare(sends_, master_);
     } else {

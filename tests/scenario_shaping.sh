@@ -5,9 +5,9 @@
 # target. The factory kit sends its clap, open hat, perc, chord and loop to the reverb, so the
 # return runs and the rumble stage with it; CLP and MNO run on every block.
 #
-# RUMBLE is four SELECT_LEFT presses from TRK 1-4 going round (EQ, MST, CLIP, RUMBLE) and CLIP
-# one SELECT_RIGHT back. Each knob gets 30 detents up (a byte of about 60, if the emulator drops
-# none). Nothing logs a mixer turn; the screens show the pages were reached. The peak cannot
+# RUMBLE is five SELECT_LEFT presses from TRK 1-4 going round (EQ, MST, DRUMS, CLIP, RUMBLE)
+# and CLIP one SELECT_RIGHT back. Each knob gets 30 detents up (a byte of about 60, if the
+# emulator drops none). Nothing logs a mixer turn; the screens show the pages were reached. The peak cannot
 # resolve the stages' cost (docs/BUDGET.md, "The techno shaping"): it moves by more than that
 # between builds running the same events.
 #
@@ -20,7 +20,7 @@ cd "$(dirname "$0")/.."
 # shellcheck source=tools/env.sh
 source tools/env.sh
 
-CYCLES=1800000000
+CYCLES=1900000000
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -46,10 +46,10 @@ echo "running the emulator for $CYCLES cycles: play, MIXER CLIP and RUMBLE, all 
 python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
     --key 22@300000000 \
     --key 21@380000000 \
-    --key 8@600000000 --key 8@640000000 --key 8@680000000 --key 8@720000000 \
-    --turn 0:30@760000000 --turn 1:30@900000000 \
-    --key 9@1100000000 \
-    --turn 0:30@1150000000 --turn 1:30@1300000000 \
+    --key 8@600000000 --key 8@640000000 --key 8@680000000 --key 8@720000000 --key 8@760000000 \
+    --turn 0:30@800000000 --turn 1:30@940000000 \
+    --key 9@1140000000 \
+    --turn 0:30@1190000000 --turn 1:30@1340000000 \
     > "$LOG" 2>&1 || {
     echo "FAIL: emulate.py exited non-zero" >&2
     tail -30 "$LOG" >&2

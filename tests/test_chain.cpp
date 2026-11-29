@@ -1191,6 +1191,76 @@ TEST(mixer_mono_low_folds_the_lows_to_the_middle_and_leaves_the_highs_wide) {
     CHECK_NEAR(master_value_from_byte(uint8_t(MasterField::mono_low), 127), 200.0f, 1.0f);
 }
 
+namespace {
+// Track 0 as a drum track (`member`) or not, its sine at `hz` through the drum bus as `master`
+// sets it; the sum of both sides' energy and the peak over the last 20 of 40 blocks.
+StereoEnergy drum_bus_run(const MasterSettings &master, bool member, float hz, float level) {
+    TrackParams p = neutral_params();
+    ChainMix mix;
+    static Mixer mixer;
+    mixer.init(kRate);
+    static float out[2 * kFrames];
+    float mono[kFrames];
+    StereoEnergy e;
+    for (int b = 0; b < 40; b++) {
+        fill_sine(mono, kFrames, b * kFrames, hz, level);
+        mixer.set_drum_bus(member ? 1 : 0, 55.0f);
+        mixer_block(mixer, silent_sends(), master, p, mix, mono, out);
+        if (b >= 20) {
+            for (int i = 0; i < kFrames; i++) {
+                e.left += out[2 * i] * out[2 * i] + out[2 * i + 1] * out[2 * i + 1];
+                const float a = absolute(out[2 * i]);
+                e.peak = a > e.peak ? a : e.peak;
+            }
+        }
+    }
+    return e;
+}
+}  // namespace
+
+TEST(mixer_drum_bus_off_is_no_bus_and_leaves_other_tracks_alone) {
+    const MasterSettings off = transparent_master();
+    MasterSettings on = off;
+    on.drum_drive = 1.0f;
+    on.drum_boom = 1.0f;
+    on.drum_glue = 1.0f;
+    // All three at 0: a drum track sounds exactly as it does with no bus.
+    const StereoEnergy plain = drum_bus_run(off, false, 100.0f, 0.4f);
+    const StereoEnergy member = drum_bus_run(off, true, 100.0f, 0.4f);
+    CHECK_EQ(member.left, plain.left);
+    // Turned up, a track that is not a drum is untouched by it.
+    const StereoEnergy other = drum_bus_run(on, false, 100.0f, 0.4f);
+    CHECK_EQ(other.left, plain.left);
+    // And a drum track is changed.
+    const StereoEnergy driven = drum_bus_run(on, true, 100.0f, 0.4f);
+    CHECK(driven.left != plain.left);
+}
+
+TEST(mixer_drum_bus_glue_brings_a_loud_bus_down) {
+    const MasterSettings off = transparent_master();
+    MasterSettings glue = off;
+    glue.drum_glue = 1.0f;
+    const StereoEnergy plain = drum_bus_run(off, true, 100.0f, 0.5f);
+    const StereoEnergy glued = drum_bus_run(glue, true, 100.0f, 0.5f);
+    CHECK(glued.peak < 0.6f * plain.peak);       // -6 dB over -18 dB at 4:1 takes about 7 dB
+    // A quiet bus, under the threshold, passes as it was, but for the bus's 27 Hz high-pass
+    // (0.1 dB at 100 Hz).
+    const StereoEnergy quiet = drum_bus_run(off, true, 100.0f, 0.05f);
+    const StereoEnergy quiet_glued = drum_bus_run(glue, true, 100.0f, 0.05f);
+    CHECK_NEAR(quiet_glued.left / quiet.left, 1.0f, 0.04f);
+}
+
+TEST(mixer_drum_bus_boom_rings_at_the_kick_note) {
+    const MasterSettings off = transparent_master();
+    MasterSettings boom = off;
+    boom.drum_boom = 1.0f;
+    // At the kick's note (55 Hz here) the boom adds; an octave and more away it adds far less.
+    const float at = drum_bus_run(boom, true, 55.0f, 0.2f).left / drum_bus_run(off, true, 55.0f, 0.2f).left;
+    const float away = drum_bus_run(boom, true, 220.0f, 0.2f).left / drum_bus_run(off, true, 220.0f, 0.2f).left;
+    CHECK(at > 1.5f);
+    CHECK(away < 1.15f);
+}
+
 TEST(mixer_return_rumble_stage_makes_the_reverb_a_mono_low_growl) {
     SendSettings sends = silent_sends();
     sends.reverb_level = 1.0f;

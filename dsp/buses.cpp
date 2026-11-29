@@ -27,6 +27,7 @@
 #include "buses.hpp"
 
 #include "masterloops.h"
+#include "chainloops.h"
 #include "filterloops.h"
 
 #include <cstddef>
@@ -47,6 +48,19 @@ constexpr float kReturnDriveMax = 16.0f;
 constexpr float kReturnLowPassLowHz = 60.0f;
 constexpr float kReturnLowPassHighHz = 250.0f;
 constexpr float kReturnLowPassK = 1.41421356f;   // sqrt 2: Butterworth
+// The drum bus: DRV's top (+12 dB) and its makeup (half the drive back, in dB), the BOM
+// resonance's Q and its gain at the top, the bus's high-pass, and GLU's detector and curve
+// (threshold -18 dB, up to 4:1 at the top, 10 ms attack and 120 ms release per block).
+constexpr float kDrumDriveOctaves = 2.0f;
+constexpr float kDrumAsymmetry = 0.8f;
+constexpr float kDrumBoomK = 0.125f;          // 1 / Q, Q = 8
+constexpr float kDrumBoomGain = 0.5f;
+constexpr float kDrumHighPassHz = 27.0f;
+constexpr float kDrumDcPole = 0.998953f;      // the insert chain's (chain.cpp, kDcPole)
+constexpr float kDrumGlueThreshold = 0.125f;  // -18 dB
+constexpr float kDrumGlueSlopeMax = 0.75f;    // 1 - 1/4: 4:1
+constexpr float kDrumGlueAttackS = 0.010f;
+constexpr float kDrumGlueReleaseS = 0.120f;
 // MNO's span: 40 Hz (the kick's fundamental alone) to 200 Hz (a bass line's body too).
 constexpr float kMonoLowLowHz = 40.0f;
 constexpr float kMonoLowHighHz = 200.0f;
@@ -233,6 +247,15 @@ bool master_field_set(MasterSettings &settings, uint8_t field, float value) {
             settings.mono_low_hz =
                 value <= 0.0f ? 0.0f : clamp_to(value, kMonoLowLowHz, kMonoLowHighHz);
             return true;
+        case MasterField::drum_drive:
+            settings.drum_drive = clamp_to(value, 0.0f, 1.0f);
+            return true;
+        case MasterField::drum_boom:
+            settings.drum_boom = clamp_to(value, 0.0f, 1.0f);
+            return true;
+        case MasterField::drum_glue:
+            settings.drum_glue = clamp_to(value, 0.0f, 1.0f);
+            return true;
         default:
             return false;
     }
@@ -250,13 +273,17 @@ float master_field_get(const MasterSettings &settings, uint8_t field) {
         case MasterField::push:       return settings.push;
         case MasterField::clip:       return settings.clip;
         case MasterField::mono_low:   return settings.mono_low_hz;
+        case MasterField::drum_drive: return settings.drum_drive;
+        case MasterField::drum_boom:  return settings.drum_boom;
+        case MasterField::drum_glue:  return settings.drum_glue;
         default:                      return 0.0f;
     }
 }
 
 const char *master_field_name(uint8_t field) {
     static const char *const names[] = {"DJ",  "CMP", "LIM", "LVL", "LOW",
-                                        "MID", "HI",  "PSH", "CLP", "MNO"};
+                                        "MID", "HI",  "PSH", "CLP", "MNO",
+                                        "DRV", "BOM", "GLU"};
     static_assert(sizeof(names) / sizeof(names[0]) == std::size_t(MasterField::count),
                   "a master field without a name");
     return field < uint8_t(MasterField::count) ? names[field] : "---";
@@ -468,6 +495,9 @@ float master_value_from_byte(uint8_t field, uint8_t byte) {
                              : kMonoLowLowHz * enaga::dsp::exp2(2.3219f *
                                                                 float((byte > 127 ? 127 : byte) - 1) *
                                                                 (1.0f / 126.0f));
+        case MasterField::drum_drive:
+        case MasterField::drum_boom:
+        case MasterField::drum_glue:  return byte_unit(byte);
         default:                      return 0.0f;
     }
 }
@@ -722,6 +752,36 @@ void Mixer::resolve_master(const MasterSettings &master_settings) {
     out_level_ = ed::clamp(master_settings.level, 0.0f, 1.0f);
     push_ = ed::clamp(master_settings.push, 1.0f, 4.0f);
 
+    // --- the drum bus: on while any of its three is up -----------------------------------------
+    const float drum_drive = ed::clamp(master_settings.drum_drive, 0.0f, 1.0f);
+    const float drum_boom = ed::clamp(master_settings.drum_boom, 0.0f, 1.0f);
+    const float drum_glue = ed::clamp(master_settings.drum_glue, 0.0f, 1.0f);
+    const bool drum_was_on = drum_on_;
+    drum_drive_on_ = drum_drive > 0.0f;
+    drum_boom_on_ = drum_boom > 0.0f;
+    drum_glue_on_ = drum_glue > 0.0f;
+    drum_on_ = drum_drive_on_ || drum_boom_on_ || drum_glue_on_;
+    // DRV: up to +12 dB into the asymmetric clip, half of it in dB taken back after.
+    drum_drive_pos_ = ed::exp2(kDrumDriveOctaves * drum_drive);
+    drum_drive_neg_ = drum_drive_pos_ * kDrumAsymmetry;
+    drum_makeup_ = ed::exp2(-0.5f * kDrumDriveOctaves * drum_drive);
+    drum_boom_ = kDrumBoomGain * drum_boom * drum_boom;
+    drum_glue_slope_ = kDrumGlueSlopeMax * drum_glue;
+    drum_glue_attack_ = 1.0f - ed::exp(-block_s * ed::reciprocal(kDrumGlueAttackS));
+    drum_glue_release_ = 1.0f - ed::exp(-block_s * ed::reciprocal(kDrumGlueReleaseS));
+    drum_hp_coefficients_ = ed::SvfCoefficients::from_g(
+        ed::tan_pi(kDrumHighPassHz * ed::reciprocal(rate_)), kReturnLowPassK);
+    if (drum_on_ && !drum_was_on) {
+        // From silence, not from whatever the last use left behind.
+        drum_dc_l_[0] = drum_dc_l_[1] = drum_dc_r_[0] = drum_dc_r_[1] = 0.0f;
+        drum_boom_svf_.reset();
+        drum_hp_l_.reset();
+        drum_hp_r_.reset();
+        drum_glue_gain_ = 1.0f;
+        drum_gain_ = drum_makeup_;
+    }
+    if (!drum_glue_on_) drum_glue_gain_ = 1.0f;
+
     // --- master: CLP and MNO, each bypassed outright at 0 ------------------------------------
     clip_drive_ = ed::clamp(master_settings.clip, 1.0f, 4.0f);
     clip_inv_drive_ = ed::reciprocal(clip_drive_);
@@ -756,6 +816,10 @@ void Mixer::begin_block(int frames) {
     enaga_clear(send_a_, frames_);
     enaga_clear(send_b_, frames_);
     enaga_clear(send_c_, frames_);
+    if (drum_on_) {
+        enaga_clear(drum_l_, frames_);
+        enaga_clear(drum_r_, frames_);
+    }
     // One duck envelope for the whole mixer; false means idle, and then no chain touches it.
     duck_active_ = duck_.render(duck_curve_, frames_);
 }
@@ -772,7 +836,10 @@ void Mixer::add_pair(int track, float *left, float *right, float *tap) {
 
 void Mixer::add_any(int track, float *mono, float *right, float *tap) {
     if (track < 0 || track >= kTracks || frames_ <= 0) return;
-    add_through(chains_[track], mono, right, tap);
+    // A drum track's dry sound goes to the drum bus while it is on; its sends stay its own.
+    const bool to_bus = drum_on_ && (drum_tracks_ >> track & 1u) != 0;
+    add_through(chains_[track], mono, right, tap, to_bus ? drum_l_ : mix_l_,
+                to_bus ? drum_r_ : mix_r_);
 }
 
 void Mixer::add_input(const float *interleaved, int frames) {
@@ -788,10 +855,11 @@ void Mixer::add_input(const float *interleaved, int frames) {
         scratch_[i] = 0.0f;
         scratch_r_[i] = 0.0f;
     }
-    add_through(input_chain_, scratch_, scratch_r_, nullptr);
+    add_through(input_chain_, scratch_, scratch_r_, nullptr, mix_l_, mix_r_);
 }
 
-void Mixer::add_through(InsertChain &insert, float *mono, float *right, float *tap) {
+void Mixer::add_through(InsertChain &insert, float *mono, float *right, float *tap, float *dry_l,
+                        float *dry_r) {
 
     // A non-zero send gain on a track the app is bothering to render is what "the send is being
     // fed" means here: it costs nothing to test, and the alternative (scanning the bus for a
@@ -808,8 +876,8 @@ void Mixer::add_through(InsertChain &insert, float *mono, float *right, float *t
     if (insert.send_c_gain() > 0.0f) chorus_tail_ = kChorusTailBlocks;
 
     ChainOut out;
-    out.dry_l = mix_l_;
-    out.dry_r = mix_r_;
+    out.dry_l = dry_l;
+    out.dry_r = dry_r;
     out.send_a = send_a_;
     out.send_b = send_b_;
     out.send_c = send_c_;
@@ -821,6 +889,9 @@ void Mixer::add_through(InsertChain &insert, float *mono, float *right, float *t
 
 void Mixer::finish_block(float *out, int frames) {
     const int n = frames_;
+
+    // --- the drum bus, into the mix before the returns join it -------------------------------
+    if (drum_on_ && n > 0) drum_bus(n);
 
     // --- send A: the delay -------------------------------------------------------------------
     // A freeze keeps the delay running whatever its tail says, and while held cuts its feed.
@@ -975,6 +1046,52 @@ void Mixer::freeze_delay(bool held) {
     }
     if (freeze_on_long_) long_delay_.hold(false);
     else freeze_.hold(false, delay_loop_frames_);
+}
+
+void Mixer::drum_bus(int n) {
+    // The sub's rumble out first, so it does not drive the clip.
+    strata_svf_inplace(&drum_hp_l_.state_, &drum_hp_coefficients_, ed::Svf::high_pass, drum_l_, n);
+    strata_svf_inplace(&drum_hp_r_.state_, &drum_hp_coefficients_, ed::Svf::high_pass, drum_r_, n);
+
+    // BOM: the bus's middle through a resonance at the kick's note, added back to both sides.
+    // The coefficients follow the note only when it has moved.
+    if (drum_boom_on_) {
+        if (boom_hz_ != boom_hz_made_) {
+            boom_hz_made_ = boom_hz_;
+            drum_boom_coefficients_ = ed::SvfCoefficients::from_g(
+                ed::tan_pi(ed::clamp(boom_hz_, 20.0f, 200.0f) * ed::reciprocal(rate_)), kDrumBoomK);
+        }
+        for (int i = 0; i < n; i++) scratch_[i] = 0.5f * (drum_l_[i] + drum_r_[i]);
+        strata_svf_inplace(&drum_boom_svf_.state_, &drum_boom_coefficients_, ed::Svf::band_pass,
+                           scratch_, n);
+        enaga_mix(drum_l_, scratch_, n, drum_boom_);
+        enaga_mix(drum_r_, scratch_, n, drum_boom_);
+    }
+
+    // DRV: the asymmetric clip with its DC blocker, the insert chain's own loop.
+    if (drum_drive_on_) {
+        strata_chain_drive(drum_l_, n, drum_drive_pos_, drum_drive_neg_, kDrumDcPole, drum_dc_l_);
+        strata_chain_drive(drum_r_, n, drum_drive_pos_, drum_drive_neg_, kDrumDcPole, drum_dc_r_);
+    }
+
+    // GLU: one gain a block from the bus's peak, as the master's compressor, and DRV's makeup,
+    // as one ramp from the last block's gain.
+    if (drum_glue_on_) {
+        const float peak = strata_master_peak(drum_l_, drum_r_, n);
+        const float over = peak * (1.0f / kDrumGlueThreshold);
+        const float target = over > 1.0f ? ed::exp2(-drum_glue_slope_ * ed::log2(over)) : 1.0f;
+        const float coefficient = target < drum_glue_gain_ ? drum_glue_attack_ : drum_glue_release_;
+        drum_glue_gain_ += coefficient * (target - drum_glue_gain_);
+    }
+    const float to = drum_glue_gain_ * drum_makeup_;
+    if (n != ramp_frames_) {
+        ramp_frames_ = n;
+        inv_frames_ = ed::reciprocal(float(n));
+    }
+    strata_master_ramp(drum_l_, drum_r_, n, drum_gain_, (to - drum_gain_) * inv_frames_);
+    drum_gain_ = to;
+    enaga_add(mix_l_, drum_l_, n);
+    enaga_add(mix_r_, drum_r_, n);
 }
 
 void Mixer::master(int n) {

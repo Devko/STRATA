@@ -54,6 +54,11 @@ the project file format or the controls.
   mono, driven into a soft clip, low-passed at 24 dB (250 Hz down to 60 Hz), then ducked by RDK.
   All four are off in new and older projects. PROJECT.BIN's mixer section gains four bytes at
   its end (1012 bytes).
+- **The drum bus (MIXER DRUMS).** Every KICK, SNARE, HAT and PERC track's dry sound summed and
+  treated as one instrument: DRV an asymmetric soft clip (up to +12 dB in, half back), BOM a
+  resonance at the first kick's note, GLU a glue compressor (up to 4:1 above -18 dB), with a
+  27 Hz high-pass in front. All three at 0 is no bus, as before. Three more bytes at the end of
+  PROJECT.BIN's mixer section (1015 bytes).
 
 ### Changed
 

@@ -138,6 +138,24 @@ same effect explains `factory`'s +0.46 after the TAIL rewrite (ef9b116, 24.34% a
 share of the samples. A mean load per run from the emulator would settle such questions; its
 report has only the peak.
 
+### The drum bus: DRV, BOM, GLU (2026-11-29, emulator, Enaga v0.4.0)
+
+On while any of its three is up; otherwise the drum tracks add straight into the mix as before
+and the bus costs one compare a block. With it on, per frame with cl6x (`tools/ti_loops.py`):
+the 27 Hz high-pass on both sides 2 x 21, BOM's resonance 21 plus its sum and two mixes about 6,
+DRV's clip 2 x 8, GLU's peak 3 and the ramp 4, the bus into the mix about 4: **about 96 cycles,
+1.2 points**. The high-pass is the largest part; a stereo SVF loop (two recurrences side by side,
+as the DJ filter's cascade does) would take it to about 21.
+
+| Scenario, peak | cl6x | GCC-only |
+| --- | --- | --- |
+| `drumbus` (factory beat, DRV BOM GLU up) | 26.24% | 48.90% |
+| `shaping` (CLP MNO RDR RLP up) | 26.46% | 50.51% |
+| `factory` (none of them) | 24.01% | 45.69% |
+
+As with the shaping stages, the peaks carry the worst block's noise (2-3 points), so the loop
+figures are the cost.
+
 ### Everything turned up (2026-11-28, emulator, Enaga v0.4.0)
 
 The features of 2026-11-28, measured together for the first time (review M4). `scenario_stack`

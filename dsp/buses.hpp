@@ -182,6 +182,16 @@ struct MasterSettings {
     // MNO: below this the master is mono (the side's low end folded into the middle), 0 off,
     // else 40-200 Hz. A club plays its lows mono; a wide pad or a chorus in the lows phases out.
     float mono_low_hz = 0.0f;
+    // The drum bus (2026-11-29): every KICK, SNARE, HAT and PERC track's dry sound summed, then
+    // driven, boomed and glued as one instrument before it joins the mix. All three at 0 is no
+    // bus at all: the drums go straight to the mix as before.
+    //   DRV  an asymmetric soft clip, 0 to +12 dB, with half that back as makeup
+    //   BOM  a resonance at the first KICK track's note, added back, 0 to 1
+    //   GLU  a glue compressor, 0 off, up to 4:1 from -18 dB (10 ms attack, 120 ms release)
+    // With the bus on, a 12 dB high-pass at 27 Hz keeps the sub's rumble out of the clip.
+    float drum_drive = 0.0f;
+    float drum_boom = 0.0f;
+    float drum_glue = 0.0f;
 
     bool operator==(const MasterSettings &) const = default;
 };
@@ -189,7 +199,8 @@ struct MasterSettings {
 // Which field `Cmd::set_master` is carrying. Permanent, and on disk, for the same reason as
 // SendField above: the kill EQ's bands were added at the END.
 enum class MasterField : uint8_t {
-    dj = 0, compressor, limit, level, eq_low, eq_mid, eq_high, push, clip, mono_low, count
+    dj = 0, compressor, limit, level, eq_low, eq_mid, eq_high, push, clip, mono_low,
+    drum_drive, drum_boom, drum_glue, count
 };
 
 // The kill EQ's bands, in `MasterSettings::kills` bit order and MasterField order.
@@ -291,6 +302,15 @@ public:
     // The sidechain duck. The app fires it from its trigger track; this file does not care which.
     void set_duck(float attack_s, float hold_s, float release_s) { duck_.set(attack_s, hold_s, release_s); }
     void trigger_duck(uint32_t frame = 0) { duck_.trigger(frame); }
+
+    // The drum bus's members, one bit a track (the app's: KICK, SNARE, HAT and PERC tracks), and
+    // the frequency its BOM rings at (the first KICK track's note). Control rate, before prepare.
+    void set_drum_bus(uint8_t tracks, float boom_hz) {
+        drum_tracks_ = tracks;
+        boom_hz_ = boom_hz;
+    }
+    bool drum_bus_on() const { return drum_on_; }
+    float drum_glue_gain() const { return drum_glue_gain_; }
     const Duck &duck() const { return duck_; }
 
     // The delay freeze (dsp/freeze.hpp): held, the echoes now in the delay loop for as long as it
@@ -352,7 +372,9 @@ private:
     // add_track_tapped and add_pair: `right` nullptr for a mono track.
     void add_any(int track, float *mono, float *right, float *tap);
     // Any chain's block into the buses: the tails it feeds, then the chain itself.
-    void add_through(InsertChain &insert, float *mono, float *right, float *tap);
+    // `dry_l` / `dry_r` are where its dry sound goes: the mix, or the drum bus.
+    void add_through(InsertChain &insert, float *mono, float *right, float *tap, float *dry_l,
+                     float *dry_r);
 
     // Settings to coefficients, only when the settings have actually changed.
     void resolve_sends(const SendSettings &sends);
@@ -449,6 +471,22 @@ private:
     bool return_lp_on_ = false;
     enaga::dsp::Svf return_lp_a_{}, return_lp_b_{};
     enaga::dsp::SvfCoefficients return_lp_coefficients_{};
+    // The drum bus.
+    void drum_bus(int frames);
+    uint8_t drum_tracks_ = 0;
+    float boom_hz_ = 55.0f, boom_hz_made_ = 0.0f;
+    bool drum_on_ = false, drum_drive_on_ = false, drum_boom_on_ = false, drum_glue_on_ = false;
+    float drum_drive_pos_ = 1.0f, drum_drive_neg_ = 1.0f, drum_makeup_ = 1.0f;
+    float drum_dc_l_[2] = {0.0f, 0.0f}, drum_dc_r_[2] = {0.0f, 0.0f};
+    float drum_boom_ = 0.0f;
+    enaga::dsp::Svf drum_boom_svf_{};
+    enaga::dsp::SvfCoefficients drum_boom_coefficients_{};
+    enaga::dsp::Svf drum_hp_l_{}, drum_hp_r_{};
+    enaga::dsp::SvfCoefficients drum_hp_coefficients_{};
+    float drum_glue_slope_ = 0.0f, drum_glue_gain_ = 1.0f, drum_gain_ = 1.0f;
+    float drum_glue_attack_ = 0.5f, drum_glue_release_ = 0.05f;
+    float drum_l_[kMaxFrames] = {};
+    float drum_r_[kMaxFrames] = {};
     // CLP and MNO.
     bool clip_on_ = false;
     float clip_drive_ = 1.0f, clip_inv_drive_ = 1.0f;

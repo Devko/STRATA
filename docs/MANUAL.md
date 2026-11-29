@@ -1692,7 +1692,7 @@ is mastered dense: about 8 dB between its peaks and its average, where a STRATA 
 a mix to that density and loudness; more starts to squash the kick. At `+0DB`, where every
 project starts and every older project opens, the master is exactly as it was.
 
-**CLIP**, the page before MST (MIXER, LEFT/RIGHT, or DOWN to the master's group), holds two more
+**CLIP**, two pages before MST (MIXER, LEFT/RIGHT, or DOWN to the shaping group), holds two more
 master stages:
 
 - **CLP**, a soft clipper (A: `OFF`, `+1DB` to `+12DB`). It sits after PSH and before the
@@ -1706,6 +1706,23 @@ master stages:
   Clubs play their lows in mono, and stereo lows cancel there. `120HZ` suits most techno.
 
 Both are `OFF` in a new project and in every older one, and cost nothing when off.
+
+**DRUMS**, the page between CLIP and MST, is the drum bus. Every KICK, SNARE, HAT and PERC track's
+dry sound (after its own insert chain, before the master) is summed there and treated as one
+instrument, the way a producer glues the drums together on a bus:
+
+- **DRV** (A): an asymmetric soft clip, up to +12 dB in, half of it taken back after. The kick
+  and the snare get denser and louder against each other, with the even harmonics a drum bus
+  saturator gives.
+- **BOM** (B): a resonance at the first KICK track's note (TUN), added back: more low boom on
+  every drum hit, tuned to the kick.
+- **GLU** (C): a glue compressor, up to 4:1 above -18 dB, 10 ms attack and 120 ms release: the
+  hats and the snare duck a little under the kick and the pattern moves as one.
+
+With any of the three up, a 12 dB high-pass at 27 Hz keeps the sub's rumble out of the clip. All
+three at 0, the default and what every older project opens with, is no bus at all: the drums go to
+the mix as before. The sends (SNA, SNB, the chorus) still take each track's own sound, so the
+reverb is not driven by DRV. SAMPLE, GRAIN and the synths never go through the bus.
 
 ### Tape stop and delay freeze
 
