@@ -1225,13 +1225,6 @@ A01 at 130.0, no chain.
 - Lower pad 1 (track 1), push A: the kick gets its own 1/16 echo while the hat keeps its 1/8D.
   Both off (push A on each): as before. MAX stays within 2 points with both on. `____`
 
-**W92. Re-voiced synth presets (5 min).** Beat playing, A01, track 6 (the bass) selected.
-- SOUNDS on track 6, turn to `FAT`, then `REESE`, then `RUBBER`: each plays the line with a
-  clear top and its low end under the kick, not booming over it; flipping between them and
-  `ROLL` does not jump in level by more than a couple of dB. `____`
-- Track 7 (the chord), SOUNDS `BRASS` then `PLUCK`: both brighter than before, neither louder
-  than STAB. MACHINE on track 7 to FM4, SOUNDS `DUBSTB`: a struck stab, not a dull sine thud. `____`
-- MAX on the CPU page stays where it was with these presets loaded (within 1 point). `____`
 **W90. SNARE's CLAP and HAT's CYM (6 min).** Beat playing, A01.
 - Lower pad 2 (track 2, SNR), SOUNDS: load TCLAP. EDIT, RIGHT to the seventh page: `CLAP`, A
   `BRS CLP`, B `HUM 0%`, C `VBR 0%`. BRS up to 5: a longer flutter at the front of every clap. HUM
@@ -1249,6 +1242,14 @@ A01 at 130.0, no chain.
   X4`, RAT now reads `32B`; push again: `X16`, `128B`. The cutoff now moves so slowly you only
   notice it over minutes. Push A again: `X1`, the 8-bar sweep back. `____`
 - RAT down to `0.06` with SLOW X4: RAT reads `64S`. Save, power cycle, open: SLOW is kept. `____`
+
+**W92. Re-voiced synth presets (5 min).** Beat playing, A01, track 6 (the bass) selected.
+- SOUNDS on track 6, turn to `FAT`, then `REESE`, then `RUBBER`: each plays the line with a
+  clear top and its low end under the kick, not booming over it; flipping between them and
+  `ROLL` does not jump in level by more than a couple of dB. `____`
+- Track 7 (the chord), SOUNDS `BRASS` then `PLUCK`: both brighter than before, neither louder
+  than STAB. MACHINE on track 7 to FM4, SOUNDS `DUBSTB`: a struck stab, not a dull sine thud. `____`
+- MAX on the CPU page stays where it was with these presets loaded (within 1 point). `____`
 
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
