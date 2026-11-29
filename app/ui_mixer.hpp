@@ -82,19 +82,18 @@
                                                    : (now < kWidthUnisonStep ? kWidthUnisonStep : 0));
     }
 
-    // "T7 WIDTH 40", "T7 UNISON 96" or "T7 WIDTH OFF"; "T1 WIDTH: POLY ONLY" on a track whose
-    // machine does not read it (the byte is kept for when it does). Logged too: the emulator
-    // cannot read the screen (tests/scenario_width.sh).
+    // "T7 WIDTH 40", "T7 UNISON 96" or "T7 WIDTH OFF". On a mono track (every machine but the
+    // POLYs) WID widens the highs (InsertChain::process) and has no unison: "T1 WIDTH 96". Logged
+    // too: the emulator cannot read the screen (tests/scenario_width.sh).
     void width_notice(int track, int value) {
         char *out = notice_buffer_;
         append(out, "T");
         append_number(out, uint32_t(track + 1));
-        if (!machine_is_poly(engine_.machine_id(track))) {
-            append(out, " WIDTH: POLY ONLY");
-        } else if (value == 0) {
+        if (value == 0) {
             append(out, " WIDTH OFF");
         } else {
-            append(out, value >= int(kWidthUnison) ? " UNISON " : " WIDTH ");
+            const bool unison = value >= int(kWidthUnison) && machine_is_poly(engine_.machine_id(track));
+            append(out, unison ? " UNISON " : " WIDTH ");
             append_number(out, uint32_t(value));
         }
         *out = 0;

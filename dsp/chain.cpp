@@ -195,8 +195,17 @@ void InsertChain::init(float sample_rate) {
     reset();
 }
 
+void InsertChain::allocate_width() {
+    width_delay_ = int(kWidthDelayMs * 0.001f * rate_ + 0.5f);
+    // A block of reads ahead of the writes (DelayLine::read) and the delay itself.
+    width_line_.allocate(uint32_t(width_delay_ + kChainFrames + 1));
+    width_split_ = ed::SvfCoefficients::make(kWidthSplitHz, 0.0f, rate_);
+    width_allocated_ = true;
+}
+
 void InsertChain::reset() {
     clear_state();
+    width_gain_ = 0.0f;
     gain_l_ = 0.0f;
     gain_r_ = 0.0f;
 }
@@ -213,6 +222,16 @@ void InsertChain::clear_state() {
     lofi_hold_r_ = 0.0f;
     dc_r_[0] = 0.0f;
     dc_r_[1] = 0.0f;
+    clear_width();
+}
+
+void InsertChain::clear_width() {
+    width_hp_.reset();
+    width_dirty_ = false;
+    if (!width_allocated_) return;
+    // Silence in the line: a width turned up (or a track that starts again) adds nothing it
+    // heard before. Control rate, a few hundred floats.
+    for (int i = 0; i <= width_delay_ + kChainFrames; i++) width_line_.write(0.0f);
 }
 
 const char *InsertChain::param_name(int index) {
@@ -322,6 +341,12 @@ void InsertChain::prepare(const TrackParams &params, const ChainMix &mix, bool t
     send_a_gain_ = level * params.unit(fx + 2);   // post-fader: the fader is in the send gain
     send_b_gain_ = level * params.unit(fx + 3);
     send_c_gain_ = level * ed::clamp(mix.chorus, 0.0f, 1.0f);   // a kit setting, not a parameter
+
+    // --- width: a mono track's highs, spread (process) ---------------------------------------
+    const float width = width_allocated_ ? ed::clamp(mix.width, 0.0f, 1.0f) * kWidthSideMax : 0.0f;
+    // From off: the line and the split start from silence, not from whenever it last ran.
+    if (width > 0.0f && !width_on()) clear_width();
+    width_target_ = width;
 }
 
 void InsertChain::process(float *mono, int frames, const ChainOut &out) {
@@ -369,7 +394,21 @@ void InsertChain::process(float *mono, int frames, const ChainOut &out) {
     }
     const float step_l = (target_l_ - gain_l_) * inv_frames_;
     const float step_r = (target_r_ - gain_r_) * inv_frames_;
-    enaga_ramp_stereo_add(mono, out.dry_l, out.dry_r, frames, &gain_l_, &gain_r_, step_l, step_r);
+    if (width_on()) {
+        // WIDTH: the highs, delayed, as a side added left and taken right; the side's gain ramps
+        // with the pan's, so turning WID never clicks, and back at 0 the stage drops out.
+        for (int i = 0; i < frames; i++) width_highs_[i] = mono[i];
+        strata_svf_inplace(&width_hp_.state_, &width_split_, ed::Svf::high_pass, width_highs_, frames);
+        width_line_.read(uint32_t(width_delay_), width_side_, frames);
+        width_line_.write(width_highs_, frames);
+        width_dirty_ = true;
+        const float step_w = (width_target_ - width_gain_) * inv_frames_;
+        strata_ramp_width_add(mono, width_side_, out.dry_l, out.dry_r, frames, &gain_l_, &gain_r_,
+                              &width_gain_, step_l, step_r, step_w);
+        width_gain_ = width_target_;
+    } else {
+        enaga_ramp_stereo_add(mono, out.dry_l, out.dry_r, frames, &gain_l_, &gain_r_, step_l, step_r);
+    }
     gain_l_ = target_l_;   // snap, so a block with unchanged parameters ramps by exactly nothing
     gain_r_ = target_r_;
 

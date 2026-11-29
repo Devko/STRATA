@@ -8,6 +8,13 @@ the project file format or the controls.
 
 ### Added
 
+- **WID works on every track.** On a mono machine (the drums, VA and WAVE MONO, SAMPLE, GRAIN,
+  STRING), MIXER's WID 1-4 / 5-8 now widens the track's highs: everything above about 150 Hz is
+  copied 12 ms late, added to the left and taken from the right, so hats, claps, rides and stabs
+  open up while the lows stay in the middle, and a mono sum is the track exactly as it was. POLY
+  tracks keep their spread and unison. Off by default; a project that kept a WID on a mono track
+  (from a POLY machine swapped out) now hears it.
+
 - **GENERATE has six types.** The track menu's new **TYPE** row picks what GENERATE writes on
   the track: **KICK** (four on the floor, pickups), **SNARE** (two and four, ghost notes, a
   rising fill at the end of the part), **HATS** (off-beat 8ths, 16ths filled in, ratchets),

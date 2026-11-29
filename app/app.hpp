@@ -163,8 +163,8 @@ constexpr MixerPage kMixerPages[] = {
     {"DCK 1-4", false, {-1, -1, -1, -1}},
     {"DCK 5-8", false, {-1, -1, -1, -1}},
     {"DUCK", false, {-1, -1, -1, -1}},
-    // The stereo width of each POLY track (KitTrack::width, core/width.hpp): kit bytes, handled on
-    // their own like the duck's depths.
+    // The stereo width of each track (KitTrack::width: a POLY's voices, core/width.hpp; a mono
+    // track's highs, dsp/chain.hpp): kit bytes, handled on their own like the duck's depths.
     {"WID 1-4", false, {-1, -1, -1, -1}},
     {"WID 5-8", false, {-1, -1, -1, -1}},
     {"DLY", false, {int8_t(SendField::delay_seconds), int8_t(SendField::delay_feedback),

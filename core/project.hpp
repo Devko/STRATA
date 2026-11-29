@@ -440,7 +440,8 @@ struct KitTrack {
     //   64-127  unison: every note takes two voices, detuned apart (more as it rises) and
     //           panned hard left and right
     // A kit setting turned on MIXER's WID 1-4 / 5-8, not a parameter: FM4 has no free slot.
-    // Every other machine ignores it. KIT.BIN's optional section 15.
+    // On every other (mono) machine 1-127 widens the track's highs in its insert chain, no zones
+    // (dsp/chain.hpp, ChainMix::width; 2026-11-29). KIT.BIN's optional section 15.
     uint8_t width = 0;
 };
 
