@@ -10,19 +10,19 @@ For scale (same band measure, against the Underworld and Oblivion medians): STRA
 
 | Sound | RY004 | UWALL | PHANT | RIEMN | band vs RY004 | tail vs RY004 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| KLNG | 3.5 | 3.7 | 5.9 | 14.0 | 3.3 | 0.4 |
-| KTEC | 9.4 | 5.8 | 9.2 | 8.3 | 5.1 | 8.6 |
+| KLNG | 4.6 | 3.6 | 6.4 | 14.5 | 3.6 | 1.9 |
+| KTEC | 8.0 | 6.1 | 7.2 | 13.4 | 5.7 | 4.6 |
 | KRMB | 4.5 | 3.8 | 6.3 | 14.7 | 3.7 | 1.6 |
 
 Band errors of the A1 kicks against RY004 (dB, ours minus reference; 63 125 250 500 1k 2k 4k 8k):
 
 ```
-KLNG ATK    +1   -0   +2   -6   -3   -1   +0   -1
-KLNG LOOP   +0   -1   -1   -5   -2   +0   +2   -0
-KLNG TAIL   +1   +0   +0   (100-200, 200-300, 300-400 ms)
-KTEC ATK    +6   +4   +2   -8   -5   -4   -0   -2
-KTEC LOOP   +0   -0   +1   -1   -0   +0   +4   +3
-KTEC TAIL   -3   -6  -16   (100-200, 200-300, 300-400 ms)
+KLNG ATK    +1   -0   +2   -6   -3   -1   +0   -4
+KLNG LOOP   +0   +0   +1   -4   -1   +1   +3   -2
+KLNG TAIL   +1   -3   -1   (100-200, 200-300, 300-400 ms)
+KTEC ATK    +3   -3   +2   -8   -4   -3   -1   -4
+KTEC LOOP   +0   +2   +4   -1   +2   +3   +5   +2
+KTEC TAIL   +0   -6   -7   (100-200, 200-300, 300-400 ms)
 KRMB ATK    +1   -0   +2   -6   -3   -1   +0   -5
 KRMB LOOP   +0   +0   +0   -4   -1   +1   +2   -3
 KRMB TAIL   +1   -3   +1   (100-200, 200-300, 300-400 ms)
@@ -30,13 +30,13 @@ KRMB TAIL   +1   -3   +1   (100-200, 200-300, 300-400 ms)
 
 ## Kicks across the keys
 
-Total against UWALL for every key, and the settled pitch measured against the note (cents; KRMB's rumble pulls the reading, so it is not checked).
+Total against UWALL for every key, and the settled pitch measured against the note (cents), read from a render with the rumble tail off: the room under the body pulls the zero-crossing reading, not the body's pitch.
 
 | Sound | min | median | max | worst pitch error (cents) |
 | --- | ---: | ---: | ---: | ---: |
-| KLNG | 3.5 | 3.9 | 5.6 | +12 |
-| KTEC | 5.8 | 6.3 | 9.2 | +21 |
-| KRMB | 3.2 | 4.2 | 6.3 | - |
+| KLNG | 3.6 | 4.7 | 7.6 | +12 |
+| KTEC | 4.2 | 5.8 | 7.7 | +15 |
+| KRMB | 3.2 | 4.2 | 6.3 | +9 |
 
 ## Tops, rumble, drums
 

@@ -39,7 +39,9 @@ def test_filt_matches_direct_form():
 def test_inherit():
     sp = load_specs(SPECS)
     assert sp["KRMB"]["body_hz"] == sp["KLNG"]["body_hz"]
-    assert sp["KRMB"]["rumble_db"] > -90 and sp["KLNG"]["rumble_db"] < -90
+    # KRMB overrides KLNG's quiet rumble (round 2) with a loud one; TOP1 inherits nothing.
+    assert sp["KRMB"]["rumble_db"] > sp["KLNG"]["rumble_db"] > -90
+    assert sp["TOP1"]["rumble_db"] < -90
 
 
 def test_kick_deterministic_in_tune_and_normalised():
@@ -50,7 +52,10 @@ def test_kick_deterministic_in_tune_and_normalised():
             assert np.array_equal(x, render(sp[name], key)), "render is not deterministic"
             assert len(x) == round(sp[name]["length_ms"] * 48)
             assert abs(20 * np.log10(np.abs(x).max()) - sp[name]["peak_db"]) < 0.05
-            cents = 1200 * np.log2(metrics(x)["f0"] / note_hz(key))
+            # The tuning, read with the rumble tail off: the room under the body pulls the
+            # zero-crossing reading (as KRMB's always did), not the body's pitch.
+            dry = render(dict(sp[name], rumble_db=-99.0), key)
+            cents = 1200 * np.log2(metrics(dry)["f0"] / note_hz(key))
             assert abs(cents) < 30, (name, key, cents)
 
 
