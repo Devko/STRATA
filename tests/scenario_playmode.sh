@@ -38,7 +38,7 @@ sys.path.insert(0, "tools")
 from emu_drive import Drive, M, PLAY, OK, CLR, UP, RIGHT, F1, F4, track_menu_up  # noqa: E402
 
 d = Drive(sys.argv[1])
-d.go(300 * M)
+d.boot()
 d.tap(PLAY)
 d.go(100 * M)
 d.track_menu()
