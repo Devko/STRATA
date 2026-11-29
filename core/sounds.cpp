@@ -190,10 +190,13 @@ constexpr SoundPreset kHatPresets[] = {
 constexpr SoundPreset kPercPresets[] = {
     // The factory rimshot: high, short, inharmonic (ratio pi).
     {"RIM", {85, 48, 75, 20}, FLAT, {12, 30, 10, 100}, NO_ASR, NO_OSC},
-    // A tom: 120 Hz, ratio 2 (tuned), a soft index that dies fast, a long body and a boing.
-    {"TOM", {32, 29, 30, 40}, FLAT, {90, 40, 60, 80}, NO_ASR, NO_OSC},
-    // A cowbell: about 800 Hz, ratio sqrt(2) (metallic), the index held, no sweep.
-    {"COWBEL", {80, 17, 60, 90}, FLAT, {50, 0, 10, 96}, NO_ASR, NO_OSC},
+    // A tom: 120 Hz, ratio 2 (tuned), a soft index that dies fast, a body and a boing. Shorter
+    // (DEC 70: it rang twice as long as the library's toms) with more index for the stick's
+    // attack, its 1-8 kHz 15-20 dB under them before (2026-11-29).
+    {"TOM", {32, 29, 40, 40}, FLAT, {70, 40, 60, 100}, NO_ASR, NO_OSC},
+    // A cowbell: about 800 Hz, ratio sqrt(2) (metallic), the index higher and held longer (IDD
+    // 100) so it clanks: its 2 kHz was 10 dB under the library's percussion (2026-11-29).
+    {"COWBEL", {80, 17, 70, 100}, FLAT, {50, 0, 10, 92}, NO_ASR, NO_OSC},
     // A bell: high, ratio 3.5, a bright index that rings (IDD 110) over a long decay.
     {"BELL", {100, 53, 80, 110}, FLAT, {110, 0, 10, 50}, NO_ASR, NO_OSC},
     // A blip: high and pure (IDX low), very short: the bleep in bleep techno.
