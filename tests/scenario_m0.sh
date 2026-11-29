@@ -92,10 +92,13 @@ check(report.get("audio_status", -1) == 0, "audio status clean",
 # means something unintended is running every block.
 # GCC-only gets 6%: the idle mixer's loops are the cl6x ones on the unit, and that build read
 # 5.08% at dacb1f1 (2026-11-28), just over the cl6x line.
+# 8% and 13% since 2026-11-29: the factory project opens with the master's push, clipper, mono
+# lows and the drum bus (#283), which run on every block, silent or not. cl6x read 5.12% just
+# before that change (ac153f6) and 7.15% after it (baf6c32); GCC-only 11.72%.
 peak = report.get("audio_cycles_peak", 0)
 percent = 100.0 * peak / CYCLES_PER_BLOCK
 gcc_only = __import__("os").environ.get("ENAGA_TI_CGT") == "none"
-limit = 0.06 if gcc_only else 0.05
+limit = 0.13 if gcc_only else 0.08
 check(0 < peak < limit * CYCLES_PER_BLOCK, f"peak load is baseline-ish (under {limit:.0%})",
       f"{peak} cycles = {percent:.2f}% of the block")
 
