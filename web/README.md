@@ -98,6 +98,11 @@ they are saved in file format C, and 0.4.0 reads their LFOs wrong. The pack is p
   `starter.json` matches the files and that every project zip holds exactly what
   `content/starter/projects/` holds, so a stale pack fails CI.
 
+The kick pack (`SAMPLES/STRATA/KICKPACK/`, 83 files, docs/KICKPACK.md) rides in the same
+`samples.zip`: it is rendered by `tools/kick_designer`, not by `strata-starter`, so copy its
+`KICKPACK` folder into the samples DIR before repacking, or it drops out (docs/KICKPACK.md has the
+commands). Its files sit one folder deeper (`KICKPACK/KLNG/KLNG_A1.WAV`), which `npm test` allows.
+
 To change a project: regenerate or re-save it into `content/starter/projects/<NAME>/`, run
 `make -C host test` and `node tools/starter.mjs`, commit both, and deploy. To add one, also give
 it a line in `projects.json`. To re-render the pack after a sound changes:

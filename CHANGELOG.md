@@ -8,6 +8,13 @@ the project file format or the controls.
 
 ### Added
 
+- **An offline kick and drum pack for SAMPLE** ([docs/KICKPACK.md](docs/KICKPACK.md)).
+  `tools/kick_designer` renders original kicks on a PC with a chain the unit could not afford
+  (two-stage pitch sweep, 4x oversampled ADAA drive and clip, bell cut, convolution rumble with a
+  look-ahead duck): KLNG, KTEC and KRMB in 12 keys, four kick tops, one-bar rumble loops at
+  128/132/135 BPM in 12 keys, claps, hats and crashes, 83 WAVs. KLNG scores 3.5 against
+  RY_UNDRWRLD_TECHNO_KICK_004. The card builder puts it on the card with the starter files
+  (`/SAMPLES/STRATA/KICKPACK/`), so the starter sample pack is now 14.3 MB zipped.
 - **SLAP, a track's own echo.** MIXER's new SLAP page (after WID 5-8) gives the selected track an
   echo of its own, separate from the delay on send A: LVL, TIM (1/32 to 1/4 at the tempo), FBK
   and TON (a band-pass in the echo's loop, 200 Hz to 6 kHz, so each echo is thinner than the
