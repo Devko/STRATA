@@ -641,7 +641,8 @@
             return;
         }
         if (project_page_ == ProjectPage::files) {
-            draw_projects(canvas);
+            if (file_menu_) draw_file_menu(canvas);
+            else draw_projects(canvas);
             return;
         }
         if (project_page_ == ProjectPage::launch) {

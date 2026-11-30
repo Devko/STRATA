@@ -71,6 +71,30 @@
         }
     }
 
+    // The rows in groups (the second review, 2026-11-30, proposal 8): the screen keys jump to the
+    // first row of the group before or after, round, so no row is more than a few presses away.
+    struct TrackGroup { TrackRow first; const char *name; };
+    static constexpr TrackGroup kTrackGroups[] = {
+        {TrackRow::generate, "GEN"}, {TrackRow::evolve, "EVOLVE"}, {TrackRow::speed, "PLAY"},
+        {TrackRow::sample, "SAMPLE"}, {TrackRow::capture, "CAPTURE"}};
+    static constexpr int kTrackGroupCount = int(sizeof kTrackGroups / sizeof kTrackGroups[0]);
+
+    static int track_group_of(int row) {
+        int group = 0;
+        for (int g = 0; g < kTrackGroupCount; g++)
+            if (row >= int(kTrackGroups[g].first)) group = g;
+        return group;
+    }
+
+    // LEFT: the start of this group, or of the one before when already there; RIGHT: the next.
+    void track_group_jump(int delta) {
+        int group = track_group_of(track_menu_cursor_);
+        if (delta > 0 || track_menu_cursor_ == int(kTrackGroups[group].first))
+            group = (group + delta + kTrackGroupCount) % kTrackGroupCount;
+        track_menu_cursor_ = int(kTrackGroups[group].first);
+        notice(kTrackGroups[group].name);
+    }
+
     // The screens the menu opens over, and draws in place of.
     bool track_menu_screen() const {
         return (mode_ == Mode::grid || mode_ == Mode::keys) && !step_page_;
@@ -326,10 +350,15 @@
         if (track_menu_) {
             const bool mine = key == ENAGA_KEY_OK || key == ENAGA_KEY_UP ||
                               key == ENAGA_KEY_DOWN || key == ENAGA_KEY_CLR ||
-                              key == ENAGA_KEY_LEFT || key == ENAGA_KEY_RIGHT;
+                              key == ENAGA_KEY_LEFT || key == ENAGA_KEY_RIGHT ||
+                              key == ENAGA_KEY_SELECT_LEFT || key == ENAGA_KEY_SELECT_RIGHT;
             if (!mine || shift_) return false;  // F1 + OK / CLR stay redo and undo
             if (!down) return true;
             switch (key) {
+                case ENAGA_KEY_SELECT_LEFT:
+                case ENAGA_KEY_SELECT_RIGHT:
+                    track_group_jump(key == ENAGA_KEY_SELECT_LEFT ? -1 : 1);
+                    break;
                 case ENAGA_KEY_CLR:
                     track_menu_ = false;
                     close_prep();
@@ -429,5 +458,9 @@
         append(out, "  OK: RUN  CLR: BACK");
         *out = 0;
         paint::small_text(canvas.data(), 0, 105, line, 10);
-        paint::small_text(canvas.data(), 0, 113, "LEFT/RIGHT: CHANGE", 10);
+        out = line;
+        append(out, kTrackGroups[track_group_of(track_menu_cursor_)].name);
+        append(out, "  SCREEN KEYS: GROUP");
+        *out = 0;
+        paint::small_text(canvas.data(), 0, 113, line, 10);
     }

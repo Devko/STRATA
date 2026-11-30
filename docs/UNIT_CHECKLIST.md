@@ -3757,3 +3757,12 @@ chord pattern playing. EDIT, the ninth page: it reads OPS with WAV `SIN`.
 - CPU with WAV on `DBL` against `SIN` on the same chords (the readout): `____` / `____`
 - Track 1 (KCK), EDIT, TAPS: TAP turns past 7% up to 100%, and the ghost hits are clearly heard
   from about 40%. `____`
+
+**W123. The menus by group (3 min).** Any project, PLAY.
+- FUNC + HOME, DOWN, OK: `GEN ALL 7 TRACKS` (or how many play). FUNC + HOME, right screen key:
+  `SET`, the cursor on CLICK; left screen key: `DO`, back on SAVE. `____`
+- GRID, hold OK: the track menu, its last line `GEN  SCREEN KEYS: GROUP`. The right screen key
+  walks EVOLVE, PLAY, SAMPLE, CAPTURE and round to GEN. `____`
+- PROJECTS (FUNC + HOME, OPEN PROJECT): push B says `HOLD OK: MENU` and does nothing else. Hold
+  OK on a project you can lose: `PROJECT MENU` with RENAME, DELETE, COLLECT OPEN PROJECT. CLR
+  closes it; a tap of OK still asks `OK AGAIN: OPEN`. `____`

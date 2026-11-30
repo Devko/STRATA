@@ -25,16 +25,16 @@
 #                               +36, not +32: the emulator holds each encoder phase 3 ms and
 #                               Enaga's decoder counts a detent only on phase 0, so a main-loop
 #                               pass over 3 ms loses one (two of 32 here); ENERGY stops at +64
-#   run "load" (1.2 G cycles)
+#   run "load" (about 1.5 G cycles: the walk to LOAD DEMO is counted)
 #     PLAY, FUNC + MIXER     -> PERFORM
 #     FUNC + turn VALUE -5   -> "ENERGY -10" (or short of it: any ENERGY below rest)
-#     FUNC + HOME, UP to LOAD DEMO (tools/menu_rows.py), OK, OK -> the demo loads
+#     FUNC + HOME, DOWN to LOAD DEMO (tools/menu_rows.py), OK, OK -> the demo loads
 #     FUNC + turn VALUE +1   -> "ENERGY +2": the load put ENERGY back to rest, so the click
 #                               starts from 0 and not from -10
 #
 # -64 and the order the tracks thin in are tests/test_energy.cpp's.
 #
-# Keys (third_party/enaga/include/enaga/abi.h): F5 = 22, F1 = 19, F7 = 21, F4 = 27, UP = 17,
+# Keys (third_party/enaga/include/enaga/abi.h): F5 = 22, F1 = 19, F7 = 21, F4 = 27, DOWN = 25,
 # OK = 23; VALUE's encoder is 4. The
 # first press must come LATE (tests/scenario_m1.sh).
 set -euo pipefail
@@ -93,19 +93,19 @@ emulate "$LOG" 1900000000 \
     --key 19@460000000 --turn 4:36@462000000
 
 echo "running the emulator: ENERGY across LOAD DEMO ..."
-# UP from SAVE, round the bottom, to LOAD DEMO: counted from the FUNC menu's own order.
+# DOWN from SAVE to LOAD DEMO: counted from the FUNC menu's own order.
 load_keys=(--key 22@300000000
            --key 19@380000000 --key 21@385000000
            --key 19@460000000 --turn 4:-5@462000000
            --key 19@560000000 --key 27@565000000)
-ups=$(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem demo --up)
-for ((i = 0; i < ups; i++)); do
-    load_keys+=(--key "17@$((640000000 + i * 40000000))")
+downs=$(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem demo)
+for ((i = 0; i < downs; i++)); do
+    load_keys+=(--key "25@$((640000000 + i * 30000000))")
 done
-ok_at=$((640000000 + ups * 40000000 + 40000000))
+ok_at=$((640000000 + downs * 30000000 + 40000000))
 load_keys+=(--key "23@$ok_at" --key "23@$((ok_at + 60000000))")
-load_keys+=(--key 19@1000000000 --turn 4:1@1002000000)
-emulate "$LOG_LOAD" 1200000000 "${load_keys[@]}"
+load_keys+=(--key "19@$((ok_at + 300000000))" --turn "4:1@$((ok_at + 302000000))")
+emulate "$LOG_LOAD" "$((ok_at + 500000000))" "${load_keys[@]}"
 
 rc=0
 python3 - "$LOG_WALK" "$LOG" "$LOG_LOAD" <<'PY' || rc=$?

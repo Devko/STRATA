@@ -281,6 +281,7 @@
         last_ms_ = ms;
 
         service_slot_menu();
+        service_file_menu();
         service_track_menu();
         service_launch();
         service_section();

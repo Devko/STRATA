@@ -360,13 +360,13 @@ constexpr Text kProjects = {"PROJECTS:", {
     "UP/DOWN/A  MOVE",
     "LEFT/RIGHT PAGE",
     "OK TWICE   OPEN",
-    "PUSH B     RENAME",
-    "PUSH C  DEL OK TWICE",
+    "HOLD OK    FILE MENU",
+    "MENU RENAME DELETE",
     "PUSH A     NEXT SONG",
     "FUNC+DOWN  SAVE AS",
     "FUNC+UP    READ AGAIN",
     "CLR        BACK",
-    "PUSH D  COLLECT OPEN",
+    "MENU COLLECT OPEN",
 }};
 
 constexpr Text kNaming = {"NAMING:", {
@@ -470,7 +470,7 @@ constexpr Text kMenu = {"FUNC MENU:", {
     "OK         RUN",
     "LEFT/RIGHT/B CHANGE",
     "CLR/FUNC+HOME CLOSE",
-    "OPENS ON SAVE:",
+    "SCREEN KEYS DO/SET",
     "FUNC+HOME OK  SAVES",
     "NEW RELOAD CLEAR",
     "PATTERN  OK TWICE",
@@ -490,9 +490,9 @@ constexpr Text kTempoGuard = {"TEMPO GUARD:", {
     "SAVED WITH PROJECT",
 }};
 
-// GEN ALL, the FUNC menu's last row, one UP from SAVE (app/ui_perfmix.hpp, gen_all).
+// GEN ALL, the FUNC menu's second row, one DOWN from SAVE (app/ui_perfmix.hpp, gen_all).
 constexpr Text kGenAll = {"GEN ALL:", {
-    "FUNC+HOME UP  THE ROW",
+    "FUNC+HOME DOWN  ROW",
     "OK  A NEW PART ON",
     "EVERY UNMUTED TRACK",
     "EACH OF ITS OWN TYPE",
@@ -839,7 +839,7 @@ constexpr Text kTrackMenu = {"HOLD OK: TRACK MENU", {
     "KICK SNARE HATS PERC",
     "MONO POLY  FILL=LEAP",
     "EVOLVE 1 2 4 8 LOOPS",
-    "ORBIT DRIFT KEEP HOME",
+    "SCREEN KEYS  GROUP",
     "SPEED  2X TO 1/8",
     "PLAY FWD REV PING RND",
     "FREEZE  LOOP IN RAM",

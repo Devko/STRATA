@@ -2,7 +2,7 @@
 # GEN ALL (FUNC menu, docs/CONTROLS.md) in the emulator, on the factory beat while it plays:
 #
 #   PLAY                                  -> the beat runs
-#   FUNC + HOME, UP to GEN ALL, OK         -> `GEN ALL 8 TRACKS`, one undo level (`u1`); the menu
+#   FUNC + HOME, DOWN to GEN ALL, OK       -> `GEN ALL 8 TRACKS`, one undo level (`u1`); the menu
 #                                            stays open
 #   OK                                    -> another idea, `u2`
 #   FUNC + CLR twice                      -> back to the factory beat, `u0`
@@ -13,7 +13,7 @@
 # tests/test_engine_evolve.cpp's and tests/test_ui.cpp's.
 #
 # Keys (third_party/enaga/include/enaga/abi.h): F1 = 19, F4 = 27, F5 = 22, OK = 23, CLR = 30,
-# UP = 17. A chord is FUNC pressed and the second key 5 M cycles later (tests/scenario_m6.sh).
+# DOWN = 25. A chord is FUNC pressed and the second key 5 M cycles later (tests/scenario_m6.sh).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -41,12 +41,11 @@ STAGE="$ENAGA_BUILD/stage/STRATA"
 mkdir -p "$ENAGA_BUILD"
 LOG="$ENAGA_BUILD/scenario_genall.log"
 
-# UP from SAVE, round the bottom, to GEN ALL (tools/menu_rows.py), so a row added there does not
-# move it.
+# DOWN from SAVE to GEN ALL (tools/menu_rows.py), so a row added there does not move it.
 keys=(--key 22@300000000 --key 19@400000000 --key 27@405000000)
-ups=$(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem gen_all --up)
-for ((i = 0; i < ups; i++)); do
-    keys+=(--key "17@$((460000000 + i * 60000000))")
+downs=$(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem gen_all)
+for ((i = 0; i < downs; i++)); do
+    keys+=(--key "25@$((460000000 + i * 60000000))")
 done
 keys+=(--key 23@700000000 --key 23@950000000)
 keys+=(--key 19@1200000000 --key 30@1205000000 --key 19@1300000000 --key 30@1305000000)

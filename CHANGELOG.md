@@ -169,6 +169,14 @@ the project file format or the controls.
   2 s (`HOLD AGAIN: REMOVE 3`); turning A or B opens PREP on the zone, START and END's one home.
   PREP SLICE: push B twice removes the point, CLR goes back. PREP WRITE: CLR goes back, dropping
   an OK that waits for its second press. A run of CLRs now walks out to GRID and removes nothing.
+- **The FUNC menu has a DO part and a SET part** (the second review, 2026-11-30). The rows OK
+  runs come first: SAVE, GEN ALL, JAM REC, ARR REC, ARR UNDO, then the file rows; the settings
+  follow from CLICK. The screen keys jump between the parts. GEN ALL is FUNC + HOME, DOWN, OK
+  (it was UP), JAM REC two DOWNs, ARR REC three.
+- **The track menu's screen keys jump group to group**: GEN, EVOLVE, PLAY, SAMPLE, CAPTURE; the
+  last line names the group.
+- **PROJECTS: RENAME, DELETE and COLLECT are a menu on a held OK.** Pushes B, C and D, where
+  they sat next to push A's NEXT, say `HOLD OK: MENU`; a tap of OK still opens.
 
 | Was | Is |
 | --- | --- |

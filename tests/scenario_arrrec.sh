@@ -4,18 +4,18 @@
 # and says how many sections it wrote, and ARR UNDO swaps the chain from before back in.
 #
 #   PLAY                        -> A01, 16 steps: a pass is about 690 M cycles at 130 BPM
-#   FUNC + HOME, DOWN x2, OK    -> "ARR REC ON", the menu closes
+#   FUNC + HOME, DOWN to ARR REC, OK -> "ARR REC ON", the menu closes
 #   FUNC + MIXER                -> PERFORM
 #   FUNC + turn VALUE -2        -> "ENERGY -4", inside the take's second pass (VALUE since #288)
 #   STOP                        -> "ARR 2 SECTIONS" (the first pass, cut in early, is kept whole)
-#   FUNC + HOME, UP to ARR UNDO, OK -> ARR UNDO: "ARR UNDONE"
+#   FUNC + HOME, DOWN to ARR UNDO, OK -> ARR UNDO: "ARR UNDONE"
 #
 # What each pass writes, the half rule and the X16 split are tests/test_arrrec.cpp's and
 # tests/test_engine.cpp's (engine_arr_*); this proves the path runs on the C674x, with the
 # chain written from the audio side, under the load target.
 #
 # Keys (third_party/enaga/include/enaga/abi.h): F5 = 22, F6 = 29, F1 = 19, F4 = 27, F7 = 21,
-# DOWN = 25, UP = 17, OK = 23; encoder VALUE is 4. A chord is FUNC and the second key 5 M cycles later;
+# DOWN = 25, OK = 23; encoder VALUE is 4. A chord is FUNC and the second key 5 M cycles later;
 # a turn 2 M cycles after FUNC is FUNC + turn (scenario_energy). The first press must come LATE
 # (tests/scenario_m1.sh).
 set -euo pipefail
@@ -46,19 +46,24 @@ mkdir -p "$ENAGA_BUILD"
 LOG="$ENAGA_BUILD/scenario_arrrec.log"
 
 keys=(--key 22@300000000)
-keys+=(--key 19@340000000 --key 27@345000000 --key 25@380000000 --key 25@420000000)
-keys+=(--key 23@460000000)
+# FUNC + HOME, DOWN to ARR REC (tools/menu_rows.py), OK.
+keys+=(--key 19@340000000 --key 27@345000000)
+arr_downs=$(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem arr)
+for ((i = 0; i < arr_downs; i++)); do
+    keys+=(--key "25@$((380000000 + i * 40000000))")
+done
+keys+=(--key "23@$((380000000 + arr_downs * 40000000 + 40000000))")
 keys+=(--key 19@560000000 --key 21@565000000)
 keys+=(--key 19@1300000000 --turn 4:-2@1302000000)
 keys+=(--key 29@2600000000)
 keys+=(--key 19@2800000000 --key 27@2805000000)
-# UP from SAVE, round the bottom, to ARR UNDO: counted from the FUNC menu's own order
+# DOWN from SAVE to ARR UNDO: counted from the FUNC menu's own order
 # (app/ui_perfmix.hpp, MenuItem; tools/menu_rows.py), so a row added there does not move it.
-ups=$(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem arr_undo --up)
-for ((i = 0; i < ups; i++)); do
-    keys+=(--key "17@$((2840000000 + i * 40000000))")
+downs=$(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem arr_undo)
+for ((i = 0; i < downs; i++)); do
+    keys+=(--key "25@$((2840000000 + i * 40000000))")
 done
-keys+=(--key "23@$((2840000000 + ups * 40000000 + 40000000))")
+keys+=(--key "23@$((2840000000 + downs * 40000000 + 40000000))")
 
 echo "running the emulator for $CYCLES cycles: ARR REC on the factory beat, STOP, ARR UNDO ..."
 python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" "${keys[@]}" \
