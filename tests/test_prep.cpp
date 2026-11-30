@@ -1,0 +1,162 @@
+// core/prep.hpp: PREP's TRIM page without the screen. Where a snapped marker lands, where the
+// silence of a take ends, what NORM sets GAIN to, and which frames a zoomed view shows.
+#include "check.hpp"
+
+#include "prep.hpp"
+#include "project.hpp"
+
+using namespace strata;
+
+namespace {
+
+int16_t g_pcm[2 * 4096];
+
+PrepPcm mono_pcm(uint32_t frames) {
+    for (uint32_t i = 0; i < frames; i++) g_pcm[i] = 0;
+    return PrepPcm{g_pcm, frames, 1};
+}
+
+// A ramp that crosses zero once, from -n to +n over 2n + 1 frames, starting at `at`.
+void ramp_through_zero(uint32_t at, int n, int step) {
+    for (int i = 0; i <= 2 * n; i++) g_pcm[at + uint32_t(i)] = int16_t((i - n) * step);
+}
+
+}  // namespace
+
+TEST(prep_snap_finds_the_nearest_zero_crossing_within_a_millisecond) {
+    PrepPcm pcm = mono_pcm(1000);
+    for (uint32_t i = 0; i < 1000; i++) g_pcm[i] = 500;      // DC: nothing to snap to
+    CHECK_EQ(int(prep_snap_zero(pcm, 400)), 400);
+    // A sign change between 419 and 420: the first frame of the pair.
+    for (uint32_t i = 420; i < 1000; i++) g_pcm[i] = -500;
+    CHECK_EQ(int(prep_snap_zero(pcm, 400)), 419);
+    CHECK_EQ(int(prep_snap_zero(pcm, 440)), 419);
+    CHECK_EQ(int(prep_snap_zero(pcm, 419 + int(kPrepSnapFrames))), 419);
+    // Past 1 ms it stays put.
+    CHECK_EQ(int(prep_snap_zero(pcm, 419 + int(kPrepSnapFrames) + 1)), 419 + 49);
+    // An exact zero is a crossing, and of two at the same distance the earlier wins.
+    g_pcm[410] = 0;
+    CHECK_EQ(int(prep_snap_zero(pcm, 414)), 410);
+    g_pcm[418] = 0;
+    CHECK_EQ(int(prep_snap_zero(pcm, 414)), 410);
+    CHECK_EQ(int(prep_snap_zero(pcm, 415)), 418);
+    // Out of range or no PCM: unchanged.
+    CHECK_EQ(int(prep_snap_zero(pcm, 1000)), 1000);
+    CHECK_EQ(int(prep_snap_zero(PrepPcm{}, 7)), 7);
+}
+
+TEST(prep_snap_judges_a_stereo_frame_by_its_mono_sum) {
+    PrepPcm pcm{g_pcm, 100, 2};
+    for (uint32_t i = 0; i < 100; i++) {
+        g_pcm[2 * i] = int16_t(i < 50 ? 300 : -300);         // L crosses at 49/50
+        g_pcm[2 * i + 1] = 1000;                             // R holds the sum above zero
+    }
+    CHECK_EQ(int(prep_snap_zero(pcm, 45)), 45);
+    for (uint32_t i = 0; i < 100; i++) g_pcm[2 * i + 1] = int16_t(i < 60 ? 100 : -100);
+    // The sum: 400 to 49, 200 to 59 (-300 + 100 = -200 from 50): it changes sign at 49/50.
+    CHECK_EQ(int(prep_snap_zero(pcm, 45)), 49);
+}
+
+TEST(prep_finds_where_the_silence_of_a_take_ends_and_starts_again) {
+    PrepPcm pcm = mono_pcm(2000);
+    for (uint32_t i = 0; i < 2000; i++) g_pcm[i] = int16_t(i & 1 ? 60 : -60);   // hiss under -50
+    CHECK_EQ(int(prep_first_sound(pcm, 0, 2000)), 2000);
+    CHECK_EQ(int(prep_last_sound(pcm, 0, 2000)), 0);
+    g_pcm[300] = int16_t(kPrepSilence + 1);
+    g_pcm[1500] = int16_t(-kPrepSilence - 1);
+    g_pcm[1200] = int16_t(kPrepSilence);                      // at the floor: still silence
+    CHECK_EQ(int(prep_first_sound(pcm, 0, 2000)), 300);
+    CHECK_EQ(int(prep_last_sound(pcm, 0, 2000)), 1501);
+    // Inside a window only.
+    CHECK_EQ(int(prep_first_sound(pcm, 301, 1400)), 1400);
+    CHECK_EQ(int(prep_last_sound(pcm, 0, 1500)), 301);
+    // A range past the file reads only the file.
+    CHECK_EQ(int(prep_last_sound(pcm, 0, 9000)), 1501);
+}
+
+TEST(prep_peak_reads_the_exact_peak_a_slice_at_a_time) {
+    PrepPcm pcm = mono_pcm(4096);
+    g_pcm[100] = 900;
+    g_pcm[4000] = -32768;
+    PrepPeak peak;
+    peak.begin(0, 3000);
+    while (!peak.step(pcm)) {
+    }
+    CHECK_EQ(peak.peak(), 900);
+    peak.begin(0, 4096);
+    int passes = 0;
+    while (!peak.step(pcm)) passes++;
+    CHECK_EQ(peak.peak(), 32768);
+    CHECK_EQ(passes, 0);                      // 4096 frames is one pass
+    peak.begin(5, 5);
+    CHECK(peak.done());
+    CHECK_EQ(peak.peak(), 0);
+}
+
+TEST(prep_norm_brings_the_peak_to_the_target_without_passing_it) {
+    // Full scale needs nothing, and NORM never cuts a window already over the target.
+    CHECK_EQ(int(prep_norm_gain(32768, kPrepNormTargetHalfDb)), 0);
+    CHECK_EQ(int(prep_norm_gain(32000, kPrepNormTargetHalfDb)), 0);
+    CHECK_EQ(int(prep_norm_gain(0, kPrepNormTargetHalfDb)), 0);
+    // Half scale is -6.02 dB: 5.02 dB to -1 dBFS, 10 half-dB steps (5.0 dB), 6.0 dB to 0 dBFS.
+    CHECK_EQ(int(prep_norm_gain(16384, -2)), 10);
+    CHECK_EQ(int(prep_norm_gain(16384, 0)), 12);
+    // Just under -40 dBFS to -1 dBFS: 39 dB, 78 steps.
+    CHECK_EQ(int(prep_norm_gain(327, -2)), 78);
+    CHECK_EQ(int(prep_norm_gain(328, -2)), 77);     // a hair over -40 dBFS
+    // Very quiet: GAIN tops out.
+    CHECK_EQ(int(prep_norm_gain(3, -2)), int(kZoneGainMax));
+    // Never past the target, whatever the peak under it.
+    for (int peak = 1; peak <= 29204; peak += 97) {
+        const int steps = prep_norm_gain(peak, -2);
+        float level = float(peak);
+        for (int i = 0; i < steps; i++) level *= 1.0592537f;
+        CHECK(level <= 32768.0f * 0.8912509f * 1.0001f);
+        // ...and less than half a dB under it, unless GAIN topped out.
+        CHECK(steps == kZoneGainMax || level * 1.0592537f > 32768.0f * 0.8912509f * 0.9999f);
+    }
+}
+
+TEST(prep_view_zooms_around_the_marker_and_stays_in_the_file) {
+    PrepView v = prep_view(48000, 0, 30000, 128);
+    CHECK_EQ(int(v.first), 0);
+    CHECK_EQ(int(v.frames), 48000);
+    CHECK_EQ(int(v.per_column), 375);
+    v = prep_view(48000, 1, 30000, 128);
+    CHECK_EQ(int(v.frames), 12000);
+    CHECK_EQ(int(v.first), 24000);
+    v = prep_view(48000, 2, 47000, 128);               // near the end: held inside
+    CHECK_EQ(int(v.frames), 3000);
+    CHECK_EQ(int(v.first), 45000);
+    v = prep_view(48000, 4, 0, 128);
+    CHECK_EQ(int(v.first), 0);
+    CHECK_EQ(int(v.frames), 187);
+    CHECK_EQ(int(v.per_column), 1);
+    v = prep_view(100, 4, 50, 128);                    // smaller than the screen
+    CHECK_EQ(int(v.first), 0);
+    CHECK_EQ(int(v.frames), 100);
+    CHECK_EQ(int(v.per_column), 1);
+    v = prep_view(0, 0, 0, 128);
+    CHECK_EQ(int(v.frames), 0);
+    CHECK_EQ(int(v.per_column), 1);
+}
+
+TEST(prep_move_turns_a_column_a_detent_and_snaps_without_turning_back) {
+    PrepPcm pcm = mono_pcm(4096);
+    for (uint32_t i = 0; i < 4096; i++) g_pcm[i] = 1000;
+    const PrepView view = prep_view(4096, 0, 0, 128);        // 32 frames a column
+    CHECK_EQ(int(view.per_column), 32);
+    CHECK_EQ(int(prep_move(pcm, view, 100, 1, true)), 132);
+    CHECK_EQ(int(prep_move(pcm, view, 100, -2, true)), 36);
+    CHECK_EQ(int(prep_move(pcm, view, 10, -1, true)), 0);
+    CHECK_EQ(int(prep_move(pcm, view, 4090, 3, true)), 4096);
+    // A crossing near the new place pulls it there...
+    for (uint32_t i = 0; i < 140; i++) g_pcm[i] = -1000;
+    ramp_through_zero(140, 4, 100);                          // zero at 144, and no other
+    CHECK_EQ(int(prep_move(pcm, view, 100, 1, true)), 144);
+    CHECK_EQ(int(prep_move(pcm, view, 100, 1, false)), 132);
+    // ...but never back past where it was.
+    const PrepView deep = prep_view(4096, 4, 150, 128);      // 1 frame a column
+    CHECK_EQ(int(prep_move(pcm, deep, 144, 1, true)), 145);
+    CHECK_EQ(int(prep_move(pcm, deep, 145, -1, true)), 144);
+}

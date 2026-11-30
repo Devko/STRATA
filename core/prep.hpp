@@ -1,0 +1,86 @@
+// PREP's TRIM page, the kit-side half (docs/DESIGN_NOTES.md, "Prep"): where START and END land,
+// what NORM sets GAIN to, and which frames a zoomed view shows. Plain data in, plain data out:
+// the screen (app/ui_prep.hpp) reads the PCM the loader put in the pool and writes the zone
+// record, which the sampler already plays (core/zones.hpp, zone_window; GAIN in its level).
+//
+// The PCM is the pool's: int16, interleaved, 1 or 2 channels, `frames` frames per channel, at
+// 48 kHz. A stereo frame is judged by L + R, the mono sum, so a zero crossing is where the sum
+// changes sign and a frame's level is the larger of |L| and |R|.
+//
+// Main context only. Integer only except prep_norm_gain, no divide in a loop, no allocation.
+#pragma once
+
+#include <cstdint>
+
+namespace strata {
+
+// START and END snap to the nearest zero crossing within this many frames (1 ms at 48 kHz).
+constexpr uint32_t kPrepSnapFrames = 48;
+
+// TRIM's silence floor: -50 dBFS of int16 full scale (32768 x 10^(-50/20) = 103.6).
+constexpr int kPrepSilence = 104;
+
+// NORM's target, in half dB below full scale: -1 dBFS.
+constexpr int kPrepNormTargetHalfDb = -2;
+
+// The ZOOM steps: the whole file, then x4 to x256 around the last marker moved.
+constexpr int kPrepZooms = 5;
+constexpr uint32_t prep_zoom_factor(int zoom) {
+    return zoom <= 0 ? 1u : zoom == 1 ? 4u : zoom == 2 ? 16u : zoom == 3 ? 64u : 256u;
+}
+
+struct PrepPcm {
+    const int16_t *data = nullptr;
+    uint32_t frames = 0;
+    int channels = 1;            // 1 or 2
+};
+
+// The frame nearest `at` within kPrepSnapFrames where the signal crosses zero: the first frame of
+// the pair whose mono sums differ in sign, or a frame that is exactly 0. `at` itself when there
+// is none (a DC offset, a square wave's flat top) or no PCM. Ties go to the earlier frame.
+uint32_t prep_snap_zero(const PrepPcm &pcm, uint32_t at);
+
+// The first frame in [from, to) louder than kPrepSilence, or `to` when none is.
+uint32_t prep_first_sound(const PrepPcm &pcm, uint32_t from, uint32_t to);
+
+// One past the last frame in [from, to) louder than kPrepSilence, or `from` when none is: an END
+// that keeps the whole tail of the last sound.
+uint32_t prep_last_sound(const PrepPcm &pcm, uint32_t from, uint32_t to);
+
+// The exact peak of [from, to), a slice per main-loop pass: begin(), then step() until it says
+// done. A quiet take needs the exact sample, not the overview's 8-bit columns.
+class PrepPeak {
+public:
+    static constexpr uint32_t kFramesPerStep = 48000;   // a second of PCM a pass
+
+    void begin(uint32_t from, uint32_t to);
+    // True once the whole range has been read; peak() is then |the loudest sample|, 0-32768.
+    bool step(const PrepPcm &pcm);
+    bool done() const { return at_ >= to_; }
+    int peak() const { return peak_; }
+
+private:
+    uint32_t at_ = 0;
+    uint32_t to_ = 0;
+    int peak_ = 0;
+};
+
+// The GAIN (x 0.5 dB, 0..kZoneGainMax) that brings `peak` as close to `target_half_db` (half dB
+// relative to full scale, 0 or below) as it can without passing it. 0 for silence (nothing to
+// bring up) and for a window already at or over the target: NORM never cuts.
+uint8_t prep_norm_gain(int peak, int target_half_db);
+
+// The frames a view of `columns` columns shows at `zoom`: the whole file at zoom 0, otherwise
+// file/factor frames centred on `focus` and kept inside the file. `per_column` is at least 1.
+struct PrepView {
+    uint32_t first = 0;
+    uint32_t frames = 0;
+    uint32_t per_column = 1;
+};
+PrepView prep_view(uint32_t file_frames, int zoom, uint32_t focus, int columns);
+
+// A marker turned `detents` (negative: earlier) by one column of `view` each, kept in
+// [0, file_frames]. `snap` moves it on to the nearest zero crossing; FUNC turns without.
+uint32_t prep_move(const PrepPcm &pcm, const PrepView &view, uint32_t at, int detents, bool snap);
+
+}  // namespace strata
