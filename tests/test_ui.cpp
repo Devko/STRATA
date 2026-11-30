@@ -15396,6 +15396,7 @@ TEST(ui_zones_says_sample_only_on_another_machine) {
     Strata &app = fresh();
     track_menu_to(kTrackZones);                          // track 1: the kick
     CHECK(screen_has(app, ">ZONES"));
+    CHECK_EQ(UiProbe::help_screen(app), int(HelpScreen::track_menu));
     key(ENAGA_KEY_OK);
     CHECK_EQ(UiProbe::notice(app), "ZONES: SAMPLE ONLY");
     CHECK(!UiProbe::zones_view(app));
@@ -15408,6 +15409,7 @@ TEST(ui_zones_lists_the_zones_and_edits_the_sound_of_the_one_under_the_cursor) {
     zone_track(3);
     zones_open();
     CHECK(UiProbe::zones_view(app));
+    CHECK_EQ(UiProbe::help_screen(app), int(HelpScreen::zones));    // FUNC's help is ZONES'
     CHECK(screen_has(app, "> 1 ONE  A.WAV"));
     CHECK(screen_has(app, "  2 ONE  B.WAV"));
     check_layout(app, "ZONES, three zones");
