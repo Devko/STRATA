@@ -1319,7 +1319,16 @@ DEMO), A01 playing.
 - CLR, FUNC + lower pad 1 (the kick muted). FUNC+HOME, UP, OK: `GEN ALL 7 TRACKS`, and GRID's
   track 1 keeps what it had. MAX on the CPU page right after each press: `________ %` `____`
 
-**W99. The review's fixes: STOP, RDK at rest, TAPS at a new tempo, a 0.6.0 kit (6 min).** Beat
+**W99. TEMPO GUARD (3 min).** Beat playing, A01, on GRID.
+- FUNC menu, DOWN to TEMPO GUARD (under PROG CHG OUT), RIGHT: `TEMPO GUARD ON`, the row reads `ON`.
+  CLR. `____`
+- Turn VALUE either way and tap it four times in time: `TEMPO GUARD 130.0` (the project's tempo)
+  each time, the top bar's tempo and the beat unchanged. `____`
+- Push + turn VALUE still moves the swing; FUNC + push + turn still nudges (`NUDGE FASTER`);
+  push VALUE + STEP 4 then a turn still moves that effect. `____`
+- SAVE, turn the unit off and on, open the project: the row reads `ON`. Turn it off (OK on the
+  row, `TEMPO GUARD OFF`); VALUE turns the tempo again. `____`
+**W100. The review's fixes: STOP, RDK at rest, TAPS at a new tempo, a 0.6.0 kit (6 min).** Beat
 playing, A01, track 1 SOUNDS FAT.
 - Track 1, EDIT `TAIL`: RMB about 90, HLD about 60; `TAPS`: TAP about 70. STOP twice while the
   rumble and taps ring: silence at once. PLAY: the first kick is the plain hit, with no old
@@ -1330,15 +1339,6 @@ playing, A01, track 1 SOUNDS FAT.
 - A project saved by 0.6.0 with a track switched from a synth to KICK, SNARE or HAT: it opens
   and plays as it did in 0.6.0, the drum's PNCH, TAIL, TAPS, CLAP or CYM page at 0, and a WID
   left on a mono track at OFF. `____`
-**W99. TEMPO GUARD (3 min).** Beat playing, A01, on GRID.
-- FUNC menu, DOWN to TEMPO GUARD (under PROG CHG OUT), RIGHT: `TEMPO GUARD ON`, the row reads `ON`.
-  CLR. `____`
-- Turn VALUE either way and tap it four times in time: `TEMPO GUARD 130.0` (the project's tempo)
-  each time, the top bar's tempo and the beat unchanged. `____`
-- Push + turn VALUE still moves the swing; FUNC + push + turn still nudges (`NUDGE FASTER`);
-  push VALUE + STEP 4 then a turn still moves that effect. `____`
-- SAVE, turn the unit off and on, open the project: the row reads `ON`. Turn it off (OK on the
-  row, `TEMPO GUARD OFF`); VALUE turns the tempo again. `____`
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 
