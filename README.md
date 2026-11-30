@@ -93,7 +93,7 @@ is pretty safe as long as the bootloader is left alone
 - **KEYS:** both lower pad rows become a pressure-sensitive keyboard with the pattern's scale lit.
 - **Performance:** fill, beat and note repeat, step stutter, mutes, scenes with an A/B morph,
   macros you learn by turning knobs, throws, seeded mutation you keep or revert, LOCK (store the
-  moment, jump back in one tap), ENERGY (one knob that thins the beat to a breakdown or fills
+  moment, jump back in one tap), ENERGY (FUNC + VALUE on any screen: thins the beat to a breakdown or fills
   it towards the peak, never touching the pattern), TRANSPOSE (the melodic tracks into another
   key from any screen), VariSpeed (tempo and pitch together, like a turntable), tap tempo and
   a nudge to play along with gear that sends no clock, and a performance mixer on VALUE with

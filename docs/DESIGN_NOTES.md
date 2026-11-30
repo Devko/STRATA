@@ -64,8 +64,13 @@ on the PATTERN page (`core/timing.hpp` feel_offset, pattern file section 5, D tu
 
 **VariSpeed** (CyDrums P7, `core/varispeed.hpp`, docs/CONTROLS.md "VariSpeed") is the whole
 unit, not samples only: a turntable moves everything, and a sample-only speed would leave the
-drums and synths at the old pitch against a moved tempo. FUNC + turn VALUE, because VALUE is
-already the tempo and FUNC + VALUE was free since D1 (it only named the DJ filter's slots). The
+drums and synths at the old pitch against a moved tempo. It was FUNC + turn VALUE first (VALUE is
+the tempo); since 2026-11-30 it is PERFORM's FUNC + turn C, where ENERGY was, and ENERGY has FUNC +
+VALUE on every screen (the 2026-11-29 review, proposal 2: the signature move needed three
+conditions, VariSpeed is a rare move). The FUNC + tap VALUE snap-back went with the seat: it puts
+ENERGY to rest, and VariSpeed comes back by its detent. VALUE keeps FUNC's layer for a turn until
+the knob rests 250 ms (`knob_layer_moves(kValueKnob)`), as PERFORM's A-D do, so ENERGY's last
+clicks never land on the tempo. The
 app sets Enaga's clock to the project's tempo times the ratio (`set_clock_tempo`, the one path
 every tempo change takes) and posts `Cmd::set_varispeed`; the engine adds the semitones to the
 LFO's pitch in `run_lfos` and hands the sum to `Machine::set_pitch_mod`, whose default now keeps
@@ -291,7 +296,7 @@ says VALUE turns the tempo, is a tap, stamped at the press (`value_down_ms_`). I
 the way a VALUE turn does (`set_tempo`, `post_tempo`, `adopted_tempo_centi_`). **The nudge** is
 main context only: FUNC + push VALUE + turn sets the clock to `nudged_bpm` and `update()` puts
 `tempo_tenths_` back once `nudge_due`; nothing is posted, so the project's tempo and the
-tempo-synced delay never see it. FUNC + turn VALUE without the push is VariSpeed; the nudge and the end of it go through VariSpeed's ratio (the release through `set_clock_tempo`), and tap tempo sets the clock through `set_clock_tempo` as a turn does.
+tempo-synced delay never see it. FUNC + turn VALUE without the push is ENERGY. With VariSpeed (PERFORM's FUNC + C) up, the nudge and the end of it go through VariSpeed's ratio (the release through `set_clock_tempo`), and tap tempo sets the clock through `set_clock_tempo` as a turn does.
 
 **PROG CHG OUT** is sent from `Engine::switch_pattern`, so every path that changes the live
 pattern sends it, a program change IN included (same channel, same number: a MIDI loop back into
@@ -422,3 +427,43 @@ part may have been edited in between. A full chain is checked before the capture
 end fills no slot. No command writes the slot, so `Status::arr_captures` and
 `arr_capture_banks` tell the UI which banks to save. ARR UNDO swaps the chain only: captured
 slots stay. `tests/scenario_arrlaunch.sh` drives it in the emulator.
+
+## Zones
+
+Multi-sample SAMPLE tracks (Roland, 2026-11-29; design doc "STRATA multi-sample zones: design",
+built in four PRs: format and core, load and play, screens, importer). A track holds up to 16
+files, its zones, and a trig's note picks one: C4 zone 1, C#4 zone 2, the SLC note map.
+
+**Format (PR 1).** `KitTrack::zones` and `zone_count` (core/project.hpp, `KitZone`), saved in
+KIT.BIN's optional section 19 (`kSectionKitZones`): a track-count byte (8), a record-size byte
+(126), then per track a zone count and its records: the 112-byte path, START and END as u32
+frames of the file as loaded at 48 kHz (END 0 to the end), then LVL and TUN (signed dB and
+semitones), MODE (ONE, LOOP, BAR 1/2/4/8 in one byte), CHK 0-4, GAIN (half dB, what a NORM
+found) and FLAGS (bit 0: collected into the project). START/END as frames and GAIN/FLAGS are
+Roland's amendment for the samples step, so that step needs no second format change.
+
+- **Zone 1 is the track's `sample`.** core/zones.hpp's edits keep the two equal, `kit_write` puts
+  zone 1's path in the track section and `kit_read` copies it back, so a build without zones
+  (and today's loader, until PR 2) plays zone 1. One file picked for a zone track (SAMPLES' OK,
+  a resample into it) clears its zones.
+- **Only a kit with zones writes the section**, so a kit without them is the same 1,614 bytes
+  as before, byte for byte, and every older file and starter project is unchanged.
+- **Room to grow without a version change:** the record-size byte lets a later field go on the
+  end of the record (a reader skips what it does not know), and a count past 16 loads the first
+  16 rather than refusing the kit. A count that runs past the section, a short record or a
+  track count other than 8 is damage and refuses the kit, like every other short section.
+- **Kit recall** copies the zones with the paths (Storage, not `Cmd::kit_recall`: the files are
+  the main context's) and reloads a track only when its files changed (`zones_same_files`):
+  settings alone reload nothing.
+- **Memory:** a `KitZone` is 128 bytes in RAM, a `KitTrack` 2,236 and a `Kit` 17,892. The
+  engine's project and recall inbox and Storage's scratch kit put about 49 KB more in the bss;
+  `tests/test_memory.cpp`'s image allowance (4 MiB) has room, the measured figure in HANDOFF
+  moves at the next device build.
+
+**Open questions, answered for now** (each is code only, no format change, so easy to revisit):
+
+1. SLC on a zone track shows `ZON` and does nothing (no slicing inside zones).
+2. GENERATE writes notes as it does on any SAMPLE track; no mapping of drum types to zones yet.
+3. BAR repitches; no time-stretch.
+4. GRAIN keeps playing zone 1.
+5. 16 zones a track, the SLC cut table's size; the format already reads a longer list.

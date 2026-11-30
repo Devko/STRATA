@@ -245,6 +245,14 @@
         notice_logged(notice_buffer_);
     }
 
+    // FUNC + turn VALUE: ENERGY (core/energy.hpp), from a sparse breakdown at -64 to the peak at
+    // +64. 0 is a detent and rest: the programmed part to the bit.
+    void energy_turn_by(int delta) {
+        energy_ = energy_turn(energy_, delta);
+        post(Cmd::set_energy, 0, 0, uint8_t(energy_));
+        energy_notice();
+    }
+
     // ENERGY's notice, logged so a scenario can follow it: `ENERGY -12`, `ENERGY +40`, and at
     // rest `ENERGY 0`.
     void energy_notice() {
@@ -362,7 +370,8 @@
         // hand needs before it plays.
 
         // While FUNC is held the knobs are the Moves layer (FUNC + turn A-D), so the gauges are
-        // too: REL ALL, LEN ALL, ENERGY and LIVE RND with their values, lit away from rest.
+        // too: REL ALL, LEN ALL, VariSpeed and LIVE RND with their values, lit away from rest.
+        // ENERGY is FUNC + VALUE, so it says itself on the status lines below and in the strip.
         const bool moves = shift_;
         for (int m = 0; moves && m < kMacros; m++) {
             const int cx = m * 31 + 15;
@@ -378,8 +387,9 @@
                     append_number(out, uint32_t(len_all_percent(engine_.len_all())));
                     break;
                 case 2:
-                    value = engine_.energy() + 64;
-                    append_signed(out, engine_.energy());
+                    value = (int(engine_.varispeed()) + kVariRange) * 127 / (2 * kVariRange);
+                    vari_text(engine_.varispeed(), out, kVariTextMax);
+                    while (*out) out++;
                     break;
                 default:
                     value = int(rnd) * 127 / int(kLiveRndMax);
@@ -387,11 +397,11 @@
                     break;
             }
             *out = 0;
-            static const char *const kMoveNames[kMacros] = {"REL", "LEN", "NRG", "RND"};
+            static const char *const kMoveNames[kMacros] = {"REL", "LEN", "VS", "RND"};
             const bool off_rest = m == 3 ? rnd != kLiveRndOff
                                          : (m == 0 ? engine_.rel_all() != 0
                                                    : (m == 1 ? engine_.len_all() != 0
-                                                             : engine_.energy() != 0));
+                                                             : engine_.varispeed() != 0));
             draw_gauge(canvas, cx, 30, 11, value < 0 ? 0 : (value > 127 ? 127 : value), -1,
                        off_rest, false);
             paint::small_text(px, cx - paint::small_width(line) / 2, 36, line,
