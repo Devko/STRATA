@@ -16,7 +16,7 @@
     // first, the file actions at the bottom, and GEN ALL last of all, which the wrap makes one
     // UP from SAVE (FUNC + HOME, UP, OK) without moving JAM REC and ARR REC off their DOWNs. The selected track's rows (SPEED, PLAY, FREEZE,
     // RELOAD SAMPLE) are in GRID's track menu (app/ui_trackmenu.hpp).
-    enum class MenuItem : uint8_t { save, jam, arr, click, count_in, rec_mode, quantize,
+    enum class MenuItem : uint8_t { save, jam, arr, catch_take, click, count_in, rec_mode, quantize,
                                     autofill, glide, transpose, loop_len, chain, song, arr_undo,
                                     prog_out, tempo_guard, save_as, open, kits, fresh, reload, clear, demo, gen_all,
                                     count };
@@ -48,6 +48,7 @@
             case MenuItem::demo:     return "LOAD DEMO";
             case MenuItem::jam:      return "JAM REC";
             case MenuItem::arr:      return "ARR REC";
+            case MenuItem::catch_take: return "CATCH";
             case MenuItem::arr_undo: return "ARR UNDO";
             default:                 return "?";
         }
@@ -936,6 +937,10 @@
             }
             case MenuItem::gen_all:
                 gen_all();
+                break;
+            case MenuItem::catch_take:
+                // The menu stays open, as on GEN ALL: CLR closes it, FUNC + CLR undoes the catch.
+                catch_played();
                 break;
             case MenuItem::kits:
                 open_kits();

@@ -740,3 +740,27 @@ rest are on the backlog with what each needs first.
 Measured and left alone: free-running oscillator phases on VA POLY (a stab's level then varies
 1.7 dB from hit to hit), oversampling anywhere, and anti-aliasing the insert chain's DRV and the
 drum bus clip (their fold-over is at -40 dB or lower).
+
+## CATCH
+
+The second review's proposal 12, option A (Roland, 2026-11-30): keep what was played without
+REC, and write it with one press.
+
+- **The same stamp as REC.** record_note (app/ui_lights.hpp) stamps every pad, KEYS and MIDI
+  note whether REC is on or not; with REC off the stamp goes into a ring per track
+  (core/catchring.hpp) instead of the engine. CATCH replays the ring through the same
+  quantize_hit and play_step, so a caught note lands exactly where a take would have put it,
+  with the same micro-timing, LEN (from the key's hold), chord joins and REC MODE.
+- **The last pass and the one before.** catch_window_start: from the start of the pass before
+  the one playing, per track (polymeter: each track's own loop). Just after a wrap the pass
+  playing is nearly empty, so the one before is what was meant.
+- **Origins.** Every hit keeps the pattern's origin; a pattern change or chain entry moves it,
+  so notes played into another pattern are never caught into this one. START empties the ring,
+  since ticks restart from 0 there.
+- **96 notes a press.** A note posts a record_hit and a record_length, and the command ring
+  holds 256 (app/commands.hpp). Over 96 only the pass playing is caught, and past that the
+  notes are left out and the notice says `CUT`.
+- **A menu row first.** FUNC + REC is RESAMPLE, and FUNC + REC again there is JAM REC; a
+  gesture on REC itself (held, or twice) can come once CATCH has been played with. The row sits
+  under ARR REC, three DOWNs from SAVE.
+- **Memory.** 256 hits a track, 32 bytes each: 64 KiB in the app object, nothing at init().

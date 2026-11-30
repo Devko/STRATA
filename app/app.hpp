@@ -42,6 +42,7 @@
 #include "paint.hpp"        // the drawing kit: lines, arcs, the small font, afterglow
 #include "spectrum.hpp"     // the output's spectrum for MIXER's master pages
 #include "record.hpp"       // live recording's stamping and quantizing, used from here only
+#include "catchring.hpp"    // CATCH: notes played with REC off, kept for one press
 #include "sounds.hpp"       // SOUNDS: the factory sounds for one track
 #include "usersounds.hpp"   // and your own, saved on the card
 #include "arppresets.hpp"   // ARPS: the factory arps for one track
@@ -1327,6 +1328,8 @@ private:
     };
     static constexpr int kRecHolds = 16;
     RecHold rec_holds_[kRecHolds] = {};
+    // CATCH's notes, played with REC off (core/catchring.hpp).
+    CatchRing catch_;
     int rec_hold_next_ = 0;
     // On a chord track, the pass each step was last recorded in, plus 1 (0: not this take).
     // A note landing on a step already recorded in its own pass is another note of the chord

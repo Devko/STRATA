@@ -478,6 +478,17 @@ constexpr Text kMenu = {"FUNC MENU:", {
     "FUNC+REC TWICE  JAM",
 }};
 
+// CATCH, the FUNC menu's row that keeps what was played with REC off (core/catchring.hpp).
+constexpr Text kCatch = {"CATCH:", {
+    "REC OFF: PADS KEYS",
+    "AND MIDI ARE KEPT",
+    "OK WRITES THE LAST",
+    "TWO PASSES AS REC",
+    "EVERY TRACK PLAYED",
+    "FUNC+CLR UNDOES IT",
+    "96 NOTES AT MOST",
+}};
+
 // TEMPO GUARD, the FUNC menu's row that keeps VALUE off the tempo during a set.
 constexpr Text kTempoGuard = {"TEMPO GUARD:", {
     "ON: VALUE TURN OR TAP",
@@ -953,6 +964,7 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
             list[listed++] = &kMenu;
             list[listed++] = &kGenAll;
             list[listed++] = &kArrRec;
+            list[listed++] = &kCatch;
             list[listed++] = &kTempoGuard;
             break;
         case HelpScreen::prep:

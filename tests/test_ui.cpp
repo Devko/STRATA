@@ -448,7 +448,7 @@ void open_keys() {
 }
 
 // The FUNC menu's rows, in order (app/ui_perfmix.hpp, MenuItem).
-enum MenuRow : int { kMenuSave, kMenuJam, kMenuArr, kMenuClick, kMenuCountIn, kMenuRecMode,
+enum MenuRow : int { kMenuSave, kMenuJam, kMenuArr, kMenuCatch, kMenuClick, kMenuCountIn, kMenuRecMode,
                      kMenuQuantize, kMenuAutofill, kMenuGlide, kMenuTranspose, kMenuLoopLen,
                      kMenuChain, kMenuSong, kMenuArrUndo, kMenuProgOut, kMenuTempoGuard,
                      kMenuSaveAs, kMenuOpen,
@@ -10281,6 +10281,76 @@ TEST(ui_keys_plays_the_pads_as_a_piano) {
     CHECK_EQ(UiProbe::pad_held_note(app, 1), -1);
     app.on_pad_release(1);
     pump(2);
+}
+
+// CATCH (FUNC menu; core/catchring.hpp): KEYS pads played with REC off write nothing, and CATCH
+// then writes them as a take would have, with the hold's LEN; one undo level takes it back, and
+// a second CATCH finds nothing, since the first emptied the ring.
+TEST(ui_catch_writes_what_was_played_with_rec_off) {
+    Strata &app = fresh();
+    key(ENAGA_KEY_F8);
+    for (int i = 0; i < 6; i++) key(ENAGA_KEY_DOWN);    // track 7, VA POLY
+    CHECK_EQ(UiProbe::selected(app), 6);
+    open_keys();
+    FakeHost &host = FakeHost::the();
+    host.set_running(true);
+    host.set_position(96);                               // step 5 (index 4)
+    CHECK(!UiProbe::rec(app));
+
+    const int first = UiProbe::pad_note(app, 4);
+    const int second = UiProbe::pad_note(app, 8);
+    app.on_pad_press(4, 90);
+    pump(2);
+    host.set_position(96 + 4 * 24);                      // held four steps
+    app.on_pad_release(4);
+    pump(2);
+    host.set_position(96 + 8 * 24);                      // step 13 (index 12), a quick tap
+    app.on_pad_press(8, 70);
+    app.on_pad_release(8);
+    pump(2);
+    for (int s = 0; s < kStepsPerTrack; s++) CHECK(!trig_at(6, s));   // REC was off
+
+    host.set_position(96 + 10 * 24);
+    menu_run(kMenuCatch);
+    pump(2);
+    CHECK_EQ(UiProbe::notice(app), "CATCH T7 2 NOTES");
+    CHECK(trig_at(6, 4));
+    CHECK_EQ(int(step_of(6, 4).note), first);
+    CHECK_EQ(int(step_of(6, 4).velocity), 90);
+    CHECK_EQ(int(step_of(6, 4).length), 12);             // the four-step hold
+    CHECK(trig_at(6, 12));
+    CHECK_EQ(int(step_of(6, 12).note), second);
+    CHECK_EQ(int(step_of(6, 12).velocity), 70);
+    int trigs = 0;
+    for (int s = 0; s < kStepsPerTrack; s++) trigs += trig_at(6, s) ? 1 : 0;
+    CHECK_EQ(trigs, 2);
+
+    // Caught once: the ring is empty.
+    key(ENAGA_KEY_OK);
+    pump(2);
+    CHECK_EQ(UiProbe::notice(app), "CATCH: NOTHING PLAYED");
+    key(ENAGA_KEY_CLR);
+
+    // One undo level takes the whole catch back.
+    shift_key(ENAGA_KEY_CLR);
+    pump(2);
+    for (int s = 0; s < kStepsPerTrack; s++) CHECK(!trig_at(6, s));
+
+    // A note from before a restart is not this run's: START empties the ring.
+    app.on_pad_press(4, 90);
+    app.on_pad_release(4);
+    pump(2);
+    app.on_transport(ENAGA_TRANSPORT_START, 0);
+    menu_run(kMenuCatch);
+    pump(2);
+    CHECK_EQ(UiProbe::notice(app), "CATCH: NOTHING PLAYED");
+    key(ENAGA_KEY_CLR);
+
+    // Stopped: nothing to catch onto.
+    host.set_running(false);
+    menu_run(kMenuCatch);
+    CHECK_EQ(UiProbe::notice(app), "CATCH: PLAY FIRST");
+    key(ENAGA_KEY_CLR);
 }
 
 TEST(ui_keys_pads_record_at_their_own_velocity) {

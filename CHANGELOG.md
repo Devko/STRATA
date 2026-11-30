@@ -8,6 +8,11 @@ the project file format or the controls.
 
 ### Added
 
+- **CATCH.** A FUNC menu row under ARR REC. With REC off, the pads, KEYS and MIDI IN are still
+  stamped and kept; CATCH writes the last pass and the one before into the pattern, exactly as
+  REC would have (QUANTIZE, micro-timing, LEN, chords, REC MODE), every track played at once, as
+  one undo level (`CATCH T7 12 NOTES`). At most 96 notes a press. Nothing is saved: the notes
+  are kept from PLAY until they are caught.
 - **OPN: open hats from the step's length.** HAT's CYM page has a fourth knob, OPN. Above 0, a
   step longer than one step plays open with OPN as its decay, and the next hit on the track cuts
   it, so an open hat needs no locks. A roll's hits and ENERGY's ghosts stay closed. GENERATE's

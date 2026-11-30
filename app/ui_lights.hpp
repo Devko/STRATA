@@ -93,7 +93,7 @@
     // pad's release gives the roll its LEN, on any machine.
     void record_note(int track, uint8_t note, uint8_t velocity, bool held = true,
                      uint8_t roll = 0) {
-        if (!rec_) return;
+        // REC off: the note is stamped all the same and kept for CATCH (core/catchring.hpp).
         const enaga::clock::State clock = enaga::clock::state();
         if (!clock.running) return;          // nothing to record onto
         // A count-in is the player's lead-in, not the pattern: nothing records until it ends --
@@ -135,6 +135,21 @@
             now.fraction = clock.fraction;
         }
         const Stamp hit = stamp_back(now, kPadLatencyMs, clock.tempo);
+        if (!rec_) {
+            CatchHit caught;
+            caught.hit = hit;
+            caught.down = now;
+            caught.down.tick = now.tick + origin;
+            caught.origin = origin;
+            caught.note = note;
+            caught.velocity = velocity;
+            caught.roll = roll;
+            // Measured where a take measures it: a held key on a machine that plays LEN (the
+            // drums below SAMPLE do not), or a roll on any machine.
+            caught.held = held && (roll != 0 || engine_.machine_id(track) >= uint8_t(MachineId::sample));
+            catch_.add(track, caught);
+            return;
+        }
 
         // quantize_hit finds the time SLOT the hit belongs to; under REV, PING or RND the note
         // goes to the step that plays in that slot on that pass, so it plays back where it was
@@ -191,6 +206,137 @@
         slot->down.tick = now.tick + origin;
     }
 
+    // A caught note's key came up (REC off): its hold becomes the LEN CATCH will give it, measured
+    // as record_note_up measures a recorded one.
+    void catch_note_up(int track, uint8_t note) {
+        Stamp down;
+        if (!catch_.find_held(track, note, down)) return;
+        const enaga::clock::State clock = enaga::clock::state();
+        if (!clock.running) return;
+        const uint32_t lead = count_in_lead();
+        Stamp up;
+        up.tick = clock.position > lead ? clock.position - lead : 0u;
+        up.fraction = clock.fraction;
+        const TrackPattern &source = engine_.pattern().tracks[track];
+        TrackTiming timing;
+        timing.length = source.length;
+        timing.speed = Speed(source.speed);
+        catch_.set_length(track, note, held_length_index(down, up, timing));
+    }
+
+    // CATCH (FUNC menu): what was played with REC off over the last pass and the one before,
+    // written into the pattern as a take would have written it -- the same quantize, steps,
+    // micro-timing, chords and LEN. Every track with notes in its window, one undo level. The
+    // ring is emptied after, so a second CATCH does not write the same notes twice.
+    void catch_played() {
+        const enaga::clock::State clock = enaga::clock::state();
+        if (!clock.running) {
+            notice_logged("CATCH: PLAY FIRST");
+            return;
+        }
+        const uint32_t lead = count_in_lead();
+        const uint32_t origin = engine_.status().pattern_origin.load(std::memory_order_relaxed);
+        if (clock.position < lead + origin) {
+            notice_logged("CATCH: NOTHING PLAYED");
+            return;
+        }
+        const uint32_t now = clock.position - lead - origin;
+        const Pattern &pattern = engine_.pattern();
+        TrackTiming timings[kTracks];
+        for (int track = 0; track < kTracks; track++) {
+            const TrackPattern &source = pattern.tracks[track];
+            TrackTiming &timing = timings[track];
+            timing.length = source.length;
+            timing.speed = Speed(source.speed);
+            timing.swing = source.swing == kSwingInherit ? pattern.swing : source.swing;
+            timing.play = live_play_mode(source.play, engine_.live_rnd_unit(),
+                                         engine_.live_rnd_armed(), track);
+            timing.play_seed = play_seed(pattern.seed, track);
+        }
+        // The command ring holds 256 (app/commands.hpp) and a caught note posts two at most, so
+        // one press writes kCatchMostNotes. Over that, only the pass playing is caught; and
+        // what still does not fit, the last notes of it, is left out and the notice says CUT.
+        static CatchHit hits[kCatchHits];        // UI context only; too big for the stack
+        bool two_passes = true;
+        int total = 0;
+        for (int track = 0; track < kTracks; track++) {
+            const uint32_t from = catch_window_start(now, uint32_t(timings[track].loop_ticks()));
+            total += catch_.window(track, origin, from, now, hits, kCatchHits);
+        }
+        if (total > kCatchMostNotes) two_passes = false;
+        int notes = 0, tracks = 0, last_track = 0;
+        bool marked = false, cut = false;
+        for (int track = 0; track < kTracks && !cut; track++) {
+            const TrackTiming &timing = timings[track];
+            const uint32_t loop = uint32_t(timing.loop_ticks());
+            const uint32_t from = two_passes ? catch_window_start(now, loop)
+                                             : (loop == 0 ? 0u : now - now % loop);
+            const int count = catch_.window(track, origin, from, now, hits, kCatchHits);
+            if (count == 0) continue;
+            if (!marked) {
+                mark(GestureKind::record, track, 0);
+                marked = true;
+            }
+            // A step's first caught note replaces what it held (or joins it under REC MODE
+            // ADD), and the notes after it on that step join, as one pass of a take does.
+            uint64_t written = 0;
+            for (int i = 0; i < count; i++) {
+                if (notes >= kCatchMostNotes) {
+                    cut = true;
+                    break;
+                }
+                const CatchHit &h = hits[i];
+                Landing landing = quantize_hit(h.hit, timing, quantize());
+                landing.step = play_step(int(landing.step), landing.loop, timing);
+                const uint64_t bit = uint64_t(1) << (landing.step & 63u);
+                Command command;
+                command.cmd = Cmd::record_hit;
+                command.track = uint8_t(track);
+                command.step = landing.step;
+                command.a = h.note;
+                command.b = h.velocity;
+                command.c = uint8_t(landing.micro);
+                command.e = h.roll;
+                command.d = uint8_t(RecWrite::note);
+                if (records_chords(track)) {
+                    command.d = uint8_t((written & bit) != 0 || rec_add() ? RecWrite::join : RecWrite::replace);
+                }
+                written |= bit;
+                post_command(command);
+                if (h.has_length) {
+                    Command length;
+                    length.cmd = Cmd::record_length;
+                    length.track = uint8_t(track);
+                    length.step = landing.step;
+                    length.a = h.note;
+                    length.b = h.length;
+                    post_command(length);
+                }
+                notes++;
+            }
+            tracks++;
+            last_track = track;
+        }
+        if (notes == 0) {
+            notice_logged("CATCH: NOTHING PLAYED");
+            return;
+        }
+        end_gesture();
+        catch_.clear();
+        char *out = notice_buffer_;
+        append(out, "CATCH ");
+        if (tracks == 1) {
+            append(out, "T");
+            append_number(out, uint32_t(last_track + 1));
+            append(out, " ");
+        }
+        append_number(out, uint32_t(notes));
+        append(out, notes == 1 ? " NOTE" : " NOTES");
+        if (cut) append(out, " CUT");
+        *out = 0;
+        notice_logged(notice_buffer_);
+    }
+
     // The machines whose steps play several notes: the POLY three, and MID, which sends a
     // chord to the synth it drives. Only these gather a chord played into one step.
     bool records_chords(int track) const {
@@ -203,6 +349,7 @@
     // (core/record.hpp, held_length_index), becomes the step's LEN. Nothing if it was not
     // recorded, if REC went off in between or the clock stopped -- there is nothing to measure.
     void record_note_up(int track, uint8_t note) {
+        if (!rec_) catch_note_up(track, note);
         RecHold *hold = nullptr;
         for (RecHold &h : rec_holds_) {
             if (h.track == track && h.note == note) hold = &h;
@@ -240,6 +387,7 @@
         if (what == ENAGA_TRANSPORT_START || what == ENAGA_TRANSPORT_LOCATE) {
             stop_armed_ = false;
             clear_rec_passes();          // the pass count starts again: old marks would match
+            catch_.clear();              // and CATCH's ticks: the last run's would read as this one's
         }
         // A song position pointer at MIDI IN: Enaga located its clock (only while stopped), and
         // the CONTINUE that follows plays from there. The engine puts the pattern, or the chain

@@ -3683,3 +3683,12 @@ hat track's OPN at about 60 (W111).
 `W14: MAX 61.2`.
 
 ---
+
+**W116. CATCH: keep what was played without REC (4 min).** A01 playing, REC off, track 7 (VA
+POLY) selected, KEYS (HOME twice).
+- Play a two-bar line on the pads, some notes held. Nothing is written (GRID shows no new
+  steps). FUNC + HOME, DOWN to CATCH, OK: `CATCH T7 <n> NOTES`, and the line plays back where
+  it was played, the held notes as long as they were held. `____`
+- OK again: `CATCH: NOTHING PLAYED`. CLR, FUNC + CLR: the line is gone, the pattern as before. `____`
+- Play on two tracks (UP/DOWN between them), then CATCH: `CATCH <n> NOTES`, both written. STOP,
+  PLAY, CATCH at once: `CATCH: NOTHING PLAYED` (the notes before PLAY are not this run's). `____`

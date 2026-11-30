@@ -1520,9 +1520,20 @@ can be built up one pass at a time. The edit line says `REC+` under ADD. Transpo
 MUTATE's note moves and turning NOTE move the whole chord. VA MONO, WAVE MONO, SAMPLE, GRAIN and
 the drums keep one note a step: the last one played.
 
-<p><img src="screens/menu_click.png" width="256" alt="The FUNC menu on CLICK, with ARR REC above and COUNT-IN below"></p>
+**CATCH keeps what you played without REC.** With REC off, every pad hit, KEYS note and MIDI note
+is still stamped and kept, per track. **CATCH** (FUNC menu, under ARR REC: FUNC + HOME, DOWN three
+times, OK) writes the last pass and the one before it into the pattern, exactly as REC would have
+written them: QUANTIZE, micro-timing, LEN from the hold, chords note for note, REC MODE. Every
+track you played on is caught at once (`CATCH T7 12 NOTES`, or `CATCH 20 NOTES` over several
+tracks), as one undo level, and the menu stays open. What was caught is gone from the store, so
+a second CATCH says `CATCH: NOTHING PLAYED`; notes from before a PLAY, a pattern change or a
+chain entry are never caught into the pattern playing. One CATCH writes at most 96 notes: past
+that only the pass playing is caught, and what still does not fit is left out (`CUT`). With the
+transport stopped it says `CATCH: PLAY FIRST`.
 
-**CLICK and COUNT-IN** (FUNC menu, the two rows under ARR REC). CLICK `ON` clicks every beat while the transport runs, a
+<p><img src="screens/menu_click.png" width="256" alt="The FUNC menu on CLICK, with CATCH above and COUNT-IN below"></p>
+
+**CLICK and COUNT-IN** (FUNC menu, the two rows under CATCH). CLICK `ON` clicks every beat while the transport runs, a
 higher click on each bar's first beat. COUNT-IN `1 BAR` or `2 BAR` makes a PLAY from stop with REC
 on click that many bars first (the notice counts `COUNT-IN 4` .. `1`), whether CLICK is on or not;
 the pattern then starts on step 1 on the next beat, and nothing is recorded during the clicks
