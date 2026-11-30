@@ -67,6 +67,8 @@
 //     every grain.
 #include "grain.hpp"
 
+#include "polypool.hpp"
+
 namespace strata {
 namespace {
 
@@ -469,7 +471,13 @@ void Granular::kill_all() {
     active_ = false;
 }
 
-void Granular::render_add(float *out, int frames) {
+void Granular::render_add(float *out, int frames) { render(out, nullptr, frames); }
+
+void Granular::render_add_stereo(float *left, float *right, int frames) {
+    render(left, right, frames);
+}
+
+void Granular::render(float *out, float *right, int frames) {
     if (!active_) return;      // nothing sounding and nothing pending: an idle machine costs a test
     if (!playable_) {
         // The sample went away between blocks (a swap, or a load that failed). Silence, now.
@@ -479,7 +487,7 @@ void Granular::render_add(float *out, int frames) {
     int done = 0;
     while (done < frames) {
         const int n = frames - done < kBlock ? frames - done : kBlock;
-        render_slice(out + done, n);
+        render_slice(out + done, right != nullptr ? right + done : nullptr, n);
         done += n;
     }
     bool any = false;
@@ -663,11 +671,22 @@ void Granular::spawn() {
     g.s.gain = level_ * kCrowdGain[in_air < kGrains ? in_air : kGrains - 1];
     g.left = len;
     g.live = true;
+    // Its place (WID): sides in turn, the distance drawn. At WID 0 nothing is drawn and the
+    // gains are never read (run).
+    if (width_stereo(width_)) {
+        g.pan = width_grain_pan(width_, pan_right_, 0.5f + 0.5f * pan_random_.bipolar());
+        pan_right_ = !pan_right_;
+        width_gains(g.pan, g.gl, g.gr);
+    } else {
+        g.pan = 0.0f;
+        g.gl = 1.0f;
+        g.gr = 1.0f;
+    }
 }
 
 // One slice of up to kBlock frames, cut again at the trig's frame and at every grain onset inside
 // it. That is what makes both sample accurate without putting a test in the per-sample loop.
-void Granular::render_slice(float *out, int n) {
+void Granular::render_slice(float *out, float *right, int n) {
     int i = 0;
     while (i < n) {
         if (pending_ && wait_ == 0) {
@@ -688,7 +707,7 @@ void Granular::render_slice(float *out, int n) {
         if (pending_ && wait_ < k) k = wait_;
         if (scheduling() && hop_countdown_ < k) k = hop_countdown_;
         if (gate_ > 0 && gate_ < k) k = int(gate_);   // and at LEN's end: released on its frame
-        run(out + i, k);
+        run(out + i, right != nullptr ? right + i : nullptr, k);
         if (pending_) wait_ -= k;
         if (scheduling()) {
             hop_countdown_ -= k;
@@ -705,7 +724,7 @@ void Granular::render_slice(float *out, int n) {
     }
 }
 
-void Granular::run(float *out, int n) {
+void Granular::run(float *out, float *right, int n) {
     // The envelope runs whether or not a grain sounds, because it is the voice's clock: a sparse
     // cloud (DEN at the bottom) has gaps between grains, and a decay must not pause in them.
     amp_.render(env_, n, amp_shape_);
@@ -714,12 +733,23 @@ void Granular::run(float *out, int n) {
     for (const Grain &g : grains_) any = any || g.live;
     if (any) {
         enaga_clear(scratch_, n);
+        if (right != nullptr) enaga_clear(scratch_right_, n);
         for (Grain &g : grains_) {
             if (!g.live) continue;
             // A grain that ends inside this slice renders only what it has left; the rest of the
             // scratch buffer is the zeros enaga_clear left there.
             const int m = g.left < n ? int(g.left) : n;
-            if (channels_ == 2) {
+            if (right != nullptr) {
+                // The pair: each grain to both sides at its own gains. A grain born while the
+                // track was mono has 1 and 1, the middle.
+                if (channels_ == 2) {
+                    strata_grain_add_stereo_pair(scratch_, scratch_right_, m, data_, window_, &g.s,
+                                                 g.gl, g.gr);
+                } else {
+                    strata_grain_add_mono_pair(scratch_, scratch_right_, m, data_, window_, &g.s,
+                                               g.gl, g.gr);
+                }
+            } else if (channels_ == 2) {
                 strata_grain_add_stereo(scratch_, m, data_, window_, &g.s);
             } else {
                 strata_grain_add_mono(scratch_, m, data_, window_, &g.s);
@@ -732,6 +762,7 @@ void Granular::run(float *out, int n) {
         // it (dsp/track.hpp). The crowd compensation is not here -- it is latched into each
         // grain's own gain at its onset, so that it never steps mid-block.
         enaga_mix_product(out, scratch_, env_, n, out_gain_ * src_scale_);
+        if (right != nullptr) enaga_mix_product(right, scratch_right_, env_, n, out_gain_ * src_scale_);
     }
 
     // The envelope reaching zero is what says the voice has finished (docs/ENAGA_API.md,
