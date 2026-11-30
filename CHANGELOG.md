@@ -6,6 +6,24 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Changed
+
+- **ENERGY is FUNC + turn VALUE, on every screen.** The one knob from breakdown to peak no
+  longer needs PERFORM: hold FUNC and turn VALUE on GRID, EDIT, the MIXER or anywhere else, an
+  effect picked or not. FUNC + tap VALUE (no effect picked) drops it straight back to 0. A turn
+  keeps FUNC's layer until the knob rests a quarter second, so letting go of FUNC mid-turn never
+  moves the tempo.
+- **VariSpeed is PERFORM's FUNC + turn C**, where ENERGY was: held FUNC shows it on the C gauge
+  (`VS +1.2`). Rest is still a detent; the FUNC + tap VALUE snap-back now belongs to ENERGY.
+
+### Gestures that moved
+
+| Was | Is |
+| --- | --- |
+| FUNC + turn C in PERFORM: ENERGY | FUNC + turn VALUE, on every screen |
+| FUNC + turn VALUE: VariSpeed | FUNC + turn C in PERFORM |
+| FUNC + tap VALUE: VariSpeed back to 0 | ENERGY back to 0 (VariSpeed returns by its detent) |
+
 ## [0.7.0] - {{RELEASE_DATE}}
 
 Everything merged since 0.6.0 (#265 to #283), the techno sound work of 2026-11-29: new kick

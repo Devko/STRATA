@@ -1517,7 +1517,7 @@ on the selected track's sound and the pads become expressive.
 
 ### REL ALL and LEN ALL: every track's release and note length at once
 
-<p><img src="screens/perform_func.png" width="256" alt="PERFORM with FUNC held: the gauges read REL, LEN, NRG and RND, ENERGY at +12 and LIVE RND on"></p>
+<p><img src="screens/perform_func.png" width="256" alt="PERFORM with FUNC held: the gauges read REL, LEN, VS and RND, VariSpeed at +1.2 and LIVE RND on"></p>
 
 Two more hands in PERFORM, beside the macros: **FUNC + turn A is REL ALL** and **FUNC + turn B is
 LEN ALL**. Each starts at rest, where the sound is exactly what you programmed, and turning back
@@ -1550,8 +1550,8 @@ LIVE RND comes on with every track in but the kick, so the four-on-the-floor hol
 everything else jumps around it; FUNC + lower pad 1 puts the kick in too. Once you have chosen
 the tracks, LIVE RND keeps your choice.
 
-**Hold FUNC in PERFORM to see these four**: while it is down the gauges read `REL`, `LEN`, `NRG`
-and `RND` with where each is, and the macros come back when you let go.
+**Hold FUNC in PERFORM to see these four**: while it is down the gauges read `REL`, `LEN`, `VS`
+(VariSpeed, below) and `RND` with where each is, and the macros come back when you let go.
 
 It is the same shuffle as the track menu's PLAY row (RND1-RND16), but for many tracks at
 once and only while it is on: the pattern is never changed, so **turning back to OFF puts every
@@ -1568,8 +1568,14 @@ on the step that was sounding.
 
 ### ENERGY: from breakdown to peak on one knob
 
-**FUNC + turn C in PERFORM is ENERGY**, two counts a click from -64 to +64, with rest at 0 and a
-detent there, like REL ALL (`ENERGY -20`, `ENERGY +12`).
+<p><img src="screens/energy.png" width="256" alt="GRID after FUNC + turn VALUE: ENERGY +12, EN+ on the live strip"></p>
+
+**FUNC + turn VALUE is ENERGY**, on every screen, whatever VALUE is doing on its own: two counts a
+click from -64 to +64, with rest at 0 and a detent there, like REL ALL (`ENERGY -20`,
+`ENERGY +12`). **FUNC + tap VALUE** drops it straight back to 0, the beat as programmed, when no
+performance effect is picked (with one picked, the tap cuts the effect). Let go of FUNC while
+VALUE is still turning and the last clicks still go to ENERGY; only once the knob has rested a
+moment is VALUE the tempo (or the morph, or the effect) again.
 
 **Turn it down and the beat thins out**, the way a DJ strips a track for a breakdown. Every track
 drops its weakest hits first (the 16ths, then the off-beat 8ths, then the beats; an accented step
@@ -1596,19 +1602,16 @@ or NEW, puts it to 0.
 
 ### VariSpeed: the whole unit faster or slower
 
-<p><img src="screens/varispeed.png" width="256" alt="GRID after FUNC + turn VALUE: VARISPEED +1.2 139.3, VS+ on the live strip"></p>
-
-**FUNC + turn VALUE is VariSpeed**, on every screen. VALUE alone is the tempo; with FUNC the pitch
-moves with it, the way a turntable's speed control or a tape machine's varispeed moves both. Every
+**FUNC + turn C in PERFORM is VariSpeed**: the tempo with the pitch tied to it, the way a
+turntable's speed control or a tape machine's varispeed moves both. Every
 machine follows: the drums, SAMPLE and GRAIN read faster or slower, the synths and FM4 move by the
 same interval, held notes and ringing hits included, and the delay's echoes keep to the new
 tempo. One click is a tenth of a semitone and the range is an octave either way; the notice says
 the amount and the tempo it runs at (`VARISPEED +1.2 140.3`), the top bar shows that tempo, and
-the live strip says `VS+` or `VS-`.
+the live strip says `VS+` or `VS-` on every screen.
 
-Rest is a detent: turning back stops on 0, the project's own tempo and pitch. **FUNC + tap VALUE**
-snaps straight back to it when no performance effect is picked (with one picked, the tap cuts the
-effect, as above). The project keeps its tempo underneath, so a save stores the tempo the song was
+Rest is a detent: turning back stops on 0, the project's own tempo and pitch. The project keeps
+its tempo underneath, so a save stores the tempo the song was
 written at, and VALUE on its own still turns that tempo with VariSpeed riding on top. Near the
 ends of the clock's 20-300 BPM the turn stops where the tempo still fits. When a faster tempo (a
 turn of VALUE or a song section's BPM) would take the clock past 300, VariSpeed is held back to
@@ -1867,7 +1870,7 @@ effect still in (`MORPH 64` as you turn). Push VALUE + STEP 13 again lets go and
 morph where it is (`MORPH KEPT: VALUE TEMPO`). The looper (16) is the other slot like it.
 
 The stutter is the REPEAT pad's, and the master DJ filter is slots 1 and 2 (its saved setting
-is MIXER's MST page). FUNC + turn VALUE is VariSpeed (below), and FUNC + push VALUE + turn the
+is MIXER's MST page). FUNC + turn VALUE is ENERGY (above), and FUNC + push VALUE + turn the
 tempo nudge ("Tap tempo and nudge").
 
 **The looper (STEP 16).** Push VALUE + STEP 16 with the beat running: from the next bar line the

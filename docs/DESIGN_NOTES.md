@@ -64,8 +64,13 @@ on the PATTERN page (`core/timing.hpp` feel_offset, pattern file section 5, D tu
 
 **VariSpeed** (CyDrums P7, `core/varispeed.hpp`, docs/CONTROLS.md "VariSpeed") is the whole
 unit, not samples only: a turntable moves everything, and a sample-only speed would leave the
-drums and synths at the old pitch against a moved tempo. FUNC + turn VALUE, because VALUE is
-already the tempo and FUNC + VALUE was free since D1 (it only named the DJ filter's slots). The
+drums and synths at the old pitch against a moved tempo. It was FUNC + turn VALUE first (VALUE is
+the tempo); since 2026-11-30 it is PERFORM's FUNC + turn C, where ENERGY was, and ENERGY has FUNC +
+VALUE on every screen (the 2026-11-29 review, proposal 2: the signature move needed three
+conditions, VariSpeed is a rare move). The FUNC + tap VALUE snap-back went with the seat: it puts
+ENERGY to rest, and VariSpeed comes back by its detent. VALUE keeps FUNC's layer for a turn until
+the knob rests 250 ms (`knob_layer_moves(kValueKnob)`), as PERFORM's A-D do, so ENERGY's last
+clicks never land on the tempo. The
 app sets Enaga's clock to the project's tempo times the ratio (`set_clock_tempo`, the one path
 every tempo change takes) and posts `Cmd::set_varispeed`; the engine adds the semitones to the
 LFO's pitch in `run_lfos` and hands the sum to `Machine::set_pitch_mod`, whose default now keeps
@@ -265,7 +270,7 @@ says VALUE turns the tempo, is a tap, stamped at the press (`value_down_ms_`). I
 the way a VALUE turn does (`set_tempo`, `post_tempo`, `adopted_tempo_centi_`). **The nudge** is
 main context only: FUNC + push VALUE + turn sets the clock to `nudged_bpm` and `update()` puts
 `tempo_tenths_` back once `nudge_due`; nothing is posted, so the project's tempo and the
-tempo-synced delay never see it. FUNC + turn VALUE without the push is VariSpeed; the nudge and the end of it go through VariSpeed's ratio (the release through `set_clock_tempo`), and tap tempo sets the clock through `set_clock_tempo` as a turn does.
+tempo-synced delay never see it. FUNC + turn VALUE without the push is ENERGY. With VariSpeed (PERFORM's FUNC + C) up, the nudge and the end of it go through VariSpeed's ratio (the release through `set_clock_tempo`), and tap tempo sets the clock through `set_clock_tempo` as a turn does.
 
 **PROG CHG OUT** is sent from `Engine::switch_pattern`, so every path that changes the live
 pattern sends it, a program change IN included (same channel, same number: a MIDI loop back into

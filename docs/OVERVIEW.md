@@ -102,14 +102,14 @@ any machine. The factory kit:
 - Beat repeat, note repeat, **step stutter** (hold REPEAT and a STEP), delay and reverb throws,
   kill-EQ switches (FUNC + push D: all three at once), and seeded mutation you keep or revert
 - **PERFORM's FUNC layer:** hold FUNC and the four knobs are **REL ALL** (every track's release),
-  **LEN ALL** (every note's length), **ENERGY** and **LIVE RND** (the beat shuffled in blocks),
+  **LEN ALL** (every note's length), **VariSpeed** and **LIVE RND** (the beat shuffled in blocks),
   the gauges showing where each is
-- **ENERGY:** one knob from a breakdown to the peak: turned down, every track drops its weakest
+- **ENERGY:** FUNC + turn VALUE, on every screen: one knob from a breakdown to the peak: turned down, every track drops its weakest
   hits, hats first and kick last; turned up, quiet ghosts fill the empty off-beats. The pattern
   itself never changes
 - **TRANSPOSE:** FUNC + the screen keys walk the melodic tracks through the key a step at a time
   (or by semitones), while the drums and sliced loops stay put
-- **VariSpeed:** FUNC + turn VALUE moves the tempo and every machine's pitch together, like a
+- **VariSpeed:** FUNC + turn C in PERFORM moves the tempo and every machine's pitch together, like a
   turntable, an octave either way
 - **Tap tempo and nudge:** tap VALUE in time to set the tempo; FUNC + push VALUE + turn pushes
   the beat a little faster or slower for a moment, to line up by ear

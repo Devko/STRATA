@@ -33,7 +33,8 @@ Lost? Hold FUNC alone for help on the screen you are on. FUNC+CLR undoes anythin
    Push VALUE + STEP 1-15: an effect (sweeps, risers, tape stop...). VALUE is its amount;
    tap VALUE to bring it back to dry. Push VALUE + STEP 16: the looper.
    FUNC+MIXER (PERFORM): scenes, the A/B morph on VALUE, four macros on A-D.
-   In PERFORM, FUNC + turn C is ENERGY: down to a breakdown, up to the peak, 0 as written.
+   FUNC + turn VALUE, on any screen, is ENERGY: down to a breakdown, up to the peak, 0 as
+   written. FUNC + tap VALUE puts it back to 0.
    Hold OK on GRID: GENERATE a part for the track, or let it EVOLVE as it plays.
 
 6. USE THE SAMPLE PACK
