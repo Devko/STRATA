@@ -329,7 +329,7 @@ for a second; it shows that screen's help, with `PAGE 1/11` at its foot.
 - Push VALUE + CLR: `FX OFF`. Again: `LOOP CLEARED`. MAX meanwhile: `________ %` (U11 is in 13o).
 
 **W20b. Gestures that moved, MUTE BUS and MORPH (#145, 3 min).** A01 playing, the chord's SnA up.
-- FUNC + turn VALUE is ENERGY since W96: the DJ filter does not move. FUNC + push D is
+- FUNC + turn VALUE is ENERGY since W97: the DJ filter does not move. FUNC + push D is
   the kill for all bands since (W77). FUNC + MUTATE is LOCK now (W20c): tapped with no lock it says
   `NO LOCK: HOLD STORES` and freezes or mutates nothing.
 - Push VALUE + STEP 7 (`7 MUTE BUS`), turn VALUE up slowly: every track fades out evenly and the
@@ -1285,17 +1285,6 @@ hat) selected.
   hats no longer louder than the snare or clap; no crackle. MAX under 60% on DEEP and DRIFT
   (their A05). `____`
 
-**W96. ENERGY on FUNC + VALUE everywhere, VariSpeed on PERFORM's C (3 min).** A01 playing.
-- GRID: hold FUNC, turn VALUE down: `ENERGY -2` and on, the hats thinning first; the tempo in
-  the top bar does not move. The same on EDIT, MIXER and KEYS. `____`
-- Let go of FUNC while VALUE is still turning: the last clicks still say `ENERGY`, the tempo
-  stays. Rest the knob a moment, then turn VALUE alone: the tempo again. `____`
-- Push VALUE + STEP 4 (ECHO RISER): VALUE alone is its amount; FUNC + VALUE is still ENERGY.
-  Push VALUE + STEP 4 again to let it go. `____`
-- FUNC + tap VALUE: straight back to `ENERGY 0`, the beat as programmed. `____`
-- PERFORM, hold FUNC: the gauges read `REL LEN VS RND`. FUNC + turn C: `VARISPEED +0.1 ...`,
-  the beat faster and higher; back down it stops on `VARISPEED 0 130.0`. Is ENERGY easier to
-  reach mid-set this way, and does VariSpeed on C feel right? `____`
 **W96. Both hats on one track, and the acid line (5 min).** Load the demo (FUNC menu, LOAD
 DEMO), A01 playing.
 - Track 3 plays the closed and the open hats; each offbeat open hat is cut by the closed hat
@@ -1309,6 +1298,17 @@ DEMO), A01 playing.
 - A project saved before this build (two hat tracks) still sounds as it did, the closed hat
   still cutting the open one on track 4. `____`
 
+**W97. ENERGY on FUNC + VALUE everywhere, VariSpeed on PERFORM's C (3 min).** A01 playing.
+- GRID: hold FUNC, turn VALUE down: `ENERGY -2` and on, the hats thinning first; the tempo in
+  the top bar does not move. The same on EDIT, MIXER and KEYS. `____`
+- Let go of FUNC while VALUE is still turning: the last clicks still say `ENERGY`, the tempo
+  stays. Rest the knob a moment, then turn VALUE alone: the tempo again. `____`
+- Push VALUE + STEP 4 (ECHO RISER): VALUE alone is its amount; FUNC + VALUE is still ENERGY.
+  Push VALUE + STEP 4 again to let it go. `____`
+- FUNC + tap VALUE: straight back to `ENERGY 0`, the beat as programmed. `____`
+- PERFORM, hold FUNC: the gauges read `REL LEN VS RND`. FUNC + turn C: `VARISPEED +0.1 ...`,
+  the beat faster and higher; back down it stops on `VARISPEED 0 130.0`. Is ENERGY easier to
+  reach mid-set this way, and does VariSpeed on C feel right? `____`
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 
@@ -3181,7 +3181,7 @@ records where each gesture went and why.
       through to the track faders underneath.
 - [ ] On MST, A is the DJ filter, B the glue compressor, C the limiter threshold, D the output
       level. A reads `OFF` at centre, `LP nn` below it and `HP nn` above.
-- [ ] FUNC + VALUE is no longer the DJ filter (since #145, backlog D1): it is ENERGY (W96)
+- [ ] FUNC + VALUE is no longer the DJ filter (since #145, backlog D1): it is ENERGY (W97)
       and moves no MST byte.
 - [ ] Save, power cycle, reopen: every one of the fourteen comes back. Before this they did not
       exist in any file.
