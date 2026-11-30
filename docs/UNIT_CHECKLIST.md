@@ -1329,7 +1329,19 @@ DEMO), A01 playing.
 - SAVE, turn the unit off and on, open the project: the row reads `ON`. Turn it off (OK on the
   row, `TEMPO GUARD OFF`); VALUE turns the tempo again. `____`
 
-**W100. Zones load and play (5 min).** On the PC, after `tests/scenario_zones.sh` has run once:
+**W100. The review's fixes: STOP, RDK at rest, TAPS at a new tempo, a 0.6.0 kit (6 min).** Beat
+playing, A01, track 1 SOUNDS FAT.
+- Track 1, EDIT `TAIL`: RMB about 90, HLD about 60; `TAPS`: TAP about 70. STOP twice while the
+  rumble and taps ring: silence at once. PLAY: the first kick is the plain hit, with no old
+  rumble or taps under it. `____`
+- With TAP up, turn the tempo from 120 to 90 without touching a knob: the taps slow with it. `____`
+- MIXER ROUTE, D (RDK) to 100, every SNB at 0, the reverb silent for a few seconds: the kick's duck
+  adds nothing, no buzz under the kicks. `____`
+- A project saved by 0.6.0 with a track switched from a synth to KICK, SNARE or HAT: it opens
+  and plays as it did in 0.6.0, the drum's PNCH, TAIL, TAPS, CLAP or CYM page at 0, and a WID
+  left on a mono track at OFF. `____`
+
+**W101. Zones load and play (5 min).** On the PC, after `tests/scenario_zones.sh` has run once:
 copy `tests/scenario_zones_kit.bin` to the card as `/ENAGA/DATA/STRATA/KITS/KIT_16.BIN`, and the
 three WAVs in `$ENAGA_BUILD/scenario_zones/` to `/SAMPLES/ZONES/` (ZK1, ZK2, ZK3). Open A01.
 - PLAY. FUNC+EDIT twice, RIGHT to slot 16, OK twice: `kit loaded`, the beat goes on, and track 8

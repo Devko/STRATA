@@ -517,12 +517,18 @@ void Engine::prepare_chain(int track) {
     mix.width = polys_[track] != nullptr
                     ? 0.0f
                     : float(width_sanitized(project_.kit.tracks[track].width)) * (1.0f / float(kWidthMax));
-    // SLAP: the kit's four bytes, the division at the tempo.
+    // SLAP: the kit's four bytes, the division at the tempo. Off, the chain reads none of the
+    // other three, so they stay 0: a tempo change then does not prepare the chain again.
     const KitTrack &kt = project_.kit.tracks[track];
     mix.slap = float(slap_sanitized(kt.slap)) * (1.0f / float(kSlapMax));
-    mix.slap_frames = float(kSlapTicks[slap_time_sanitized(kt.slap_time)]) * samples_per_tick_;
-    mix.slap_feedback = float(slap_sanitized(kt.slap_feedback)) * (InsertChain::kSlapFeedbackMax / float(kSlapMax));
-    mix.slap_tone_hz = kSlapToneLowHz * enaga::dsp::exp2(float(slap_sanitized(kt.slap_tone)) * (kSlapToneOctaves / float(kSlapMax)));
+    mix.slap_frames = 0.0f;
+    mix.slap_feedback = 0.0f;
+    mix.slap_tone_hz = 0.0f;
+    if (mix.slap > 0.0f) {
+        mix.slap_frames = float(kSlapTicks[slap_time_sanitized(kt.slap_time)]) * samples_per_tick_;
+        mix.slap_feedback = float(slap_sanitized(kt.slap_feedback)) * (InsertChain::kSlapFeedbackMax / float(kSlapMax));
+        mix.slap_tone_hz = kSlapToneLowHz * enaga::dsp::exp2(float(slap_sanitized(kt.slap_tone)) * (kSlapToneOctaves / float(kSlapMax)));
+    }
     // A VA or WAVE track's chain is TON alone (D8): its FLTR page is the machine's filter.
     const bool tone = machine_has_voice_filter(machine_id(track));
     if (prepare_memo_ && chain_prepared_valid_[track] && chain_prepared_tone_[track] == tone &&
@@ -2375,6 +2381,9 @@ bool Engine::apply_project(const Command &command, int, int) {
                     KitTrack &to = project_.kit.tracks[t];
                     const KitTrack &from = kit_inbox_.tracks[t];
                     for (int i = 0; i < kKitParams; i++) to.params[i] = from.params[i];
+                    // GEN's TYPE goes back to the machine's, as switch_machine does: a KICK's
+                    // TYPE is no choice for the pad a recall puts on the track.
+                    if (to.machine != from.machine) project_.settings.gen_type[t] = kGenTypeMachine;
                     to.machine = from.machine;
                     to.level = from.level;
                     to.duck = from.duck;
