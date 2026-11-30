@@ -25,7 +25,15 @@
 // is stolen, and if it is still loud it is faded over kFadeFrames first and the new hit starts at
 // the end of that fade -- the same approach as dsp/kick.cpp, for the same reason.
 //
-// It reads the SRC page (0-3) and the AMP page (8-11); FLTR and FX belong to the insert chain.
+// The NOIS page (the ASR page's slots, as SNARE's CLAP and HAT's CYM are): a noise layer beside
+// the FM pair, for what two sine operators cannot do -- a shaker, a clap's body, the snap on top
+// of a tom. White noise through a band-pass (NCL, 400 Hz to 12 kHz) with a decay of its own
+// (NDC), mixed against the pair by NSE: up to 64 the noise comes in under a full FM pair, above
+// it the pair fades until 127 is the noise alone. Both go through the amplitude envelope, so
+// DEC still ends the hit. NSE 0 is the machine without the layer, to the bit, at no cost.
+//
+// It reads the SRC page (0-3), the AMP page (8-11) and those three; FLTR and FX belong to the
+// insert chain.
 #pragma once
 
 #include <cstdint>
@@ -57,6 +65,16 @@ public:
     // before the anti-alias ceiling caps it. One turn is 2*pi radians of the usual FM index.
     float peak_index() const { return index_; }
 
+    // NOIS, as the last prepare() resolved it: the noise's and the pair's gains (NSE), and the
+    // band's centre in Hz (NCL). For the UI and for tests.
+    float noise_gain() const { return noise_gain_; }
+    float pair_gain() const { return pair_gain_; }
+    float noise_hz() const { return noise_hz_; }
+    // NCL's and NDC's curves on their own, for the screen's readouts.
+    static float noise_hz_for(uint8_t knob);          // 400 Hz at 0 to 12 kHz at 127
+    static constexpr uint8_t kNoiseHold = 127;        // NDC at the top: no decay of its own
+    static float noise_seconds_for(uint8_t knob);     // 3 ms to 800 ms below the top
+
     // The RAT mapping on its own, so the UI can show the ratio a knob value will give without
     // disturbing the machine. Pure, and cheap enough to call while drawing.
     static float ratio_for(uint8_t knob);
@@ -78,6 +96,8 @@ private:
 
     struct Voice {
         enaga::dsp::Envelope amp;
+        enaga::dsp::Envelope noise;     // NDC: the noise layer's own decay, under `amp`
+        enaga::dsp::Svf noise_band;     // NCL
         float carrier_phase = 0.0f;
         float mod_phase = 0.0f;
         float index = 0.0f;        // the index envelope: falls towards 0 every sample
@@ -120,10 +140,17 @@ private:
     float sweep_amount_ = 0.0f;    // SWP, as a multiple of f0 added at the attack
     float sweep_decay_ = 0.98f;    // SWT, as a per-sample multiplier
     float out_gain_ = 0.25f;       // LVL
+    float noise_gain_ = 0.0f;      // NSE: the noise's share, 0 with the layer off
+    float pair_gain_ = 1.0f;       // and the FM pair's, 1 up to NSE 64
+    float noise_hz_ = 400.0f;      // NCL
+    enaga::dsp::SvfCoefficients noise_coefficients_{};
+    enaga::dsp::EnvelopeShape noise_shape_{};
+    enaga::dsp::Random rng_{0x7E2C0DE5u};   // fixed seed, so tests repeat
     bool active_ = false;
 
     float body_[kBlock] = {};
     float env_[kBlock] = {};
+    float noise_[kBlock] = {};
 };
 
 }  // namespace strata

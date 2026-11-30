@@ -171,6 +171,7 @@ TEST(vari_moves_every_drum_an_octave_and_is_exact_at_rest) {
     check_octave<Kick>(kick, 256, 4096);
     TrackParams perc = p;
     perc.set(8, 127);
+    perc.set(kAsrFirst, 0);   // NSE: no noise layer, whose band does not follow the pitch
     check_octave<Perc>(perc, 256, 2048);
     // SNARE and HAT are noise as much as tone, so no crossings to count: the base frequency's
     // ratio, and a different sound.
