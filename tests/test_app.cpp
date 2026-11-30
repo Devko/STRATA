@@ -1146,6 +1146,81 @@ TEST(app_an_input_take_with_no_input_buffer_records_silence_and_ends) {
     host.set_running(false);
 }
 
+// AUTO REC (dsp/capture.hpp, arm_auto): the threshold rides on the arm in `c`, the take waits
+// for the input with the transport stopped, and a FREE take ends on resample_finish and goes to
+// the card like any other, its frames those of the input from 20 ms before the crossing.
+namespace {
+
+void input_level(float v) {
+    for (uint32_t i = 0; i < ENAGA_BLOCK_FRAMES; i++) {
+        g_in[2 * i] = v;
+        g_in[2 * i + 1] = -v;
+    }
+}
+
+uint8_t take_state() {
+    return strata::test::engine().status().resample_state.load(std::memory_order_relaxed);
+}
+
+}  // namespace
+
+TEST(app_auto_rec_waits_for_the_input_with_the_transport_stopped_and_writes_the_take) {
+    Engine &engine = fresh();
+    FakeHost &host = FakeHost::the();
+    host.set_running(false);
+    post(Cmd::resample_arm, 0, 0, 0, 1, 9);           // FREE, from the input, -36 dB
+    storage().request_resample_write();
+    input_level(0.01f);                                // -40 dB: under it
+    for (int i = 0; i < 40; i++) engine.process(g_in, g_master, ENAGA_BLOCK_FRAMES);
+    CHECK_EQ(int(take_state()), 4);
+    input_level(0.25f);
+    for (int i = 0; i < 100; i++) engine.process(g_in, g_master, ENAGA_BLOCK_FRAMES);
+    CHECK_EQ(int(take_state()), 2);
+    post(Cmd::resample_finish);
+    engine.process(g_in, g_master, ENAGA_BLOCK_FRAMES);
+    CHECK_EQ(int(take_state()), 3);
+    const uint32_t frames = engine.status().resample_frames.load(std::memory_order_relaxed);
+    CHECK_EQ(int(frames), int(kCapturePrerollFrames) + 100 * int(ENAGA_BLOCK_FRAMES));
+    for (int i = 0; i < 3000 && take_state() != 0u; i++) {
+        engine.process(g_in, g_master, ENAGA_BLOCK_FRAMES);
+        storage().service();
+        host.complete_loads();
+    }
+    CHECK_EQ(int(take_state()), 0);
+    CHECK(host.has_file(last_take_path()));
+    CHECK_EQ(int(host.file_bytes(last_take_path())), 44 + 4 * int(frames));
+    // The pre-roll is the quiet input, then the loud one.
+    static uint8_t head[44 + 4 * 1000];
+    CHECK(host.read_prefix(last_take_path(), head, sizeof head) == int32_t(sizeof head));
+    CHECK_EQ(int(s16_at(head + 44)), int(int16_t(0.01f * 32767.0f)));
+    CHECK_EQ(int(s16_at(head + 44 + 4 * 970)), int(int16_t(0.25f * 32767.0f)));
+}
+
+TEST(app_auto_rec_is_for_the_input_only) {
+    Engine &engine = fresh();
+    FakeHost::the().set_running(false);
+    input_level(0.0f);
+    // The master with a threshold: an ordinary take, armed for the bar line.
+    post(Cmd::resample_arm, 0, 0, 1, 0, 9);
+    engine.process(g_in, g_master, ENAGA_BLOCK_FRAMES);
+    CHECK_EQ(int(take_state()), 1);
+    post(Cmd::resample_cancel);
+    engine.process(g_in, g_master, ENAGA_BLOCK_FRAMES);
+    CHECK_EQ(int(take_state()), 0);
+    // A threshold past the last step is off.
+    post(Cmd::resample_arm, 0, 0, 1, 1, 20);
+    engine.process(g_in, g_master, ENAGA_BLOCK_FRAMES);
+    CHECK_EQ(int(take_state()), 1);
+    post(Cmd::resample_cancel);
+    // A BARS AUTO REC take waits for the input too.
+    post(Cmd::resample_arm, 0, 0, 2, 1, 9);
+    engine.process(g_in, g_master, ENAGA_BLOCK_FRAMES);
+    CHECK_EQ(int(take_state()), 4);
+    post(Cmd::resample_cancel);
+    engine.process(g_in, g_master, ENAGA_BLOCK_FRAMES);
+    CHECK_EQ(int(take_state()), 0);
+}
+
 TEST(app_the_input_peak_clamps_at_full_scale) {
     Engine &engine = fresh();
     for (uint32_t i = 0; i < 2 * ENAGA_BLOCK_FRAMES; i++) g_in[i] = (i == 7) ? -3.0f : 0.1f;
