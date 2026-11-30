@@ -3721,14 +3721,6 @@ DEMO), A01 playing.
   then the take is offered; OK on the SAMPLE track opens PREP on it. Push A cuts the silence
   before the sound. Length of the take as the screen said it: `____`
 
-**W120. The menus by group (3 min).** Any project, PLAY.
-- FUNC + HOME, DOWN, OK: `GEN ALL 7 TRACKS` (or how many play). FUNC + HOME, right screen key:
-  `SET`, the cursor on CLICK; left screen key: `DO`, back on SAVE. `____`
-- GRID, hold OK: the track menu, its last line `GEN  SCREEN KEYS: GROUP`. The right screen key
-  walks EVOLVE, PLAY, SAMPLE, CAPTURE and round to GEN. `____`
-- PROJECTS (FUNC + HOME, OPEN PROJECT): push B says `HOLD OK: MENU` and does nothing else. Hold
-  OK on a project you can lose: `PROJECT MENU` with RENAME, DELETE, COLLECT OPEN PROJECT. CLR
-  closes it; a tap of OK still asks `OK AGAIN: OPEN`. `____`
 **W120. GRAIN in stereo (4 min).** Track 8 on GRN with a sample, SOUNDS: SHIMMR, a held note or a
 looping step. Headphones.
 - MIXER, WID 5-8, knob D at 0: the cloud sits in the middle, as it always did. `____`
@@ -3738,3 +3730,12 @@ looping step. Headphones.
 - PAN on the track's FX page still leans the whole cloud; no clicks when WID moves under a
   sounding cloud. `____`
 - CPU with WID at 127 against WID 0 on the same cloud (the readout): `____` / `____`
+
+**W121. The menus by group (3 min).** Any project, PLAY.
+- FUNC + HOME, DOWN, OK: `GEN ALL 7 TRACKS` (or how many play). FUNC + HOME, right screen key:
+  `SET`, the cursor on CLICK; left screen key: `DO`, back on SAVE. `____`
+- GRID, hold OK: the track menu, its last line `GEN  SCREEN KEYS: GROUP`. The right screen key
+  walks EVOLVE, PLAY, SAMPLE, CAPTURE and round to GEN. `____`
+- PROJECTS (FUNC + HOME, OPEN PROJECT): push B says `HOLD OK: MENU` and does nothing else. Hold
+  OK on a project you can lose: `PROJECT MENU` with RENAME, DELETE, COLLECT OPEN PROJECT. CLR
+  closes it; a tap of OK still asks `OK AGAIN: OPEN`. `____`
