@@ -48,7 +48,8 @@ the project file format or the controls.
   the kit library keeps full paths. The mark is FLAGS bit 0 of the zone record, so an older build
   plays the copies by their full path while the project keeps its name. Push D on PROJECTS
   collects the open project without a new name (`NOTHING TO COLLECT` when all is there), and the
-  sample browser's top level starts with `PROJECT`, the project's own folder.
+  sample browser's top level starts with `PROJECT`, the project's own folder. A collected file
+  too long for RAM still streams.
 ### Changed
 
 - **ENERGY is FUNC + turn VALUE, on every screen.** The one knob from breakdown to peak no

@@ -144,6 +144,32 @@ TEST(zones_same_files_compares_paths_and_order_not_settings) {
     CHECK(!zones_same_files(g_track, g_other));
 }
 
+TEST(zones_one_zone_that_plays_its_file_as_is_loads_as_the_file) {
+    fresh(g_track, "");
+    zone_add(g_track, "/X.WAV");
+    CHECK(zone_plays_as_file(g_track));
+    g_track.zones[0].flags = kZoneFlagLocal;           // the mark is not a sound
+    CHECK(zone_plays_as_file(g_track));
+    fresh(g_other, "");
+    zone_add(g_other, "/X.WAV");
+    CHECK(zones_same_files(g_track, g_other));
+    // Any field of its own makes it a zone, which loads (and so recalls) differently.
+    g_other.zones[0].gain = 1;
+    CHECK(!zone_plays_as_file(g_other));
+    CHECK(!zones_same_files(g_track, g_other));
+    g_other.zones[0].gain = 0;
+    g_other.zones[0].end = 96000;
+    CHECK(!zone_plays_as_file(g_other));
+    g_other.zones[0].end = 0;
+    g_other.zones[0].mode = kZoneModeLoop;
+    CHECK(!zone_plays_as_file(g_other));
+    // A plain track and two zones are not one zone.
+    fresh(g_other, "/X.WAV");
+    CHECK(!zone_plays_as_file(g_other));
+    zone_add(g_track, "/Y.WAV");
+    CHECK(!zone_plays_as_file(g_track));
+}
+
 TEST(zones_copy_takes_the_list_and_the_sample) {
     fresh(g_other, "");
     zone_add(g_other, "/A.WAV");

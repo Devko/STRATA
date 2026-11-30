@@ -2676,13 +2676,20 @@ void Storage::step_sample_epoch() {
         return;
     }
 
-    // A zone track: its files one after another into one range (begin_zones).
+    // A zone track: its files one after another into one range (begin_zones). One zone that
+    // plays its file as is (a collected plain track) is read as the plain file, so it still
+    // streams when it is too long for RAM; the local mark still finds it.
     zone_load_ = false;
-    if (engine_->project().kit.tracks[track].zone_count > 0) {
+    const KitTrack &kit = engine_->project().kit.tracks[track];
+    if (zone_plays_as_file(kit)) {
+        start_sample_file(kit.zones[0].path, (kit.zones[0].flags & kZoneFlagLocal) != 0);
+        return;
+    }
+    if (kit.zone_count > 0) {
         begin_zones();
         return;
     }
-    start_sample_file(engine_->project().kit.tracks[track].sample, false);
+    start_sample_file(kit.sample, false);
 }
 
 // Reads one file for sample_track_: the track's own, or the zone zone_index_ of a zone track.
@@ -3930,6 +3937,8 @@ void Storage::hand_stream_over() {
         if (path[i] == '\0') break;
     }
     plan.path[kSamplePathBytes - 1] = '\0';
+    // One file: no zones, as finish_sample says for a file loaded whole.
+    engine_->zones_for_load(track).count = 0;
 
     Command command;
     command.cmd = Cmd::set_stream;
