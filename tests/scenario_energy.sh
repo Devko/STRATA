@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# ENERGY in the emulator (core/energy.hpp; docs/CONTROLS.md, "ENERGY"): FUNC + turn C in PERFORM
-# thins every track down to a breakdown, stops on rest when turned back, and fills the beat with
+# ENERGY in the emulator (core/energy.hpp; docs/CONTROLS.md, "ENERGY"): FUNC + turn VALUE, on every
+# screen, thins every track down to a breakdown, stops on rest when turned back, and fills the beat with
 # ghosts at the top. The emulator holds a key for 20 M cycles, and a turn of n detents takes 12 ms
 # a detent, so a FUNC press with a turn 2 M cycles later is FUNC + turn; each detent is its own
 # click, so the detent at rest stops exactly the click that lands on it. The notices are logged
@@ -11,31 +11,31 @@
 # The app logs a notice for every detent and the emulator's report keeps only the newest 16 log
 # lines, so the walk is two runs, each short enough to keep what it checks:
 #
-#   run "walk" (1.0 G cycles)
+#   run "walk" (1.0 G cycles), on GRID
+#     PLAY
+#     FUNC + turn VALUE -3   -> "ENERGY -2", "-4", "-6"
+#     FUNC + turn VALUE +3   -> "-4", "-2", "ENERGY 0": the click onto rest
+#     FUNC + turn VALUE -2   -> "ENERGY -4" again
+#     turn VALUE -1, FUNC up -> "ENERGY -6": VALUE was still turning (a turn keeps its layer for
+#                               250 ms of rest, about 93 M cycles), so not the tempo
+#     turn VALUE -1, rested  -> the tempo (not logged): no "ENERGY -8"
+#   run "peak" (1.9 G cycles), in PERFORM, where VALUE alone is the morph
 #     PLAY, FUNC + MIXER     -> PERFORM
-#     FUNC + turn C -3       -> "ENERGY -2", "-4", "-6"
-#     FUNC + turn C +3       -> "-4", "-2", "ENERGY 0": the click onto rest
-#     FUNC + turn C -2       -> "ENERGY -4" again
-#     turn C -1, FUNC up     -> "ENERGY -6": C was still turning (a turn keeps its layer for
-#                               250 ms of rest, about 93 M cycles), so not macro C
-#     turn C -1, rested      -> macro C (not logged): no "ENERGY -8"
-#   run "peak" (1.9 G cycles)
-#     PLAY, FUNC + MIXER     -> PERFORM
-#     FUNC + turn C +36      -> "ENERGY +64", left on to the end: the load with the ghosts.
+#     FUNC + turn VALUE +36  -> "ENERGY +64", left on to the end: the load with the ghosts.
 #                               +36, not +32: the emulator holds each encoder phase 3 ms and
 #                               Enaga's decoder counts a detent only on phase 0, so a main-loop
 #                               pass over 3 ms loses one (two of 32 here); ENERGY stops at +64
 #   run "load" (1.2 G cycles)
 #     PLAY, FUNC + MIXER     -> PERFORM
-#     FUNC + turn C -5       -> "ENERGY -10" (or short of it: any ENERGY below rest)
+#     FUNC + turn VALUE -5   -> "ENERGY -10" (or short of it: any ENERGY below rest)
 #     FUNC + HOME, UP to LOAD DEMO (tools/menu_rows.py), OK, OK -> the demo loads
-#     FUNC + turn C +1       -> "ENERGY +2": the load put ENERGY back to rest, so the click
+#     FUNC + turn VALUE +1   -> "ENERGY +2": the load put ENERGY back to rest, so the click
 #                               starts from 0 and not from -10
 #
 # -64 and the order the tracks thin in are tests/test_energy.cpp's.
 #
 # Keys (third_party/enaga/include/enaga/abi.h): F5 = 22, F1 = 19, F7 = 21, F4 = 27, UP = 17,
-# OK = 23; encoder C is 2. The
+# OK = 23; VALUE's encoder is 4. The
 # first press must come LATE (tests/scenario_m1.sh).
 set -euo pipefail
 
@@ -80,24 +80,23 @@ emulate() {   # emulate LOGFILE CYCLES KEYS...
 echo "running the emulator: ENERGY down and back to rest ..."
 emulate "$LOG_WALK" 1000000000 \
     --key 22@300000000 \
-    --key 19@380000000 --key 21@385000000 \
-    --key 19@460000000 --turn 2:-3@462000000 \
-    --key 19@600000000 --turn 2:3@602000000 \
-    --key 19@740000000 --turn 2:-2@742000000 \
-    --turn 2:-1@790000000 \
-    --turn 2:-1@930000000
+    --key 19@460000000 --turn 4:-3@462000000 \
+    --key 19@600000000 --turn 4:3@602000000 \
+    --key 19@740000000 --turn 4:-2@742000000 \
+    --turn 4:-1@790000000 \
+    --turn 4:-1@930000000
 
 echo "running the emulator: ENERGY at +64 ..."
 emulate "$LOG" 1900000000 \
     --key 22@300000000 \
     --key 19@380000000 --key 21@385000000 \
-    --key 19@460000000 --turn 2:36@462000000
+    --key 19@460000000 --turn 4:36@462000000
 
 echo "running the emulator: ENERGY across LOAD DEMO ..."
 # UP from SAVE, round the bottom, to LOAD DEMO: counted from the FUNC menu's own order.
 load_keys=(--key 22@300000000
            --key 19@380000000 --key 21@385000000
-           --key 19@460000000 --turn 2:-5@462000000
+           --key 19@460000000 --turn 4:-5@462000000
            --key 19@560000000 --key 27@565000000)
 ups=$(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem demo --up)
 for ((i = 0; i < ups; i++)); do
@@ -105,7 +104,7 @@ for ((i = 0; i < ups; i++)); do
 done
 ok_at=$((640000000 + ups * 40000000 + 40000000))
 load_keys+=(--key "23@$ok_at" --key "23@$((ok_at + 60000000))")
-load_keys+=(--key 19@1000000000 --turn 2:1@1002000000)
+load_keys+=(--key 19@1000000000 --turn 4:1@1002000000)
 emulate "$LOG_LOAD" 1200000000 "${load_keys[@]}"
 
 rc=0
@@ -152,21 +151,22 @@ def index(log, line, after=-1):
 
 walk = load(sys.argv[1])
 log = common(walk, "walk")
-check("scr PERFORM" in log, "walk: FUNC + MIXER reached PERFORM", f"log={log}")
+check("scr PERFORM" not in log, "walk: on GRID, not PERFORM", f"log={log}")
 down = index(log, "ENERGY -6")
 rest = index(log, "ENERGY 0", down)
 again = index(log, "ENERGY -4", rest)
-check(down >= 0, "walk: FUNC + turn C took ENERGY down to -6", f"log={log}")
+check(down >= 0, "walk: FUNC + turn VALUE took ENERGY down to -6", f"log={log}")
 check(rest > down, "walk: turning back landed on rest", f"log={log}")
 check(again > rest, "walk: and down again from it", f"log={log}")
 check("ENERGY +2" not in log, "walk: never past rest", f"log={log}")
 held = index(log, "ENERGY -6", again)
 check(held > again, "walk: a click just after FUNC came up stayed on ENERGY", f"log={log}")
-check("ENERGY -8" not in log, "walk: a turn after a rest was macro C again", f"log={log}")
+check("ENERGY -8" not in log, "walk: a turn after a rest was the tempo again", f"log={log}")
 
 peak_run = load(sys.argv[2])
 log = common(peak_run, "peak")
-check("ENERGY +64" in log, "peak: FUNC + turn C took ENERGY to +64", f"log={log}")
+check("scr PERFORM" in log, "peak: FUNC + MIXER reached PERFORM", f"log={log}")
+check("ENERGY +64" in log, "peak: FUNC + turn VALUE took ENERGY to +64", f"log={log}")
 check("ENERGY +66" not in log, "peak: and it stopped there", f"log={log}")
 
 load_run = load(sys.argv[3])
