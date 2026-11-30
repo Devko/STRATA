@@ -1547,6 +1547,10 @@ bool Engine::apply_notes(const Command &command, int track, int) {
             if (!project_.settings.program_out) program_pending_ = -1;
             break;
 
+        case Cmd::set_tempo_guard:
+            project_.settings.tempo_guard = command.a != 0;
+            break;
+
         case Cmd::set_midi_channel:
             midi_channel_ = uint8_t(command.a & 0x0Fu);
             break;

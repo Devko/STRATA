@@ -75,6 +75,23 @@
         return moves;
     }
 
+    // TEMPO GUARD (FUNC menu; review 2026-11-29, proposal 9): VALUE is the tempo on most screens,
+    // and a hand brushing it moved the BPM mid-set. With the guard on, a plain turn or a tap of
+    // VALUE where it would set the tempo shows the tempo and changes nothing; the row is turned
+    // off to change it (Roland, 2026-11-30, over push + turn, which is swing). The nudge,
+    // VariSpeed and a section's BPM are moves of their own and still play. True if refused.
+    bool tempo_guarded() const { return engine_.project().settings.tempo_guard; }
+
+    bool tempo_guard_refuses() {
+        if (!tempo_guarded()) return false;
+        char *out = notice_buffer_;
+        append(out, "TEMPO GUARD ");
+        append_tenths(out, tempo_tenths_);
+        *out = 0;
+        notice_logged(notice_buffer_);    // tests/scenario_tempoguard.sh reads it
+        return true;
+    }
+
     void on_encoder(int encoder, int delta) override {
         shift_alone_ = false;                   // FUNC + a knob: the hand knew; no help
         value_alone_ = false;                   // push VALUE + any turn is a chord, not a reset
@@ -184,6 +201,7 @@
                 notice("EXT CLOCK");
                 return;
             }
+            if (tempo_guard_refuses()) return;
             // Clamped as a SIGNED value, before the cast. `tempo_tenths_` is unsigned, so a
             // delta large enough to take the sum below zero used to wrap to about four billion
             // and then clamp to 3000 -- 300 BPM -- when the user was turning the knob DOWN. Not

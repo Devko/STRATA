@@ -452,6 +452,18 @@ constexpr Text kMenu = {"FUNC MENU:", {
     "FUNC+REC TWICE  JAM",
 }};
 
+// TEMPO GUARD, the FUNC menu's row that keeps VALUE off the tempo during a set.
+constexpr Text kTempoGuard = {"TEMPO GUARD:", {
+    "ON: VALUE TURN OR TAP",
+    "SHOWS THE TEMPO AND",
+    "LEAVES IT",
+    "OFF TO CHANGE TEMPO",
+    "STILL PLAY: NUDGE",
+    "VARISPEED AND SWING",
+    "AND SECTION BPMS",
+    "SAVED WITH PROJECT",
+}};
+
 // GEN ALL, the FUNC menu's last row, one UP from SAVE (app/ui_perfmix.hpp, gen_all).
 constexpr Text kGenAll = {"GEN ALL:", {
     "FUNC+HOME UP  THE ROW",
@@ -847,8 +859,12 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
         case HelpScreen::samples:   list[listed++] = &kSamples; break;
         case HelpScreen::sounds:    list[listed++] = &kSounds; break;
         case HelpScreen::resample:  list[listed++] = &kResample; break;
-        case HelpScreen::menu:      list[listed++] = &kMenu; list[listed++] = &kGenAll;
-                                    list[listed++] = &kArrRec; break;
+        case HelpScreen::menu:
+            list[listed++] = &kMenu;
+            list[listed++] = &kGenAll;
+            list[listed++] = &kArrRec;
+            list[listed++] = &kTempoGuard;
+            break;
         case HelpScreen::count:     break;
     }
 
