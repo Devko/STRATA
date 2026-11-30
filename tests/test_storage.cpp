@@ -586,6 +586,7 @@ const Expect kTable[] = {
     // back into a track is `Cmd::set_sample`, which dirties the KIT and has its own row above.
     {Cmd::resample_arm, 0u, "resample_arm"},
     {Cmd::resample_cancel, 0u, "resample_cancel"},
+    {Cmd::resample_finish, 0u, "resample_finish"},
     {Cmd::resample_release, 0u, "resample_release"},
 
     // Which machine a track hosts is a KIT field -- KitTrack::machine, on disk since M4 -- which

@@ -81,6 +81,11 @@ public:
     // Throw away whatever is armed or running. A stop, a pattern change or a card removal.
     void cancel();
 
+    // End a running take where it is: a FREE take, stopped by OK (review 2026-11-30, proposal 6).
+    // The take is done with what was written; one with nothing written is thrown away. No-op
+    // unless recording.
+    void finish();
+
     // Append this block of the finished master. `master` is interleaved stereo, 2 * frames
     // floats, and is never modified -- a capture must not change what the user hears.
     //

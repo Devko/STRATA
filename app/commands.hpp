@@ -309,8 +309,9 @@ enum class Cmd : uint8_t {
     // call; the audio side only chooses which buffer the take is written from. 2 is one TRACK,
     // `track`, alone and mono: a bounce (Engine::capture_track_). 3 is the same track BEFORE its
     // insert chain, which is what a freeze records (dsp/frozen.hpp).
-    resample_arm,      // a: bars 1-8, b: 0 master, 1 the audio input, 2 track `track`, 3 freeze
+    resample_arm,      // a: bars 1-8, 0 FREE; b: 0 master, 1 the audio input, 2 track `track`, 3 freeze
     resample_cancel,
+    resample_finish,   // a FREE take ends here (dsp/capture.hpp, finish)
     resample_release,
 
     // Which machine a track hosts (core/project.hpp's MachineId, which is what KIT.BIN stores).

@@ -362,8 +362,8 @@
         // must not fall through to the sound parameters of a screen that is not showing.
         if (mode_ == Mode::resample && encoder >= 0 && encoder < 4) {
             if (encoder == 0) {
-                const int next = (take_bars_index_ + delta) % kTakeBarChoices;
-                take_bars_index_ = next < 0 ? next + kTakeBarChoices : next;
+                const int next = (take_bars_index_ + delta) % kTakeLengthChoices;
+                take_bars_index_ = next < 0 ? next + kTakeLengthChoices : next;
             } else if (encoder == 1) {
                 take_source_ = clamp_int(take_source_ + (delta > 0 ? 1 : -1), 0,
                                          kTakeSourceChoices - 1);

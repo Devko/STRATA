@@ -490,6 +490,9 @@ enum class Mode : uint8_t { grid, edit, mixer, project, perform, keys, resample,
 // a resample is a loop and a loop is a power of two bars.
 constexpr uint8_t kTakeBars[] = {1, 2, 4, 8};
 constexpr int kTakeBarChoices = int(sizeof kTakeBars / sizeof kTakeBars[0]);
+// RESAMPLE's lengths: the bars, then FREE (review 2026-11-30, proposal 6), a take that starts at
+// the OK and ends at the next OK, transport running or not.
+constexpr int kTakeLengthChoices = kTakeBarChoices + 1;
 
 // Where a take comes from: the finished master, or one of the audio input's routes as Enaga
 // names them (<enaga/abi.h>, enaga_input_source). docs/SPEC.md: "Resample with a chosen input

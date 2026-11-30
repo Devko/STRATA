@@ -858,9 +858,17 @@ screen says `TAKE ON CARD`, `PUT ON TRK 3 GRN` and `OK PUTS  CLR KEEPS`.
 
 | Key | Does |
 | --- | --- |
-| OK | The take becomes that track's sample and loads at once (`T3 GRN: TAKE ON`), as `TO TRK n` would have done before the take. Only on a SAMPLE or GRAIN track: anything else says `T1 NOT SAMPLE/GRAIN` and stays offered |
+| OK | The take becomes that track's sample and loads at once (`T3 GRN: TAKE ON`), as `TO TRK n` would have done before the take. Only on a SAMPLE or GRAIN track: anything else says `T1 NOT SAMPLE/GRAIN` and stays offered. On a SAMPLE track PREP then opens on the take, over the track menu on GRID (`PREP T3 Z1`; review 2026-11-30, proposal 6) |
 | LEFT / RIGHT (and the screen keys) | Walk the offered track round the eight; `TO FILE`/`TO TRK` is untouched |
 | CLR | Leaves it a file (`TAKE STAYS A FILE`); the next OK arms a new take |
+
+**FREE** is RESAMPLE's fifth length, after 8 bars on A or UP/DOWN: OK starts the take at once,
+the transport running or stopped (`RECORDING: OK STOPS`, `REC 4S`), and OK again ends it
+(`TAKE STOPPED`), up to the buffer's 30 s. It is written and offered as any take.
+
+**The door from SRC.** On EDIT's SRC page of a SAMPLE track, push STA's or LEN's knob (B or C):
+PREP opens on the track's file, over the track menu on GRID (rule 7: START and END are set in
+PREP). CLR goes back to the menu, CLR again to GRID.
 
 The first track offered is a SAMPLE or GRAIN track other than the one the take was bounced from
 (the selected track if it is one, else the lowest), then the bounced track itself, then the

@@ -910,11 +910,32 @@ TEST(gaps_a_pad_hit_takes_its_velocity_and_a_zero_is_the_quietest_hit) {
     CHECK(loud > soft * 2.0f);
 }
 
-TEST(gaps_a_resample_of_zero_bars_is_one_bar_and_of_twenty_is_eight) {
+// `a` 0 is a FREE take (review 2026-11-30, proposal 6): begun at once, as long as the buffer
+// holds, ended by resample_finish with what it has. Twenty bars is eight.
+TEST(gaps_a_resample_of_zero_bars_is_free_and_of_twenty_is_eight) {
     fresh();
+    FakeHost::the().set_running(false);
+    pump(2);
+    post(Cmd::resample_arm, 0, 0, 0);
+    pump();
+    CHECK(eng().capture().recording());                // stopped, and recording all the same
+    CHECK_EQ(eng().capture().wanted(), eng().capture().capacity());
+    pump(4);
+    const uint32_t so_far = eng().capture().frames();
+    CHECK(so_far > 0u);
+    post(Cmd::resample_finish);
+    pump();
+    CHECK(eng().capture().done());
+    CHECK(eng().capture().frames() >= so_far && eng().capture().frames() < so_far + 2048u);
+    post(Cmd::resample_release);
+    pump();
+    // A finish with nothing running does nothing.
+    post(Cmd::resample_finish);
+    pump();
+    CHECK(!eng().capture().done() && !eng().capture().recording());
     FakeHost::the().set_running(true);
     pump(2);                                           // the tempo is read from the clock
-    post(Cmd::resample_arm, 0, 0, 0);
+    post(Cmd::resample_arm, 0, 0, 1);
     pump();
     CHECK(eng().capture().armed());
     const uint32_t one_bar = eng().capture().wanted();

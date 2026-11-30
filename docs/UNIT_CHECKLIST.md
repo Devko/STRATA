@@ -1476,6 +1476,13 @@ track 8, in a project saved at least once. PLAY.
 - PREP SLICE on a one-file track (MAN, two points): push B, push B removes the point; CLR goes
   back. PREP WRITE: OK once, then CLR: back, nothing written. `____`
 
+**W113. The road to PREP (4 min).** A SAMPLE track with a file, the beat stopped.
+- EDIT, SRC page: push B (STA's knob). PREP opens on the file (`PREP T8 Z1`); CLR, CLR is
+  GRID. Push C (LEN's) does the same. `____`
+- RESAMPLE (FUNC + REC), A to `FREE`, B to MIC or LINE: OK, make a sound, OK. `TAKE STOPPED`,
+  then the take is offered; OK on the SAMPLE track opens PREP on it. Push A cuts the silence
+  before the sound. Length of the take as the screen said it: `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

@@ -80,6 +80,16 @@ void Capture::begin() {
     state_ = State::recording;
 }
 
+void Capture::finish() {
+    if (state_ != State::recording) return;
+    if (written_ == 0) {
+        state_ = State::idle;
+        return;
+    }
+    wanted_ = written_;
+    state_ = State::done;
+}
+
 void Capture::cancel() {
     // Not `done`: a finished take belongs to the main context until it releases it, and a stop
     // or a pattern change must not pull a buffer out from under a save in progress.

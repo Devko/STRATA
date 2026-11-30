@@ -440,15 +440,15 @@ constexpr Text kSounds = {"SOUNDS:", {
 }};
 
 constexpr Text kResample = {"RESAMPLE:", {
-    "A OR UP/DN BARS",
+    "A OR UP/DN BARS FREE",
     "B          SOURCE",
     "C         INPUT LEVEL",
     "LEFT/RIGHT FILE/TRACK",
-    "OK         ARM",
+    "OK  ARM  FREE: STOP",
     "CLR        CANCEL",
     "FUNC+REC   JAM REC",
     "MIC NEEDS HEADPHONES",
-    "DONE: OK PUTS ON TRK",
+    "DONE: OK PUTS  PREPS",
     "DONE: CLR KEEPS FILE",
 }};
 

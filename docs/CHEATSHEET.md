@@ -53,7 +53,7 @@ pads and the performance mixer.
 | SETUP | PROJECT, screen key RIGHT three times | Record quantize; shows clock and MIDI settings |
 | PROJECTS | PROJECT, screen key RIGHT four times, or the menu's OPEN PROJECT | Open another project from the card, queue the next song, save this one under a new name, rename or delete one |
 | LAUNCH | PROJECT twice quickly | Each track from another pattern: STEP launches that slot on the selected track (or held pads, silent here), CLR back to its own part, push B pins, **hold OK** CAPTUREs what plays into a free slot. A launched track is READ ONLY, but COPY copies the part it plays |
-| RESAMPLE | FUNC+REC ("sampling") | Record the output, or the audio input, to a file or a track |
+| RESAMPLE | FUNC+REC ("sampling") | Record the output, or the audio input, to a file or a track: 1-8 bars, or FREE (OK to OK); a take put on a SAMPLE track opens PREP |
 | Step page | Hold STEP + OK | One step's own fields (opens over GRID) |
 | Enaga menu | FUNC+POWER | CLOCK SRC, CLOCK/SYNC OUT, MIDI CH |
 

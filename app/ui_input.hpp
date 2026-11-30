@@ -244,6 +244,12 @@
                                 : key == ENAGA_KEY_PUSH_B ? 1
                                 : key == ENAGA_KEY_PUSH_C ? 2
                                                           : 3;
+            // STA and LEN: a push opens PREP on the track's file, where START and END are set
+            // on the waveform (review 2026-11-30, proposal 6: the door from SRC).
+            if (edit_index(encoder) == kSlcParam - 2 || edit_index(encoder) == kSlcParam - 1) {
+                if (down) open_prep_from_edit();
+                return;
+            }
             if (edit_index(encoder) == kSlcParam) {
                 if (!down) return;
                 if (slices_man(selected_)) {
@@ -815,6 +821,13 @@
                     // now on screen, over that track's sample, and the screen said ARMED.
                     const uint8_t state =
                         engine_.status().resample_state.load(std::memory_order_relaxed);
+                    const bool free_take = take_bars_index_ >= kTakeBarChoices;
+                    if (free_take && state == 2u) {
+                        // A FREE take ends here; the card write asked for at the arm follows.
+                        post(Cmd::resample_finish);
+                        notice_logged("TAKE STOPPED");
+                        break;
+                    }
                     if (state != 0u || storage_.take_busy()) {
                         notice(state == 3u || storage_.take_busy() ? "TAKE STILL WRITING"
                                                                    : "TAKE RUNNING");
@@ -833,13 +846,14 @@
                         const TakeSource &source = kTakeSources[take_source_];
                         take_from_track_ = source.track;
                         post(Cmd::resample_arm, uint8_t(source.track >= 0 ? source.track : 0), 0,
-                             kTakeBars[take_bars_index_],
+                             free_take ? uint8_t(0) : kTakeBars[take_bars_index_],
                              source.input >= 0 ? 1 : (source.track >= 0 ? 2 : 0));
                     }
                     // And the card side, asked for now so the write happens the moment the take
                     // finishes rather than needing a second press at exactly the right time.
                     storage_.request_resample_write(resample_track_);
-                    notice(enaga::clock::running() ? "ARMED" : "ARMED: PRESS PLAY");
+                    if (free_take) notice_logged("RECORDING: OK STOPS");
+                    else notice(enaga::clock::running() ? "ARMED" : "ARMED: PRESS PLAY");
                     break;
                 }
                 if (held_step_ >= 0) {
@@ -993,7 +1007,7 @@
                 break;
             case Mode::resample:
                 // The take's length, A's other way in.
-                take_bars_index_ = (take_bars_index_ + delta + kTakeBarChoices) % kTakeBarChoices;
+                take_bars_index_ = (take_bars_index_ + delta + kTakeLengthChoices) % kTakeLengthChoices;
                 break;
             case Mode::mixer:
                 // Nothing is selected by row on the mixer, so UP/DOWN jump a group of pages: the

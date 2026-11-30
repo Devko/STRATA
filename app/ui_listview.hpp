@@ -76,7 +76,8 @@
         const Status &status = engine_.status();
         const uint8_t state = status.resample_state.load(std::memory_order_relaxed);
         const uint32_t frames = status.resample_frames.load(std::memory_order_relaxed);
-        const int bars = int(kTakeBars[take_bars_index_]);
+        const bool free_take = take_bars_index_ >= kTakeBarChoices;
+        const int bars = free_take ? 0 : int(kTakeBars[take_bars_index_]);
         // A bar's frames at the tempo: 48000 x 60 / 96 frames a beat's tick over the BPM.
         const float tempo = enaga::clock::state().tempo;
         const float tick_frames = tempo > 1.0f ? 30000.0f / tempo : 230.77f;
@@ -89,6 +90,11 @@
             case 1u: append(out, "ARMED"); break;
             case 2u: {
                 append(out, "REC ");
+                if (free_take) {                 // FREE: how long so far, in seconds
+                    append_number(out, frames / 48000u);
+                    *out++ = 'S';
+                    break;
+                }
                 const uint32_t percent = take_frames == 0u ? 0u : frames * 100u / take_frames;
                 append_number(out, percent > 100u ? 100u : percent);
                 *out++ = '%';
@@ -137,8 +143,12 @@
             paint::small_text(px, x + 11, 25, kInputLevelNames[take_level_], 13);
         }
         out = line;
-        append_number(out, uint32_t(bars));
-        append(out, " BAR");
+        if (free_take) {
+            append(out, "FREE");
+        } else {
+            append_number(out, uint32_t(bars));
+            append(out, " BAR");
+        }
         *out = 0;
         const int bars_w = paint::small_width(line);
         paint::small_text(px, 125 - bars_w, 25, line, 13);

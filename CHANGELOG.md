@@ -8,6 +8,10 @@ the project file format or the controls.
 
 ### Added
 
+- **A shorter road to PREP** (the second review, 2026-11-30). Pushing STA's or LEN's knob on a
+  SAMPLE track's SRC page opens PREP on its file. A take put on a SAMPLE track with RESAMPLE's
+  OK opens PREP on the take, to trim its silence. RESAMPLE has a fifth length, **FREE**: OK
+  starts the take at once, with the transport running or stopped, and OK again ends it.
 - **Next song.** On PROJECTS, push A queues the project under the cursor as the next song
   (`NEXT FIRST`, shown on every screen). When the transport stops, at the end of a SONG chain or
   on STOP, it opens while the last song's delay and reverb ring out, and under the internal clock

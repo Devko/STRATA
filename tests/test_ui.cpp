@@ -2987,15 +2987,19 @@ TEST(ui_f1_f2_opens_resample_setup_and_ok_arms_a_take) {
     CHECK_EQ(UiProbe::mode(app), int(Mode::resample));
     CHECK_EQ(UiProbe::rec(app) != rec_before, false);    // and it did not toggle REC as well
 
-    // The two settings: encoder A walks the four lengths SPEC allows, the selection keys the
-    // destination.
+    // The two settings: encoder A walks the four lengths SPEC allows and FREE, the selection
+    // keys the destination.
     CHECK_EQ(UiProbe::take_bars_index(app), 0);          // 1 bar
     app.on_encoder(0, +1);
     CHECK_EQ(UiProbe::take_bars_index(app), 1);          // 2 bars
     app.on_encoder(0, +2);
     CHECK_EQ(UiProbe::take_bars_index(app), 3);          // 8 bars
     app.on_encoder(0, +1);
-    CHECK_EQ(UiProbe::take_bars_index(app), 0);          // and round again: only four choices
+    CHECK_EQ(UiProbe::take_bars_index(app), 4);          // FREE
+    pump();
+    CHECK(screen_has(app, "FREE"));
+    app.on_encoder(0, +1);
+    CHECK_EQ(UiProbe::take_bars_index(app), 0);          // and round again: five choices
 
     CHECK_EQ(UiProbe::resample_track(app), -1);          // the file only, by default
     app.on_key(ENAGA_KEY_SELECT_RIGHT, true);
@@ -13653,6 +13657,58 @@ TEST(ui_a_take_to_file_is_offered_to_a_track_and_one_ok_puts_it_there) {
     pump(2);
 }
 
+// Review 2026-11-30, proposal 6: on a SAMPLE track the one OK also opens PREP on the take, to
+// trim its silence; CLR walks back out to GRID.
+// Review 2026-11-30, proposal 6: FREE records from the OK, with the transport stopped, until
+// the next OK, and the take is offered as any other.
+TEST(ui_a_free_take_records_from_ok_to_ok_with_the_transport_stopped) {
+    Strata &app = fresh();
+    shift_key(ENAGA_KEY_F2);
+    CHECK_EQ(UiProbe::mode(app), int(Mode::resample));
+    while (UiProbe::take_bars_index(app) != kTakeBarChoices) app.on_encoder(0, 1);
+    while (UiProbe::resample_track(app) != -1) {
+        app.on_key(ENAGA_KEY_SELECT_LEFT, true);
+        app.on_key(ENAGA_KEY_SELECT_LEFT, false);
+    }
+    const uint32_t before = app_storage().file_takes();
+    key(ENAGA_KEY_OK);
+    pump(4);
+    CHECK_EQ(UiProbe::notice(app), "RECORDING: OK STOPS");
+    CHECK_EQ(int(app_engine().status().resample_state.load(std::memory_order_relaxed)), 2);
+    for (int i = 0; i < 40; i++) pump();
+    CHECK(screen_has(app, "REC 0S"));
+    key(ENAGA_KEY_OK);
+    CHECK_EQ(UiProbe::notice(app), "TAKE STOPPED");
+    for (int i = 0; i < 8000 && app_storage().file_takes() == before; i++) pump();
+    CHECK(app_storage().file_takes() != before);
+    pump(2);
+    key(ENAGA_KEY_CLR);                                  // the offer kept as a file
+    key(ENAGA_KEY_F4);
+    pump(2);
+}
+
+TEST(ui_a_take_put_on_a_sample_track_opens_prep_on_it) {
+    Strata &app = fresh();
+    key(ENAGA_KEY_STEP1);
+    pump(2);
+    post_track(Cmd::set_machine, 2, uint8_t(MachineId::sample));
+    pump(4);
+    CHECK(take_to_file(app, kSourceMaster));
+    CHECK_EQ(UiProbe::take_offer(app), 2);
+    key(ENAGA_KEY_OK);
+    pump(2);
+    CHECK(UiProbe::prep_view(app));
+    CHECK_EQ(UiProbe::notice(app), "PREP T3 Z1");
+    CHECK_EQ(UiProbe::mode(app), int(Mode::grid));
+    CHECK(same_text(app_engine().project().kit.tracks[2].zones[0].path,
+                    app_storage().last_take_path()));
+    pump_until_idle();
+    key(ENAGA_KEY_CLR);
+    CHECK(!UiProbe::prep_view(app));
+    key(ENAGA_KEY_CLR);
+    CHECK(!UiProbe::track_menu(app));
+}
+
 TEST(ui_the_take_offer_walks_refuses_a_synth_and_clr_keeps_the_file) {
     Strata &app = fresh();
     key(ENAGA_KEY_STEP1);
@@ -15878,6 +15934,39 @@ TEST(ui_prep_trims_and_normalizes_a_plain_tracks_file) {
     CHECK(notice_is(app, "TRACK MENU"));
     CHECK_EQ(int(prep_kit().zones[0].end), 3000);
     key(ENAGA_KEY_CLR);
+}
+
+// Review 2026-11-30, proposal 6: the door from SRC. Pushing STA or LEN on EDIT opens PREP on
+// the track's file, over the track menu on GRID, so CLR walks back out to GRID.
+TEST(ui_prep_opens_from_edit_on_a_push_of_sta_or_len) {
+    Strata &app = fresh();
+    prep_take();
+    key(ENAGA_KEY_F4);
+    key(ENAGA_KEY_F8);
+    CHECK_EQ(UiProbe::mode(app), int(Mode::edit));
+    key(ENAGA_KEY_PUSH_B);                            // STA's knob
+    pump(2);
+    CHECK(UiProbe::prep_view(app));
+    CHECK(notice_is(app, "PREP T1 Z1"));
+    CHECK_EQ(UiProbe::mode(app), int(Mode::grid));
+    CHECK(UiProbe::track_menu(app));
+    check_layout(app, "PREP from EDIT");
+    key(ENAGA_KEY_CLR);
+    CHECK(!UiProbe::prep_view(app));
+    CHECK(UiProbe::track_menu(app));
+    key(ENAGA_KEY_CLR);
+    CHECK(!UiProbe::track_menu(app));
+    // LEN's knob does the same; PIT's does not (it is the note view's).
+    key(ENAGA_KEY_F8);
+    key(ENAGA_KEY_PUSH_C);
+    pump(2);
+    CHECK(UiProbe::prep_view(app));
+    key(ENAGA_KEY_CLR);
+    key(ENAGA_KEY_CLR);
+    key(ENAGA_KEY_F8);
+    key(ENAGA_KEY_PUSH_A);
+    CHECK(!UiProbe::prep_view(app));
+    key(ENAGA_KEY_PUSH_A);                            // the note view back off
 }
 
 TEST(ui_prep_opens_on_the_zone_under_zones_cursor_and_clr_goes_back) {

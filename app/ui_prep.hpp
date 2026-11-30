@@ -98,6 +98,20 @@
         notice_logged(notice_buffer_);
     }
 
+    // Push STA or LEN on EDIT's SRC page (a SAMPLE track): PREP on the track's file, over the
+    // track menu on GRID, so CLR walks back through the menu to GRID.
+    void open_prep_from_edit() {
+        if (engine_.machine_id(selected_) != uint8_t(MachineId::sample)) return;
+        mode_ = Mode::grid;
+        leave_mode();
+        track_menu_ = true;
+        track_menu_mode_ = mode_;
+        track_menu_cursor_ = int(TrackRow::prep);
+        track_ok_held_ = false;
+        open_prep(0, false);
+        if (!prep_view_) track_menu_ = false;
+    }
+
     void close_prep() {
         if (!prep_view_) return;
         prep_hear_off();
