@@ -1,0 +1,115 @@
+#include "zones.hpp"
+
+namespace strata {
+
+namespace {
+
+void copy_path(char *to, const char *from) {
+    int i = 0;
+    for (; i < kSamplePathBytes - 1 && from[i] != '\0'; i++) to[i] = from[i];
+    // Zeros to the end, as write_path does on the card: the path never carries the tail of an
+    // older, longer one.
+    for (; i < kSamplePathBytes; i++) to[i] = '\0';
+}
+
+bool same_path(const char *a, const char *b) {
+    for (int i = 0; i < kSamplePathBytes; i++) {
+        if (a[i] != b[i]) return false;
+        if (a[i] == '\0') return true;
+    }
+    return true;
+}
+
+// The rule in zones.hpp: zone 1 is the sample. With no zones left the track has no file.
+void sync_sample(KitTrack &track) {
+    if (track.zone_count > 0) {
+        copy_path(track.sample, track.zones[0].path);
+    } else {
+        copy_path(track.sample, "");
+    }
+}
+
+}  // namespace
+
+void zone_reset(KitZone &zone) {
+    copy_path(zone.path, "");
+    zone.start = 0;
+    zone.end = 0;
+    zone.level = 0;
+    zone.tune = 0;
+    zone.mode = kZoneModeOne;
+    zone.choke = 0;
+    zone.gain = 0;
+    zone.flags = 0;
+}
+
+int zone_add(KitTrack &track, const char *path) {
+    if (path == nullptr || path[0] == '\0') return -1;
+    int length = 0;
+    while (path[length] != '\0') length++;
+    if (length + 1 > kSamplePathBytes) return -1;
+
+    // The one file the track already plays becomes zone 1.
+    if (track.zone_count == 0 && track.sample[0] != '\0') {
+        zone_reset(track.zones[0]);
+        copy_path(track.zones[0].path, track.sample);
+        track.zone_count = 1;
+    }
+    if (track.zone_count >= kZonesMax) return -1;
+
+    const int index = track.zone_count;
+    zone_reset(track.zones[index]);
+    copy_path(track.zones[index].path, path);
+    track.zone_count = uint8_t(index + 1);
+    sync_sample(track);
+    return index;
+}
+
+bool zone_remove(KitTrack &track, int index) {
+    if (index < 0 || index >= track.zone_count) return false;
+    for (int z = index; z + 1 < track.zone_count; z++) track.zones[z] = track.zones[z + 1];
+    track.zone_count = uint8_t(track.zone_count - 1);
+    zone_reset(track.zones[track.zone_count]);
+    sync_sample(track);
+    return true;
+}
+
+bool zone_move(KitTrack &track, int index, int step) {
+    if (step != -1 && step != 1) return false;
+    const int other = index + step;
+    if (index < 0 || index >= track.zone_count) return false;
+    if (other < 0 || other >= track.zone_count) return false;
+    const KitZone held = track.zones[index];
+    track.zones[index] = track.zones[other];
+    track.zones[other] = held;
+    sync_sample(track);
+    return true;
+}
+
+void zones_clear(KitTrack &track) {
+    for (int z = 0; z < track.zone_count && z < kZonesMax; z++) zone_reset(track.zones[z]);
+    track.zone_count = 0;
+}
+
+bool zones_same_files(const KitTrack &a, const KitTrack &b) {
+    if (a.zone_count != b.zone_count) return false;
+    if (a.zone_count == 0) return same_path(a.sample, b.sample);
+    for (int z = 0; z < a.zone_count && z < kZonesMax; z++) {
+        if (!same_path(a.zones[z].path, b.zones[z].path)) return false;
+    }
+    return true;
+}
+
+void zones_copy(KitTrack &to, const KitTrack &from) {
+    const int n = from.zone_count < kZonesMax ? from.zone_count : kZonesMax;
+    for (int z = 0; z < n; z++) to.zones[z] = from.zones[z];
+    for (int z = n; z < kZonesMax; z++) zone_reset(to.zones[z]);
+    to.zone_count = uint8_t(n);
+    if (n > 0) {
+        sync_sample(to);
+    } else {
+        copy_path(to.sample, from.sample);
+    }
+}
+
+}  // namespace strata

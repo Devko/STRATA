@@ -2,6 +2,7 @@
 #include "storage.hpp"
 
 #include "factory.hpp"
+#include "zones.hpp"
 
 #include "engine.hpp"
 
@@ -1812,18 +1813,13 @@ void Storage::run_kit_load() {
     // path changed goes through the full swap -- clear, wait for the epoch, release, load -- and
     // one whose path is the same keeps the sample it is playing, so recalling a kit that only
     // differs in its knobs does not drop a single note of a loop.
+    // The zones are files too, and go the same way: a track whose zone list names the same files
+    // keeps them loaded and takes the recalled zones' settings.
     Kit &kit = engine_->project_for_load().kit;
     for (int t = 0; t < kTracks; t++) {
-        char *to = kit.tracks[t].sample;
-        const char *from = kit_scratch_.tracks[t].sample;
-        bool same = true;
-        for (int i = 0; i < kSamplePathBytes; i++) {
-            if (to[i] != from[i]) { same = false; break; }
-            if (to[i] == '\0') break;
-        }
+        const bool same = zones_same_files(kit.tracks[t], kit_scratch_.tracks[t]);
+        zones_copy(kit.tracks[t], kit_scratch_.tracks[t]);
         if (same) continue;
-        for (int i = 0; i < kSamplePathBytes; i++) to[i] = from[i];
-        to[kSamplePathBytes - 1] = '\0';
         sample_queue_ = uint8_t(sample_queue_ | (1u << t));
     }
 
@@ -2060,7 +2056,10 @@ bool Storage::request_sample_file(int track, const char *path) {
     // The sample paths are the main context's (app/engine.cpp, Cmd::kit_recall); the audio side
     // never reads them. The loader reads this path when the track's swap starts, so a second
     // pick while the first is still loading simply loads again with the newer one.
-    char *out = engine_->project_for_load().kit.tracks[track].sample;
+    KitTrack &kit = engine_->project_for_load().kit.tracks[track];
+    // One file replaces the track's zones, if it had any (core/zones.hpp).
+    zones_clear(kit);
+    char *out = kit.sample;
     for (int i = 0; i <= n; i++) out[i] = path[i];
     kit_dirty_ = true;
     return request_sample(track);
@@ -2651,7 +2650,9 @@ void Storage::finish_take_write() {
     // "in one action", so the kit's path is set and the ordinary sample loader does the rest --
     // the same swap any other sample goes through, epoch handshake included.
     if (take_track_ >= 0 && take_track_ < kTracks) {
-        char *out = engine_->project_for_load().kit.tracks[take_track_].sample;
+        KitTrack &kit = engine_->project_for_load().kit.tracks[take_track_];
+        zones_clear(kit);   // the take replaces the track's zones, as any one file does
+        char *out = kit.sample;
         const char *end = out + kSamplePathBytes - 1;
         append_text(out, take_path_, end);
         *out = '\0';
