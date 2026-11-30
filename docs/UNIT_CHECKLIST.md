@@ -1475,6 +1475,15 @@ hat track's OPN at about 60 (W111).
 - FUNC + tap VALUE, then down to -32: the off-beat hats still play when the on-beat ones are
   gone. Does the breakdown keep its pulse? Loudness at +64 against 0, by ear: `____` `____`
 
+**W113. The TECHNO kick and level-matched SOUNDS (4 min).** Load the demo (FUNC menu, LOAD
+DEMO), A01 playing.
+- The kick is TECHNO: SOUNDS on track 1 shows NOW on TECHNO, the first row after AS WAS. Is the
+  kick on top of the mix without burying the bass? `____`
+- SOUNDS on track 2, then on track 6 and 7: walk each list with OK. The level stays about the
+  same from sound to sound (PAD, STRING and SWELL on track 7 are quieter). Biggest jump by ear:
+  `____`
+- A03 BREAK against A04 PEAK: BREAK is the quieter of the two. `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

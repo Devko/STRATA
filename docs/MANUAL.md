@@ -1197,11 +1197,14 @@ A factory sound sets the machine's SRC and AMP pages, the insert chain's FLTR pa
 filter) and, on the VA, WAVE, FM4 and GRAIN machines, the ENV and OSC pages. It leaves the FX page (lo-fi, pan and both sends), the LFO,
 the ARP, the fader, HAT's choke group and GRAIN's POS and PIT alone, so the track keeps its place in the mix and a cloud keeps
 reading the part of the sample you chose. The
-first entry of each list is the factory kit's own sound.
+first entry of each list is the factory kit's own sound, and the others in the list play about as
+loud as it, so trying sounds changes the sound rather than the level. Some cannot get there:
+the short, older kicks (909 to HARD) sit 3-7 dB under TECHNO, HEAVY over it (pull its fader down),
+and VA POLY's held PAD, STRING and SWELL under the stabs.
 
 | Machine | Sounds |
 | --- | --- |
-| KCK | 909 (the factory kick), 808 (long boom), DEEP (rounder, darker), PUNCH (short, hard, driven), DIST (industrial, distorted), SOFT (dub, no click), RUMBLE (a rumble layer for a second kick track: no click, driven, low-passed; duck it from the main kick), TIGHT (short, clicky), BOOM (ambient: slow drop, longest tail), HARD (hard techno, fully driven), TECHNO (modern techno: full sweep, click and drive, the most knock; a held body cut at the next hit), WHOUSE (TECHNO with a longer body), HEAVY (a massive warehouse kick: slow wide sweep, held sub, cut at the next hit; loud, pull its fader down), MINIM (TECHNO with a shorter body), FAT (TECHNO with a long body that falls into the sub: the fat rumble kick) |
+| KCK | TECHNO (the factory kick; modern techno: full sweep, click and drive, the most knock; a held body cut at the next hit), 909 (the 909-style kick), 808 (long boom), DEEP (rounder, darker), PUNCH (short, hard, driven), DIST (industrial, distorted), SOFT (dub, no click), RUMBLE (a rumble layer for a second kick track: no click, driven, low-passed; duck it from the main kick), TIGHT (short, clicky), BOOM (ambient: slow drop, longest tail), HARD (hard techno, fully driven), WHOUSE (TECHNO with a longer body), HEAVY (a massive warehouse kick: slow wide sweep, held sub, cut at the next hit; loud, pull its fader down), MINIM (TECHNO with a shorter body), FAT (TECHNO with a long body that falls into the sub: the fat rumble kick) |
 | SNR | CLAP (the factory clap), 909SN, 808SN, CLAP4 (four bursts, the smack at 1-2 kHz), RIMSN (a snare rim tick), DIRTY (noisy, driven), SHORT (a tight clap), TIGHT (a short snare), NOISE (a long noise wash), DARK (a dark, driven clap), TCLAP (the techno clap: three bursts, the smack at 1-2 kHz), CLHAT and OPHAT (closed and open hats on the snare's noise: the broad, bright hats of modern techno, where HAT's 808 model is narrow) |
 | HAT | CLOSED, OPEN (the factory pair), TIGHT, 808HH (pure squares), SHAKE (a shaker), RIDE (long, clangy), TRASH (noisy, metallic), DARK (a dark closed hat), TICK (shortest), SIZZLE (long, bright, noisy), SHIMMR (a ringing metallic cymbal) |
 | PRC | RIM (the factory rim), TOM, COWBEL, BELL, BLIP, CONGA, METAL, CLAVE, ZAP (a falling laser), DUBTOM (low, long, for the delay), CHIME (glassy, ringing), KNOCK (a metallic tick) |
