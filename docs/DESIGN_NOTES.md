@@ -385,6 +385,19 @@ record. Quick fill (hold OK) writes SNAP or SNAP A, the morph's nearer side, so 
 brings the morph back after one that moved it.
 `tests/scenario_sections.sh` drives the view and a section in the emulator.
 
+**Kit per section (2026-11-30).** Roland chose eight song kits stored in the project folder
+(KIT_1..8.BIN, KIT.BIN's format) over pointing at the shared 16-kit library, so a project carries
+its kits when copied. The KIT byte (0 `--`, 1-8) is a tail of 64 bytes on section 10, so an older
+build reading 513 bytes is unaffected. A file read cannot happen on the audio side, so the main
+context (`Storage::service_section_kits`) reads the kit of `chain_next_entry` into
+`Engine::section_kit_inbox()` and posts `Cmd::section_kit` (entry, slot, hand, late). The engine
+holds it and applies it in `chain_entry_started` before SCN and the morph (`take_kit`, the
+kit_recall body), so the section's scene morphs from the new kit. An entry that starts without its
+kit bumps `Status::section_kit_missed`; main then reads it late and it lands at once (`KIT LATE`).
+A held kit is dropped on a chain edit and a project load. Samples the kit names that differ from
+the loaded ones reload after the boundary (the kit-load path); preloading them is a later step.
+`tests/scenario_sectionkit.sh` stores K2, sets entry 2 to it and checks it lands on time.
+
 ## ARR REC
 
 The second step of the arrangement concept (Roland, 2026-11-28). `core/arrrec.hpp` is plain

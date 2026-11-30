@@ -8,6 +8,15 @@ the project file format or the controls.
 
 ### Added
 
+- **A kit per section.** A chain entry's SECTION view has a third page, KIT, whose knob A picks
+  one of eight song kits, K1-K8, or `--`. The song kits live in the project's folder
+  (KIT_1.BIN … KIT_8.BIN) and show on the KIT browser's third page, where FUNC+DOWN stores the
+  playing kit into one (after the project has been saved once). While the chain plays, the next
+  entry's kit is read ahead and recalled on its first beat, before its scene and morph; a kit
+  read too late recalls at once and shows `KIT LATE`, one that cannot be read shows
+  `KIT K3 NOT READ` and the section plays on. A sample the kit needs that memory does not hold
+  loads after the boundary. SAVE AS and rename carry the song kits. Saved as one byte per entry
+  on the end of PROJECT.BIN's section 10, which older builds ignore.
 - **TEMPO GUARD.** A FUNC menu row under PROG CHG OUT. On, a turn or a tap of VALUE where it
   would set the tempo leaves the tempo and shows it (`TEMPO GUARD 128.0`), so a brushed knob
   cannot move the BPM during a set; turn the row off to change the tempo. The nudge, VariSpeed,

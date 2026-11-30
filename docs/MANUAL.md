@@ -506,6 +506,7 @@ you, with starter projects, a sample pack and a quick start unless you untick th
                                   /KIT.BIN     machines, parameters, faders, sample paths
                                   /PERFORM.BIN scenes and macros
                                   /BANK_A.BIN ... BANK_H.BIN   16 patterns each
+                                  /KIT_1.BIN ... KIT_8.BIN     the song kits, if stored
 /ENAGA/DATA/STRATA/AUTOSAVE/                   the working copy, same files
 /ENAGA/DATA/STRATA/KITS/KIT_01.BIN ... KIT_16.BIN   the kit library
 /ENAGA/DATA/STRATA/SOUNDS/KCK.BIN ... FM4.BIN      your own sounds, one file per machine
@@ -1276,8 +1277,8 @@ from before song mode loops, with no recalls.
 
 **Sections.** Push A on an entry for its **SECTION** view. Each entry can also change the sound,
 the energy, the key and the tempo as it starts, so one pattern can be an intro, a build and a drop. The
-screen keys switch two pages: **SECT** (A PAT, B REP, C MUT, D SCN) and **MOVE** (A MRP, B NRG,
-C BPM, D TRN). Every field reads `--` until you turn it, and `--` leaves that thing as it is.
+screen keys go round three pages: **SECT** (A PAT, B REP, C MUT, D SCN), **MOVE** (A MRP, B NRG,
+C BPM, D TRN) and **KIT** (A KIT). Every field reads `--` until you turn it, and `--` leaves that thing as it is.
 
 <p><img src="screens/section.png" width="256" alt="The SECTION view, MOVE page"></p>
 
@@ -1289,6 +1290,15 @@ C BPM, D TRN). Every field reads `--` until you turn it, and `--` leaves that th
 | NRG | `--`, -64 to +64 | ENERGY jumps there |
 | BPM | `--`, 20-300 | the tempo changes there, a whole BPM a click |
 | TRN | `--`, -12 to +12 | TRANSPOSE jumps there, in the unit the FUNC menu's TRANSPOSE row has (scale steps or semitones) |
+| KIT | `--`, K1-K8 | that song kit replaces the kit, before the scene and the morph above |
+
+**A kit per section.** A scene changes how the tracks sound; a song kit changes what they are: a
+machine, a sample, a whole drum kit for the drop. Store up to eight on the KIT page's third page
+(below, "The kit library"), then pick one with KIT. STRATA reads it from the card while the entry
+before plays, so it lands on the first step of its entry and the beat goes on. The tracks it
+changes start their new sound there; a track whose sample is another file is silent until that
+file is in. If the kit could not be read in time, it lands at once and STRATA says `KIT LATE`.
+A section kit makes the project UNSAVED, as a recall does, and a save keeps the kit playing.
 
 A push on a knob puts its field back to `--`. UP/DOWN go to the previous or next entry without
 leaving the view, and OK or CLR go back to the list. **Hold OK** to fill the fields from what
@@ -1301,7 +1311,7 @@ tempo plays and shows on the screen, but the project keeps its own saved tempo, 
 or after the song stores the tempo the project was set to. A turn of VALUE goes on from the tempo
 playing and is saved as usual. Under an outside clock a section's tempo is skipped and STRATA
 says `EXT CLOCK: BPM SKIPPED` once. On the list, `+` under an entry marks fields of its
-own, `C` a CAP, and the cursor's entry lists them under MUTES (`S4 SNAP E-40 T+2 132BPM`). OK copies
+own, `C` a CAP, and the cursor's entry lists them under MUTES (`S4 SNAP E-40 T+2 132BPM K2`). OK copies
 an entry with its fields. A project from before sections opens with every field `--`.
 
 ### Recording a song by playing it: ARR REC
@@ -2340,9 +2350,11 @@ minor seventh chords.
 
 <p><img src="screens/kit.png" width="256" alt="KIT: the kit library"></p>
 
-`FUNC+EDIT` twice opens KIT. Sixteen slots, two pages of eight; each shows `KIT`, `EMPTY`,
-`UNREADABLE` or `...` (not read yet), and the kit under the cursor is listed as its eight
-machines. UP/DOWN, A or the STEP keys move the cursor (they never load).
+`FUNC+EDIT` twice opens KIT. Sixteen slots shared by every project on the card, two pages of
+eight, and a third page, `SONG KITS K1-K8`, with the open project's own eight. Each slot shows
+`KIT`, `EMPTY`, `UNREADABLE` or `...` (not read yet), and the kit under the cursor is listed as
+its eight machines. UP/DOWN, A or the STEP keys move the cursor (they never load); on the song
+kits' page STEP 1-8 are K1-K8.
 
 - **Recall:** OK, then OK again within 2 s (`OK AGAIN: LOAD`). The transport keeps playing; only
   tracks whose sample changed reload theirs. Everything the kit holds comes back, MOD slots,
@@ -2352,6 +2364,11 @@ machines. UP/DOWN, A or the STEP keys move the cursor (they never load).
 - `FUNC+UP` reads the card again. CLR goes back to MACHINE.
 
 A recalled kit makes the project UNSAVED until you save it.
+
+**Song kits** live in the project's folder (`KIT_1.BIN` to `KIT_8.BIN`), so they go wherever the
+project goes: SAVE AS and a rename take them along, and a project copied to another card brings
+them. A section's KIT recalls them (above, "Sections"). They are stored and recalled like the
+shared slots; a project never saved has no folder yet, so storing one says `SAVE PROJECT FIRST`.
 
 ### Samples
 

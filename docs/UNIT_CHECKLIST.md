@@ -1353,6 +1353,20 @@ three WAVs in `$ENAGA_BUILD/scenario_zones/` to `/SAMPLES/ZONES/` (ZK1, ZK2, ZK3
 - EDIT SRC on track 8: SLC reads `ZON`, and turning it changes nothing heard. STA and LEN shorten
   each zone's hit, not the whole buffer. `____`
 - Recall your own kit again: track 8 back to its own file, no leftover zones. `____`
+
+**W104. A kit per song section (6 min).** A saved project with a chain of at least two entries
+(the factory project's, saved under a name of your own).
+- FUNC+EDIT twice, RIGHT twice: `SONG KITS K1-K8`. Change track 1's machine and a fader, STEP 2,
+  FUNC+DOWN: K2 holds that kit. Put the kit back as it was. `____`
+- PROJECT, CHAIN, push A on entry 2, SELECT_RIGHT twice: `KIT`, turn A to K2. The machines of K2
+  are listed under it. `____`
+- Start the chain with the beat playing: entry 2 starts with K2 on its first step (track 1's
+  machine changes on the bar, no `KIT LATE`), entry 1 keeps it when it comes round (`--`). `____`
+- A one-bar entry before the K2 entry, at 150 BPM: still no `KIT LATE`. MAX on the CPU page at
+  the boundary: `________ %` `____`
+- A K2 whose SAMPLE track names another file: that track is silent until the file is in (the
+  SMP line shows it), everything else plays on. `____`
+- SAVE AS a new name, open it: K2 is still there (KIT page lists it). `____`
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

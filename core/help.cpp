@@ -309,9 +309,8 @@ constexpr Text kChain = {"CHAIN:", {
 }};
 
 constexpr Text kSection = {"SECTION:", {
-    "A-D   THE PAGE FIELDS",
     "PUSH  FIELD TO --",
-    "SCREEN KEYS SECT/MOVE",
+    "SCREEN KEYS 3 PAGES",
     "UP/DOWN    ENTRY",
     "HOLD OK FILL FROM NOW",
     "OK OR CLR  BACK",
@@ -319,6 +318,7 @@ constexpr Text kSection = {"SECTION:", {
     "SCN  SCENE ON SIDE B",
     "MRP SNAP/RIDE/BACK/A",
     "NRG ENERGY  BPM TEMPO",
+    "KIT  SONG KIT K1-K8",
 }};
 
 constexpr Text kLaunch = {"LAUNCH:", {
@@ -395,9 +395,9 @@ constexpr Text kKit = {"KIT:", {
     "FUNC+DOWN  SAVE HERE",
     "FUNC+UP    READ AGAIN",
     "CLR        MACHINE",
-    "SHARED BY ALL",
-    "PROJECTS ON THE CARD",
-    nullptr,
+    "1-16 SHARED BY ALL",
+    "PAGE 3 K1-K8 THE SONG",
+    "KITS SECTIONS RECALL",
 }};
 
 constexpr Text kSamples = {"SAMPLES:", {
