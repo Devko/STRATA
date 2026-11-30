@@ -6,6 +6,15 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Added
+
+- **TEMPO GUARD.** A FUNC menu row under PROG CHG OUT. On, a turn or a tap of VALUE where it
+  would set the tempo leaves the tempo and shows it (`TEMPO GUARD 128.0`), so a brushed knob
+  cannot move the BPM during a set; turn the row off to change the tempo. The nudge, VariSpeed,
+  swing and a section's BPM still play. Off in a new project, saved with the project: one byte
+  on the end of PROJECT.BIN's MIDI section, which older builds ignore and which reads as off in
+  an older file.
+
 ## [0.7.0] - {{RELEASE_DATE}}
 
 Everything merged since 0.6.0 (#265 to #283), the techno sound work of 2026-11-29: new kick

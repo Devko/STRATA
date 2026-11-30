@@ -102,7 +102,8 @@ HOME "system", PLAY "◀◀", STOP "▶▶", MIXER "fx", EDIT "rec src".
      **Where VALUE is the tempo, the press is tap tempo** (2026-11-28): from the third tap, once
      two gaps agree within 25%, the tempo follows the last four taps (`TAP TEMPO` twice, then
      `TAP 128.0`), set and saved as a turn sets it; two stray taps set nothing. A gap over 2 s
-     or a tap at half or twice the pace starts a new count.
+     or a tap at half or twice the pace starts a new count. **TEMPO GUARD** (FUNC menu) on: the
+     turn and the tap leave the tempo and say `TEMPO GUARD 130.0`.
    - **STEP keys:** the sixteen of whatever the pad-row keys chose. **On every playing screen,
      PERFORM and KEYS included, they are steps** (D12, 2026-11-25): tap, hold + knob, hold + OK
      work as on GRID. MUTE MODE (STEP 1-8 the mute states), a held scene pad, push VALUE (the
@@ -180,6 +181,7 @@ FUNC + EDIT twice is KIT.
 | CHAIN END | | SONG (play once) / LOOP |
 | ARR UNDO | swaps the chain the last ARR REC take replaced back in (`ARR UNDONE`); OK again brings the take back (`ARR REDONE`), unless the take captured launched lanes: then the undo also empties the slots it captured into and is final. `NO ARR TO UNDO` with none, or during a take | |
 | PROG CHG OUT | | `OFF` (a new project) / `ON`: a program change on MIDI CH every time the playing pattern changes, the pattern's number 0-127. Saved with the project |
+| TEMPO GUARD | | `OFF` (a new project) / `ON`: a plain turn or tap of VALUE where it would set the tempo changes nothing and says `TEMPO GUARD 130.0`; turn the row off to change the tempo. The nudge, VariSpeed, swing and a section's BPM still play (review 2026-11-29, proposal 9; Roland chose this over push + turn, which is swing, 2026-11-30). `EXT CLOCK` first under an outside clock. Saved with the project |
 | SAVE AS | PROJECTS page with the name entry open | |
 | OPEN PROJECT | PROJECTS page; OK twice there opens | |
 | KITS | the kit browser | |

@@ -1286,6 +1286,16 @@ hat) selected.
   hats no longer louder than the snare or clap; no crackle. MAX under 60% on DEEP and DRIFT
   (their A05). `____`
 
+**W96. TEMPO GUARD (3 min).** Beat playing, A01, on GRID.
+- FUNC menu, DOWN to TEMPO GUARD (under PROG CHG OUT), RIGHT: `TEMPO GUARD ON`, the row reads `ON`.
+  CLR. `____`
+- Turn VALUE either way and tap it four times in time: `TEMPO GUARD 130.0` (the project's tempo)
+  each time, the top bar's tempo and the beat unchanged. `____`
+- Push + turn VALUE still moves the swing; FUNC + push + turn still nudges (`NUDGE FASTER`);
+  push VALUE + STEP 4 then a turn still moves that effect. `____`
+- SAVE, turn the unit off and on, open the project: the row reads `ON`. Turn it off (OK on the
+  row, `TEMPO GUARD OFF`); VALUE turns the tempo again. `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 
