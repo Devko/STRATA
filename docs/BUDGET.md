@@ -327,7 +327,7 @@ Measured at 53eca01 (emulator, Enaga v0.4.0, 87 scenarios): **nothing**. cl6x co
 | `genload` | 33.54% | 67.07% |
 
 cl6x: 86 of 87 pass; the one failure is `prep_slice`'s log check, which still expects CLR to
-remove a slice point (push B since #310), not a load. GCC-only: 67 of 87; `fm` and `fmwave` are
+remove a slice point (push B since #310; the scenario follows in #315), not a load. GCC-only: 67 of 87; `fm` and `fmwave` are
 over their 60% line there, as `fm` was before.
 
 ### FM4's ACC (2026-11-30)
