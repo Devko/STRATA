@@ -413,6 +413,19 @@ constexpr Text kSamples = {"SAMPLES:", {
     "SMPLTREK  ALL FOLDERS",
 }};
 
+// FUNC + OK and the zone picks (app/ui_zones.hpp, docs/DESIGN_NOTES.md "Zones").
+constexpr Text kSamplesZones = {"SAMPLES ZONES:", {
+    "FUNC+OK  ADD AS ZONE",
+    "THE NEXT NOTE UP",
+    "SAMPLE TRACKS ONLY",
+    "OK ON A ZONE TRACK",
+    "OK AGAIN: REPLACE ALL",
+    "FROM ZONES PUSH D:",
+    "OK  FILE FOR THE ZONE",
+    "CLR AT TOP  ZONES",
+    nullptr,
+}};
+
 constexpr Text kSounds = {"SOUNDS:", {
     "UP/DOWN/A  SOUND",
     "SCREEN KEYS TRACK",
@@ -803,9 +816,23 @@ constexpr Text kTrackMenu = {"HOLD OK: TRACK MENU", {
     "UP/DN A ROW  LR B SET",
 }};
 
+// ZONES, the track menu's row on a SAMPLE track (app/ui_zones.hpp).
+constexpr Text kZones = {"TRACK MENU ZONES:", {
+    "UP/DOWN  ZONE  PLAYS",
+    "FUNC+UP/DN  MOVE ZONE",
+    "A STA  B END  C LVL",
+    "D TUN  FUNC+A/B FINE",
+    "FUNC+C  GAIN",
+    "PUSH A MODE  LR TOO",
+    "PUSH B CHK  0-4",
+    "PUSH D  FILE: SAMPLES",
+    "CLR TWICE  REMOVE",
+    "OK  BACK TO THE ROWS",
+}};
+
 bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
               char rows[kHelpRows][kHelpChars + 1], int &count) {
-    const Text *list[6] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+    const Text *list[8] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
     int listed = 0;
     // A generated first page (the knobs) takes page 0; the Texts follow.
     bool knobs = false;
@@ -817,6 +844,7 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
             list[listed++] = &kPadFirst;
             list[listed++] = &kRange;
             list[listed++] = &kTrackMenu;
+            list[listed++] = &kZones;
             list[listed++] = &kLights;
             break;
         case HelpScreen::edit:
@@ -836,6 +864,7 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
             knobs = true;
             list[listed++] = &kKeysLights;
             list[listed++] = &kTrackMenu;
+            list[listed++] = &kZones;
             break;
         case HelpScreen::step:
             list[listed++] = &kStepPage;
@@ -856,7 +885,10 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
         case HelpScreen::projects:  list[listed++] = &kProjects; list[listed++] = &kNaming; break;
         case HelpScreen::machine:   list[listed++] = &kMachine; break;
         case HelpScreen::kit:       list[listed++] = &kKit; break;
-        case HelpScreen::samples:   list[listed++] = &kSamples; break;
+        case HelpScreen::samples:
+            list[listed++] = &kSamples;
+            list[listed++] = &kSamplesZones;
+            break;
         case HelpScreen::sounds:    list[listed++] = &kSounds; break;
         case HelpScreen::resample:  list[listed++] = &kResample; break;
         case HelpScreen::menu:
