@@ -154,6 +154,10 @@ the project file format or the controls.
   velocity (the quiet ones most), opens a HAT track's off-beat hats from +32 when its OPN is up,
   and never puts three ghosts in a row on a track. Down thins a HAT track's 16ths, then its
   beats, and the off-beat hats last.
+- **With TEMPO GUARD on, a plain turn of VALUE is ENERGY** where it would have been the tempo, as
+  FUNC + turn is, under any clock (the second review, 2026-11-30). A tap still shows the tempo
+  and leaves it.
+
 - **VA POLY and WAVE POLY: the filter follows the keys.** Above middle C the cutoff rises three
   quarters of an octave for each octave played, so the top notes of a chord keep their
   harmonics. Middle C and everything below it sound as before. Projects with high chords on

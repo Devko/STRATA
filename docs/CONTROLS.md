@@ -112,7 +112,8 @@ HOME "system", PLAY "◀◀", STOP "▶▶", MIXER "fx", EDIT "rec src".
      two gaps agree within 25%, the tempo follows the last four taps (`TAP TEMPO` twice, then
      `TAP 128.0`), set and saved as a turn sets it; two stray taps set nothing. A gap over 2 s
      or a tap at half or twice the pace starts a new count. **TEMPO GUARD** (FUNC menu) on: the
-     turn and the tap leave the tempo and say `TEMPO GUARD 130.0`.
+     turn is ENERGY, as FUNC + turn is, under any clock (review 2026-11-30, proposal 10), and the
+     tap leaves the tempo and says `TEMPO GUARD 130.0`.
    - **STEP keys:** the sixteen of whatever the pad-row keys chose. **On every playing screen,
      PERFORM and KEYS included, they are steps** (D12, 2026-11-25): tap, hold + knob, hold + OK
      work as on GRID. MUTE MODE (STEP 1-8 the mute states), a held scene pad, push VALUE (the
@@ -208,7 +209,7 @@ the setting rows used to sit between SAVE and the file rows.)
 | CHAIN | | ON / OFF |
 | CHAIN END | | SONG (play once) / LOOP |
 | PROG CHG OUT | | `OFF` (a new project) / `ON`: a program change on MIDI CH every time the playing pattern changes, the pattern's number 0-127. Saved with the project |
-| TEMPO GUARD | | `OFF` (a new project) / `ON`: a plain turn or tap of VALUE where it would set the tempo changes nothing and says `TEMPO GUARD 130.0`; turn the row off to change the tempo. The nudge, VariSpeed, swing and a section's BPM still play (review 2026-11-29, proposal 9; Roland chose this over push + turn, which is swing, 2026-11-30). `EXT CLOCK` first under an outside clock. Saved with the project |
+| TEMPO GUARD | | `OFF` (a new project) / `ON`: a plain turn of VALUE where it would set the tempo is ENERGY (`ENERGY +12`; review 2026-11-30, proposal 10), and a tap there changes nothing and says `TEMPO GUARD 130.0`; turn the row off to change the tempo. The nudge, VariSpeed, swing and a section's BPM still play (review 2026-11-29, proposal 9; Roland chose this over push + turn, which is swing, 2026-11-30). A tap says `EXT CLOCK` first under an outside clock; the turn is ENERGY under any clock. Saved with the project |
 
 Moved here from: FUNC + PROJECT twice (save), PROJECT's FUNC + UP/DOWN/LEFT/RIGHT (chain,
 reload, new), PROJECTS' FUNC + DOWN (save as, still there too), CHAIN's FUNC +

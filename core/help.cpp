@@ -480,9 +480,9 @@ constexpr Text kMenu = {"FUNC MENU:", {
 
 // TEMPO GUARD, the FUNC menu's row that keeps VALUE off the tempo during a set.
 constexpr Text kTempoGuard = {"TEMPO GUARD:", {
-    "ON: VALUE TURN OR TAP",
-    "SHOWS THE TEMPO AND",
-    "LEAVES IT",
+    "ON: A VALUE TURN IS",
+    "ENERGY  A TAP SHOWS",
+    "THE TEMPO",
     "OFF TO CHANGE TEMPO",
     "STILL PLAY: NUDGE",
     "VARISPEED AND SWING",

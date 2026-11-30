@@ -95,7 +95,7 @@ each line means.
 | VALUE push + turn | Pattern swing |
 | Tap VALUE, three times or more | Tap tempo where VALUE turns the tempo (`TAP 128.0`) once two gaps agree, from the last four taps; a 2 s gap starts again |
 | FUNC + SEL< / SEL> | **TRANSPOSE**: the melodic tracks (VAs, WAVEs, FM4, GRAIN, unsliced SAMPLE) a scale step down / up, -12..+12, on every screen (`TRANSPOSE +2 IN KEY`); the FUNC menu's TRANSPOSE row on SEMI makes it semitones, the key moving too (`TRANSPOSE +3 C`). Both screen keys together back to 0. Drums, sliced samples and MID stay. Not saved; in a LOCK |
-| FUNC + VALUE turn | **ENERGY**, on every screen: from a breakdown (-64) to the peak (+64), two counts a click (`ENERGY -20`). Rest is a detent; FUNC + tap VALUE (no effect picked) drops back to 0. A turn keeps FUNC's layer until the knob rests, so FUNC let go mid-turn moves no tempo |
+| FUNC + VALUE turn | **ENERGY**, on every screen (with TEMPO GUARD on, the plain turn too, where VALUE would be the tempo): from a breakdown (-64) to the peak (+64), two counts a click (`ENERGY -20`). Rest is a detent; FUNC + tap VALUE (no effect picked) drops back to 0. A turn keeps FUNC's layer until the knob rests, so FUNC let go mid-turn moves no tempo |
 | FUNC + push VALUE + turn | Nudge: 4% faster or slower for 250 ms a detent, then back to the set tempo (`NUDGE FASTER`) |
 | Push VALUE + STEP, CLR, LEFT/RIGHT | The performance mixer (below) |
 | FUNC + push A / B / C | Master kill EQ: kill LOW / MID / HI, again to bring it back (`KILL LOW`, `LOW BACK`). Performance only: not saved, and a load brings every band back |
@@ -215,7 +215,7 @@ NEW, OK AGAIN: DEMO). NEW is empty; LOAD DEMO is the factory demo a first start 
 **FUNC menu (FUNC+HOME):** DO: SAVE, GEN ALL, JAM REC, ARR REC, ARR UNDO, SAVE AS, OPEN PROJECT,
 KITS, NEW PROJECT, RELOAD PROJECT, CLEAR PATTERN, LOAD DEMO. SET: CLICK, COUNT-IN, REC MODE,
 QUANTIZE, AUTO-FILL, FX GLIDE, TRANSPOSE (SCALE or SEMI), LOOP LEN, CHAIN, CHAIN END, PROG CHG
-OUT, TEMPO GUARD (ON: VALUE's turn and tap leave the tempo; saved). It always opens on SAVE:
+OUT, TEMPO GUARD (ON: VALUE's turn is ENERGY and its tap shows the tempo; saved). It always opens on SAVE:
 DOWN once is GEN ALL (GENERATE on every unmuted track, each of its own TYPE, one undo level; OK
 again for another), twice JAM REC, three times ARR REC. The right screen key jumps to SET (CLICK),
 the left one back to SAVE. UP/DOWN or A

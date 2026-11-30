@@ -15362,8 +15362,9 @@ TEST(ui_value_taps_set_the_tempo_and_it_is_saved) {
     CHECK_EQ(UiProbe::tempo_tenths(app), before);
 }
 
-// TEMPO GUARD (FUNC menu, review 2026-11-29 proposal 9): on, VALUE's plain turn and its taps show
-// the tempo and leave it; the nudge, VariSpeed and swing still move. Off again, VALUE turns it.
+// TEMPO GUARD (FUNC menu, review 2026-11-29 proposal 9): on, VALUE's taps show the tempo and leave
+// it, and its plain turn is ENERGY (review 2026-11-30, proposal 10); the nudge, VariSpeed and swing
+// still move. Off again, VALUE turns the tempo.
 TEST(ui_the_tempo_guard_holds_the_tempo_against_value) {
     Strata &app = fresh();
     FakeHost &host = FakeHost::the();
@@ -15381,17 +15382,21 @@ TEST(ui_the_tempo_guard_holds_the_tempo_against_value) {
     key(ENAGA_KEY_CLR);
     CHECK_EQ(UiProbe::mode(app), int(Mode::grid));
 
-    // A plain turn: refused, the tempo named, the clock and the project untouched.
+    // A plain turn: ENERGY, as FUNC + turn is; the clock and the project untouched.
     app.on_encoder(4, 5);
     pump(2);
-    char expect[24];
-    std::snprintf(expect, sizeof(expect), "TEMPO GUARD %u.%u", unsigned(before / 10),
-                  unsigned(before % 10));
-    CHECK(std::strcmp(UiProbe::notice(app), expect) == 0);
+    CHECK(std::strncmp(UiProbe::notice(app), "ENERGY +", 8) == 0);
+    CHECK(int(app_engine().energy()) > 0);
     CHECK_EQ(UiProbe::tempo_tenths(app), before);
     CHECK_NEAR(host.tempo(), float(before) * 0.1f, 0.01f);
     CHECK_EQ(int(app_engine().project().settings.tempo_centi_bpm), int(before * 10));
-    check_layout(app, "GRID, TEMPO GUARD refusing a turn");
+    check_layout(app, "GRID, TEMPO GUARD: a turn is ENERGY");
+    app.on_encoder(4, -5);                           // and back to rest
+    pump(2);
+    CHECK_EQ(int(app_engine().energy()), 0);
+    char expect[24];
+    std::snprintf(expect, sizeof(expect), "TEMPO GUARD %u.%u", unsigned(before / 10),
+                  unsigned(before % 10));
 
     // Taps that agree: refused too, none of them counted.
     tap_value_after(app, 3000);
@@ -15447,7 +15452,8 @@ TEST(ui_the_tempo_guard_holds_the_tempo_against_value) {
     pump(2);
 }
 
-// Under an outside clock the tempo is not STRATA's: EXT CLOCK says so before the guard does.
+// Under an outside clock the tempo is not STRATA's: a tap says EXT CLOCK before the guard does,
+// and a turn is ENERGY all the same, which is not the tempo.
 TEST(ui_the_tempo_guard_gives_way_to_ext_clock) {
     Strata &app = fresh();
     FakeHost &host = FakeHost::the();
@@ -15455,8 +15461,13 @@ TEST(ui_the_tempo_guard_gives_way_to_ext_clock) {
     post_cmd(Cmd::set_tempo_guard, 1);
     pump(2);
     host.set_source(ENAGA_CLOCK_MIDI);
-    app.on_encoder(4, 3);
+    tap_value_after(app, 3000);
     CHECK_EQ(UiProbe::notice(app), "EXT CLOCK");
+    app.on_encoder(4, 3);
+    pump(2);
+    CHECK(std::strncmp(UiProbe::notice(app), "ENERGY +", 8) == 0);
+    app.on_encoder(4, -3);
+    pump(2);
     host.set_source(ENAGA_CLOCK_INTERNAL);
     post_cmd(Cmd::set_tempo_guard, 0);
     pump(2);
