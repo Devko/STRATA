@@ -150,7 +150,8 @@ def walk(stage, out, part):
         emu.key(FUNC, True); go(320 * M); shot("help", wait=10 * M)
         emu.key(FUNC, False); go(30 * M)
         chord(FUNC, HOME); shot("menu", wait=TOAST)
-        for _ in range(3):                                   # down from SAVE to CLICK
+        import menu_rows  # noqa: E402 (tools/menu_rows.py: CLICK by name, not a press count)
+        for _ in range(menu_rows.down(str(ROOT / "app" / "ui_perfmix.hpp"), "MenuItem", "click")):
             tap(DN)
         shot("menu_click", wait=60 * M)
         tap(CLR); go(30 * M)

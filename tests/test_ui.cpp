@@ -156,6 +156,7 @@ struct UiProbe {
     static bool track_menu(const Strata &app) { return app.track_menu_; }
     static int track_menu_cursor(const Strata &app) { return app.track_menu_cursor_; }
     static bool zones_view(const Strata &app) { return app.zones_view_; }
+    static bool file_menu(const Strata &app) { return app.file_menu_; }
     static bool prep_view(const Strata &app) { return app.prep_view_; }
     // ZONES' and PREP's one write of a zone field, on the zone under ZONES' cursor.
     static void zone_write(Strata &app, ZoneField field, uint32_t value) { app.zone_write(field, value); }
@@ -450,11 +451,11 @@ void open_keys() {
 }
 
 // The FUNC menu's rows, in order (app/ui_perfmix.hpp, MenuItem).
-enum MenuRow : int { kMenuSave, kMenuJam, kMenuArr, kMenuClick, kMenuCountIn, kMenuRecMode,
-                     kMenuQuantize, kMenuAutofill, kMenuGlide, kMenuTranspose, kMenuLoopLen,
-                     kMenuChain, kMenuSong, kMenuArrUndo, kMenuProgOut, kMenuTempoGuard,
-                     kMenuSaveAs, kMenuOpen,
-                     kMenuKits, kMenuNew, kMenuReload, kMenuClear, kMenuDemo, kMenuGenAll,
+enum MenuRow : int { kMenuSave, kMenuGenAll, kMenuJam, kMenuArr, kMenuArrUndo, kMenuSaveAs,
+                     kMenuOpen, kMenuKits, kMenuNew, kMenuReload, kMenuClear, kMenuDemo,
+                     kMenuClick, kMenuCountIn, kMenuRecMode, kMenuQuantize, kMenuAutofill,
+                     kMenuGlide, kMenuTranspose, kMenuLoopLen, kMenuChain, kMenuSong,
+                     kMenuProgOut, kMenuTempoGuard,
                      kMenuRowCount };
 
 // GRID's track menu's rows, in order (app/ui_trackmenu.hpp, TrackRow).
@@ -7656,14 +7657,27 @@ void wait_for_list(Strata &app, const char *name, bool there) {
     for (int i = 0; i < 200 && app_storage().browsing(); i++) pump();
 }
 
+// PROJECTS' file menu (review 2026-11-30, proposal 8): hold OK, walk DOWN to the row (0 RENAME,
+// 1 DELETE, 2 COLLECT OPEN PROJECT) and run it with OK.
+void project_menu(Strata &app, int row) {
+    app.on_key(ENAGA_KEY_OK, true);
+    g_ms += 600;
+    pump(2);
+    app.on_key(ENAGA_KEY_OK, false);
+    CHECK(UiProbe::file_menu(app));
+    for (int i = 0; i < row; i++) key(ENAGA_KEY_DOWN);
+    key(ENAGA_KEY_OK);
+    CHECK(!UiProbe::file_menu(app));
+}
+
 }  // namespace
 
-TEST(ui_projects_push_b_renames_the_project_under_the_cursor) {
+TEST(ui_projects_menu_rename_renames_the_project_under_the_cursor) {
     Strata &app = fresh();
     two_projects();
     to_projects_page(app);
     cursor_to(app, "FIRST");
-    key(ENAGA_KEY_PUSH_B);
+    project_menu(app, 0);
     CHECK(UiProbe::name_entry_open(app));
     CHECK(std::strcmp(UiProbe::name_entry_text(app), "FIRST") == 0);   // starts from its name
     check_layout(app, "RENAME");
@@ -7680,7 +7694,7 @@ TEST(ui_projects_push_b_renames_the_project_under_the_cursor) {
 
     // The open one too: the project takes the new name.
     cursor_to(app, "SECOND");
-    key(ENAGA_KEY_PUSH_B);
+    project_menu(app, 0);
     type_name(app, "LIVE");
     key(ENAGA_KEY_OK);
     CHECK(pump_until_idle());
@@ -7696,14 +7710,14 @@ TEST(ui_projects_rename_refuses_a_taken_name_and_keeps_an_unchanged_one) {
     two_projects();
     to_projects_page(app);
     cursor_to(app, "FIRST");
-    key(ENAGA_KEY_PUSH_B);
+    project_menu(app, 0);
     type_name(app, "SECOND");
     key(ENAGA_KEY_OK);
     CHECK(std::strcmp(UiProbe::notice(app), "NAME TAKEN") == 0);
-    key(ENAGA_KEY_PUSH_B);
+    project_menu(app, 0);
     key(ENAGA_KEY_OK);                               // the name as it was
     CHECK(std::strcmp(UiProbe::notice(app), "NAME KEPT") == 0);
-    key(ENAGA_KEY_PUSH_B);
+    project_menu(app, 0);
     key(ENAGA_KEY_CLR);
     CHECK(!UiProbe::name_entry_open(app));
     CHECK_EQ(UiProbe::project_page(app), 4);
@@ -7714,12 +7728,12 @@ TEST(ui_projects_rename_refuses_a_taken_name_and_keeps_an_unchanged_one) {
     key(ENAGA_KEY_F4);
 }
 
-TEST(ui_projects_push_c_then_ok_twice_deletes) {
+TEST(ui_projects_menu_delete_then_ok_twice_deletes) {
     Strata &app = fresh();
     two_projects();
     to_projects_page(app);
     cursor_to(app, "FIRST");
-    key(ENAGA_KEY_PUSH_C);
+    project_menu(app, 1);
     CHECK(std::strcmp(UiProbe::notice(app), "OK TWICE: DELETE") == 0);
     check_layout(app, "PROJECTS, a delete asked");
     key(ENAGA_KEY_OK);
@@ -7746,7 +7760,7 @@ TEST(ui_projects_a_delete_is_called_off_by_clr_or_another_key) {
     two_projects();
     to_projects_page(app);
     cursor_to(app, "FIRST");
-    key(ENAGA_KEY_PUSH_C);
+    project_menu(app, 1);
     key(ENAGA_KEY_CLR);
     CHECK(std::strcmp(UiProbe::notice(app), "DELETE OFF") == 0);
     CHECK_EQ(UiProbe::project_page(app), 4);         // that CLR was the question's
@@ -7758,7 +7772,7 @@ TEST(ui_projects_a_delete_is_called_off_by_clr_or_another_key) {
     pump_until_idle(2000);
     to_projects_page(app);
     cursor_to(app, "SECOND");
-    key(ENAGA_KEY_PUSH_C);
+    project_menu(app, 1);
     key(ENAGA_KEY_UP);                               // moving on lets it go
     cursor_to(app, "SECOND");
     key(ENAGA_KEY_OK);
@@ -7775,11 +7789,47 @@ TEST(ui_projects_the_open_project_is_not_deleted) {
     two_projects();
     to_projects_page(app);
     cursor_to(app, "SECOND");
-    key(ENAGA_KEY_PUSH_C);
+    project_menu(app, 1);
     CHECK(std::strcmp(UiProbe::notice(app), "PROJECT IS OPEN") == 0);
     key(ENAGA_KEY_OK);
     CHECK(std::strcmp(UiProbe::notice(app), "ALREADY OPEN") == 0);
     CHECK(!app_storage().project_op_pending());
+    key(ENAGA_KEY_CLR);
+    key(ENAGA_KEY_F4);
+}
+
+// Review 2026-11-30, proposal 8: RENAME, DELETE and COLLECT left pushes B, C and D (DELETE sat one
+// knob from NEXT on push A) for a menu on a held OK. A tap of OK still opens.
+TEST(ui_projects_a_held_ok_opens_the_file_menu_and_the_pushes_point_to_it) {
+    Strata &app = fresh();
+    two_projects();
+    to_projects_page(app);
+    cursor_to(app, "FIRST");
+    for (int k : {ENAGA_KEY_PUSH_B, ENAGA_KEY_PUSH_C, ENAGA_KEY_PUSH_D}) {
+        key(k);
+        CHECK(std::strcmp(UiProbe::notice(app), "HOLD OK: MENU") == 0);
+        CHECK(!UiProbe::name_entry_open(app));
+    }
+    app.on_key(ENAGA_KEY_OK, true);
+    g_ms += 300;
+    pump(2);
+    CHECK(!UiProbe::file_menu(app));                 // not yet held long enough
+    g_ms += 300;
+    pump(2);
+    CHECK(UiProbe::file_menu(app));
+    CHECK(std::strcmp(UiProbe::notice(app), "PROJECT MENU") == 0);
+    app.on_key(ENAGA_KEY_OK, false);                 // the hold's release does nothing
+    CHECK(UiProbe::file_menu(app));
+    check_layout(app, "PROJECTS file menu");
+    key(ENAGA_KEY_UP);                               // wraps to COLLECT
+    key(ENAGA_KEY_DOWN);
+    key(ENAGA_KEY_CLR);
+    CHECK(!UiProbe::file_menu(app));
+    CHECK_EQ(UiProbe::project_page(app), 4);
+    CHECK(!app_storage().project_op_pending());
+    key(ENAGA_KEY_OK);                               // a tap: an open, as ever
+    CHECK(std::strcmp(UiProbe::notice(app), "OK AGAIN: OPEN") == 0);
+    key(ENAGA_KEY_CLR);
     key(ENAGA_KEY_CLR);
     key(ENAGA_KEY_F4);
 }
@@ -9133,14 +9183,12 @@ const char *quiet_reason(int s, const Probe &p, bool func) {
         return "FUNC + LEFT/RIGHT: free";
     }
 
-    // The FUNC menu is a list: the arrows, A, B, OK and CLR. The STEP keys, the screen keys and
-    // the pad-row keys do nothing in it, plain or with FUNC, and C and D have nothing to turn --
-    // but FUNC + a screen key is TRANSPOSE there too, as on every screen.
-    const bool transpose = func && p.kind == in_key &&
-                           (p.id == ENAGA_KEY_SELECT_LEFT || p.id == ENAGA_KEY_SELECT_RIGHT);
-    if (s == s_menu && p.kind == in_key && !transpose &&
-        (p.id == ENAGA_KEY_SELECT_LEFT || p.id == ENAGA_KEY_SELECT_RIGHT ||
-         p.id == ENAGA_KEY_OCTAVE_LEFT || p.id == ENAGA_KEY_OCTAVE_RIGHT ||
+    // The FUNC menu is a list: the arrows, A, B, OK and CLR, and the screen keys jump between
+    // its DO and SET parts. The STEP keys and the pad-row keys do nothing in it, plain or with
+    // FUNC, and C and D have nothing to turn -- but FUNC + a screen key is TRANSPOSE there too,
+    // as on every screen.
+    if (s == s_menu && p.kind == in_key &&
+        (p.id == ENAGA_KEY_OCTAVE_LEFT || p.id == ENAGA_KEY_OCTAVE_RIGHT ||
          p.id == ENAGA_KEY_STEP1 + 1)) {
         return "menu: no job";
     }
@@ -14623,12 +14671,39 @@ TEST(ui_the_track_menu_type_row_picks_the_gen_type_of_the_track) {
 // JAM REC (app/storage.hpp, "jam recording"): the FUNC menu's second row, one DOWN from SAVE. OK
 // starts the jam and closes the menu, the row then counts the time, a dot in the top bar blinks
 // on every screen, and OK again stops it; SAVED comes once the file is closed.
+// The second review (2026-11-30), proposal 8: the FUNC menu in two parts, DO (actions, SAVE then
+// GEN ALL) and SET (settings); the screen keys jump between them and the bottom lines say which.
+TEST(ui_func_menu_has_do_and_set_parts_and_the_screen_keys_jump_between_them) {
+    Strata &app = fresh();
+    shift_key(ENAGA_KEY_F4);
+    CHECK_EQ(UiProbe::menu_cursor(app), int(kMenuSave));
+    pump();
+    CHECK(screen_has(app, "DO   OK: RUN"));
+    key(ENAGA_KEY_DOWN);
+    CHECK_EQ(UiProbe::menu_cursor(app), int(kMenuGenAll));   // FUNC + HOME, DOWN, OK: GEN ALL
+    key(ENAGA_KEY_SELECT_RIGHT);
+    CHECK_EQ(UiProbe::menu_cursor(app), int(kMenuClick));
+    CHECK_EQ(UiProbe::notice(app), "SET");
+    pump();
+    CHECK(screen_has(app, "SET  LEFT/RIGHT: CHANGE"));
+    check_layout(app, "FUNC menu, SET");
+    key(ENAGA_KEY_UP);
+    CHECK_EQ(UiProbe::menu_cursor(app), int(kMenuDemo));     // the last of DO, above SET
+    key(ENAGA_KEY_SELECT_LEFT);
+    CHECK_EQ(UiProbe::menu_cursor(app), int(kMenuSave));
+    CHECK_EQ(UiProbe::notice(app), "DO");
+    key(ENAGA_KEY_UP);
+    CHECK_EQ(UiProbe::menu_cursor(app), int(kMenuTempoGuard));   // round, to the last of SET
+    key(ENAGA_KEY_CLR);
+}
+
 TEST(ui_jam_rec_starts_and_stops_from_the_menu_and_shows_it_is_running) {
     Strata &app = fresh();
     FakeHost &host = FakeHost::the();
     key(ENAGA_KEY_F8);                                  // EDIT
     shift_key(ENAGA_KEY_F4);
-    key(ENAGA_KEY_DOWN);                                // the second row
+    key(ENAGA_KEY_DOWN);                                // the third row, under GEN ALL
+    key(ENAGA_KEY_DOWN);
     CHECK_EQ(UiProbe::menu_cursor(app), int(kMenuJam));
     CHECK(screen_has(app, "JAM REC"));
     CHECK(screen_has(app, "OFF"));
@@ -14694,7 +14769,8 @@ TEST(ui_arr_rec_records_the_jam_into_the_chain_from_the_menu) {
 
     shift_key(ENAGA_KEY_F4);
     key(ENAGA_KEY_DOWN);
-    key(ENAGA_KEY_DOWN);                                // the third row, under JAM REC
+    key(ENAGA_KEY_DOWN);
+    key(ENAGA_KEY_DOWN);                                // the fourth row, under JAM REC
     CHECK_EQ(UiProbe::menu_cursor(app), int(kMenuArr));
     CHECK(screen_has(app, "ARR REC"));
     key(ENAGA_KEY_OK);
@@ -15507,6 +15583,36 @@ const KitZone &zone_in_kit(int z) { return app_engine().project().kit.tracks[0].
 
 }  // namespace
 
+// The second review (2026-11-30), proposal 8: the track menu's rows in groups, GEN, EVOLVE,
+// PLAY, SAMPLE and CAPTURE; the screen keys jump to the first row of the next or the last.
+TEST(ui_track_menu_screen_keys_jump_between_its_groups) {
+    Strata &app = fresh();
+    track_menu_to(kTrackGenerate);
+    pump();
+    CHECK(screen_has(app, "GEN  SCREEN KEYS: GROUP"));
+    key(ENAGA_KEY_SELECT_RIGHT);
+    CHECK_EQ(UiProbe::track_menu_cursor(app), int(kTrackEvolve));
+    CHECK_EQ(UiProbe::notice(app), "EVOLVE");
+    key(ENAGA_KEY_SELECT_RIGHT);
+    CHECK_EQ(UiProbe::track_menu_cursor(app), int(kTrackSpeed));
+    key(ENAGA_KEY_SELECT_RIGHT);
+    CHECK_EQ(UiProbe::track_menu_cursor(app), int(kTrackSample));
+    pump();
+    CHECK(screen_has(app, "SAMPLE  SCREEN KEYS: GROUP"));
+    check_layout(app, "track menu, SAMPLE group");
+    key(ENAGA_KEY_DOWN);                                 // ZONES, inside the group
+    key(ENAGA_KEY_SELECT_LEFT);                          // back to the group's start
+    CHECK_EQ(UiProbe::track_menu_cursor(app), int(kTrackSample));
+    key(ENAGA_KEY_SELECT_LEFT);                          // and on to the one before
+    CHECK_EQ(UiProbe::track_menu_cursor(app), int(kTrackSpeed));
+    key(ENAGA_KEY_SELECT_RIGHT);
+    key(ENAGA_KEY_SELECT_RIGHT);
+    key(ENAGA_KEY_SELECT_RIGHT);                         // CAPTURE, then round to GEN
+    CHECK_EQ(UiProbe::track_menu_cursor(app), int(kTrackGenerate));
+    CHECK(UiProbe::track_menu(app));
+    key(ENAGA_KEY_CLR);
+}
+
 TEST(ui_zones_says_sample_only_on_another_machine) {
     Strata &app = fresh();
     track_menu_to(kTrackZones);                          // track 1: the kick
@@ -15844,7 +15950,7 @@ TEST(ui_samples_a_collected_track_opens_in_the_projects_own_folder) {
     key(ENAGA_KEY_F4);
 }
 
-TEST(ui_projects_push_d_collects_the_open_project) {
+TEST(ui_projects_menu_collect_collects_the_open_project) {
     Strata &app = fresh();
     seed_sample_card();
     CHECK(app_storage().request_sample_file(0, "/SAMPLES/A_HIT.WAV"));
@@ -15852,7 +15958,7 @@ TEST(ui_projects_push_d_collects_the_open_project) {
     CHECK(pump_until_idle());
     CHECK(!collect_track_local(app_engine().project().kit.tracks[0]));
     to_projects_page(app);
-    key(ENAGA_KEY_PUSH_D);
+    project_menu(app, 2);
     CHECK(std::strcmp(UiProbe::notice(app), "COLLECTING") == 0);
     for (int i = 0; i < 400 && std::strcmp(UiProbe::notice(app), "SAVED 1 SAMPLE") != 0; i++) {
         pump();
@@ -15860,7 +15966,7 @@ TEST(ui_projects_push_d_collects_the_open_project) {
     CHECK(std::strcmp(UiProbe::notice(app), "SAVED 1 SAMPLE") == 0);
     CHECK(collect_track_local(app_engine().project().kit.tracks[0]));
     check_layout(app, "PROJECTS after a collect");
-    key(ENAGA_KEY_PUSH_D);
+    project_menu(app, 2);
     for (int i = 0; i < 400 && std::strcmp(UiProbe::notice(app), "NOTHING TO COLLECT") != 0;
          i++) {
         pump();

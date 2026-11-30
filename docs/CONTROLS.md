@@ -84,12 +84,14 @@ HOME "system", PLAY "◀◀", STOP "▶▶", MIXER "fx", EDIT "rec src".
      RHYTHM, push C (OCT) ACCENT, push D (GAT) RATCHET. Per track, the kit's, as LFO TRIG; on
      EDIT, GRID and KEYS. OK on the ARP page opens ARPS, the factory arps, as OK on the sound
      pages opens SOUNDS (same keys, AS WAS first).
-     On PROJECTS, where only A turns, push B renames and push C deletes the project under the
-     cursor (delete then asks for OK twice), push D collects the open project's samples into
-     its folder and saves it (`COLLECTING`), wherever the cursor is, and push A queues the
-     project under the cursor as the NEXT song, which opens when the transport stops and starts
-     by itself under the internal clock (push A on the queued or open one takes the queue off;
-     unsaved edits ask for a second push). SOUNDS does the same for your own saved sounds
+     On PROJECTS, where only A turns, push A queues the project under the cursor as the NEXT
+     song, which opens when the transport stops and starts by itself under the internal clock
+     (push A on the queued or open one takes the queue off; unsaved edits ask for a second push).
+     RENAME, DELETE (then OK twice) and COLLECT OPEN PROJECT (the open project's samples into its
+     folder, then a save: `COLLECTING`) are a menu on OK held for kSlotMenuHoldMs on the list,
+     UP/DOWN to pick, OK to run, CLR to close; a tap of OK opens, on its release. Pushes B, C and
+     D say `HOLD OK: MENU` (review 2026-11-30, proposal 8: DELETE sat one knob from NEXT, the live
+     action). On SOUNDS, push B renames and push C deletes your own saved sounds
      (core/usersounds.hpp); on a factory sound or in ARPS they say `YOUR OWN SOUNDS ONLY`.
    - **VALUE is the crossfader.** Push VALUE + STEP picks what it fades: an effect, the morph
      (13) or the looper (16), on every screen (the performance mixer, below). With nothing
@@ -170,19 +172,31 @@ HOME "system", PLAY "◀◀", STOP "▶▶", MIXER "fx", EDIT "rec src".
 A list over whatever screen was up, of the project-wide rows only: the selected track's rows are
 in GRID's track menu (below). UP/DOWN or A scroll, OK runs the row, LEFT/RIGHT or B change
 a setting row, CLR or FUNC + HOME closes it and returns to the screen it opened over. STEP
-keys, screen keys and pad-row keys do nothing in it. FUNC + CLR / OK stay undo and redo, and
-FUNC + a screen key stays TRANSPOSE.
-The rows run by how often a jam reaches for them: the live toggles first, the file actions at
-the bottom. The cursor starts on SAVE every time, so **FUNC + HOME, OK saves** and
-**FUNC + HOME, DOWN, OK starts or stops JAM REC**; the list wraps, so **FUNC + HOME, UP, OK is
-GEN ALL** and the file rows are a few UPs away. JAM REC has a key of its own as well: **FUNC + REC twice** (RESAMPLE, then again), as
-FUNC + EDIT twice is KIT.
+keys and pad-row keys do nothing in it. FUNC + CLR / OK stay undo and redo, and FUNC + a screen
+key stays TRANSPOSE.
+The list has two parts. **DO**, the rows OK runs, comes first: SAVE, GEN ALL, JAM REC, ARR REC,
+ARR UNDO, then the file rows. **SET**, the rows LEFT/RIGHT change, follows from CLICK. The
+screen keys jump between them: the right screen key to the first SET row (`SET`), the left one
+back to SAVE (`DO`); the last line says which part the cursor is in. The cursor starts on SAVE
+every time, so **FUNC + HOME, OK saves**, **FUNC + HOME, DOWN, OK is GEN ALL** and **FUNC + HOME,
+DOWN, DOWN, OK starts or stops JAM REC**. JAM REC has a key of its own as well: **FUNC + REC
+twice** (RESAMPLE, then again), as FUNC + EDIT twice is KIT. (Review 2026-11-30, proposal 8:
+the setting rows used to sit between SAVE and the file rows.)
 
 | Row | What OK does | Value (LEFT/RIGHT, B, or OK steps) |
 | --- | --- | --- |
 | SAVE | saves the project, closes the menu | |
-| JAM REC | starts recording the finished master to `/RECORD/JAM_<n>.WAV` and closes the menu (`JAM REC JAM 3`); OK again stops it (`JAM STOPPING`, then `SAVED JAM 3` once the file is closed). FUNC + HOME, DOWN, OK. FUNC + REC on RESAMPLE does the same and stays on RESAMPLE, whose last line shows the time and `FUNC+REC: STOP JAM` (`JAM OFF` when none runs) | `OFF`, or how long it has run, `4:07`, `1:02:33` |
-| ARR REC | starts a take (`ARR REC ON`, or `ARR: PRESS PLAY` with the transport stopped) and closes the menu; OK again ends it (`ARR 23 SECTIONS`). FUNC + HOME, DOWN, DOWN, OK. See ARR REC below | `OFF`, `ON`, or `ON 7`: the sections written so far |
+| GEN ALL | GENERATE on every unmuted track at once, each of its own TYPE, with the track menu's DENSITY, RANGE, LEAP and WHAT: a whole idea from one press. One undo level (FUNC + CLR takes every track back at once); the menu stays open, so OK again is the next idea. A lane playing another pattern's part (LAUNCH) is passed over. `GEN ALL: ALL MUTED` when nothing would be written. The second row: FUNC + HOME, DOWN | `GEN ALL 7 TRACKS` |
+| JAM REC | starts recording the finished master to `/RECORD/JAM_<n>.WAV` and closes the menu (`JAM REC JAM 3`); OK again stops it (`JAM STOPPING`, then `SAVED JAM 3` once the file is closed). FUNC + HOME, DOWN, DOWN, OK. FUNC + REC on RESAMPLE does the same and stays on RESAMPLE, whose last line shows the time and `FUNC+REC: STOP JAM` (`JAM OFF` when none runs) | `OFF`, or how long it has run, `4:07`, `1:02:33` |
+| ARR REC | starts a take (`ARR REC ON`, or `ARR: PRESS PLAY` with the transport stopped) and closes the menu; OK again ends it (`ARR 23 SECTIONS`). FUNC + HOME, DOWN three times, OK. See ARR REC below | `OFF`, `ON`, or `ON 7`: the sections written so far |
+| ARR UNDO | swaps the chain the last ARR REC take replaced back in (`ARR UNDONE`); OK again brings the take back (`ARR REDONE`), unless the take captured launched lanes: then the undo also empties the slots it captured into and is final. `NO ARR TO UNDO` with none, or during a take | |
+| SAVE AS | PROJECTS page with the name entry open | |
+| OPEN PROJECT | PROJECTS page; OK twice there opens | |
+| KITS | the kit browser | |
+| NEW PROJECT | OK twice within 2 s: a new, empty project (the factory sounds, every pan centred, no steps, scenes or macros) | |
+| RELOAD PROJECT | OK twice within 2 s: read the project back from the card | |
+| CLEAR PATTERN | OK twice within 2 s: every track's trigs and locks gone, one undo level (FUNC + CLR). FUNC + HOME, DOWN ten times | |
+| LOAD DEMO | OK twice within 2 s: the factory demo project (the boot beat), under a new name. FUNC + HOME, DOWN eleven times | |
 | CLICK | | the metronome, `ON` / `OFF`: a click on every beat while the transport runs, higher on a bar's first. Not saved |
 | COUNT-IN | | `OFF`, `1 BAR`, `2 BAR`: a PLAY from stop with REC on clicks that many bars first (`COUNT-IN 4` .. `1`), then the pattern starts on step 1. Internal clock only. Not saved |
 | REC MODE | | `REPLACE` (default) / `ADD`: what a note recorded onto a chord track's step does. REPLACE: the first note of a pass on a step takes it over (its notes and chord type go), the rest of that pass's notes join it. ADD: every note joins the step's notes. Saved with the project |
@@ -193,17 +207,8 @@ FUNC + EDIT twice is KIT.
 | LOOP LEN | | the performance mixer's looper: `4 BAR` (1 2 4 8), what push VALUE + STEP 16 records |
 | CHAIN | | ON / OFF |
 | CHAIN END | | SONG (play once) / LOOP |
-| ARR UNDO | swaps the chain the last ARR REC take replaced back in (`ARR UNDONE`); OK again brings the take back (`ARR REDONE`), unless the take captured launched lanes: then the undo also empties the slots it captured into and is final. `NO ARR TO UNDO` with none, or during a take | |
 | PROG CHG OUT | | `OFF` (a new project) / `ON`: a program change on MIDI CH every time the playing pattern changes, the pattern's number 0-127. Saved with the project |
 | TEMPO GUARD | | `OFF` (a new project) / `ON`: a plain turn or tap of VALUE where it would set the tempo changes nothing and says `TEMPO GUARD 130.0`; turn the row off to change the tempo. The nudge, VariSpeed, swing and a section's BPM still play (review 2026-11-29, proposal 9; Roland chose this over push + turn, which is swing, 2026-11-30). `EXT CLOCK` first under an outside clock. Saved with the project |
-| SAVE AS | PROJECTS page with the name entry open | |
-| OPEN PROJECT | PROJECTS page; OK twice there opens | |
-| KITS | the kit browser | |
-| NEW PROJECT | OK twice within 2 s: a new, empty project (the factory sounds, every pan centred, no steps, scenes or macros) | |
-| RELOAD PROJECT | OK twice within 2 s: read the project back from the card | |
-| CLEAR PATTERN | OK twice within 2 s: every track's trigs and locks gone, one undo level (FUNC + CLR). FUNC + HOME, UP three times | |
-| LOAD DEMO | OK twice within 2 s: the factory demo project (the boot beat), under a new name. FUNC + HOME, UP, UP | |
-| GEN ALL | GENERATE on every unmuted track at once, each of its own TYPE, with the track menu's DENSITY, RANGE, LEAP and WHAT: a whole idea from one press. One undo level (FUNC + CLR takes every track back at once); the menu stays open, so OK again is the next idea. A lane playing another pattern's part (LAUNCH) is passed over. `GEN ALL: ALL MUTED` when nothing would be written. The last row: FUNC + HOME, UP | `GEN ALL 7 TRACKS` |
 
 Moved here from: FUNC + PROJECT twice (save), PROJECT's FUNC + UP/DOWN/LEFT/RIGHT (chain,
 reload, new), PROJECTS' FUNC + DOWN (save as, still there too), CHAIN's FUNC +
@@ -436,6 +441,10 @@ nothing, so the hold costs no gesture; a tap says where the menu is (`HOLD OK: T
 has the same hold and tap (usability review, 2026-11-28): GEN on a melodic track while playing
 the pads. There the pads stay the piano, and the arrows are the menu's until CLR closes it
 (`KEYS`).
+The rows come in five groups: GEN (GENERATE to WHAT), EVOLVE (EVOLVE to HOME), PLAY (SPEED to
+FREEZE), SAMPLE (SAMPLE, ZONES, PREP) and CAPTURE. The screen keys jump to the next group
+(right) or the one before (left), wrapping, and say its name (`EVOLVE`); the last line names the
+group the cursor is in (review 2026-11-30, proposal 8).
 
 | Row | Does | Says |
 | --- | --- | --- |

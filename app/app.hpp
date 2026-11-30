@@ -1181,6 +1181,12 @@ private:
     int slot_menu_cursor_ = 0;
     bool slot_ok_held_ = false;    // OK down on a slot: a tap queues, a hold opens the menu
     uint32_t slot_ok_down_ms_ = 0;
+    // PROJECTS' file menu (hold OK on a project): RENAME, DELETE, COLLECT (the second review,
+    // 2026-11-30, proposal 8: off the pushes, where delete sat next to rename and NEXT).
+    bool file_menu_ = false;
+    int file_menu_cursor_ = 0;
+    bool file_ok_held_ = false;
+    uint32_t file_ok_down_ms_ = 0;
     // The track menu (hold OK in GRID, app/ui_trackmenu.hpp): GEN's knobs and EVOLVE.
     bool track_menu_ = false;
     Mode track_menu_mode_ = Mode::grid;   // GRID or KEYS: the screen it opened over

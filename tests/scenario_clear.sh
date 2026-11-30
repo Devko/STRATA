@@ -2,7 +2,7 @@
 # CLEAR PATTERN (FUNC menu, docs/CONTROLS.md) in the emulator, on the factory beat while it plays:
 #
 #   PLAY                                  -> the beat runs, track 1's grid line is not empty
-#   FUNC + HOME, UP to CLEAR PATTERN, OK, OK -> round from SAVE past GEN ALL and LOAD DEMO:
+#   FUNC + HOME, DOWN to CLEAR PATTERN, OK, OK -> down the menu's DO part:
 #                                            `g0000 u1`: track 1 empty, one undo level
 #   FUNC + CLR                            -> the grid line is back, undo depth 0
 #
@@ -11,7 +11,7 @@
 # empty too is tests/test_ui.cpp's.
 #
 # Keys (third_party/enaga/include/enaga/abi.h): F1 = 19, F4 = 27, F5 = 22, OK = 23, CLR = 30,
-# UP = 17. A chord is FUNC pressed and the second key 5 M cycles later (tests/scenario_m6.sh).
+# DOWN = 25. A chord is FUNC pressed and the second key 5 M cycles later (tests/scenario_m6.sh).
 # The two OKs are 60 M cycles (0.16 s) apart, well inside the 2 s arm.
 set -euo pipefail
 
@@ -19,7 +19,7 @@ cd "$(dirname "$0")/.."
 # shellcheck source=tools/env.sh
 source tools/env.sh
 
-CYCLES=1100000000
+CYCLES=1300000000
 while [ $# -gt 0 ]; do
     case "$1" in
         --cycles) CYCLES="$2"; shift 2 ;;
@@ -40,14 +40,16 @@ STAGE="$ENAGA_BUILD/stage/STRATA"
 mkdir -p "$ENAGA_BUILD"
 LOG="$ENAGA_BUILD/scenario_clear.log"
 
-# UP from SAVE, round the bottom, to CLEAR PATTERN: counted from the FUNC menu's own order
+# DOWN from SAVE to CLEAR PATTERN: counted from the FUNC menu's own order
 # (app/ui_perfmix.hpp, MenuItem; tools/menu_rows.py), so a row added there does not move it.
 keys=(--key 22@300000000 --key 19@400000000 --key 27@405000000)
-ups=$(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem clear --up)
-for ((i = 0; i < ups; i++)); do
-    keys+=(--key "17@$((460000000 + i * 60000000))")
+downs=$(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem clear)
+for ((i = 0; i < downs; i++)); do
+    keys+=(--key "25@$((460000000 + i * 30000000))")
 done
-keys+=(--key 23@760000000 --key 23@820000000 --key 19@940000000 --key 30@945000000)
+ok_at=$((460000000 + downs * 30000000 + 40000000))
+keys+=(--key "23@$ok_at" --key "23@$((ok_at + 60000000))")
+keys+=(--key "19@$((ok_at + 180000000))" --key "30@$((ok_at + 185000000))")
 
 echo "running the emulator for $CYCLES cycles: PLAY, FUNC menu CLEAR PATTERN, FUNC + CLR ..."
 python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" "${keys[@]}" \

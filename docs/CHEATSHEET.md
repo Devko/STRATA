@@ -38,7 +38,7 @@ pads and the performance mixer.
 | --- | --- | --- |
 | GRID | HOME (from anywhere) | All 8 tracks; STEP keys edit the selected track |
 | KEYS | HOME twice quickly (double-tap) | The pads are a piano (lower white, upper black keys), the STEP keys steps, on the selected track |
-| FUNC menu | FUNC+HOME ("system") | The project-wide rows: save, JAM REC, ARR REC, click, count-in, REC MODE, quantize, auto-fill, FX glide, TRANSPOSE (scale or semitones), loop length, chain, song, ARR UNDO, PROG CHG OUT, TEMPO GUARD, save as, open, kits, new, reload, clear pattern, load demo, GEN ALL (a part on every unmuted track, one undo level) |
+| FUNC menu | FUNC+HOME ("system") | The project-wide rows in two parts. DO: save, GEN ALL (a part on every unmuted track, one undo level), JAM REC, ARR REC, ARR UNDO, save as, open, kits, new, reload, clear pattern, load demo. SET: click, count-in, REC MODE, quantize, auto-fill, FX glide, TRANSPOSE (scale or semitones), loop length, chain, song, PROG CHG OUT, TEMPO GUARD. The screen keys jump between the parts |
 | EDIT | EDIT | The selected track's sound: pages SRC, FLTR, AMP, FX, LFO, ARP, and on the VA, WAVE, FM4 and GRAIN machines ENV and OSC, and SCAN on the WAVE machines |
 | MACHINE | FUNC+EDIT | Pick the machine on each track, and its MIDI OUT channel |
 | KIT | FUNC+EDIT twice, or the menu's KITS | Save and recall whole kits: 16 slots on the card, shared by all projects |
@@ -46,7 +46,7 @@ pads and the performance mixer.
 | SOUNDS | OK in EDIT or MACHINE on a drum, VA, WAVE or FM4 track; OK in EDIT on a GRN track | Load a factory sound or one of your own into that track only; AS WAS puts yours back. FUNC+DOWN saves the track's sound as your own, FUNC+UP copies it for the PASTE row |
 | MIXER | MIXER | Levels, the sidechain duck, stereo width, delay, reverb, routing, chorus, master, kill EQ |
 | PERFORM | FUNC+MIXER | Scenes, morph, macros, mutation |
-| Track menu | **Hold OK** in GRID or KEYS (a tap says `HOLD OK: TRACK MENU`) | The selected track's rows: GENERATE a part of the track's TYPE: KICK, SNARE, HATS, PERC, MONO or POLY (DENSITY, RANGE, LEAP or FILL, WHAT); EVOLVE every 1-8 loops (mutation MIX: a different one each turn), ORBIT or DRIFT, KEEP or HOME, saved with the project; SPEED, PLAY, FREEZE, RELOAD SAMPLE, ZONES (a SAMPLE track's zones: A or B opens PREP for START and END, C LVL, D TUN, push A MODE, push B CHK, push C PREP, push D file, OK held twice remove, CLR back); PREP (trim and NORM a SAMPLE track's file or a zone: A STA, B END onto zero crossings, C ZOOM, D GAIN, push A/B cut silence, push C hear, push D NORM to -1 dBFS; screen key RIGHT: SLICE, push D EVEN/AUTO/MAN, LEFT/RIGHT a point, A move, push A onto a hit, push C hear, OK add at the playhead while push C plays (else halfway), push B twice remove; CLR back on every PREP page; RIGHT again: WRITE, OK twice writes START..END with GAIN to NAME-E1.WAV in the project's SAMPLES or /RECORD and the track plays it) |
+| Track menu | **Hold OK** in GRID or KEYS (a tap says `HOLD OK: TRACK MENU`) | The selected track's rows: GENERATE a part of the track's TYPE: KICK, SNARE, HATS, PERC, MONO or POLY (DENSITY, RANGE, LEAP or FILL, WHAT); EVOLVE every 1-8 loops (mutation MIX: a different one each turn), ORBIT or DRIFT, KEEP or HOME, saved with the project; SPEED, PLAY, FREEZE, RELOAD SAMPLE, ZONES (the screen keys jump group to group: GEN, EVOLVE, PLAY, SAMPLE, CAPTURE; ZONES: a SAMPLE track's zones: A or B opens PREP for START and END, C LVL, D TUN, push A MODE, push B CHK, push C PREP, push D file, OK held twice remove, CLR back); PREP (trim and NORM a SAMPLE track's file or a zone: A STA, B END onto zero crossings, C ZOOM, D GAIN, push A/B cut silence, push C hear, push D NORM to -1 dBFS; screen key RIGHT: SLICE, push D EVEN/AUTO/MAN, LEFT/RIGHT a point, A move, push A onto a hit, push C hear, OK add at the playhead while push C plays (else halfway), push B twice remove; CLR back on every PREP page; RIGHT again: WRITE, OK twice writes START..END with GAIN to NAME-E1.WAV in the project's SAMPLES or /RECORD and the track plays it) |
 | PROJECT | PROJECT | Banks and patterns, key and scale, the card. On the slots: **hold OK** for the pattern menu (COPY, PASTE, CLEAR, DOUBLE; OK runs, PASTE/CLEAR/DOUBLE twice). Shortcuts: FUNC+UP copies, FUNC+DOWN twice pastes, FUNC+LEFT twice clears. From any screen: hold PROJECT + STEP queues that slot |
 | CHAIN | PROJECT, then screen key RIGHT | The pattern chain as a list |
 | PATTERN | PROJECT, screen key RIGHT twice | Master length (LEN), swing (SWG), FEEL and each track's own swing of the playing pattern |
@@ -212,18 +212,19 @@ RELOAD PROJECT, NEW PROJECT and LOAD DEMO are in the FUNC menu (FUNC+HOME), the 
 the track menu (hold OK in GRID); the last
 three throw away unsaved work, so each needs OK twice within 2 s (OK AGAIN: RELOAD, OK AGAIN:
 NEW, OK AGAIN: DEMO). NEW is empty; LOAD DEMO is the factory demo a first start plays.
-**FUNC menu (FUNC+HOME):** SAVE, JAM REC, ARR REC, CLICK, COUNT-IN, REC MODE, QUANTIZE, AUTO-FILL,
-FX GLIDE, TRANSPOSE (SCALE or SEMI), LOOP LEN, CHAIN, CHAIN END, ARR UNDO, PROG CHG OUT,
-TEMPO GUARD (ON: VALUE's turn and tap leave the tempo; saved), SAVE AS,
-OPEN PROJECT, KITS, NEW PROJECT, RELOAD PROJECT, CLEAR PATTERN, LOAD DEMO, GEN ALL. It always opens on SAVE:
-DOWN once is JAM REC, twice ARR REC, three times CLICK; the list wraps, so
-UP once is GEN ALL (GENERATE on every unmuted track, each of its own TYPE, one undo level; OK again
-for another), twice LOAD DEMO, three times CLEAR PATTERN. UP/DOWN or A
+**FUNC menu (FUNC+HOME):** DO: SAVE, GEN ALL, JAM REC, ARR REC, ARR UNDO, SAVE AS, OPEN PROJECT,
+KITS, NEW PROJECT, RELOAD PROJECT, CLEAR PATTERN, LOAD DEMO. SET: CLICK, COUNT-IN, REC MODE,
+QUANTIZE, AUTO-FILL, FX GLIDE, TRANSPOSE (SCALE or SEMI), LOOP LEN, CHAIN, CHAIN END, PROG CHG
+OUT, TEMPO GUARD (ON: VALUE's turn and tap leave the tempo; saved). It always opens on SAVE:
+DOWN once is GEN ALL (GENERATE on every unmuted track, each of its own TYPE, one undo level; OK
+again for another), twice JAM REC, three times ARR REC. The right screen key jumps to SET (CLICK),
+the left one back to SAVE. UP/DOWN or A
 scroll, OK runs the row (NEW, RELOAD, CLEAR PATTERN and LOAD DEMO need OK twice), LEFT/RIGHT or B change a
 setting row (OK steps it too), CLR or FUNC+HOME close it. **Track menu (hold OK in GRID):**
 GENERATE, TYPE, DENSITY, RANGE, LEAP, WHAT, EVOLVE, MODE, MUTATION, AMOUNT, KEEP, HOME, SPEED, PLAY,
 FREEZE, RELOAD SAMPLE, ZONES, PREP, CAPTURE, for the selected track (a lower pad picks another with it
-open); it keeps its row, and from GENERATE UP once is CAPTURE, twice PREP, three times ZONES. FREEZE: the track plays a 1-8
+open); it keeps its row, and from GENERATE UP once is CAPTURE, twice PREP, three times ZONES. Its
+groups are GEN, EVOLVE, PLAY, SAMPLE and CAPTURE: the screen keys jump to the next or the one before. FREEZE: the track plays a 1-8
 bar loop of itself from RAM and stops computing; OK again unfreezes. CLICK: a click on every beat (ON/OFF). COUNT-IN: OFF, 1 BAR, 2 BAR clicked
 before a PLAY from stop with REC on (`COUNT-IN 4` .. `1`); internal clock only; neither saved.
 JAM REC: OK records the finished master to `/RECORD/JAM_<n>.WAV` (24-bit, about 1 GB an hour,
@@ -242,9 +243,9 @@ that captured, it also empties the captured slots (not one edited since or playi
 under the cursor (OK AGAIN: OPEN; it throws away unsaved work and stops the transport).
 FUNC+DOWN (or the menu's SAVE AS) is SAVE AS: A or LEFT/RIGHT move, B, VALUE or UP/DOWN change the character, OK saves
 under that name (NAME TAKEN if another project has it), CLR cancels. FUNC+UP reads the card again.
-Push B renames the project under the cursor (the same entry, titled RENAME; the open one too).
-Push C deletes it: OK TWICE: DELETE, then OK twice within 2 s; CLR or any other key keeps it; the
-open project cannot be deleted (PROJECT IS OPEN).
+Hold OK for the file menu: RENAME (the same entry, titled RENAME; the open project too), DELETE
+(OK TWICE: DELETE, then OK twice within 2 s; CLR or any other key keeps it; the open project
+cannot be deleted: PROJECT IS OPEN) and COLLECT OPEN PROJECT. UP/DOWN pick, OK runs, CLR closes.
 Push A queues the project under the cursor as the NEXT song (`NEXT FIRST` on every screen): it
 opens when the transport stops (SONG END or STOP) while the tails ring, and starts by itself under
 the internal clock (`NEXT PLAYS`); under an outside clock it opens on the outside STOP. Push A on

@@ -110,6 +110,8 @@
 
         // PROJECT's slots: a held OK opens the pattern menu, which then takes its keys.
         if (on_slot_menu_key(key, down)) return;
+        // PROJECTS: a held OK opens the file menu (RENAME, DELETE, COLLECT); a tap opens, twice.
+        if (on_file_menu_key(key, down)) return;
         // GRID and KEYS: a held OK opens the track menu (GEN and EVOLVE), which then takes its keys.
         if (on_track_menu_key(key, down)) return;
         // PROJECT held: the STEP keys queue a pattern, on any screen.
