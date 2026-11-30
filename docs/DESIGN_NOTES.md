@@ -412,8 +412,8 @@ marks KIT.BIN dirty, so a save writes the kit that played last as KIT.BIN and ne
 KIT_n.BIN. An edit made while a section's kit plays is in RAM's kit only; the next entry naming
 that kit reads KIT_n.BIN again and the edit is gone from what plays (a save before then keeps it
 in KIT.BIN). SAVE says it when the live song kit was edited since it landed
-(`SAVING  K2 UNCHANGED`, `Storage::live_kit_edited`). Writing edits back to the song kit is not
-decided (asked 2026-11-30).
+(`SAVING  K2 UNCHANGED`, `Storage::live_kit_edited`). Roland chose 2026-11-30 to keep song kits
+as stored: SAVE never writes KIT_n.BIN; KIT's third page stores one on purpose.
 
 **Song switching (2026-11-30).** NEXT is push A on PROJECTS, the knob that turns the cursor (push D there collects the open project's samples). RAM holds one project, so nothing is double-buffered: NEXT
 (`Storage::queue_next`) only remembers a name, and the transport's stop opens it through the
