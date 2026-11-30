@@ -4,7 +4,7 @@
 # and says how many sections it wrote, and ARR UNDO swaps the chain from before back in.
 #
 #   PLAY                        -> A01, 16 steps: a pass is about 690 M cycles at 130 BPM
-#   FUNC + HOME, DOWN x2, OK    -> "ARR REC ON", the menu closes
+#   FUNC + HOME, DOWN to ARR REC, OK -> "ARR REC ON", the menu closes
 #   FUNC + MIXER                -> PERFORM
 #   FUNC + turn VALUE -2        -> "ENERGY -4", inside the take's second pass (VALUE since #288)
 #   STOP                        -> "ARR 2 SECTIONS" (the first pass, cut in early, is kept whole)
@@ -46,8 +46,13 @@ mkdir -p "$ENAGA_BUILD"
 LOG="$ENAGA_BUILD/scenario_arrrec.log"
 
 keys=(--key 22@300000000)
-keys+=(--key 19@340000000 --key 27@345000000 --key 25@380000000 --key 25@420000000)
-keys+=(--key 23@460000000)
+# FUNC + HOME, DOWN to ARR REC (tools/menu_rows.py), OK.
+keys+=(--key 19@340000000 --key 27@345000000)
+arr_downs=$(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem arr)
+for ((i = 0; i < arr_downs; i++)); do
+    keys+=(--key "25@$((380000000 + i * 40000000))")
+done
+keys+=(--key "23@$((380000000 + arr_downs * 40000000 + 40000000))")
 keys+=(--key 19@560000000 --key 21@565000000)
 keys+=(--key 19@1300000000 --turn 4:-2@1302000000)
 keys+=(--key 29@2600000000)
