@@ -309,6 +309,7 @@ void Sampler::zone_play_window(int zone, int32_t &base, int32_t &len) const {
 // LVL and GAIN in dB as one factor, TUN as a ratio, and the window: control rate, when a zone's
 // sound arrives (Cmd::set_sample, Cmd::kit_recall), never per trigger.
 void Sampler::apply_zone_sound(ZonePlay &zone, const ZoneSound &sound) {
+    zone.sound = sound;
     uint32_t first = 0, length = 0;
     zone_window(sound, uint32_t(zone.file_frames), first, length);
     zone.first = zone.file_base + int32_t(first);
@@ -345,6 +346,14 @@ void Sampler::set_zones(const ZoneLayout &layout) {
 
 void Sampler::set_zone_sound(int index, const ZoneSound &sound) {
     if (index < 0 || index >= zone_count_) return;
+    apply_zone_sound(zones_[index], sound);
+    recompute_window();
+}
+
+void Sampler::set_zone_field(int index, ZoneField field, uint32_t value) {
+    if (index < 0 || index >= zone_count_) return;
+    ZoneSound sound = zones_[index].sound;
+    zone_set_field(sound, field, value);
     apply_zone_sound(zones_[index], sound);
     recompute_window();
 }

@@ -794,6 +794,16 @@ bool Engine::apply_sound(const Command &command, int track, int) {
             break;
         }
 
+        case Cmd::zone_set:
+            // ZONES (app/ui_zones.hpp): the kit's record is already written by the main context,
+            // which owns the zone list; the sampler takes the one field. A track not on SAMPLE
+            // keeps it for when it is: the sampler is there either way.
+            if (command.track < kTracks && command.a < uint8_t(ZoneField::count)) {
+                pool_[command.track].sampler.set_zone_field(int(command.step),
+                                                            ZoneField(command.a), command.u);
+            }
+            break;
+
         case Cmd::set_choke: {
             const uint8_t now = project_.kit.tracks[track].choke;
             const uint8_t next = now >= kChokeGroups ? uint8_t(0) : uint8_t(now + 1);

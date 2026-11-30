@@ -112,6 +112,82 @@ void zones_copy(KitTrack &to, const KitTrack &from) {
     }
 }
 
+bool zone_set_path(KitTrack &track, int index, const char *path) {
+    if (index < 0 || index >= track.zone_count || index >= kZonesMax) return false;
+    if (path == nullptr || path[0] == '\0') return false;
+    int length = 0;
+    while (path[length] != '\0') length++;
+    if (length + 1 > kSamplePathBytes) return false;
+    copy_path(track.zones[index].path, path);
+    track.zones[index].flags = 0;          // another file: not the one collected, if it was
+    sync_sample(track);
+    return true;
+}
+
+uint32_t zone_field(const ZoneSound &sound, ZoneField field) {
+    switch (field) {
+        case ZoneField::start: return sound.start;
+        case ZoneField::end:   return sound.end;
+        case ZoneField::level: return uint32_t(uint8_t(sound.level));
+        case ZoneField::tune:  return uint32_t(uint8_t(sound.tune));
+        case ZoneField::mode:  return sound.mode;
+        case ZoneField::choke: return sound.choke;
+        case ZoneField::gain:  return sound.gain;
+        default:               return 0;
+    }
+}
+
+void zone_set_field(ZoneSound &sound, ZoneField field, uint32_t value) {
+    switch (field) {
+        case ZoneField::start: sound.start = value; break;
+        case ZoneField::end:   sound.end = value; break;
+        case ZoneField::level: sound.level = zone_level_sanitized(int8_t(uint8_t(value))); break;
+        case ZoneField::tune:  sound.tune = zone_tune_sanitized(int8_t(uint8_t(value))); break;
+        case ZoneField::mode:
+            sound.mode = zone_mode_sanitized(value > 255u ? uint8_t(255) : uint8_t(value));
+            break;
+        case ZoneField::choke:
+            sound.choke = zone_choke_sanitized(value > 255u ? uint8_t(255) : uint8_t(value));
+            break;
+        case ZoneField::gain:
+            sound.gain = zone_gain_sanitized(value > 255u ? uint8_t(255) : uint8_t(value));
+            break;
+        default: break;
+    }
+}
+
+bool zone_set_field(KitTrack &track, int index, ZoneField field, uint32_t value) {
+    if (index < 0 || index >= track.zone_count || index >= kZonesMax) return false;
+    KitZone &zone = track.zones[index];
+    ZoneSound sound = zone_sound(zone);
+    zone_set_field(sound, field, value);
+    zone.start = sound.start;
+    zone.end = sound.end;
+    zone.level = sound.level;
+    zone.tune = sound.tune;
+    zone.mode = sound.mode;
+    zone.choke = sound.choke;
+    zone.gain = sound.gain;
+    return true;
+}
+
+uint32_t zone_start_moved(uint32_t start, int32_t delta, uint32_t file_frames) {
+    int64_t next = int64_t(start) + int64_t(delta);
+    if (next < 0) next = 0;
+    if (file_frames > 0 && next > int64_t(file_frames)) next = int64_t(file_frames);
+    if (next > int64_t(UINT32_MAX)) next = int64_t(UINT32_MAX);
+    return uint32_t(next);
+}
+
+uint32_t zone_end_moved(uint32_t end, int32_t delta, uint32_t file_frames) {
+    if (file_frames == 0) return delta < 0 ? end : 0u;       // no length known: only "to the end"
+    const int64_t from = end == 0 || end > file_frames ? int64_t(file_frames) : int64_t(end);
+    int64_t next = from + int64_t(delta);
+    if (next >= int64_t(file_frames)) return 0u;               // at or past the end: to the end
+    if (next < 1) next = 1;
+    return uint32_t(next);
+}
+
 ZoneSound zone_sound(const KitZone &zone) {
     ZoneSound sound;
     sound.start = zone.start;

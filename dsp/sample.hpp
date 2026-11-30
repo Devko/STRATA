@@ -130,6 +130,9 @@ public:
     void set_zones(const ZoneLayout &layout);
     // One zone's sound changed, its file did not (a kit recall). Ignored past the zones loaded.
     void set_zone_sound(int index, const ZoneSound &sound);
+    // One field of one zone's sound (ZONES, Cmd::zone_set), the rest as it was. The next trigger
+    // of the zone plays it. Ignored past the zones loaded.
+    void set_zone_field(int index, ZoneField field, uint32_t value);
     int zone_count() const { return zone_count_; }
     // The zone the last trigger played, whose window wave_view shows.
     int zone_view() const { return zone_view_; }
@@ -332,6 +335,7 @@ private:
         float ratio = 1.0f;
         uint8_t mode = kZoneModeOne;
         uint8_t choke = 0;
+        ZoneSound sound{};        // what the above were worked out from, for set_zone_field
     };
     void apply_zone_sound(ZonePlay &zone, const ZoneSound &sound);
     ZonePlay zones_[kZonesMax];

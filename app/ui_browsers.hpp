@@ -613,13 +613,17 @@
                engine_.status().heard_sus[track].load(std::memory_order_relaxed) > 0;
     }
 
-    void open_samples() {
+    // `current`: the file the cursor starts on (ZONES: the zone's), the track's when null.
+    void open_samples(const char *current = nullptr) {
         samples_return_ = mode_;
         mode_ = Mode::samples;
         leave_mode();
+        zones_return_ = false;          // ZONES sets it again after this, when it opened SAMPLES
+        zone_target_ = -1;
+        replace_armed_ = -1;
         // Where the track's file is, when it is somewhere the browser shows; else SAMPLES, or
         // the SmplTrek's sample pool on a card that has that and no /SAMPLES.
-        const char *current = engine_.project().kit.tracks[selected_].sample;
+        if (current == nullptr) current = engine_.project().kit.tracks[selected_].sample;
         char folder[SampleList::kFolderBytes];
         if (!SampleList::in_browsable_folder(current) ||
             !SampleList::folder_of(current, folder, int(sizeof folder))) {
@@ -700,13 +704,69 @@
         sample_cursor_ = at < 0 ? 0 : at;
     }
 
+    // FUNC + OK in SAMPLES: the file under the cursor as the selected track's next zone, the
+    // beat playing on. SAMPLE tracks only (GRAIN plays one file).
+    void zone_add_from_samples() {
+        const SampleList &list = storage_.browse_list();
+        if (storage_.browsing() || list.count() == 0) return;
+        if (list.is_folder(sample_cursor_)) {
+            notice("FUNC+OK ADDS FILES");
+            return;
+        }
+        if (engine_.machine_id(selected_) != uint8_t(MachineId::sample)) {
+            notice("ZONES: SAMPLE ONLY");
+            return;
+        }
+        if (!storage_.card_usable()) {
+            notice("NO CARD");
+            return;
+        }
+        char path[kSamplePathBytes];
+        if (!list.path_of(sample_cursor_, path, int(sizeof path))) {
+            notice("PATH TOO LONG");
+            return;
+        }
+        stop_audition();
+        replace_armed_ = -1;
+        const KitTrack &kit = engine_.project().kit.tracks[selected_];
+        const bool empty = kit.zone_count == 0 && kit.sample[0] == '\0';
+        const int index = storage_.request_zone_add(selected_, path);
+        if (index == -1) {
+            notice_logged("ZONES FULL");
+            return;
+        }
+        if (index < 0) {
+            notice("PATH TOO LONG");
+            return;
+        }
+        // A track with no file at all plays its first one whole, as a pick does.
+        if (empty) {
+            for (const ParamReset &r : kSamplePickResets) {
+                post(Cmd::set_param, uint8_t(selected_), 0, r.slot, r.value);
+            }
+        }
+        char *out = notice_buffer_;
+        append(out, "ZONE ");
+        append_number(out, uint32_t(index + 1));
+        *out++ = '/';
+        append_number(out, uint32_t(kZonesMax));
+        append(out, " ADDED");
+        *out = 0;
+        notice_logged(notice_buffer_);    // tests/scenario_zoneedit.sh reads it
+    }
+
     bool on_samples_key(int key) {
         // A STEP held makes OK, CLR and the arrows its own chords (step page, clear, copy).
         if (held_step_ >= 0) return false;
         const SampleList &list = storage_.browse_list();
         switch (key) {
             case ENAGA_KEY_OK: {
-                if (shift_) return false;               // F1 + OK is redo, as everywhere
+                // FUNC + OK adds the file as the track's next zone (docs/DESIGN_NOTES.md,
+                // "Zones"): redo has nothing of SAMPLES' to redo.
+                if (shift_) {
+                    zone_add_from_samples();
+                    return true;
+                }
                 if (storage_.browsing() || list.count() == 0) return true;
                 if (list.is_folder(sample_cursor_)) {
                     char folder[SampleList::kFolderBytes];
@@ -730,7 +790,28 @@
                     notice("SMP OR GRN ONLY");
                 } else if (!storage_.card_usable()) {
                     notice("NO CARD");
+                } else if (zones_return_ && zone_target_ >= 0 && zone_target_track_ == selected_ &&
+                           zone_target_ < int(engine_.project().kit.tracks[selected_].zone_count)) {
+                    // From ZONES' push D: the file goes on that zone, its sound kept.
+                    if (storage_.request_zone_file(selected_, zone_target_, path)) {
+                        char *out = notice_buffer_;
+                        append(out, "ZONE ");
+                        append_number(out, uint32_t(zone_target_ + 1));
+                        append(out, " LOADING");
+                        *out = 0;
+                        notice_logged(notice_buffer_);
+                    } else {
+                        notice("PATH TOO LONG");
+                    }
+                } else if (engine_.project().kit.tracks[selected_].zone_count >= 2 &&
+                           !(replace_armed_ == sample_cursor_ &&
+                             uint32_t(last_ms_ - replace_armed_at_ms_) < kSaveArmMs)) {
+                    // One file on a zone track replaces every zone: asked twice.
+                    replace_armed_ = sample_cursor_;
+                    replace_armed_at_ms_ = last_ms_;
+                    notice_logged("OK AGAIN: REPLACE ALL");
                 } else if (storage_.request_sample_file(selected_, path)) {
+                    replace_armed_ = -1;
                     // A new file on a SAMPLE track plays whole (core/project.hpp,
                     // kSamplePickResets). Posted after the request, so the knobs and the file
                     // change together; the old sample's voices are stopped by the swap anyway.
@@ -749,6 +830,10 @@
             case ENAGA_KEY_CLR: {
                 if (shift_) return false;               // F1 + CLR is undo
                 stop_audition();
+                if (list.at_root() && zones_return_) {
+                    return_to_zones();                  // opened from ZONES: back there
+                    return true;
+                }
                 if (list.at_root()) {
                     mode_ = samples_return_;            // back, where the browser came from
                     leave_mode();

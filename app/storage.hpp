@@ -386,6 +386,20 @@ public:
     // is empty or would not fit the kit's kSamplePathBytes. The kit becomes UNSAVED.
     bool request_sample_file(int track, const char *path);
 
+    // ZONES (app/ui_zones.hpp, docs/DESIGN_NOTES.md "Zones"): the zone list's file edits. Each
+    // changes the kit's list (core/zones.hpp) and loads the track again, so the sampler gets the
+    // new layout with its files; the kit becomes UNSAVED. A zone's sound alone needs no reload
+    // (Cmd::zone_set).
+    //   add:    `path` as the next zone (a one-file track's file becomes zone 1): its index, or
+    //           -1 for a full list, -2 for a path that is empty or too long
+    //   file:   `path` in place of zone `zone`'s file, its sound kept
+    //   remove: zone `zone` out; the last one out leaves the track with no file
+    //   move:   zone `zone` swapped with its neighbour, `step` -1 or +1 (its note changes)
+    int request_zone_add(int track, const char *path);
+    bool request_zone_file(int track, int zone, const char *path);
+    bool request_zone_remove(int track, int zone);
+    bool request_zone_move(int track, int zone, int step);
+
     // --- the kit library ---------------------------------------------------
     //
     // docs/SPEC.md's "Kit and machine select" (FUNC+EDIT, twice for the kits). Sixteen kits on
