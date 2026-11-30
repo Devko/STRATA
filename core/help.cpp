@@ -366,7 +366,7 @@ constexpr Text kProjects = {"PROJECTS:", {
     "FUNC+DOWN  SAVE AS",
     "FUNC+UP    READ AGAIN",
     "CLR        BACK",
-    nullptr,
+    "PUSH D  COLLECT OPEN",
 }};
 
 constexpr Text kNaming = {"NAMING:", {

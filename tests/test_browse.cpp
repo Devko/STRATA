@@ -27,6 +27,31 @@ TEST(browse_root_is_samples_then_record) {
     CHECK(!g_list.path_of(2, out, sizeof out));
 }
 
+TEST(browse_root_puts_the_open_projects_own_folder_first) {
+    const char *own = "/ENAGA/DATA/STRATA/PROJECTS/SET/SAMPLES";
+    g_list.open_root(true, own);
+    CHECK_EQ(g_list.count(), 5);
+    CHECK(std::strcmp(g_list.name(0), "PROJECT") == 0);
+    CHECK(g_list.is_folder(0));
+    char out[kSamplePathBytes];
+    CHECK(g_list.path_of(0, out, sizeof out));
+    CHECK(std::strcmp(out, own) == 0);
+    CHECK(g_list.path_of(1, out, sizeof out));
+    CHECK(std::strcmp(out, "/SAMPLES") == 0);
+    CHECK(g_list.path_of(4, out, sizeof out));
+    CHECK(std::strcmp(out, "/RECORD") == 0);
+    CHECK_EQ(g_list.find("PROJECT"), 0);
+    // Without one, or with one that is no path, the top level is as it always was.
+    g_list.open_root(false, nullptr);
+    CHECK_EQ(g_list.count(), 2);
+    g_list.open_root(false, "");
+    CHECK_EQ(g_list.count(), 2);
+    g_list.open_root(false, "NOT/ABSOLUTE");
+    CHECK_EQ(g_list.count(), 2);
+    CHECK(g_list.path_of(0, out, sizeof out));
+    CHECK(std::strcmp(out, "/SAMPLES") == 0);
+}
+
 TEST(browse_root_adds_the_smpltrek_folders_when_the_card_has_them) {
     // The stock firmware's manual: samples in SmplTrek > Pool > Audio, projects in
     // SmplTrek > Project. POOL goes straight to the pool, SMPLTREK to the whole tree.

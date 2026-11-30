@@ -42,10 +42,20 @@ const SampleList::Root &SampleList::root(int i) {
     return kRootTable[i < 0 ? 0 : (i >= kRoots ? kRoots - 1 : i)];
 }
 
-void SampleList::open_root(bool smpltrek) {
+void SampleList::open_root(bool smpltrek, const char *project) {
     folder_[0] = '\0';
     count_ = 0;
     skipped_ = 0;
+    project_root_[0] = '\0';
+    // The open project's collected files first: the ones this project already plays.
+    if (project != nullptr && project[0] == '/' && copy(project_root_, kFolderBytes, project)) {
+        Entry &e = entries_[count_];
+        copy(e.name, kEntryNameBytes, kProjectLabel);
+        e.folder = true;
+        order_[count_] = uint16_t(count_);
+        root_of_[count_] = -1;
+        count_++;
+    }
     // Folders, in the table's order rather than sorted: SAMPLES first, where a person's own
     // sounds are, RECORD last, which holds takes. Added straight, not through add(): they are
     // not names in one folder of the card.
@@ -133,7 +143,9 @@ bool SampleList::path_of(int i, char *out, int max) const {
     if (out == nullptr || max <= 0) return false;
     out[0] = '\0';
     if (i < 0 || i >= count_) return false;
-    if (at_root()) return copy(out, max, kRootTable[root_of_[i]].path);
+    if (at_root()) {
+        return copy(out, max, root_of_[i] < 0 ? project_root_ : kRootTable[root_of_[i]].path);
+    }
     const char *n = name(i);
     const int fl = length(folder_), nl = length(n);
     if (fl + 1 + nl + 1 > max) return false;
