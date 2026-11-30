@@ -2828,8 +2828,12 @@ bool Engine::apply_capture(const Command &command, int track, int) {
             // Bars into FRAMES, here, because only this side knows the tempo in samples. A bar
             // is kTicksPerBar ticks whatever the pattern's length is -- a resample is a length of
             // TIME, not a number of passes, so a 7-step pattern still gives bars you can loop.
+            // `a` 0 is a FREE take (review 2026-11-30, proposal 6): as long as the buffer holds,
+            // begun now rather than on a bar line, and ended by resample_finish.
+            const bool free_take = command.a == 0 && command.b != 3;
             const int bars = command.a < 1 ? 1 : (command.a > 8 ? 8 : int(command.a));
-            const float frames = float(bars) * float(kTicksPerBar) * samples_per_tick_;
+            const float frames = free_take ? float(capture_.capacity())
+                                           : float(bars) * float(kTicksPerBar) * samples_per_tick_;
             // AUTO REC: the input only, with a threshold (core/autorec.hpp). It waits for the
             // input rather than a bar, so it needs no transport; `a` 0 is FREE.
             const float threshold = command.b == 1 ? auto_rec_gain(command.c) : 0.0f;
@@ -2884,6 +2888,12 @@ bool Engine::apply_capture(const Command &command, int track, int) {
             capture_input_ = command.b == 1;
             capture_track_ = from_track ? int8_t(track) : int8_t(-1);
             capture_prechain_ = command.b == 3;
+            if (free_take) {
+                capture_.begin();
+                capture_bar_ = bar_;
+                capture_lead_ = 0;
+                resample_bars_ = 0;
+            }
             break;
         }
 

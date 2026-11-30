@@ -11,20 +11,18 @@
     //
     //   UP / DOWN       the zone; it plays (a BAR zone does not: nothing would stop it)
     //   FUNC + UP/DOWN  moves the zone up or down the list, which changes its note
-    //   turn A / B      START / END, a 128th of the file a click; FUNC: a millisecond
+    //   turn A / B      opens PREP on the zone: START and END are set there
     //   turn C          LVL, a dB a click; FUNC: GAIN, half a dB
     //   turn D          TUN, a semitone a click
     //   push A          MODE: ONE, LOOP, BAR 1, 2, 4, 8 (LEFT / RIGHT walk it too)
     //   push B          CHK: OFF, 1-4
     //   push C          PREP for this zone: trim and normalize it (app/ui_prep.hpp)
     //   push D          SAMPLES for this zone: OK there puts the file on it, FUNC + OK adds one
-    //   CLR twice       removes the zone (CLR AGAIN: REMOVE 3)
-    //   OK              back to the track menu's rows
+    //   OK held twice   removes the zone (HOLD AGAIN: REMOVE 3)
+    //   OK / CLR        back to the track menu's rows
     // A zone is added from SAMPLES with FUNC + OK (ui_browsers.hpp), on any SAMPLE track; the first
     // add on a one-file track makes that file zone 1.
     static constexpr int kZoneRowsShown = 5;
-    static constexpr uint32_t kZoneFineFrames = 48;     // FUNC + turn A / B: a millisecond
-    static constexpr uint32_t kZoneStepUnknown = 480;   // a click before the file's length is known
 
     bool zone_track() const {
         return engine_.machine_id(selected_) == uint8_t(MachineId::sample);
@@ -98,7 +96,7 @@
         }
         zones_view_ = true;
         zone_remove_armed_ = -1;
-        zone_clr_guard_ = false;
+        zone_ok_held_ = false;
         if (!keep || zone_cursor_ >= zone_count_now()) zone_cursor_ = 0;
         char *out = notice_buffer_;
         append(out, "ZONES T");
@@ -107,10 +105,20 @@
         notice_logged(notice_buffer_);
     }
 
+    // update(): OK held on ZONES for kTrackMenuHoldMs asks to remove the zone; held again within
+    // kSaveArmMs removes it. Its release then goes nowhere.
+    void service_zones() {
+        if (!zone_ok_held_ || !zones_view_) return;
+        if (uint32_t(last_ms_ - zone_ok_down_ms_) < kTrackMenuHoldMs) return;
+        zone_ok_held_ = false;
+        zone_remove_press();
+    }
+
     void close_zones() {
         zone_preview_off();
         zones_view_ = false;
         zone_remove_armed_ = -1;
+        zone_ok_held_ = false;
     }
 
     // Hear zone `z` as UP / DOWN lands on it: held until the cursor moves on or the list closes
@@ -210,32 +218,12 @@
         char *out = text;
         switch (encoder) {
             case 0:
-            case 1: {
-                const uint32_t frames = zone_file_frames(zone_cursor_);
-                uint32_t step = shift_ ? kZoneFineFrames
-                                       : (frames > 0 ? (frames + 127u) / 128u : kZoneStepUnknown);
-                if (step == 0) step = 1;
-                const int32_t by = int32_t(step) * (delta < 0 ? -1 : 1) *
-                                   (delta < 0 ? -delta : delta);
-                if (encoder == 0) {
-                    const uint32_t start = zone_start_moved(zone.start, by, frames);
-                    zone_write(ZoneField::start, start);
-                    append(out, "STA ");
-                    append_zone_time(out, start);
-                    *out++ = 'S';
-                } else {
-                    const uint32_t end = zone_end_moved(zone.end, by, frames);
-                    zone_write(ZoneField::end, end);
-                    append(out, "END ");
-                    if (end == 0) {
-                        append(out, "OF FILE");
-                    } else {
-                        append_zone_time(out, end);
-                        *out++ = 'S';
-                    }
-                }
-                break;
-            }
+            case 1:
+                // START and END have one home, PREP, with the waveform and zero-cross snap
+                // (review 2026-11-30, proposal 5): the turn opens it on this zone.
+                zone_preview_off();
+                open_prep(zone_cursor_, true);
+                return;
             case 2:
                 if (shift_) {
                     int gain = int(zone.gain) + delta;
@@ -279,7 +267,7 @@
             zone_remove_armed_ = zone_cursor_;
             zone_remove_at_ms_ = last_ms_;
             char *out = notice_buffer_;
-            append(out, "CLR AGAIN: REMOVE ");
+            append(out, "HOLD AGAIN: REMOVE ");
             append_number(out, uint32_t(zone_cursor_ + 1));
             *out = 0;
             notice(notice_buffer_);
@@ -324,26 +312,26 @@
         // FUNC + OK / CLR stay redo and undo, FUNC + push A / B / D the kill switches, and
         // FUNC + LEFT / RIGHT are free everywhere.
         if (shift_ && key != ENAGA_KEY_UP && key != ENAGA_KEY_DOWN) return false;
-        if (!down) return true;
-        if (key != ENAGA_KEY_CLR) {
-            zone_remove_armed_ = -1;
-            zone_clr_guard_ = false;
-        } else if (zone_clr_guard_ && uint32_t(last_ms_ - zone_clr_guard_ms_) < kSaveArmMs) {
-            // Still the run of CLRs that left PREP: no removal armed, and the run goes on.
-            zone_clr_guard_ms_ = last_ms_;
-            notice_logged("OK GOES BACK");
-            return true;
-        } else {
-            zone_clr_guard_ = false;
-        }
-        const int count = zone_count_now();
-        switch (key) {
-            case ENAGA_KEY_OK:
+        if (key == ENAGA_KEY_OK) {
+            // A tap goes back on release; a hold removes, in service_zones().
+            if (down) {
+                zone_ok_held_ = true;
+                zone_ok_down_ms_ = last_ms_;
+            } else if (zone_ok_held_) {
+                zone_ok_held_ = false;
+                zone_remove_armed_ = -1;
                 close_zones();
                 notice_logged("TRACK MENU");
-                break;
+            }
+            return true;
+        }
+        if (!down) return true;
+        zone_remove_armed_ = -1;
+        const int count = zone_count_now();
+        switch (key) {
             case ENAGA_KEY_CLR:
-                zone_remove_press();
+                close_zones();
+                notice_logged("TRACK MENU");
                 break;
             case ENAGA_KEY_UP:
             case ENAGA_KEY_DOWN: {

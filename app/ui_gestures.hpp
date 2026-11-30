@@ -367,7 +367,6 @@
             } else if (encoder == 1) {
                 take_source_ = clamp_int(take_source_ + (delta > 0 ? 1 : -1), 0,
                                          kTakeSourceChoices - 1);
-                settle_take_bars();
                 take_meter_.reset();
                 if (kTakeSources[take_source_].input >= 0) apply_input();
             } else if (encoder == 2 && kTakeSources[take_source_].input >= 0) {

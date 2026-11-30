@@ -20,6 +20,10 @@ the project file format or the controls.
   it. A sets 1, 2, 4 or 8 bars, or FREE: until OK, 2 s of quiet or 30 s, with the quiet end cut.
   The meter marks the threshold, holds the last second's peak and keeps CLIP lit for 2 s (MIXER IN
   too), and `FLOOR` shows the input's noise before OK.
+- **A shorter road to PREP** (the second review, 2026-11-30). Pushing STA's or LEN's knob on a
+  SAMPLE track's SRC page opens PREP on its file. A take put on a SAMPLE track with RESAMPLE's
+  OK opens PREP on the take, to trim its silence. RESAMPLE has a fifth length, **FREE**: OK
+  starts the take at once, with the transport running or stopped, and OK again ends it.
 - **Next song.** On PROJECTS, push A queues the project under the cursor as the next song
   (`NEXT FIRST`, shown on every screen). When the transport stops, at the end of a SONG chain or
   on STOP, it opens while the last song's delay and reverb ring out, and under the internal clock
@@ -147,6 +151,12 @@ the project file format or the controls.
   (`VS +1.2`). Rest is still a detent; the FUNC + tap VALUE snap-back now belongs to ENERGY.
 
 ### Gestures that moved
+
+- **CLR is back on every sample screen** (the second review, 2026-11-30). ZONES: CLR goes back
+  to the track menu as OK does; a zone is removed by holding OK, then holding it again within
+  2 s (`HOLD AGAIN: REMOVE 3`); turning A or B opens PREP on the zone, START and END's one home.
+  PREP SLICE: push B twice removes the point, CLR goes back. PREP WRITE: CLR goes back, dropping
+  an OK that waits for its second press. A run of CLRs now walks out to GRID and removes nothing.
 
 | Was | Is |
 | --- | --- |

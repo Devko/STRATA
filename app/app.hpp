@@ -491,6 +491,9 @@ enum class Mode : uint8_t { grid, edit, mixer, project, perform, keys, resample,
 // a resample is a loop and a loop is a power of two bars.
 constexpr uint8_t kTakeBars[] = {1, 2, 4, 8};
 constexpr int kTakeBarChoices = int(sizeof kTakeBars / sizeof kTakeBars[0]);
+// RESAMPLE's lengths: the bars, then FREE (review 2026-11-30, proposal 6), a take that starts at
+// the OK and ends at the next OK, transport running or not.
+constexpr int kTakeLengthChoices = kTakeBarChoices + 1;
 
 // Where a take comes from: the finished master, or one of the audio input's routes as Enaga
 // names them (<enaga/abi.h>, enaga_input_source). docs/SPEC.md: "Resample with a chosen input
@@ -1187,12 +1190,12 @@ private:
     // ZONES over the track menu (app/ui_zones.hpp).
     bool zones_view_ = false;
     int zone_cursor_ = 0;
-    int zone_remove_armed_ = -1;       // CLR on this zone; again within kSaveArmMs removes it
+    int zone_remove_armed_ = -1;       // OK held on this zone; held again within kSaveArmMs removes it
     uint32_t zone_remove_at_ms_ = 0;
-    // CLR out of PREP onto ZONES: CLRs that follow within kSaveArmMs of each other are the same
-    // "get me out" run and arm no removal (review 2026-11-30, B1).
-    bool zone_clr_guard_ = false;
-    uint32_t zone_clr_guard_ms_ = 0;
+    // OK on ZONES: a tap goes back, a hold (kTrackMenuHoldMs) removes the zone, asked twice
+    // (review 2026-11-30, proposal 5: CLR is always back on the sample screens).
+    bool zone_ok_held_ = false;
+    uint32_t zone_ok_down_ms_ = 0;
     int zone_preview_note_ = -1;       // the zone UP / DOWN is playing, held, or -1
     int zone_preview_track_ = 0;
     // SAMPLES opened from ZONES (push D): CLR at the top goes back, and OK puts its file on

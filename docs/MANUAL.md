@@ -811,6 +811,10 @@ window is cut into equal slices and the **note picks the slice**: C4 (60) is sli
 2, and so on, so a chopped loop lies across the notes in order. The factory LOOP track uses 8
 slices. Loop modes repeat the window or the slice.
 
+**STA and LEN open PREP.** Push **B** or **C** (the STA or LEN knob) on the SRC page to set the
+start and end on the waveform instead, in PREP (below): the markers snap to zero crossings and
+push A cuts the silence before a take. CLR goes back to GRID.
+
 **SLC AUTO.** Equal slices only fit a loop whose hits sit on an even grid. A played break does
 not, so its slices start before or after the hit they were meant to hold. Push **D** (the SLC
 knob) on the SRC page to turn **AUTO** on: SLC then cuts at the hits STRATA found in the sample
@@ -853,7 +857,7 @@ zones and edits the one under the cursor:
 | Key | Does |
 | --- | --- |
 | UP / DOWN | the zone, which plays (a BAR zone waits for the beat) |
-| A / B | START / END, a 128th of the file a click; with FUNC, a millisecond |
+| A / B | opens PREP on this zone: START and END are set there, on the waveform |
 | C | LVL; with FUNC, GAIN in half dB |
 | D | TUN |
 | push A, LEFT / RIGHT | MODE |
@@ -861,8 +865,8 @@ zones and edits the one under the cursor:
 | push C | PREP for this zone (below) |
 | push D | SAMPLES, to put another file on this zone (its settings stay) |
 | FUNC + UP / DOWN | moves the zone, and so its note |
-| CLR twice | removes the zone |
-| OK | back to the track menu |
+| OK held, held again | removes the zone (`HOLD AGAIN: REMOVE 3`, then `Z3 REMOVED`) |
+| OK or CLR | back to the track menu |
 
 The SRC page's file line on a zone track reads `Z1/3 KICK.WAV ONE`: the picture is zone 1's, of
 three. PROJECT's SMP line marks a loaded zone track with a small Z.
@@ -887,7 +891,7 @@ in front of it, or too quiet, plays right with the beat running.
 | push C | hear it; again stops |
 | push D | NORM: the GAIN that brings the loudest point between START and END to -1 dBFS; again sets GAIN back to 0 |
 | UP / DOWN | the zone before or after |
-| OK or CLR | back to the track menu, or to ZONES |
+| OK or CLR | back to the track menu, or to ZONES; CLR does the same on SLICE and WRITE |
 
 "The first sound" is the first point above -50 dBFS, so a little hiss before a take counts as
 silence. NORM never turns a sample down. A track with one file becomes a track of one zone, which
@@ -908,7 +912,7 @@ want them: push D steps EVEN, AUTO and MAN. MAN starts from the cuts you hear, t
 | C | ZOOM |
 | push C | hear the slice that starts at the point; again stops |
 | OK | add a point: where push C's slice is playing, or else halfway to the next point |
-| CLR, CLR | remove the point |
+| push B, push B | remove the point |
 
 To chop a loop while it plays, push C on the first point and press OK on each hit as you hear it.
 Up to 15 points make 16 slices, C4 playing the first as always. In MAN the SLC knob reads `MAN`.
@@ -917,6 +921,9 @@ AUTO (`T8 SLICES RESET`). SLICE is for a track's one file; zones are not sliced,
 keys go from TRIM straight to WRITE.
 
 <p><img src="screens/prep_slice.png" width="256" alt="PREP SLICE: points placed by hand"></p>
+
+On ZONES, PREP and the track menu CLR only ever goes back, so pressing it a few times walks out to
+GRID without removing anything on the way.
 
 **Writing the result.** The last page, WRITE, turns the prep into a file of its own: OK, and OK
 again, renders START to END with GAIN into a new WAV named after the original with `-E1` (then
@@ -2308,7 +2315,7 @@ are seeded, so the same press on the same pattern gives the same result again.
 
 <p><img src="screens/resample.png" width="256" alt="RESAMPLE: 1 bar to a file, from the master"></p>
 
-`FUNC+REC` opens RESAMPLE. UP/DOWN or A set the length (1, 2, 4 or 8 bars); LEFT/RIGHT or the
+`FUNC+REC` opens RESAMPLE. UP/DOWN or A set the length (1, 2, 4 or 8 bars, or FREE); LEFT/RIGHT or the
 screen keys set where it goes: `TO FILE`, or `TO TRK n`. OK arms it (`ARMED`), and the take
 starts on the next bar line (`REC 40%`), records the finished master including repeat and
 effects, and is written to `/RECORD/STRATA_<n>.WAV` (`WRITING`, then `LAST STRATA_n`). With a
@@ -2316,10 +2323,17 @@ track as the destination, the take also becomes that track's sample and loads st
 an 8-bar jam can become the loop on track 8 for SAMPLE or GRAIN. A take is at most 30 s
 (`SHORTENED TO 30S`). CLR cancels.
 
+**A take of any length.** FREE records from the OK, with the beat playing or stopped, until the
+next OK (`RECORDING: OK STOPS`, `REC 4.2S`, then `TAKE STOPPED`), up to 30 s: a one-shot from the
+input, a vocal line, a hit played on another machine. It is not bar-aligned, so it is a sound to
+trim rather than a loop.
+
 **Put it on a track afterwards.** A take that went `TO FILE` is offered to a track as soon as it
 is written: `PUT ON TRK 3 GRN`, `OK PUTS  CLR KEEPS`. OK makes it that track's sample at once
 (`T3 GRN: TAKE ON`); LEFT/RIGHT pick another track first; CLR leaves it a file. The first track
 offered is a SAMPLE or GRAIN track other than the one you bounced, so the usual case is one OK.
+On a SAMPLE track that OK also opens PREP on the take (`PREP T3 Z1`), to cut the silence before
+it with push A and set its level with push D; CLR goes back to GRID.
 A track playing a synth is refused (`T1 NOT SAMPLE/GRAIN`): give it SAMPLE or GRAIN first.
 
 **Sampling from the input.** B picks where the take comes from: `MASTER` (the default) or one of
@@ -2341,7 +2355,7 @@ lines across the picture). OK then waits for the input instead of a bar (`WAITIN
 `STARTS ON THE INPUT`), whether the transport runs or not, and under an external clock too. The
 take starts with the first sound that reaches the threshold and keeps the 20 ms before it, so
 the attack is whole. A sets the length: 1, 2, 4 or 8 bars at the tempo, which still loop, or
-`FREE`, which records until OK (`TAKE STOPPED`), until the input has been quiet (6 dB under the
+`FREE`, which then waits for the sound too and records until OK (`TAKE STOPPED`), until the input has been quiet (6 dB under the
 threshold) for 2 s, or for 30 s, and cuts the quiet end half a second after the last sound. The
 take is written and offered like any other. `FLOOR -nn` at the right shows the input's noise
 when nothing plays; it turns bright when the threshold is at or under it, because the take

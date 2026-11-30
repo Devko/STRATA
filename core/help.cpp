@@ -440,15 +440,15 @@ constexpr Text kSounds = {"SOUNDS:", {
 }};
 
 constexpr Text kResample = {"RESAMPLE:", {
-    "A OR UP/DN BARS",
+    "A OR UP/DN BARS FREE",
     "B          SOURCE",
     "C         INPUT LEVEL",
     "LEFT/RIGHT FILE/TRACK",
-    "OK         ARM",
+    "OK  ARM  FREE: STOP",
     "CLR        CANCEL",
     "FUNC+REC   JAM REC",
     "MIC NEEDS HEADPHONES",
-    "DONE: OK PUTS ON TRK",
+    "DONE: OK PUTS  PREPS",
     "DONE: CLR KEEPS FILE",
 }};
 
@@ -835,14 +835,14 @@ constexpr Text kTrackMenu = {"HOLD OK: TRACK MENU", {
 constexpr Text kZones = {"TRACK MENU ZONES:", {
     "UP/DOWN  ZONE  PLAYS",
     "FUNC+UP/DN  MOVE ZONE",
-    "A STA  B END  C LVL",
-    "D TUN  FUNC+A/B FINE",
-    "FUNC+C  GAIN",
+    "A/B  STA END IN PREP",
+    "C LVL  FUNC+C GAIN",
+    "D TUN",
     "PUSH A MODE  LR TOO",
     "PUSH B CHK C PREP",
     "PUSH D  FILE: SAMPLES",
-    "CLR TWICE  REMOVE",
-    "OK  BACK TO THE ROWS",
+    "HOLD OK TWICE REMOVE",
+    "OK/CLR  BACK",
 }};
 
 // PREP, the track menu's row on a SAMPLE track, or push C on ZONES (app/ui_prep.hpp).
@@ -870,7 +870,7 @@ constexpr Text kPrepSlice = {"PREP SLICE:", {
     "C ZOOM",
     "PUSH C  HEAR SLICE",
     "OK ADD  HEARING: CHOP",
-    "CLR TWICE  REMOVE",
+    "PUSH B TWICE  REMOVE",
 }};
 
 // PREP's WRITE page, the last screen key on (app/ui_prep.hpp).
@@ -883,8 +883,8 @@ constexpr Text kPrepWrite = {"PREP WRITE:", {
     "ELSE  /RECORD",
     "THE TRACK PLAYS IT",
     "THE ORIGINAL STAYS",
-    "CLR  TAKES OK BACK",
-    "CLR AGAIN  BACK",
+    "OTHER KEYS  NO WRITE",
+    "CLR  BACK",
 }};
 
 bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
