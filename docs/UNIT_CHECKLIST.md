@@ -3642,3 +3642,10 @@ sends), rim -35.6, blips -37.7; the mix -17.0 RMS with peaks at the limiter.
   that stays when IDX is at 0. `____`
 - KCK with TAP up, TDV 1/16, a short DEC: the ghosts thud in without a tick, at several TUN
   settings and tempos. `____`
+
+**W112. A section kit's sample on the first step (4 min).** The W105 chain, with K2's SAMPLE
+track on a different file from the kit's own (a loud one-shot on step 1 is easiest to hear).
+- CHAIN on, PLAY. Entry 2's first step plays K2's file, with no gap; entry 1 plays its own file
+  up to the boundary. Again on the next pass. `____`
+- On entry 2, turn a knob of any track, then FUNC + HOME, OK: `SAVING  K2 UNCHANGED`. Let the
+  chain come round to entry 2 again: the stored K2 plays, without the edit. `____`

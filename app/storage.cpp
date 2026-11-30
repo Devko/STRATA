@@ -1447,6 +1447,8 @@ void Storage::forget_song_kits() {
     // What the browser showed and what a section asked for belong to the project that was.
     for (int i = kSongKitFirst; i < kKitBrowserSlots; i++) kit_slots_[i] = KitSlot{};
     sk_failed_entry_ = -1;
+    live_kit_ = 0;
+    live_kit_edited_ = false;
 }
 
 void Storage::start_new() {
@@ -1552,7 +1554,10 @@ void Storage::note_command(Cmd cmd, int live_bank, int target_bank) {
     if (mutates_pattern(cmd) && project_index_valid(bank, 0)) {
         bank_dirty_[bank] = true;
     }
-    if (mutates_kit(cmd)) kit_dirty_ = true;
+    if (mutates_kit(cmd)) {
+        kit_dirty_ = true;
+        if (live_kit_ != 0) live_kit_edited_ = true;
+    }
     if (mutates_project(cmd)) project_dirty_ = true;
     if (mutates_perform(cmd)) perform_dirty_ = true;
 }
@@ -1639,9 +1644,13 @@ void Storage::on_card(bool usable) {
     collect_asked_ = false;
     if (job_ == Job::sample_epoch || job_ == Job::sample_read || job_ == Job::sample_convert ||
         job_ == Job::sample_resample || job_ == Job::sample_chunk || job_ == Job::sample_widen) {
-        if (sample_track_ >= 0) pool_.fail(sample_track_);
+        if (sample_track_ >= 0) {
+            if (staging_) pool_.release(staging_slot(sample_track_));
+            else pool_.fail(sample_track_);
+        }
         sample_track_ = -1;
         zone_load_ = false;
+        staging_ = false;
     }
     // A project load cut off half way has already written its first files into RAM: the files
     // read so far are the new project's, the rest still the old one's, and the audio side was
@@ -2070,6 +2079,13 @@ void Storage::service() {
         return;
     }
 
+    // A held section kit's files, ahead of its boundary (start_stage), once nothing the
+    // playing project asked for is waiting.
+    if (stage_queue_ != 0 && sk_busy_ && !read_in_flight_) {
+        start_stage();
+        return;
+    }
+
     // A project's budget, applied once every track has been through the swap above. It cannot be
     // applied earlier: SamplePool::set_budget refuses to shrink below what is already reserved
     // rather than stranding a loaded sample, and until the clears have run the previous project's
@@ -2405,7 +2421,14 @@ void Storage::service_section_kits() {
         if (status.section_kit_done.load(std::memory_order_acquire) != sk_hand_) return;
         sk_busy_ = false;
         const uint8_t landed = status.section_kit_landed.load(std::memory_order_relaxed);
-        if (landed != 0) section_kit_landed(landed == 2);
+        // Only what is still staged here: a sample job on the track since (start_next_sample)
+        // cleared it, and with it what the audio side took.
+        const uint8_t taken =
+            uint8_t(status.section_kit_staged.load(std::memory_order_relaxed) & staged_);
+        if (landed != 0) section_kit_landed(landed == 2, taken);
+        stage_drop(uint8_t(staged_ & ~taken));
+        staged_ = 0;
+        stage_queue_ = 0;
         sk_entry_ = -1;
     }
     // A project being replaced or renamed, or a sample read owning the card: not this pass.
@@ -2462,17 +2485,83 @@ void Storage::service_section_kits() {
     command.c = sk_hand_;
     command.d = late ? 1 : 0;
     post(command);
+    // What to stage for it: a file a track plays whole that differs from the one it plays now.
+    // A late kit lands at once, before anything could load.
+    stage_queue_ = 0;
+    if (late) return;
+    const Kit &next = engine_->section_kit_inbox();
+    const Kit &now = project.kit;
+    for (int t = 0; t < kTracks; t++) {
+        const KitTrack &want = next.tracks[t];
+        const bool plain = (want.zone_count == 0 && want.sample[0] != '\0') ||
+                           zone_plays_as_file(want);
+        if (plain && !zones_same_files(now.tracks[t], want)) {
+            stage_queue_ = uint8_t(stage_queue_ | (1u << t));
+        }
+    }
 }
 
-void Storage::section_kit_landed(bool late) {
+void Storage::start_stage() {
+    for (int t = 0; t < kTracks; t++) {
+        if ((stage_queue_ & (1u << t)) == 0) continue;
+        stage_queue_ = uint8_t(stage_queue_ & ~(1u << t));
+        // A range left from a stage that was never posted is nobody's.
+        if ((staged_ & (1u << t)) == 0) pool_.release(staging_slot(t));
+        const KitTrack &want = engine_->section_kit_inbox().tracks[t];
+        sample_track_ = t;
+        staging_ = true;
+        stage_hand_ = sk_hand_;
+        zone_load_ = false;
+        stage_overviews_[t].ready = false;
+        if (zone_plays_as_file(want)) {
+            start_sample_file(want.zones[0].path, (want.zones[0].flags & kZoneFlagLocal) != 0);
+        } else {
+            start_sample_file(want.sample, false);
+        }
+        return;
+    }
+}
+
+void Storage::stage_drop(uint8_t tracks) {
+    // Never taken by the audio side (it holds no staged sample past letting go of its kit), so
+    // the ranges are free at once.
+    for (int t = 0; t < kTracks; t++) {
+        if ((tracks & (1u << t)) != 0) pool_.release(staging_slot(t));
+    }
+}
+
+void Storage::section_kit_landed(bool late, uint8_t taken) {
     if (late) sk_lates_++;
-    // "kit landed K2" or "kit late K2", for the emulator, which cannot hear it.
-    char line[20];
+    // "kit landed K2" or "kit late K2", for the emulator, which cannot hear it; "kit landed K2
+    // staged 1" when files loaded ahead played from the boundary.
+    int staged_count = 0;
+    for (int t = 0; t < kTracks; t++) staged_count += (taken >> t) & 1;
+    char line[32];
     char *out = line;
-    append_text(out, late ? "kit late K" : "kit landed K", line + sizeof line - 2);
+    const char *end = line + sizeof line - 2;
+    append_text(out, late ? "kit late K" : "kit landed K", end);
     *out++ = char('0' + sk_slot_);
+    if (staged_count > 0) {
+        append_text(out, " staged ", end);
+        append_number(out, uint32_t(staged_count), end);
+    }
     *out = '\0';
     enaga::log(line);
+    // The song kit playing, for SAVE's word on it (live_kit_edited).
+    live_kit_ = sk_slot_;
+    live_kit_edited_ = false;
+    // The staged files are the tracks' own now: the audio side took them before it answered,
+    // so the ranges they replaced (and a stream's file) are read by nothing.
+    for (int t = 0; t < kTracks; t++) {
+        if ((taken & (1u << t)) == 0) continue;
+        end_stream(t);
+        pool_.swap(t, staging_slot(t));
+        pool_.release(staging_slot(t));
+        overviews_[t] = stage_overviews_[t];
+        file_ms_[t] = stage_ms_[t];
+        file_rate_[t] = stage_rate_[t];
+        stage_landings_++;
+    }
     // As a recall from the browser (run_kit_load), after the fact: the audio side has the new
     // sounds, and a track whose files differ goes through the ordinary swap. Until its file is
     // in it plays nothing new, which is why a KIT that changes samples is not on the bar yet.
@@ -2481,7 +2570,7 @@ void Storage::section_kit_landed(bool late) {
     for (int t = 0; t < kTracks; t++) {
         const bool same = zones_same_files(kit.tracks[t], landed.tracks[t]);
         zones_copy(kit.tracks[t], landed.tracks[t]);
-        if (same) continue;
+        if (same || (taken & (1u << t)) != 0) continue;
         sample_queue_ = uint8_t(sample_queue_ | (1u << t));
     }
     unfreeze_all();
@@ -2696,6 +2785,8 @@ void Storage::run_kit_save() {
 }
 
 void Storage::run_kit_load() {
+    live_kit_ = 0;               // the kit playing is the browser's now, not a section's
+    live_kit_edited_ = false;
     const int slot = kit_load_slot_;
     kit_load_slot_ = -1;
     begin_job(Job::kit_load);
@@ -3114,6 +3205,12 @@ void Storage::step_sample_epoch() {
     // stream too, if it played one: clear_sample stopped the reading before the epoch moved.
     end_stream(track);
     pool_.release(track);
+    // A staged file for the track was let go with the clear (Engine, Cmd::clear_sample), so its
+    // range is nobody's either; the boundary loads the kit's file after it, as before preloading.
+    if ((staged_ & (1u << track)) != 0) {
+        staged_ = uint8_t(staged_ & ~(1u << track));
+        pool_.release(staging_slot(track));
+    }
 
     // A track the kit names no file for is finished here: back on the placeholder (Cmd::clear_sample),
     // its memory given back. That is how a project load takes the previous project's sample off a track.
@@ -3279,7 +3376,7 @@ void Storage::step_sample_convert() {
             return;
         }
         if (drawing()) {
-            overview_builder_.begin(overviews_[track], out_frames_);
+            overview_builder_.begin(staging_ ? stage_overviews_[track] : overviews_[track], out_frames_);
             note_file_info(track, out_frames_, uint32_t(ENAGA_SAMPLE_RATE), format_.rate);
         }
     }
@@ -3425,7 +3522,7 @@ void Storage::step_sample_chunk() {
             whole = "NO ROOM";
         }
         // A zone never streams (the design: a zone must fit in RAM).
-        if (whole != nullptr && zone_load_) {
+        if (whole != nullptr && (zone_load_ || staging_)) {
             fail_sample(whole);
             return;
         }
@@ -3445,7 +3542,8 @@ void Storage::step_sample_chunk() {
         // A stream's picture is on the whole file's scale, so its playhead lines up; only the
         // head is read now, so only the head is drawn (OverviewBuilder::finish_head).
         if (drawing()) {
-            overview_builder_.begin(overviews_[track], streaming_ ? stream_total_ : out_frames_);
+            overview_builder_.begin(staging_ ? stage_overviews_[track] : overviews_[track],
+                                   streaming_ ? stream_total_ : out_frames_);
             note_file_info(track, streaming_ ? stream_total_ : out_frames_,
                            streaming_ ? format_.rate : uint32_t(ENAGA_SAMPLE_RATE), format_.rate);
         }
@@ -3697,6 +3795,10 @@ void Storage::hand_sample_over() {
     }
 
     const int channels = int(format_.channels);
+    if (staging_) {
+        hand_stage_over(track, channels);
+        return;
+    }
     if (out_done_ == 0) {
         pool_.fail(track);
         finish_job("EMPTY");
@@ -3728,6 +3830,34 @@ void Storage::hand_sample_over() {
     finish_job(nullptr);
 }
 
+// A stage's handover (preload, app/storage.hpp): the staged range, its slice points and picture
+// wait beside the playing ones, and Cmd::stage_sample tells the audio side where it is. A kit let
+// go meanwhile, or a file the stage cannot use, gives the range back without a word.
+void Storage::hand_stage_over(int track, int channels) {
+    staging_ = false;
+    const int slot = staging_slot(track);
+    if (!sk_busy_ || sk_hand_ != stage_hand_ || out_done_ == 0 || out_done_ > 0xFFFFFFu ||
+        !pool_.finish(slot, out_done_, channels, uint32_t(ENAGA_SAMPLE_RATE))) {
+        pool_.release(slot);
+        finish_job(nullptr);
+        return;
+    }
+    onsets_.finish(out_done_, engine_->staged_slices_for_load(track));
+    overview_builder_.finish(out_done_);
+    staged_ = uint8_t(staged_ | (1u << track));
+    Command command;
+    command.cmd = Cmd::stage_sample;
+    command.track = uint8_t(track);
+    command.a = uint8_t(channels);
+    command.b = stage_hand_;
+    command.u = pool_.slot(slot).offset;
+    command.c = uint8_t(out_done_ & 0xFFu);
+    command.d = uint8_t((out_done_ >> 8) & 0xFFu);
+    command.e = uint8_t((out_done_ >> 16) & 0xFFu);
+    post(command);
+    finish_job(nullptr);
+}
+
 // The handover: an offset, a frame count and a channel count, and nothing else crosses. The
 // audio side checks all three against the region before it forms a pointer.
 void Storage::post_set_sample(int track, uint32_t offset, uint32_t frames, int channels) {
@@ -3752,8 +3882,8 @@ bool Storage::drawing() const { return !zone_load_ || zone_index_ == 0; }
 // track's range. Sets out_offset_. False when it does not fit.
 bool Storage::reserve_out(int track, uint32_t bytes) {
     if (!zone_load_) {
-        if (!pool_.reserve(track, bytes)) return false;
-        out_offset_ = pool_.slot(track).offset;
+        if (!pool_.reserve(load_slot(track), bytes)) return false;
+        out_offset_ = pool_.slot(load_slot(track)).offset;
         return true;
     }
     const SampleSlot &slot = pool_.slot(track);
@@ -3773,10 +3903,17 @@ void Storage::fail_sample(const char *why) {
         return;
     }
     if (zone_load_) log_zones(0, why);
-    if (sample_track_ >= 0) pool_.fail(sample_track_);
+    const bool stage = staging_;
+    staging_ = false;
+    if (sample_track_ >= 0) {
+        // A stage that cannot be had leaves the file to load after the boundary, as before
+        // preloading, and says nothing: the track plays on.
+        if (stage) pool_.release(staging_slot(sample_track_));
+        else pool_.fail(sample_track_);
+    }
     sample_track_ = -1;
     zone_load_ = false;
-    finish_job(why);
+    finish_job(stage ? nullptr : why);
 }
 
 // One log line a zone track's load, `zones <n>` or `zones <n> <why>` (n of them in), so a

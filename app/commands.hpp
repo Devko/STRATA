@@ -157,6 +157,12 @@ enum class Cmd : uint8_t {
     // is 16.7 M frames -- 349 s of mono at 48 kHz, well past the 30 s above which docs/SPEC.md
     // streams from the card instead of loading into RAM)
     set_sample,
+    // A section's sample, staged (review 2026-11-30, proposal 9): set_sample's fields for a range
+    // in the track's staging slot that nothing plays yet, b: the section_kit hand-off it is for.
+    // The audio side keeps it with the held kit and takes it, slice points from
+    // Engine::staged_slices_for_load, when the kit lands (Status::section_kit_staged). A
+    // clear_sample on the track, or the kit dropped, lets it go unplayed.
+    stage_sample,
     // Streaming (app/storage.hpp, "Streaming"). `set_stream` hands over a file too big for the
     // pool: its head (resident, like a sample) and how to read the rest, from
     // Engine::stream_for_load(track) -- more than 16 bytes, so through that inbox, written by the
@@ -896,6 +902,9 @@ struct Status {
     // `section_kit_missed_entry` naming the entry, so the main context reads it late.
     std::atomic<uint8_t> section_kit_done{0};
     std::atomic<uint8_t> section_kit_landed{0};
+    // The tracks (bit t) whose staged sample (Cmd::stage_sample) the landed kit took, written
+    // before section_kit_done like section_kit_landed. 0 when the kit was dropped.
+    std::atomic<uint8_t> section_kit_staged{0};
     std::atomic<uint8_t> section_kit_missed{0};
     std::atomic<uint8_t> section_kit_missed_entry{0};
     // Bumped as the last thing Cmd::project_loaded does: the main context takes the loaded

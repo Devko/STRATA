@@ -8,6 +8,12 @@ the project file format or the controls.
 
 ### Added
 
+- **A section kit's samples play from its first step.** A sample a song kit names that differs
+  from the playing one loads during the section before, beside it, and plays from the boundary
+  instead of after a silent gap. A file too long for RAM, a zone track or a file that does not
+  fit beside the playing one still loads after the boundary. SAVE says `SAVING  K2 UNCHANGED`
+  when the kit playing was edited since its section brought it: the save keeps the edit in the
+  project's kit, and the song kit stays as stored.
 - **Next song.** On PROJECTS, push A queues the project under the cursor as the next song
   (`NEXT FIRST`, shown on every screen). When the transport stops, at the end of a SONG chain or
   on STOP, it opens while the last song's delay and reverb ring out, and under the internal clock
