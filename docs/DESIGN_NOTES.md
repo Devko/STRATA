@@ -396,3 +396,43 @@ part may have been edited in between. A full chain is checked before the capture
 end fills no slot. No command writes the slot, so `Status::arr_captures` and
 `arr_capture_banks` tell the UI which banks to save. ARR UNDO swaps the chain only: captured
 slots stay. `tests/scenario_arrlaunch.sh` drives it in the emulator.
+
+## Zones
+
+Multi-sample SAMPLE tracks (Roland, 2026-11-29; design doc "STRATA multi-sample zones: design",
+built in four PRs: format and core, load and play, screens, importer). A track holds up to 16
+files, its zones, and a trig's note picks one: C4 zone 1, C#4 zone 2, the SLC note map.
+
+**Format (PR 1).** `KitTrack::zones` and `zone_count` (core/project.hpp, `KitZone`), saved in
+KIT.BIN's optional section 19 (`kSectionKitZones`): a track-count byte (8), a record-size byte
+(126), then per track a zone count and its records: the 112-byte path, START and END as u32
+frames of the file as loaded at 48 kHz (END 0 to the end), then LVL and TUN (signed dB and
+semitones), MODE (ONE, LOOP, BAR 1/2/4/8 in one byte), CHK 0-4, GAIN (half dB, what a NORM
+found) and FLAGS (bit 0: collected into the project). START/END as frames and GAIN/FLAGS are
+Roland's amendment for the samples step, so that step needs no second format change.
+
+- **Zone 1 is the track's `sample`.** core/zones.hpp's edits keep the two equal, `kit_write` puts
+  zone 1's path in the track section and `kit_read` copies it back, so a build without zones
+  (and today's loader, until PR 2) plays zone 1. One file picked for a zone track (SAMPLES' OK,
+  a resample into it) clears its zones.
+- **Only a kit with zones writes the section**, so a kit without them is the same 1,614 bytes
+  as before, byte for byte, and every older file and starter project is unchanged.
+- **Room to grow without a version change:** the record-size byte lets a later field go on the
+  end of the record (a reader skips what it does not know), and a count past 16 loads the first
+  16 rather than refusing the kit. A count that runs past the section, a short record or a
+  track count other than 8 is damage and refuses the kit, like every other short section.
+- **Kit recall** copies the zones with the paths (Storage, not `Cmd::kit_recall`: the files are
+  the main context's) and reloads a track only when its files changed (`zones_same_files`):
+  settings alone reload nothing.
+- **Memory:** a `KitZone` is 128 bytes in RAM, a `KitTrack` 2,236 and a `Kit` 17,892. The
+  engine's project and recall inbox and Storage's scratch kit put about 49 KB more in the bss;
+  `tests/test_memory.cpp`'s image allowance (4 MiB) has room, the measured figure in HANDOFF
+  moves at the next device build.
+
+**Open questions, answered for now** (each is code only, no format change, so easy to revisit):
+
+1. SLC on a zone track shows `ZON` and does nothing (no slicing inside zones).
+2. GENERATE writes notes as it does on any SAMPLE track; no mapping of drum types to zones yet.
+3. BAR repitches; no time-stretch.
+4. GRAIN keeps playing zone 1.
+5. 16 zones a track, the SLC cut table's size; the format already reads a longer list.

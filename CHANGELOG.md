@@ -6,6 +6,13 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Added
+
+- **Zones, the file format (first step of multi-sample tracks).** A kit can hold up to 16 files
+  on a SAMPLE track, each with START, END, LVL, TUN, MODE, CHK, GAIN and FLAGS, saved in a new
+  optional KIT.BIN section (19). Nothing builds or plays zones yet; a kit with zones plays its
+  first one, as a build without zones does. A kit without zones is the same file as before.
+
 ## [0.7.0] - {{RELEASE_DATE}}
 
 Everything merged since 0.6.0 (#265 to #283), the techno sound work of 2026-11-29: new kick
