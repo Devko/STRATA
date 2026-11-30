@@ -216,6 +216,7 @@ void fill_kit(Kit &kit) {
             "",                     "/SAMPLES/a/b/c/d.wav", "/SAMPLES/Perc 09.wav",
             "/x.wav",               "/SAMPLES/VERY LONG DIRECTORY NAME/take 12 - final.wav",
         };
+        track.zone_count = 0;   // no zones: the zones' own tests add them
         std::memset(track.sample, 0, sizeof(track.sample));
         const char *name = names[t];
         for (int i = 0; name[i] != '\0' && i < kSamplePathBytes - 1; i++) track.sample[i] = name[i];
@@ -369,7 +370,9 @@ TEST(project_the_file_sizes_are_what_the_format_says) {
     // project.cpp's header comment states both figures, and a change to either breaks every file
     // an older build wrote. They are pinned here rather than recomputed from the parts.
     CHECK_EQ(project_bytes(), kProjectFileBytes);
-    CHECK_EQ(kit_bytes(), kKitFileBytes);
+    project_init(g_source);
+    CHECK_EQ(kit_bytes(g_source.kit), kKitFileBytes);
+    CHECK_EQ(kKitPlainBytes, kKitFileBytes);
 
     // 16 patterns at their largest, plus the header and a one-entry table.
     CHECK_EQ(kBankMaxBytes, kHeaderBytes + kSectionEntryBytes +
@@ -2687,6 +2690,298 @@ TEST(kit_read_never_looks_past_the_bytes_it_was_given) {
         const bool ok = a == int(SerializeResult::ok);
         if (ok != (size == kKitFileBytes)) CHECK_EQ(ok, size == kKitFileBytes);
     }
+}
+
+// --- KIT.BIN: the zones (section 19) ---------------------------------------
+
+namespace {
+
+uint8_t g_zone_file[kKitMaxBytes + kSlack];
+uint8_t g_zone_alt[kKitMaxBytes + kSlack];
+
+void set_path(char *to, const char *from) {
+    std::memset(to, 0, kSamplePathBytes);
+    for (int i = 0; from[i] != '\0' && i < kSamplePathBytes - 1; i++) to[i] = from[i];
+}
+
+// fill_kit, plus zones on three tracks with every field different: track 1 four, track 4 (the
+// one with no sample of its own) two, track 8 sixteen. The zone fields stay inside their
+// domains, so the round trip has to give back each exactly.
+void fill_zone_kit(Kit &kit) {
+    fill_kit(kit);
+    const int counts[kTracks] = {4, 0, 0, 2, 0, 0, 0, 16};
+    for (int t = 0; t < kTracks; t++) {
+        KitTrack &track = kit.tracks[t];
+        track.zone_count = uint8_t(counts[t]);
+        for (int z = 0; z < counts[t]; z++) {
+            KitZone &zone = track.zones[z];
+            char name[40] = "/SAMPLES/ZONES/T0 Z00.WAV";
+            name[16] = char('1' + t);
+            name[19] = char('0' + z / 10);
+            name[20] = char('0' + z % 10);
+            set_path(zone.path, name);
+            zone.start = 1000u * uint32_t(z) + uint32_t(t);
+            zone.end = z % 3 == 0 ? 0u : 0x01000000u + uint32_t(z * 77 + t);
+            zone.level = int8_t(kZoneLevelMin + (z * 5 + t) % (kZoneLevelMax - kZoneLevelMin + 1));
+            zone.tune = int8_t(kZoneTuneMin + (z * 7 + t) % (kZoneTuneMax - kZoneTuneMin + 1));
+            zone.mode = uint8_t((z + t) % kZoneModes);
+            zone.choke = uint8_t((z + 2 * t) % (kZoneChokeGroups + 1));
+            zone.gain = uint8_t((z * 13 + t) % (kZoneGainMax + 1));
+            zone.flags = uint8_t(z % 2 == 0 ? kZoneFlagLocal : 0);
+        }
+        if (counts[t] > 0) set_path(track.sample, track.zones[0].path);
+    }
+}
+
+uint32_t fresh_zone_file() {
+    fill_zone_kit(g_kit_source);
+    uint32_t written = 0;
+    const SerializeResult res =
+        kit_write(g_kit_source, g_zone_file, uint32_t(sizeof(g_zone_file)), &written);
+    CHECK_EQ(int(res), int(SerializeResult::ok));
+    return written;
+}
+
+int zones_wrong(const Kit &a, const Kit &b) {
+    int wrong = 0;
+    for (int t = 0; t < kTracks; t++) {
+        const KitTrack &x = a.tracks[t];
+        const KitTrack &y = b.tracks[t];
+        if (x.zone_count != y.zone_count) {
+            wrong++;
+            continue;
+        }
+        for (int z = 0; z < x.zone_count; z++) {
+            const KitZone &p = x.zones[z];
+            const KitZone &q = y.zones[z];
+            if (std::strcmp(p.path, q.path) != 0) wrong++;
+            if (p.start != q.start || p.end != q.end) wrong++;
+            if (p.level != q.level || p.tune != q.tune) wrong++;
+            if (p.mode != q.mode || p.choke != q.choke) wrong++;
+            if (p.gain != q.gain || p.flags != q.flags) wrong++;
+        }
+    }
+    return wrong;
+}
+
+// Where zone `z` of track `t` starts in g_zone_file, as fill_zone_kit lays the tracks out.
+uint32_t zone_record_at(const uint8_t *file, int t, int z) {
+    uint32_t at = section_at(file, kSectionKitZones) + 2;
+    for (int i = 0; i < t; i++) at += 1 + uint32_t(file[at]) * kKitZoneRecordBytes;
+    return at + 1 + uint32_t(z) * kKitZoneRecordBytes;
+}
+
+void clear_zones(Kit &kit) {
+    for (int t = 0; t < kTracks; t++) kit.tracks[t].zone_count = 0;
+}
+
+}  // namespace
+
+TEST(kit_without_zones_is_the_file_it_was_before_them) {
+    // No section 19, eighteen sections, 1614 bytes: an older build reads exactly what it wrote.
+    fresh_kit_file();
+    CHECK_EQ(kit_bytes(g_kit_source), kKitFileBytes);
+    CHECK_EQ(int(peek_u16(g_kit_file, 6)), 18);
+    CHECK_EQ(section_at(g_kit_file, kSectionKitZones), 0u);
+}
+
+TEST(kit_zones_round_trip_every_field) {
+    const uint32_t written = fresh_zone_file();
+    // 2 head bytes, one count per track, 22 records, and one more table entry.
+    const uint32_t want = kKitFileBytes + kSectionEntryBytes + 2 + 8 + 22 * kKitZoneRecordBytes;
+    CHECK_EQ(written, want);
+    CHECK_EQ(kit_bytes(g_kit_source), want);
+    CHECK_EQ(int(peek_u16(g_zone_file, 6)), 19);
+
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_zone_file, written)), int(SerializeResult::ok));
+    CHECK_EQ(zones_wrong(g_kit_source, g_kit_loaded), 0);
+    // And everything else in the kit came back too, untouched by the extra table entry.
+    for (int t = 0; t < kTracks; t++) {
+        const KitTrack &a = g_kit_source.tracks[t];
+        const KitTrack &b = g_kit_loaded.tracks[t];
+        CHECK_EQ(std::strcmp(a.sample, b.sample), 0);
+        CHECK_EQ(int(a.machine), int(b.machine));
+        CHECK_EQ(int(a.lfo_slow), int(b.lfo_slow));
+        for (int p = 0; p < kKitParams; p++) CHECK_EQ(int(a.params[p]), int(b.params[p]));
+    }
+    clear_zones(g_kit_source);
+}
+
+TEST(kit_zones_hold_sixteen_on_every_track_in_kit_max_bytes) {
+    fill_zone_kit(g_kit_source);
+    for (int t = 0; t < kTracks; t++) {
+        KitTrack &track = g_kit_source.tracks[t];
+        track.zone_count = uint8_t(kZonesMax);
+        for (int z = 0; z < kZonesMax; z++) set_path(track.zones[z].path, "/SAMPLES/Z.WAV");
+    }
+    fill_sentinel(g_zone_file, uint32_t(sizeof(g_zone_file)));
+    uint32_t written = 0;
+    CHECK_EQ(int(kit_write(g_kit_source, g_zone_file, kKitMaxBytes, &written)),
+             int(SerializeResult::ok));
+    CHECK_EQ(written, kKitMaxBytes);
+    for (uint32_t i = kKitMaxBytes; i < sizeof(g_zone_file); i++) {
+        CHECK_EQ(int(g_zone_file[i]), int(kSentinel));
+    }
+    // One byte short is refused, as every writer here refuses.
+    CHECK_EQ(int(kit_write(g_kit_source, g_zone_file, kKitMaxBytes - 1, &written)),
+             int(SerializeResult::buffer_too_small));
+    CHECK_EQ(written, 0u);
+    clear_zones(g_kit_source);
+}
+
+TEST(kit_zone_1_is_the_track_sample_an_older_build_plays) {
+    // The track's own sample says something else: the file still names zone 1 there, because
+    // zone 1 IS the sample (core/zones.hpp).
+    fill_zone_kit(g_kit_source);
+    set_path(g_kit_source.tracks[0].sample, "/SAMPLES/STALE.WAV");
+    uint32_t written = 0;
+    kit_write(g_kit_source, g_zone_file, uint32_t(sizeof(g_zone_file)), &written);
+    const uint32_t path_at = section_at(g_zone_file, kSectionKitTracks) +
+                             uint32_t(kKitSoundParams) + 1 + 2;
+    CHECK_EQ(std::strcmp(reinterpret_cast<const char *>(g_zone_file + path_at),
+                         "/SAMPLES/ZONES/T1 Z00.WAV"),
+             0);
+
+    // A build without zones: the same file with section 19 gone, which is how it reads it (it
+    // asks for 18 ids and never sees the 19th). It loads, with track 1 on zone 1.
+    const uint32_t old_size = drop_last_section(g_zone_file, g_zone_alt);
+    CHECK_EQ(old_size, kKitFileBytes);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_zone_alt, old_size)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_kit_loaded.tracks[0].zone_count), 0);
+    CHECK_EQ(std::strcmp(g_kit_loaded.tracks[0].sample, "/SAMPLES/ZONES/T1 Z00.WAV"), 0);
+    CHECK_EQ(int(g_kit_loaded.tracks[7].zone_count), 0);
+    clear_zones(g_kit_source);
+}
+
+TEST(kit_a_file_without_zones_clears_the_zones_a_reused_kit_held) {
+    // The kit browser's inbox and a project load read into a kit that held the last one.
+    const uint32_t written = fresh_zone_file();
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_zone_file, written)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_kit_loaded.tracks[7].zone_count), 16);
+    clear_zones(g_kit_source);
+    fresh_kit_file();
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
+    for (int t = 0; t < kTracks; t++) CHECK_EQ(int(g_kit_loaded.tracks[t].zone_count), 0);
+}
+
+TEST(kit_zone_values_out_of_range_load_clamped) {
+    const uint32_t written = fresh_zone_file();
+    const uint32_t at = zone_record_at(g_zone_file, 0, 1) + uint32_t(kSamplePathBytes) + 8;
+    g_zone_file[at + 0] = uint8_t(int8_t(-100));  // LVL under -24
+    g_zone_file[at + 1] = 99;                     // TUN over +24
+    g_zone_file[at + 2] = kZoneModes;             // MODE past BAR 8
+    g_zone_file[at + 3] = kZoneChokeGroups + 1;   // CHK past group 4
+    g_zone_file[at + 4] = 255;                    // GAIN past +48 dB
+    g_zone_file[at + 5] = 0xFE;                   // FLAGS: only bit 0 is known
+    refresh_crc(g_zone_file);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_zone_file, written)), int(SerializeResult::ok));
+    const KitZone &zone = g_kit_loaded.tracks[0].zones[1];
+    CHECK_EQ(int(zone.level), int(kZoneLevelMin));
+    CHECK_EQ(int(zone.tune), int(kZoneTuneMax));
+    CHECK_EQ(int(zone.mode), int(kZoneModeOne));
+    CHECK_EQ(int(zone.choke), 0);
+    CHECK_EQ(int(zone.gain), int(kZoneGainMax));
+    CHECK_EQ(int(zone.flags), 0);
+    clear_zones(g_kit_source);
+}
+
+TEST(kit_a_zone_with_no_path_is_dropped_and_the_rest_close_up) {
+    const uint32_t written = fresh_zone_file();
+    // Track 1's zone 1 loses its path: zones 2-4 become 1-3, and the track's sample follows.
+    g_zone_file[zone_record_at(g_zone_file, 0, 0)] = 0;
+    refresh_crc(g_zone_file);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_zone_file, written)), int(SerializeResult::ok));
+    const KitTrack &track = g_kit_loaded.tracks[0];
+    CHECK_EQ(int(track.zone_count), 3);
+    CHECK_EQ(std::strcmp(track.zones[0].path, "/SAMPLES/ZONES/T1 Z01.WAV"), 0);
+    CHECK_EQ(std::strcmp(track.zones[2].path, "/SAMPLES/ZONES/T1 Z03.WAV"), 0);
+    CHECK_EQ(std::strcmp(track.sample, "/SAMPLES/ZONES/T1 Z01.WAV"), 0);
+    CHECK_EQ(int(track.zones[0].start), 1000);
+    clear_zones(g_kit_source);
+}
+
+TEST(kit_zone_structure_damage_is_refused) {
+    // A zone count that runs past the end of the section.
+    uint32_t written = fresh_zone_file();
+    g_zone_file[zone_record_at(g_zone_file, 0, 0) - 1] = 200;
+    refresh_crc(g_zone_file);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_zone_file, written)), int(SerializeResult::malformed));
+
+    // A track count that is not 8.
+    written = fresh_zone_file();
+    g_zone_file[section_at(g_zone_file, kSectionKitZones)] = 7;
+    refresh_crc(g_zone_file);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_zone_file, written)), int(SerializeResult::malformed));
+
+    // A record shorter than this build's.
+    written = fresh_zone_file();
+    g_zone_file[section_at(g_zone_file, kSectionKitZones) + 1] = uint8_t(kKitZoneRecordBytes - 1);
+    refresh_crc(g_zone_file);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_zone_file, written)), int(SerializeResult::malformed));
+
+    // Counts that run past the section's declared length: the section says it is one byte
+    // shorter than its records.
+    written = fresh_zone_file();
+    const uint32_t entry = section_entry_at(g_zone_file, kSectionKitZones);
+    poke_u32(g_zone_file, entry + 8, peek_u32(g_zone_file, entry + 8) - 1);
+    refresh_crc(g_zone_file);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_zone_file, written)), int(SerializeResult::malformed));
+
+    // A section too short for even its head.
+    written = fresh_zone_file();
+    poke_u32(g_zone_file, entry + 8, 2 + uint32_t(kTracks) - 1);
+    refresh_crc(g_zone_file);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_zone_file, written)), int(SerializeResult::malformed));
+    clear_zones(g_kit_source);
+}
+
+TEST(kit_more_than_16_zones_from_a_later_build_loads_the_first_16) {
+    // Track 8 holds 16 and is the last in the section, which is the last in the file: a 17th
+    // record goes on the end, and the section, the payload and the CRC grow to match.
+    const uint32_t written = fresh_zone_file();
+    for (uint32_t i = 0; i < written; i++) g_zone_alt[i] = g_zone_file[i];
+    const uint32_t count_at = zone_record_at(g_zone_alt, 7, 0) - 1;
+    CHECK_EQ(int(g_zone_alt[count_at]), 16);
+    g_zone_alt[count_at] = 17;
+    uint32_t out = written;
+    for (uint32_t b = 0; b < kKitZoneRecordBytes; b++) g_zone_alt[out++] = uint8_t('Q');
+    const uint32_t entry = section_entry_at(g_zone_alt, kSectionKitZones);
+    poke_u32(g_zone_alt, entry + 8, peek_u32(g_zone_alt, entry + 8) + kKitZoneRecordBytes);
+    poke_u32(g_zone_alt, 8, out - kHeaderBytes);
+    refresh_crc(g_zone_alt);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_zone_alt, out)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_kit_loaded.tracks[7].zone_count), kZonesMax);
+    CHECK_EQ(zones_wrong(g_kit_source, g_kit_loaded), 0);
+    clear_zones(g_kit_source);
+}
+
+TEST(kit_a_longer_zone_record_from_a_later_build_is_read_and_its_tail_skipped) {
+    // A later build adds two bytes on the end of each record. Rebuilt by hand from this build's
+    // file: every record gets two extra bytes, the section and the payload grow to match.
+    const uint32_t written = fresh_zone_file();
+    const uint32_t section = section_at(g_zone_file, kSectionKitZones);
+    uint32_t out = 0;
+    for (uint32_t i = 0; i < section; i++) g_zone_alt[out++] = g_zone_file[i];
+    g_zone_alt[out++] = g_zone_file[section];
+    g_zone_alt[out++] = uint8_t(kKitZoneRecordBytes + 2);
+    uint32_t in = section + 2;
+    for (int t = 0; t < kTracks; t++) {
+        const uint8_t n = g_zone_file[in++];
+        g_zone_alt[out++] = n;
+        for (int z = 0; z < n; z++) {
+            for (uint32_t b = 0; b < kKitZoneRecordBytes; b++) g_zone_alt[out++] = g_zone_file[in++];
+            g_zone_alt[out++] = 0x5A;
+            g_zone_alt[out++] = 0xA5;
+        }
+    }
+    CHECK_EQ(in, written);
+    const uint32_t entry = section_entry_at(g_zone_alt, kSectionKitZones);
+    poke_u32(g_zone_alt, entry + 8, out - section);
+    poke_u32(g_zone_alt, 8, out - kHeaderBytes);
+    refresh_crc(g_zone_alt);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_zone_alt, out)), int(SerializeResult::ok));
+    CHECK_EQ(zones_wrong(g_kit_source, g_kit_loaded), 0);
+    clear_zones(g_kit_source);
 }
 
 // --- BANK_x.BIN -----------------------------------------------------------

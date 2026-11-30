@@ -14,8 +14,27 @@ the project file format or the controls.
   swing and a section's BPM still play. Off in a new project, saved with the project: one byte
   on the end of PROJECT.BIN's MIDI section, which older builds ignore and which reads as off in
   an older file.
+- **Zones, the file format (first step of multi-sample tracks).** A kit can hold up to 16 files
+  on a SAMPLE track, each with START, END, LVL, TUN, MODE, CHK, GAIN and FLAGS, saved in a new
+  optional KIT.BIN section (19). Nothing builds or plays zones yet; a kit with zones plays its
+  first one, as a build without zones does. A kit without zones is the same file as before.
 ### Changed
 
+- **ENERGY is FUNC + turn VALUE, on every screen.** The one knob from breakdown to peak no
+  longer needs PERFORM: hold FUNC and turn VALUE on GRID, EDIT, the MIXER or anywhere else, an
+  effect picked or not. FUNC + tap VALUE (no effect picked) drops it straight back to 0. A turn
+  keeps FUNC's layer until the knob rests a quarter second, so letting go of FUNC mid-turn never
+  moves the tempo.
+- **VariSpeed is PERFORM's FUNC + turn C**, where ENERGY was: held FUNC shows it on the C gauge
+  (`VS +1.2`). Rest is still a detent; the FUNC + tap VALUE snap-back now belongs to ENERGY.
+
+### Gestures that moved
+
+| Was | Is |
+| --- | --- |
+| FUNC + turn C in PERFORM: ENERGY | FUNC + turn VALUE, on every screen |
+| FUNC + turn VALUE: VariSpeed | FUNC + turn C in PERFORM |
+| FUNC + tap VALUE: VariSpeed back to 0 | ENERGY back to 0 (VariSpeed returns by its detent) |
 - **The demo kit plays both hats on track 3, and track 5 is an acid line.** An open hat is a
   step with SOUNDS' OPEN locked over CLOSED; the next hit closes it, as track 3 closed track 4.
   The rim moved to track 4, so the drums are tracks 1-4 and the music 5-8. Track 5 is a second

@@ -60,8 +60,8 @@
         notice("PASTED");
     }
 
-    // Which layer a turn of A-D reaches in PERFORM: the Moves layer (REL ALL, LEN ALL, ENERGY,
-    // LIVE RND) with FUNC held, else the macros. A knob still turning keeps the layer its turn
+    // Which layer a turn of A-D reaches in PERFORM: the Moves layer (REL ALL, LEN ALL, VariSpeed,
+    // LIVE RND) with FUNC held, else the macros; and VALUE's (kValueKnob): ENERGY with FUNC. A knob still turning keeps the layer its turn
     // started on until it rests for kKnobLayerMs: a hand lets go of FUNC (or presses it) with
     // the knob still moving, and those clicks used to land on the macro and stay there (Roland
     // on the unit, 2026-11-28: "energy also changes macro C").
@@ -126,17 +126,22 @@
                 notice("NOTE");
                 return;
             }
+            // FUNC's layer of VALUE is ENERGY, on every screen. A turn keeps the layer it started on
+            // until the knob rests (knob_layer_moves, as PERFORM's A-D do), so FUNC let go with
+            // VALUE still moving gives the last clicks to ENERGY, not to the tempo or the morph.
+            // VALUE pushed is swing and the nudge (FUNC + push + turn), which read FUNC as held.
+            const bool fn = value_pushed_ ? shift_ : knob_layer_moves(kValueKnob);
             // A picked effect owns VALUE (core/perffx.hpp): its amount, the looper's mix or the
             // morph, in every mode, until it is let go (push VALUE + its STEP again, or + CLR).
             // Before the fields and the morph VALUE turns otherwise; push + turn keeps its own.
-            if (perf_picked_ != PerfFx::none && !value_pushed_ && !shift_) {
+            if (perf_picked_ != PerfFx::none && !value_pushed_ && !fn) {
                 perf_turn(delta);
                 return;
             }
             // PROJECT's CHAIN and PATTERN pages: VALUE edits the thing under the cursor -- the
             // entry's repeat count, or the highlighted field. Not with VALUE pushed (swing), which
             // keeps its meaning everywhere, or with F1 (below).
-            if (mode_ == Mode::project && !value_pushed_ && !shift_) {
+            if (mode_ == Mode::project && !value_pushed_ && !fn) {
                 if (project_page_ == ProjectPage::chain) {
                     chain_delta(ChainEdit::repeats_delta, delta);
                     return;
@@ -147,7 +152,7 @@
                 }
             }
             // In PERFORM, VALUE is the morph: the one continuous control the layer has.
-            if (mode_ == Mode::perform && !value_pushed_ && !shift_) {
+            if (mode_ == Mode::perform && !value_pushed_ && !fn) {
                 morph_set(int(morph_) + delta * (int(kMorphScale) / 64));
                 return;
             }
@@ -156,7 +161,7 @@
                 // holds the tempo 4% faster or slower for a quarter of a second, then it goes
                 // back, so the beat moves against a source that sends no clock and the tempo
                 // stays where it was set. Not saved. Beside swing (push + turn), the other
-                // timing move; FUNC + turn VALUE is VariSpeed (Roland, 2026-11-28).
+                // timing move.
                 if (enaga::clock::source() != ENAGA_CLOCK_INTERNAL) {
                     clock_refused_ = true;
                     notice("EXT CLOCK");
@@ -179,12 +184,12 @@
                 post(Cmd::set_pattern_swing, 0, 0, 0, clamp_delta(delta), kDeltaFlag);
                 return;
             }
-            if (shift_) {
-                // FUNC + VALUE is VariSpeed (core/varispeed.hpp): VALUE is the tempo, and with
-                // FUNC the pitch moves with it, like a record's speed. It was the master DJ
-                // filter until 2026-11-25 (backlog D1), whose live home is the mixer's slots 1
-                // and 2, and then free, naming those slots.
-                vari_turn_by(delta);
+            if (fn) {
+                // FUNC + VALUE is ENERGY (core/energy.hpp), on every screen, an effect picked or
+                // not: the signature move gets the one gesture that needs no screen (the 2026-11-29
+                // review, proposal 2). It was the master DJ filter until 2026-11-25 (backlog D1),
+                // then VariSpeed until it moved to PERFORM's FUNC + C, where ENERGY was.
+                energy_turn_by(delta);
                 return;
             }
             // REFUSED under an external clock, rather than moved and then ignored. docs/SPEC.md:
@@ -233,13 +238,11 @@
             return;
         }
 
-        // FUNC + turn C in PERFORM: ENERGY (core/energy.hpp), from a sparse breakdown at -64 to
-        // the peak at +64. 0 is a detent and rest: the programmed part to the bit. Before the
-        // macros, which FUNC + turn only duplicated.
+        // FUNC + turn C in PERFORM: VariSpeed (core/varispeed.hpp), the tempo and every machine's
+        // pitch together. 0 is a detent and rest. ENERGY was here until it moved to FUNC + VALUE
+        // on every screen (the 2026-11-29 review, proposal 2): VariSpeed is a rarer move.
         if (moves && encoder == 2) {
-            energy_ = energy_turn(energy_, delta);
-            post(Cmd::set_energy, 0, 0, uint8_t(energy_));
-            energy_notice();
+            vari_turn_by(delta);
             return;
         }
 
