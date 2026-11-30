@@ -365,6 +365,9 @@ public:
     // copies it into the Sampler when it applies that command. A set_sample is only posted after
     // the track's previous one has been applied (the clear_sample epoch), so the two never meet.
     SlicePoints &slices_for_load(int track) { return slice_inbox_[track]; }
+    // And its zones (core/zones.hpp, ZoneLayout): where each file sits in the buffer and how it
+    // plays, count 0 for a plain file. The same inbox rule as the slice points.
+    ZoneLayout &zones_for_load(int track) { return zone_inbox_[track]; }
 
     // The track's stream. The MAIN context opens and closes it, the AUDIO context reads it, and
     // never both at once: the audio side reads only between a Cmd::stream_attach and its own
@@ -609,6 +612,7 @@ private:
     static constexpr uint32_t kStreamReadFrames = 512;
     StreamInfo stream_inbox_[kTracks]{};
     SlicePoints slice_inbox_[kTracks]{};
+    ZoneLayout zone_inbox_[kTracks]{};
     StreamState stream_state_[kTracks]{};
     StreamFifo fifos_[kTracks];
     enaga::files::Stream streams_[kTracks];
