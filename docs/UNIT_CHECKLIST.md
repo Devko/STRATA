@@ -1286,15 +1286,6 @@ hat) selected.
   hats no longer louder than the snare or clap; no crackle. MAX under 60% on DEEP and DRIFT
   (their A05). `____`
 
-**W96. GEN ALL (4 min).** NEW PROJECT (FUNC menu), PLAY: nothing sounds.
-- FUNC+HOME, UP: `GEN ALL`, the last row. OK: `GEN ALL 8 TRACKS`, and within the bar every track
-  plays a part of its own kind: a kick on the floor, a clap on two and four, off-beat hats, perc
-  around them, a bass line and chord stabs in the key. The menu stays open. Sounds like a start
-  of a track rather than noise? `____`
-- OK again: a different idea on every track. Twice more. FUNC+CLR: the one before, every track at
-  once; FUNC+CLR until GRID is empty again. `____`
-- CLR, FUNC + lower pad 1 (the kick muted). FUNC+HOME, UP, OK: `GEN ALL 7 TRACKS`, and GRID's
-  track 1 keeps what it had. MAX on the CPU page right after each press: `________ %` `____`
 **W96. Both hats on one track, and the acid line (5 min).** Load the demo (FUNC menu, LOAD
 DEMO), A01 playing.
 - Track 3 plays the closed and the open hats; each offbeat open hat is cut by the closed hat
@@ -1307,6 +1298,16 @@ DEMO), A01 playing.
 - MAX on A04 within 3 points of what A04 read before (one more VA MONO voice). `____`
 - A project saved before this build (two hat tracks) still sounds as it did, the closed hat
   still cutting the open one on track 4. `____`
+
+**W97. GEN ALL (4 min).** NEW PROJECT (FUNC menu), PLAY: nothing sounds.
+- FUNC+HOME, UP: `GEN ALL`, the last row. OK: `GEN ALL 8 TRACKS`, and within the bar every track
+  plays a part of its own kind: a kick on the floor, a clap on two and four, off-beat hats, perc
+  around them, a bass line and chord stabs in the key. The menu stays open. Sounds like a start
+  of a track rather than noise? `____`
+- OK again: a different idea on every track. Twice more. FUNC+CLR: the one before, every track at
+  once; FUNC+CLR until GRID is empty again. `____`
+- CLR, FUNC + lower pad 1 (the kick muted). FUNC+HOME, UP, OK: `GEN ALL 7 TRACKS`, and GRID's
+  track 1 keeps what it had. MAX on the CPU page right after each press: `________ %` `____`
 
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
