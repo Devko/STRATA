@@ -2043,8 +2043,7 @@ late, added to the left and taken from the right. 1-127 is how much, with no zon
 ride or stab at 40-80 sounds wide, while the kick's and the bass's lows stay mono. Played in mono
 (the club's subs, a phone), the two sides add back to the track exactly as it was, so nothing
 cancels. PAN still places it, and the sends, a bounce and a freeze take the track as it was. A
-project from before 2026-11-29 that kept a WID on a mono track (the setting stayed when a POLY
-machine was swapped out) now hears it.
+kit saved by 0.6.0 or earlier opens with WID at 0 on its mono tracks, which 0.6.0 did not widen.
 
 WID is part of the **kit**, saved with the project and in the kit library, but not a parameter:
 FM4 has no free knob slot, so no lock, scene or LFO moves it. A project or kit from before it

@@ -1480,6 +1480,28 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
             }
         }
     }
+
+    // A kit from v0.6.0 or older: written without SLAP's section, the first one added after
+    // that release, which every later build writes. Two kinds of byte meant nothing then and
+    // mean something now. v0.6.0 left the ASR, OSC and SCN bytes alone when a track switched
+    // to KICK, SNARE or HAT, so a drum track that was once a synth still holds the synth's
+    // envelope; those pages are now KICK's PNCH, CUT/TAIL and TAPS, SNARE's CLAP and HAT's CYM,
+    // where 0 is the drum as it played. And WID was the POLY machines' alone; on a mono machine
+    // it now widens the highs. Both go to 0, so the kit opens as v0.6.0 played it.
+    if (offset[16] == 0) {
+        for (int t = 0; t < kTracks; t++) {
+            KitTrack &track = kit.tracks[t];
+            const uint8_t m = track.machine;
+            if (machine_is_kick(m) || machine_has_drum_page(m)) {
+                for (int p = kKitArpEnd; p < kKitAsrEnd; p++) track.params[p] = 0;
+            }
+            if (machine_is_kick(m)) {
+                for (int p = kKitAsrEnd; p < kKitOscEnd; p++) track.params[p] = 0;
+                for (int p = kKitScnFirst; p < kKitParams; p++) track.params[p] = 0;
+            }
+            if (!machine_is_poly(m)) track.width = 0;
+        }
+    }
     return SerializeResult::ok;
 }
 

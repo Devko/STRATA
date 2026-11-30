@@ -207,7 +207,10 @@ void fill_kit(Kit &kit) {
             // (kit_the_scn_page_round_trips...) fills it with values of its own.
             if (p >= kKitScnFirst) track.params[p] = kKitScnDefault[p - kKitScnFirst];
         }
-        track.machine = uint8_t(t % kMachines);
+        // From PERC on: the older-file tests drop SLAP's section, and a kit without it zeroes
+        // the drum machines' pages (kit_a_v060_kit_zeroes_the_drum_pages_and_a_mono_wid has
+        // those). Eight tracks, eight machines from PERC to WAVE POLY.
+        track.machine = uint8_t((t + int(MachineId::perc)) % kMachines);
         // Thousandths, so the fader survives the format exactly: project.cpp stores it as
         // milli-units and `the_fader_is_stored_in_thousandths` pins what happens in between.
         track.level = float(125 * t) / 1000.0f;
@@ -4162,6 +4165,49 @@ TEST(kit_slap_round_trips_and_an_older_file_has_it_off) {
     poke_u32(g_kit_file, entry + 8, peek_u32(g_kit_file, entry + 8) - 1);
     refresh_crc(g_kit_file);
     CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, 1594u)), int(SerializeResult::malformed));
+}
+
+// A v0.6.0 kit (no SLAP section): v0.6.0 left a synth's ASR, OSC and SCN bytes on a track
+// switched to KICK, SNARE or HAT, and those pages are now PNCH, CUT/TAIL, TAPS, CLAP and CYM; a
+// WID on a mono track meant nothing. Read as v0.6.0 played them: zeroed. A newer kit keeps them.
+TEST(kit_a_v060_kit_zeroes_the_drum_pages_and_a_mono_wid) {
+    fill_kit(g_kit_source);
+    const uint8_t machines[kTracks] = {
+        uint8_t(MachineId::kick),   uint8_t(MachineId::snare),   uint8_t(MachineId::hat),
+        uint8_t(MachineId::va_mono), uint8_t(MachineId::va_poly), uint8_t(MachineId::fm),
+        uint8_t(MachineId::perc),   uint8_t(MachineId::wave_mono),
+    };
+    for (int t = 0; t < kTracks; t++) {
+        KitTrack &track = g_kit_source.tracks[t];
+        track.machine = machines[t];
+        for (int p = kKitArpEnd; p < kKitOscEnd; p++) track.params[p] = uint8_t(10 + p + t);
+        for (int p = kKitScnFirst; p < kKitParams; p++) track.params[p] = uint8_t(1 + t);
+        track.width = 50;
+    }
+    CHECK_EQ(int(kit_write(g_kit_source, g_kit_file, uint32_t(sizeof(g_kit_file)), nullptr)),
+             int(SerializeResult::ok));
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
+    for (int t = 0; t < kTracks; t++) {
+        for (int p = 0; p < kKitParams; p++) {
+            CHECK_EQ(int(g_kit_loaded.tracks[t].params[p]), int(g_kit_source.tracks[t].params[p]));
+        }
+        CHECK_EQ(int(g_kit_loaded.tracks[t].width), 50);
+    }
+
+    drop_slap_section();
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, 1550u)), int(SerializeResult::ok));
+    for (int t = 0; t < kTracks; t++) {
+        const uint8_t m = machines[t];
+        const bool drum = t < 3;
+        for (int p = 0; p < kKitParams; p++) {
+            const bool asr = p >= kKitArpEnd && p < kKitAsrEnd;
+            const bool osc_or_scn = (p >= kKitAsrEnd && p < kKitOscEnd) || p >= kKitScnFirst;
+            const bool zeroed = (drum && asr) || (m == uint8_t(MachineId::kick) && osc_or_scn);
+            CHECK_EQ(int(g_kit_loaded.tracks[t].params[p]),
+                     zeroed ? 0 : int(g_kit_source.tracks[t].params[p]));
+        }
+        CHECK_EQ(int(g_kit_loaded.tracks[t].width), machine_is_poly(m) ? 50 : 0);
+    }
 }
 
 // LFO SLOW (KitTrack::lfo_slow, section 18): round trips; damage and an older file read x1.

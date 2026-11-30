@@ -4602,6 +4602,29 @@ TEST(engine_a_recalled_kit_brings_its_duck) {
     fresh();
 }
 
+// GEN's TYPE follows a recalled kit's machine as it follows a switch: a track recalled from
+// KICK to VA POLY offers POLY, not the KICK type it was given. A track whose machine stays
+// keeps its choice.
+TEST(engine_a_recalled_kit_resets_gen_type_where_the_machine_changes) {
+    Engine &engine = fresh();
+    post(Cmd::set_machine, 0, 0, uint8_t(MachineId::kick));
+    post(Cmd::set_machine, 1, 0, uint8_t(MachineId::kick));
+    pump(2);
+    post(Cmd::gen_type, 0, 0, uint8_t(1 + int(GenType::hats)));
+    post(Cmd::gen_type, 1, 0, uint8_t(1 + int(GenType::hats)));
+    pump();
+    CHECK(engine.gen_type(0) == GenType::hats);
+    Kit &inbox = engine.kit_for_recall();
+    inbox = engine.project().kit;
+    inbox.tracks[0].machine = uint8_t(MachineId::va_poly);
+    post(Cmd::kit_recall, 0, 0, 1);
+    pump(2);
+    CHECK(engine.gen_type(0) == gen_type_for_machine(uint8_t(MachineId::va_poly), 0));
+    CHECK(engine.gen_type(0) != GenType::hats);
+    CHECK(engine.gen_type(1) == GenType::hats);
+    fresh();
+}
+
 // --- REL ALL and LEN ALL (core/moveall.hpp) ----------------------------------------------------
 
 // Every machine's release bytes, as core/moveall.cpp names them, are the machine's own DEC (and
