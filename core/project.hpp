@@ -75,7 +75,13 @@ constexpr int kKitOscParams = 4;
 constexpr int kKitOscEnd = kKitAsrEnd + kKitOscParams;
 constexpr int kKitScnFirst = 40;
 constexpr int kKitScnParams = 4;
-constexpr int kKitParams = kKitScnFirst + kKitScnParams;
+constexpr int kKitScnEnd = kKitScnFirst + kKitScnParams;
+// MIX after SCN: WID CHO SLP DCK, the mix settings as parameters (dsp/track.hpp says why). Their
+// bytes mirror KitTrack's width, chorus, slap and duck, which KIT.BIN stores as ever, so a kit
+// file holds no MIX section of its own: kit_mix_to_params fills these four from the fields.
+constexpr int kKitMixFirst = kKitScnEnd;
+constexpr int kKitMixParams = 4;
+constexpr int kKitParams = kKitMixFirst + kKitMixParams;
 static_assert(kKitOscEnd == 32 && kKitScnFirst > kKitOscEnd, "the hole sits between OSC and SCN");
 
 // Whether `index` is a parameter at all: false in the hole and out of range.
@@ -83,12 +89,15 @@ constexpr bool kit_param_real(int index) {
     return (index >= 0 && index < kKitOscEnd) || (index >= kKitScnFirst && index < kKitParams);
 }
 // How many are: every index but the hole's.
-constexpr int kKitRealParams = kKitOscEnd + kKitScnParams;
+constexpr int kKitRealParams = kKitOscEnd + kKitScnParams + kKitMixParams;
 // A real index counted without the hole, 0 .. kKitRealParams - 1, for a list of them.
 constexpr int kit_real_index(int index) { return index < kKitScnFirst ? index : index - (kKitScnFirst - kKitOscEnd); }
 
 // SCN's MOD byte is a number like the LFO's WAV (format decision C): the scan mode, 0 OFF.
 constexpr int kKitScanModeIndex = kKitScnFirst + 0;
+// MIX's DCK byte is the duck depth in percent, 0-100, as KitTrack::duck is, so the two are one
+// number and a mixer turn and a parameter turn agree to the step.
+constexpr int kKitMixDuckIndex = kKitMixFirst + 3;
 constexpr int kKitScanModes = 10;                            // static_asserted in dsp/va.hpp
 constexpr uint8_t kKitScanModeMax = uint8_t(kKitScanModes - 1);
 // What a kit from before SCN loads as, and what a fresh track holds: no scan, SPD at 1 Hz, END
@@ -111,13 +120,15 @@ constexpr uint8_t kKitLfoDestMax = uint8_t(kKitSoundParams);  // OFF, then the 1
 constexpr uint8_t kLfoLayoutNumbers = 1;
 
 // The highest value a parameter byte may hold when the machine is not known (a scene, a lock, a
-// random range): 127 for all but the LFO's WAV and DST. Slot 40 is a number, 0-9, on the WAVE
-// pair alone (SCN's MOD); on KICK it is TAP, a level, so the limit there needs the machine
-// (kit_param_max(machine, index), below the machine predicates). The WAVE voice reads a MOD
-// past its last mode as the last (va_scan_mode).
+// random range): 127 for all but the LFO's WAV and DST and MIX's DCK (percent; kDuckDepthMax,
+// static_asserted beside it). Slot 40 is a number, 0-9, on the WAVE pair alone (SCN's MOD); on
+// KICK it is TAP, a level, so the limit there needs the machine (kit_param_max(machine, index),
+// below the machine predicates). The WAVE voice reads a MOD past its last mode as the last
+// (va_scan_mode).
 constexpr uint8_t kit_param_max(int index) {
     return index == kKitLfoWaveIndex    ? kKitLfoWaveMax
            : index == kKitLfoDestIndex  ? kKitLfoDestMax
+           : index == kKitMixDuckIndex  ? uint8_t(100)
                                         : uint8_t(127);
 }
 
@@ -529,8 +540,8 @@ struct KitTrack {
     // (core/onsets.hpp), 0 into equal slices. Not a parameter, so no lock, scene or LFO moves
     // it: it says what kind of sample this is, like the path beside it.
     uint8_t slice_mode = 0;
-    // How far this track ducks under the sidechain duck, in percent: 0 never, 100 fully. Not a
-    // parameter either -- like the fader beside it, it is the mixer's, and no lock moves it.
+    // How far this track ducks under the sidechain duck, in percent: 0 never, 100 fully. Also
+    // EDIT's MIX page DCK, parameter 47, in the same percent.
     uint8_t duck = kDuckDepthDefault;
     // LFO TRIG (dsp/lfo.hpp): when the track's LFO starts a cycle -- kLfoTrigFree, Retrig or
     // OneShot. A kit setting on the LFO page (push RAT), not a parameter: there is no 33rd byte
@@ -548,8 +559,8 @@ struct KitTrack {
     // section 12.
     KitArp arp;
     // How much of the track goes to the chorus, send C (dsp/buses.hpp), 0-127: 0 none, 127 all,
-    // post-fader as SNA and SNB are. A kit setting turned on MIXER's CHO 1-4 / 5-8, not a
-    // parameter, for TRIG's reason: no lock, scene or LFO moves it. KIT.BIN's optional section 14.
+    // post-fader as SNA and SNB are. Turned on MIXER's CHO 1-4 / 5-8 or as EDIT's MIX page CHO,
+    // parameter 45 (kit_mix_to_params); KIT.BIN's optional section 14.
     uint8_t chorus = 0;
     // WID, the stereo width of a POLY track (VA POLY, WAVE POLY, FM4), 0-127, in zones:
     //   0       mono, as every track played before: the machine renders one channel
@@ -557,13 +568,14 @@ struct KitTrack {
     //           stays in the middle (core/width.hpp has the fan)
     //   64-127  unison: every note takes two voices, detuned apart (more as it rises) and
     //           panned hard left and right
-    // A kit setting turned on MIXER's WID 1-4 / 5-8, not a parameter: FM4 has no free slot.
+    // Turned on MIXER's WID 1-4 / 5-8 or as EDIT's MIX page WID, parameter 44.
     // On every other (mono) machine 1-127 widens the track's highs in its insert chain, no zones
     // (dsp/chain.hpp, ChainMix::width; 2026-11-29). KIT.BIN's optional section 15.
     uint8_t width = 0;
     // SLAP, the track's own short echo (dsp/chain.hpp, 2026-11-29): separate from send A, so a
     // rim's 1/16 and a dub chord's dotted 1/8 can differ. Four kit settings on MIXER's SLAP page
-    // (the selected track), not parameters, for TRIG's reason; KIT.BIN's optional section 17.
+    // (the selected track); the level is also EDIT's MIX page SLP, parameter 46, and the other
+    // three are kit settings for TRIG's reason. KIT.BIN's optional section 17.
     //   slap         level 0-127: 0 off (the stage is skipped), 127 the echo as loud as the track
     //   slap_time    which division (kSlapDivisions): 1/32 ... 1/4
     //   slap_feedback 0-127: one echo at 0, up to 0.9 a pass at 127
@@ -589,6 +601,29 @@ struct KitTrack {
     // with a MAN track.
     KitSliceMan slice_man;
 };
+
+// MIX's four parameter bytes (WID CHO SLP DCK, kKitMixFirst) and KitTrack's fields are the same
+// four numbers: the fields are what KIT.BIN, the factory and the showcases write, the bytes what
+// a lock, a scene or a macro names. These keep them equal. `kit_mix_to_params` after anything
+// that set the fields (a load, a default kit); `kit_mix_from_param` after a parameter turn.
+constexpr uint8_t kit_mix_field(const KitTrack &track, int k) {
+    return k == 0   ? (track.width <= 127 ? track.width : uint8_t(127))
+           : k == 1 ? (track.chorus <= 127 ? track.chorus : uint8_t(127))
+           : k == 2 ? (track.slap <= 127 ? track.slap : uint8_t(127))
+                    : (track.duck <= 100 ? track.duck : uint8_t(100));
+}
+inline void kit_mix_to_params(KitTrack &track) {
+    for (int k = 0; k < kKitMixParams; k++) track.params[kKitMixFirst + k] = kit_mix_field(track, k);
+}
+inline void kit_mix_from_param(KitTrack &track, int param, uint8_t value) {
+    const uint8_t top = kit_param_max(param);
+    const uint8_t v = value > top ? top : value;
+    if (param == kKitMixFirst + 0) track.width = v;
+    else if (param == kKitMixFirst + 1) track.chorus = v;
+    else if (param == kKitMixFirst + 2) track.slap = v;
+    else if (param == kKitMixFirst + 3) track.duck = v;
+}
+static_assert(kDuckDepthMax == 100, "kit_param_max and kit_mix_field hold DCK at 100 percent");
 
 constexpr int kLfoSlows = 3;
 constexpr uint32_t kLfoSlowFactor[kLfoSlows] = {1, 4, 16};

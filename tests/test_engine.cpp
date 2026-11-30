@@ -3961,6 +3961,88 @@ TEST(engine_width_on_a_grain_track_makes_the_machine_stereo) {
     pump();
 }
 
+// MIX (WID CHO SLP DCK, parameters 44-47): the mixer's four settings as parameters. A MIXER turn
+// moves the byte, a parameter turn moves the kit's field, and DCK stops at 100 percent.
+TEST(engine_the_mix_page_and_the_mixer_are_one_setting) {
+    Engine &engine = clean();
+    const KitTrack &kt = engine.project().kit.tracks[2];
+    CHECK_EQ(int(engine.params(2).v[kMixDuck]), int(kt.duck));
+    strata::test::post_delta(Cmd::set_width, 2, 0, 0, 100);
+    strata::test::post_delta(Cmd::set_chorus, 2, 0, 0, 30);
+    strata::test::post_delta(Cmd::set_slap, 2, 0, 0, 20);
+    pump();
+    CHECK_EQ(int(engine.params(2).v[kMixWidth]), int(kt.width));
+    CHECK_EQ(int(engine.params(2).v[kMixChorus]), int(kt.chorus));
+    CHECK_EQ(int(engine.params(2).v[kMixSlap]), int(kt.slap));
+    CHECK_EQ(int(engine.params(2).v[kMixWidth]), 100);
+
+    post(Cmd::set_param, 2, 0, kMixChorus, 70);
+    post(Cmd::set_param, 2, 0, kMixSlap, 0);
+    post(Cmd::set_param, 2, 0, kMixDuck, 120);
+    pump();
+    CHECK_EQ(int(kt.chorus), 70);
+    CHECK_EQ(int(kt.slap), 0);
+    CHECK_EQ(int(kt.duck), 100);
+    CHECK_EQ(int(engine.params(2).v[kMixDuck]), 100);
+    CHECK_NEAR(engine.duck_depth(2), 1.0f, 0.0f);
+
+    // A user sound does not carry them: they are the track's place in the mix.
+    CHECK(!user_sound_owns(engine.machine_id(2), kMixWidth));
+
+    post(Cmd::set_param, 2, 0, kMixWidth, 0);
+    post(Cmd::set_param, 2, 0, kMixChorus, 0);
+    post(Cmd::set_param, 2, 0, kMixDuck, kDuckDepthDefault);
+    pump();
+}
+
+// And as a parameter, a performance control moves it: a macro on WID widens a lone mono HAT, so
+// its two sides differ, though the kit's WID stays 0.
+TEST(engine_a_macro_on_wid_is_heard) {
+    Engine &engine = clean();
+    const uint8_t was = engine.project().kit.tracks[2].machine;
+    post(Cmd::set_machine, 2, 0, uint8_t(MachineId::hat));
+    post_macro_assign(0, 2, kMixWidth, 0, 127);
+    post(Cmd::set_macro, 0, 0, 0, 0);
+    pump();
+    auto side_difference = [](int blocks) {
+        float diff = 0.0f;
+        for (int b = 0; b < blocks; b++) {
+            pump();
+            const float *out = strata::test::last_block();
+            for (int i = 0; i < 64; i++) {
+                const float d = out[2 * i] - out[2 * i + 1];
+                diff += d < 0.0f ? -d : d;
+            }
+        }
+        return diff;
+    };
+    post(Cmd::trigger_note, 2, 0, 60, 127);
+    CHECK_EQ(side_difference(20), 0.0f);
+    post(Cmd::set_macro, 0, 0, 0, 127);
+    pump();
+    CHECK_EQ(int(engine.performed(2, kMixWidth)), 127);
+    CHECK_EQ(int(engine.project().kit.tracks[2].width), 0);
+    post(Cmd::trigger_note, 2, 0, 60, 127);
+    CHECK(side_difference(20) > 0.01f);
+    post(Cmd::set_macro, 0, 0, 0, 0);
+    post(Cmd::macro_clear, 0, 0, 0);
+    post(Cmd::set_machine, 2, 0, was);
+    pump();
+}
+
+// A scene morph on DCK: the depth the chain ducks by follows the sounding byte.
+TEST(engine_a_scene_morph_on_dck_moves_the_duck) {
+    Engine &engine = clean();
+    two_scenes_differing_in(3, kMixDuck, 0, 100);
+    post_u(Cmd::set_morph, kMorphScale);
+    pump();
+    CHECK_EQ(int(engine.performed(3, kMixDuck)), 100);
+    post_u(Cmd::set_morph, 0);
+    post(Cmd::set_param, 3, 0, kMixDuck, kDuckDepthDefault);
+    pump();
+    CHECK_EQ(int(engine.performed(3, kMixDuck)), int(kDuckDepthDefault));
+}
+
 // SLAP (2026-11-29): a short hat with its echo on. Its echoes go on sounding after the hat's
 // voice is spent and its machine idle, and stop once the tail is over.
 TEST(engine_slap_echoes_ring_on_after_the_machine_stops) {

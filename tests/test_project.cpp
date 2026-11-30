@@ -205,7 +205,7 @@ void fill_kit(Kit &kit) {
             // SCN at what a kit from before it loads (kKitScnDefault), so that the tests of
             // older files, which drop its section first, see the same kit; its own test
             // (kit_the_scn_page_round_trips...) fills it with values of its own.
-            if (p >= kKitScnFirst) track.params[p] = kKitScnDefault[p - kKitScnFirst];
+            if (p >= kKitScnFirst && p < kKitScnEnd) track.params[p] = kKitScnDefault[p - kKitScnFirst];
         }
         // From PERC on: the older-file tests drop SLAP's section, and a kit without it zeroes
         // the drum machines' pages (kit_a_v060_kit_zeroes_the_drum_pages_and_a_mono_wid has
@@ -224,6 +224,8 @@ void fill_kit(Kit &kit) {
         std::memset(track.sample, 0, sizeof(track.sample));
         const char *name = names[t];
         for (int i = 0; name[i] != '\0' && i < kSamplePathBytes - 1; i++) track.sample[i] = name[i];
+        // MIX's bytes are the width, chorus, slap and duck fields, as a load makes them.
+        kit_mix_to_params(track);
     }
 }
 
@@ -472,8 +474,11 @@ TEST(project_init_empties_everything_and_lives_on_a01) {
             // TON's flat is 64, not 0 (D8): a blank synth track starts with its tone flat.
             const bool tone = p == kSlotTone && machine_has_voice_filter(g_source.kit.tracks[t].machine);
             // And SCN loads no scan, END and SPD set (kKitScnDefault), as a kit from before it.
-            const int want = tone ? kToneFlat
-                                  : (p >= kKitScnFirst ? kKitScnDefault[p - kKitScnFirst] : 0);
+            // MIX holds the fields' defaults (the duck's 35 percent).
+            const int want = tone                 ? kToneFlat
+                             : p >= kKitMixFirst  ? int(kit_mix_field(KitTrack{}, p - kKitMixFirst))
+                             : p >= kKitScnFirst  ? kKitScnDefault[p - kKitScnFirst]
+                                                  : 0;
             if (g_source.kit.tracks[t].params[p] != want) kit_set++;
         }
         if (g_source.kit.tracks[t].sample[0] != '\0') kit_set++;
@@ -2275,7 +2280,12 @@ void drop_duck_section() {
 
 // What g_kit_source's parameter p of track t loads as from a file without the LFO layout (format
 // decision C): itself, but WAV and DST read as the bands they would have been.
-int old_lfo(int t, int p) { return int(kit_lfo_from_band(p, g_kit_source.tracks[t].params[p])); }
+// MIX's bytes are not in any parameter section: they are the loaded kit's width, chorus, slap
+// and duck fields, which each test checks on its own.
+int old_lfo(int t, int p) {
+    if (p >= kKitMixFirst) return int(kit_mix_field(g_kit_loaded.tracks[t], p - kKitMixFirst));
+    return int(kit_lfo_from_band(p, g_kit_source.tracks[t].params[p]));
+}
 
 // What a parameter loads as when its section is absent: 0, except the OSC page's, which loads
 // the legacy voice (core/project.hpp, kKitOscLegacy), and SCN's, which loads no scan
@@ -2286,6 +2296,7 @@ int before_acc(int t, int p, int value) {
     return machine_is_fm(g_kit_source.tracks[t].machine) && p == kKitScnFirst + 1 ? 0 : value;
 }
 int absent_param(int p) {
+    if (p >= kKitMixFirst) return int(kit_mix_field(KitTrack{}, p - kKitMixFirst));
     if (p >= kKitScnFirst) return int(kKitScnDefault[p - kKitScnFirst]);
     return p >= kKitAsrEnd && p < kKitOscEnd ? int(kKitOscLegacy[p - kKitAsrEnd]) : 0;
 }
@@ -2454,7 +2465,7 @@ TEST(kit_the_lfo_and_arp_bytes_round_trip_and_are_clamped_on_the_way_in) {
     refresh_crc(g_kit_file);
     CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
     for (int t = 0; t < kTracks; t++) {
-        for (int p = kKitSoundParams; p < kKitParams; p++) {
+        for (int p = kKitSoundParams; p < kKitScnEnd; p++) {   // MIX is the fields'
             if (!kit_param_real(p)) continue;
             CHECK_EQ(int(g_kit_loaded.tracks[t].params[p]),
                      int(kit_param_max(g_kit_loaded.tracks[t].machine, p)));
@@ -4337,9 +4348,10 @@ TEST(kit_a_v060_kit_zeroes_the_drum_pages_and_a_mono_wid) {
         KitTrack &track = g_kit_source.tracks[t];
         track.machine = machines[t];
         for (int p = kKitArpEnd; p < kKitOscEnd; p++) track.params[p] = uint8_t(10 + p + t);
-        for (int p = kKitScnFirst; p < kKitParams; p++) track.params[p] = uint8_t(1 + t);
+        for (int p = kKitScnFirst; p < kKitScnEnd; p++) track.params[p] = uint8_t(1 + t);
         if (machine_is_fm(machines[t])) track.params[kKitScnFirst] = 2;   // WAV: HALF
         track.width = 50;
+        kit_mix_to_params(track);
     }
     CHECK_EQ(int(kit_write(g_kit_source, g_kit_file, uint32_t(sizeof(g_kit_file)), nullptr)),
              int(SerializeResult::ok));
@@ -4358,16 +4370,22 @@ TEST(kit_a_v060_kit_zeroes_the_drum_pages_and_a_mono_wid) {
         const bool drum = t < 3;
         for (int p = 0; p < kKitParams; p++) {
             const bool asr = p >= kKitArpEnd && p < kKitAsrEnd;
-            const bool osc_or_scn = (p >= kKitAsrEnd && p < kKitOscEnd) || p >= kKitScnFirst;
+            const bool osc_or_scn =
+                (p >= kKitAsrEnd && p < kKitOscEnd) || (p >= kKitScnFirst && p < kKitScnEnd);
             // PERC's NOIS came later still (the generation byte on LFO SLOW's section, gone
             // with it here), so its ASR bytes go to 0 too, and FM4's WAV after that.
             const bool zeroed = ((drum || machine_is_perc(m)) && asr) ||
                                 (m == uint8_t(MachineId::kick) && osc_or_scn) ||
                                 (machine_is_fm(m) && (p == kKitScnFirst || p == kKitScnFirst + 1));
-            CHECK_EQ(int(g_kit_loaded.tracks[t].params[p]),
-                     zeroed ? 0 : int(g_kit_source.tracks[t].params[p]));
+            // MIX's bytes are the loaded fields (SLAP's level went with its section); WID's is
+            // checked below.
+            const int want = p >= kKitMixFirst
+                                 ? int(kit_mix_field(g_kit_loaded.tracks[t], p - kKitMixFirst))
+                                 : (zeroed ? 0 : int(g_kit_source.tracks[t].params[p]));
+            CHECK_EQ(int(g_kit_loaded.tracks[t].params[p]), want);
         }
         CHECK_EQ(int(g_kit_loaded.tracks[t].width), machine_is_poly(m) ? 50 : 0);
+        CHECK_EQ(int(g_kit_loaded.tracks[t].params[kKitMixFirst]), machine_is_poly(m) ? 50 : 0);
     }
 }
 
