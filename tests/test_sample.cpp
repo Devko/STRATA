@@ -1783,6 +1783,62 @@ TEST(sample_auto_slices_keep_to_the_window_and_fall_back_to_equal) {
     CHECK_EQ(s.point_count(), 0);
 }
 
+TEST(sample_man_slices_cut_at_every_point_whatever_slc_says) {
+    const int frames = 8192;
+    fill_ramp(g_mono, frames, 1, 0, 32000);
+    const uint32_t at[] = {1500, 4000, 6000};
+    TrackParams p = plain();
+    p.set(3, 0);                                       // SLC 1: MAN does not ask it
+    Sampler s;
+    s.init(kRate);
+    s.set_sample(g_mono, uint32_t(frames), 1, kRate);
+    s.set_slice_points(three_points());
+    s.set_auto_slices(true);
+    s.prepare(p);
+    s.set_man_slices(at, 3, true);
+    CHECK(s.man_slices());
+    CHECK(s.slicing_by_points());
+    CHECK_EQ(s.slice_count(), 4);
+    CHECK_EQ(s.slice_start(1), 1500);
+    CHECK_EQ(s.slice_start(3), 6000);
+    p.set(3, 127);                                     // nor SLC 16
+    s.prepare(p);
+    CHECK_EQ(s.slice_count(), 4);
+
+    // The third slice plays 4000..6000 and stops there.
+    Sampler one;
+    one.init(kRate);
+    one.set_sample(g_mono, uint32_t(frames), 1, kRate);
+    one.set_man_slices(at, 3, true);
+    one.prepare(p);
+    one.trigger(hit(uint8_t(Sampler::kRootNote + 2)));
+    clear(g_out, kCapture);
+    const int n = render_blocks(one, p, g_out, 64);
+    CHECK_NEAR(g_out[0], float(g_mono[4000]) * (1.0f / 32768.0f), 0.005);
+    CHECK(!all_zero(g_out + 2000 - 64, 32));
+    CHECK(all_zero(g_out + 2000 + kBlk, n - 2000 - kBlk));
+
+    // Points outside the window do not count; none inside is one slice, not SLC's equal ones.
+    p.set(1, 32);                                      // START about 2047
+    s.prepare(p);
+    CHECK_EQ(s.slice_count(), 3);
+    CHECK_EQ(s.slice_start(1), 4000);
+    p.set(1, 100);                                     // START past 6000
+    s.prepare(p);
+    CHECK(!s.slicing_by_points());
+    CHECK_EQ(s.slice_count(), 1);
+    CHECK_EQ(s.slice_start(0), s.window_start());
+
+    // A new sample keeps them (the engine checks the length); off is AUTO again.
+    p.set(1, 0);
+    s.set_sample(g_mono, uint32_t(frames), 1, kRate);
+    s.prepare(p);
+    CHECK_EQ(s.slice_count(), 4);
+    s.set_man_slices(nullptr, 0, false);
+    CHECK(!s.man_slices());
+    CHECK_EQ(s.slice_count(), 16);                     // AUTO with no points yet: equal
+}
+
 TEST(sample_auto_slices_off_is_bit_exact_with_equal_slicing) {
     const int frames = 8192;
     fill_ramp(g_mono, frames, 1, 0, 32000);

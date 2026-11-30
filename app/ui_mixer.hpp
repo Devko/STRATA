@@ -650,6 +650,12 @@
             append(out, "ZON");
             return;
         }
+        // SLC MAN: the slices PREP's points make.
+        if (index == 3 && engine_.machine_id(selected_) == uint8_t(MachineId::sample) &&
+            slices_man(selected_)) {
+            append(out, "MAN");
+            return;
+        }
         if (machine_is_wave(engine_.machine_id(selected_)) && append_wave_value(out, index, value)) return;
         if (machine_is_fm(engine_.machine_id(selected_)) && append_fm_value(out, index, value)) return;
         if (machine_is_grain(engine_.machine_id(selected_)) && append_grain_value(out, index, value)) return;

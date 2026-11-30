@@ -78,6 +78,10 @@
 //         record size (126), then per track a zone count 0-16 and its 126-byte records (path,
 //         START, END, LVL, TUN, MODE, CHK, GAIN, FLAGS; core/project.hpp, kSectionKitZones).
 //         Zone 1's path is also the track section's sample path. Absent: no zones
+//     SLC MAN (id 20), only in a kit with a MAN track, variable length: the track count (8),
+//         then per track a point count 0-15, the file's frames (u32) and the points (u32 each,
+//         ascending; core/project.hpp, kSectionKitSliceMan). Section 4 says AUTO for a MAN track.
+//         Absent: no MAN track
 //
 // BANK_x.BIN, one section holding 16 patterns, each one `pattern_write`'s own container back to
 // back. The patterns are the section's bytes, so the bank's CRC covers them as well as its own
@@ -456,6 +460,7 @@ static_assert(kKitTotalBytes == kKitPlainBytes, "project.hpp states a zoneless K
 // eighteen above are the whole file without zones. With them every offset moves on by the one
 // extra table entry, and the section follows LFO SLOW's.
 constexpr uint32_t kKitSectionsWithZones = kKitSections + 1;
+constexpr uint32_t kKitSectionsWithMan = kKitSections + 2;     // zones and SLC MAN
 constexpr uint32_t kKitZonesHeadBytes = 2;   // the track count, the record size
 static_assert(kKitSoundParams == 16, "KIT.BIN's track section has carried 16 parameters since M4");
 
@@ -1037,23 +1042,43 @@ uint32_t kit_zones_bytes(const Kit &kit) {
     return kKitZonesHeadBytes + uint32_t(kTracks) + zones * kKitZoneRecordBytes;
 }
 
+// SLC MAN's section (kSectionKitSliceMan), 0 for a kit with no MAN track: a track count, then
+// per track a count, the file's frames and the points.
+uint32_t kit_slice_man_bytes(const Kit &kit) {
+    uint32_t points = 0;
+    bool any = false;
+    for (int t = 0; t < kTracks; t++) {
+        const KitTrack &track = kit.tracks[t];
+        if (track.slice_mode != kSliceMan) continue;
+        any = true;
+        points += uint32_t(track.slice_man.count < kSliceManMax ? track.slice_man.count : kSliceManMax);
+    }
+    if (!any) return 0;
+    return 1 + uint32_t(kTracks) * (1 + 4) + 4 * points;
+}
+
 }  // namespace
 
 uint32_t kit_bytes(const Kit &kit) {
     const uint32_t zones = kit_zones_bytes(kit);
-    return zones == 0 ? kKitTotalBytes : kKitTotalBytes + kSectionEntryBytes + zones;
+    const uint32_t man = kit_slice_man_bytes(kit);
+    return kKitTotalBytes + (zones == 0 ? 0 : kSectionEntryBytes + zones) +
+           (man == 0 ? 0 : kSectionEntryBytes + man);
 }
 
 SerializeResult kit_write(const Kit &kit, uint8_t *buffer, uint32_t capacity, uint32_t *written) {
     if (written != nullptr) *written = 0;
     const uint32_t zones_bytes = kit_zones_bytes(kit);
+    const uint32_t man_bytes = kit_slice_man_bytes(kit);
     const uint32_t total = kit_bytes(kit);
     if (buffer == nullptr || capacity < total) return SerializeResult::buffer_too_small;
-    // The extra table entry the zones take, which every offset below moves on by.
-    const uint32_t shift = zones_bytes == 0 ? 0 : kSectionEntryBytes;
-    const uint32_t count = zones_bytes == 0 ? kKitSections : kKitSectionsWithZones;
+    // The extra table entries the zones and the MAN points take, which every offset below moves
+    // on by. Each optional section is in the table only when it is written.
+    const uint32_t extra = (zones_bytes == 0 ? 0u : 1u) + (man_bytes == 0 ? 0u : 1u);
+    const uint32_t shift = extra * kSectionEntryBytes;
+    uint32_t count = kKitSections;
 
-    Section sections[kKitSectionsWithZones] = {
+    Section sections[kKitSectionsWithMan] = {
         {kSectionKitTracks, kKitTracksOffset, kKitTracksBytes},
         {kSectionKitLfo, kKitLfoOffset, kKitLfoBytes},
         {kSectionKitArp, kKitArpOffset, kKitArpBytes},
@@ -1072,8 +1097,10 @@ SerializeResult kit_write(const Kit &kit, uint8_t *buffer, uint32_t capacity, ui
         {kSectionKitScn, kKitScnOffset, kKitScnBytes},
         {kSectionKitSlap, kKitSlapOffset, kKitSlapBytes},
         {kSectionKitLfoSlow, kKitLfoSlowOffset, kKitLfoSlowBytes},
-        {kSectionKitZones, kKitLfoSlowOffset + kKitLfoSlowBytes, zones_bytes},
     };
+    const uint32_t tail = kKitLfoSlowOffset + kKitLfoSlowBytes;
+    if (zones_bytes != 0) sections[count++] = {kSectionKitZones, tail, zones_bytes};
+    if (man_bytes != 0) sections[count++] = {kSectionKitSliceMan, tail + zones_bytes, man_bytes};
     for (uint32_t i = 0; i < count; i++) sections[i].offset += shift;
 
     Writer w(buffer, capacity);
@@ -1093,7 +1120,7 @@ SerializeResult kit_write(const Kit &kit, uint8_t *buffer, uint32_t capacity, ui
     for (int t = 0; t < kTracks; t++) {
         for (int p = kKitLfoEnd; p < kKitArpEnd; p++) w.u8(kit.tracks[t].params[p]);
     }
-    for (int t = 0; t < kTracks; t++) w.u8(kit.tracks[t].slice_mode);
+    for (int t = 0; t < kTracks; t++) w.u8(kit.tracks[t].slice_mode == kSliceEqual ? kSliceEqual : kSliceAuto);
     for (int t = 0; t < kTracks; t++) {
         for (int p = kKitArpEnd; p < kKitAsrEnd; p++) w.u8(kit.tracks[t].params[p]);
     }
@@ -1156,6 +1183,19 @@ SerializeResult kit_write(const Kit &kit, uint8_t *buffer, uint32_t capacity, ui
         }
     }
 
+    if (man_bytes != 0) {
+        w.u8(uint8_t(kTracks));
+        for (int t = 0; t < kTracks; t++) {
+            const KitTrack &track = kit.tracks[t];
+            const KitSliceMan &man = track.slice_man;
+            const int n = track.slice_mode != kSliceMan ? 0
+                          : man.count < kSliceManMax ? int(man.count) : kSliceManMax;
+            w.u8(uint8_t(n));
+            w.u32(n == 0 ? 0u : man.file_frames);
+            for (int i = 0; i < n; i++) w.u32(man.at[i]);
+        }
+    }
+
     if (!w.ok() || w.size() != total) return SerializeResult::buffer_too_small;
     return finish_container(w, buffer, total, written);
 }
@@ -1166,18 +1206,19 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
         return why;
     };
 
-    const uint16_t wanted[kKitSectionsWithZones] = {kSectionKitTracks, kSectionKitLfo, kSectionKitArp,
+    const uint16_t wanted[kKitSectionsWithMan] = {kSectionKitTracks, kSectionKitLfo, kSectionKitArp,
                                            kSectionKitSlices, kSectionKitAsr, kSectionKitDuck,
                                            kSectionKitOsc, kSectionKitFilter, kSectionKitLfoTrig,
                                            kSectionKitMod, kSectionKitChoke, kSectionKitArpExt,
                                            kSectionKitLfoLayout, kSectionKitChorus,
                                            kSectionKitWidth, kSectionKitScn, kSectionKitSlap,
-                                           kSectionKitLfoSlow, kSectionKitZones};
-    uint32_t offset[kKitSectionsWithZones] = {};
-    uint32_t length[kKitSectionsWithZones] = {};
+                                           kSectionKitLfoSlow, kSectionKitZones,
+                                           kSectionKitSliceMan};
+    uint32_t offset[kKitSectionsWithMan] = {};
+    uint32_t length[kKitSectionsWithMan] = {};
     const SerializeResult found =
-        find_sections(buffer, size, kKitVersion, wanted, kKitSectionsWithZones, offset, length,
-                      kKitOptionalSections + 1);
+        find_sections(buffer, size, kKitVersion, wanted, kKitSectionsWithMan, offset, length,
+                      kKitOptionalSections + 2);
     if (found != SerializeResult::ok) return refuse(found);
     if (length[0] < kKitTracksBytes) return refuse(SerializeResult::malformed);
     // Present but short is damage; absent is a kit from before the LFO.
@@ -1490,6 +1531,43 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
             // makes the two agree whatever the file says).
             if (kept > 0) {
                 for (int i = 0; i < kSamplePathBytes; i++) track.sample[i] = track.zones[0].path[i];
+            }
+        }
+    }
+
+    // SLC MAN's points. Absent is a kit without a MAN track: every track keeps section 4's
+    // mode and no points, set explicitly for the reason the LFO's section gives. A count past 15
+    // is a later build's longer list: the first 15 are taken. Points that are not ascending, or
+    // a count with no file length, are damage, and the track stays AUTO.
+    for (int t = 0; t < kTracks; t++) kit.tracks[t].slice_man = KitSliceMan{};
+    if (offset[19] != 0) {
+        const uint32_t section_end = kHeaderBytes + offset[19] + length[19];
+        if (length[19] < 1 + uint32_t(kTracks) * 5) return refuse(SerializeResult::malformed);
+        if (!r.seek(kHeaderBytes + offset[19])) return refuse(SerializeResult::malformed);
+        if (r.u8() != uint8_t(kTracks)) return refuse(SerializeResult::malformed);
+        for (int t = 0; t < kTracks; t++) {
+            KitTrack &track = kit.tracks[t];
+            const uint8_t n = r.u8();
+            const uint32_t frames = r.u32();
+            if (!r.ok()) return refuse(SerializeResult::truncated);
+            if (r.position() + 4u * uint32_t(n) > section_end) {
+                return refuse(SerializeResult::malformed);
+            }
+            KitSliceMan man;
+            man.file_frames = frames;
+            bool ascending = true;
+            uint32_t last = 0;
+            for (int i = 0; i < int(n); i++) {
+                const uint32_t at = r.u32();
+                if (i < kSliceManMax) man.at[i] = at;
+                if (i > 0 && at <= last) ascending = false;
+                last = at;
+            }
+            if (!r.ok()) return refuse(SerializeResult::truncated);
+            man.count = uint8_t(n < kSliceManMax ? n : kSliceManMax);
+            if (n > 0 && ascending && frames > 0 && last < frames) {
+                track.slice_man = man;
+                track.slice_mode = kSliceMan;
             }
         }
     }

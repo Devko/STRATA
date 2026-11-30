@@ -273,6 +273,9 @@
                         const uint8_t hits = engine_.status().slice_points[selected_].load(std::memory_order_relaxed);
                         append(out, "AUTO ");
                         append_number(out, hits);
+                    } else if (slices_man(selected_)) {
+                        append(out, "MAN ");
+                        append_number(out, uint32_t(engine_.project().kit.tracks[selected_].slice_man.count + 1));
                     }
                 }
                 break;
@@ -361,6 +364,8 @@
                         else { append_number(p, hits); append(p, hits == 1 ? " HIT" : " HITS"); }
                         *p = 0;
                         add(part);
+                    } else if (id == uint8_t(MachineId::sample) && slices_man(selected_)) {
+                        add("SLC MAN: SET IN PREP");
                     } else if (id == uint8_t(MachineId::sample)) {
                         add("PUSH SLC: AUTO SLICE");
                     }

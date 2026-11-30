@@ -42,7 +42,7 @@ enum class HelpScreen : uint8_t {
     sounds,
     resample,
     menu,
-    prep,         // PREP over the track menu (a SAMPLE track's trim and NORM)
+    prep,         // PREP over the track menu (a SAMPLE track's trim, NORM and slices)
     count
 };
 

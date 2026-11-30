@@ -606,7 +606,7 @@ CLEAN UP for unused copies yet.
   plays its whole file as is (`zone_plays_as_file`: START 0, END 0, no LVL, TUN, MODE, CHK or
   GAIN of its own) loads as that plain file, local mark and all. The first ZONES or PREP edit that
   gives it a sound of its own loads it as a zone; while the file streams, that edit is refused.
-- Still to build in the samples step: PREP's SLICE and WRITE, and AUTO REC.
+- Still to build in the samples step: PREP's WRITE, and AUTO REC.
 
 ## Prep
 
@@ -633,4 +633,29 @@ already plays (`zone_window`, GAIN in the zone's level factor): no new DSP, noth
 - **The waveform** is drawn from the PCM each frame, at most 64 reads a column, so a 30 s take
   costs about 7,700 reads a redraw at any zoom.
 - **FUNC's help** has its own screen while PREP is up (`HelpScreen::prep`): GRID's and KEYS' help
-  lists were full.
+  lists were full. SLICE is its second page.
+
+PREP PR 2: SLICE (same design doc, "SLICE page").
+
+- **SLC MAN** is `slice_mode` 2 with `KitTrack::slice_man`: up to 15 ascending frames from the
+  file's start and the file's length when they were placed. Both are the audio side's, like
+  `slice_mode`: the screen sends every point (`Cmd::slice_man_point`), then the count and length
+  (`Cmd::slice_man_count`), then MAN, so the sampler never cuts at a point not yet written. A kit
+  recall carries them.
+- **The sampler** (`Sampler::set_man_slices`) cuts the STA/LEN window at every point inside it,
+  whatever SLC says; none inside is one slice. Control rate, in `recompute_window`, as AUTO.
+  `set_sample` keeps the points (they are the kit's, not the file's).
+- **KIT.BIN section 20** is written only when a track is MAN: u8 tracks, then per track u8 count,
+  u32 length, the points. Section 4 says AUTO for a MAN track, so an older build cuts at the
+  found hits, the nearest thing it can play. On read, points out of order, a length of 0 or a
+  point at or past the length are damage: that track stays AUTO.
+- **SLICES RESET.** At `Cmd::set_sample` (`Engine::check_slice_man`) a MAN track whose file's
+  length differs from the stored one drops the points and goes AUTO; `Status::slices_reset`
+  makes the screen say `T8 SLICES RESET`. Zone 1's length counts on a one-zone track; two or more
+  zones do not slice, so SLICE refuses them (`ZONES DO NOT SLICE`).
+- **What the page lists** (`prep_slice_cuts`): MAN's points, or the cuts EVEN or AUTO make in zone
+  1's START..END at the SLC now. It ignores STA and LEN, which the sampler applies on top. A first
+  edit in EVEN or AUTO turns those cuts into MAN points, so nothing else moves.
+- **Chop.** OK takes the playhead from `WaveView::frame` (the loudest playing voice, published
+  every fourth block with the rest of the wave view) while push C's note holds, then the nearest
+  zero crossing; otherwise halfway from the point to the next.

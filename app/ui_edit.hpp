@@ -149,3 +149,10 @@
     bool slices_auto(int track) const {
         return engine_.project().kit.tracks[track].slice_mode == kSliceAuto;
     }
+
+    // SLC MAN (PREP's SLICE page): the points decide the slices, so SLC's knob and push do not.
+    // Not on a track of two or more zones, which does not slice at all (ZON).
+    bool slices_man(int track) const {
+        const KitTrack &kit = engine_.project().kit.tracks[track];
+        return kit.slice_mode == kSliceMan && kit.zone_count < 2;
+    }

@@ -95,6 +95,9 @@ struct WaveView {
     // draw it, 1-15 (the voice's envelope; the grain's window times the cloud's envelope).
     uint8_t mark[kMarks] = {kNone, kNone, kNone, kNone, kNone, kNone, kNone, kNone};
     uint8_t glow[kMarks] = {};
+    // SAMPLE: the loudest playing voice's frame in the sample, for PREP's chop (OK at the
+    // playhead); -1 when none plays.
+    int32_t frame = -1;
 };
 static_assert(kWaveColumns <= 32 * 4, "cuts holds a bit per column");
 static_assert(kWaveColumns < WaveView::kNone, "a column is never kNone");

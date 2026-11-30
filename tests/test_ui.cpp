@@ -158,6 +158,8 @@ struct UiProbe {
     static int help_screen(const Strata &app) { return int(app.help_place().screen); }
     static int prep_zone(const Strata &app) { return app.prep_zone_; }
     static int prep_zoom(const Strata &app) { return app.prep_zoom_; }
+    static int prep_page(const Strata &app) { return app.prep_page_; }
+    static int prep_point(const Strata &app) { return app.prep_point_; }
     static int zone_cursor(const Strata &app) { return app.zone_cursor_; }
     static PerfFx perf_picked(const Strata &app) { return app.perf_picked_; }
     static uint8_t perf_amount(const Strata &app) { return app.perf_amount_; }
@@ -7860,6 +7862,37 @@ TEST(ui_layout_slc_auto_line) {
     key(ENAGA_KEY_F4);
 }
 
+// SLC MAN (PREP's SLICE page): the points decide, so SLC's knob and push say so and change
+// nothing, and the value reads MAN.
+TEST(ui_slc_in_man_says_slices_set_in_prep) {
+    Strata &app = fresh();
+    const KitTrack &kit = app_engine().project().kit.tracks[0];
+    sample_track_in_edit();
+    goto_edit_page(app, Page::src);
+    Command command;
+    command.cmd = Cmd::slice_man_count;
+    command.track = 0;
+    command.a = 0;
+    app_engine().commands().post(command);
+    post_track(Cmd::set_slice_mode, 0, kSliceMan);
+    pump(2);
+    CHECK_EQ(int(kit.slice_mode), int(kSliceMan));
+    const uint8_t slc = app_engine().params(0).v[kSlcParam];
+    app.on_encoder(3, 5);
+    pump(2);
+    CHECK(std::strcmp(UiProbe::notice(app), "SLICES SET IN PREP") == 0);
+    CHECK_EQ(int(app_engine().params(0).v[kSlcParam]), int(slc));
+    key(ENAGA_KEY_PUSH_D);
+    pump(2);
+    CHECK(std::strcmp(UiProbe::notice(app), "SLICES SET IN PREP") == 0);
+    CHECK_EQ(int(kit.slice_mode), int(kSliceMan));
+    pump(2000);
+    check_layout(app, "EDIT SRC, SAMPLE, SLC MAN");
+    post_track(Cmd::set_slice_mode, 0, kSliceEqual);
+    pump(2);
+    key(ENAGA_KEY_F4);
+}
+
 // SLC on a SAMPLE track of two or more zones reads ZON: the note picks the zone, SLC does
 // nothing (docs/DESIGN_NOTES.md, "Zones"). One zone is a plain file and keeps its number.
 TEST(ui_slc_reads_zon_on_a_zone_track) {
@@ -10106,8 +10139,24 @@ TEST(ui_screenshots) {
         pump(4);
         CHECK(UiProbe::prep_view(app));
         write_shot(folder, "prep", 2000);
+        // SLICE: MAN from the cuts AUTO makes, a point added and the next one selected.
+        key(ENAGA_KEY_SELECT_RIGHT);
+        key(ENAGA_KEY_PUSH_D);
+        pump(2);
+        key(ENAGA_KEY_PUSH_D);
+        pump(2);
+        key(ENAGA_KEY_OK);
+        pump(2);
+        key(ENAGA_KEY_OK);
+        pump(2);
+        key(ENAGA_KEY_LEFT);
+        pump(2);
+        write_shot(folder, "prep_slice", 2000);
+        key(ENAGA_KEY_SELECT_LEFT);
         key(ENAGA_KEY_OK);
         key(ENAGA_KEY_CLR);
+        post_track(Cmd::set_slice_mode, track, kSliceEqual);
+        pump(2);
         kit = was;
     }
 
@@ -15811,6 +15860,129 @@ TEST(ui_prep_opens_on_the_zone_under_zones_cursor_and_clr_goes_back) {
     CHECK(!UiProbe::prep_view(app));
     CHECK(UiProbe::zones_view(app));
     CHECK_EQ(UiProbe::zone_cursor(app), 0);           // where PREP was last
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_CLR);
+}
+
+TEST(ui_prep_slice_places_moves_snaps_and_removes_points_by_hand) {
+    Strata &app = fresh();
+    prep_take();
+    post_cmd_track_param(0, kSlcParam, 0);            // SLC 1: one slice, no cut
+    pump(2);
+    CHECK_EQ(int(app_engine().params(0).v[kSlcParam]), 0);
+    track_menu_to(kTrackPrep);
+    key(ENAGA_KEY_OK);
+    pump(2);
+    key(ENAGA_KEY_SELECT_RIGHT);
+    CHECK_EQ(UiProbe::prep_page(app), 1);
+    CHECK(notice_is(app, "PREP SLICE"));
+    check_layout(app, "PREP SLICE, EVEN");
+    // SLC 1, EVEN: no point to walk.
+    key(ENAGA_KEY_RIGHT);
+    CHECK(notice_is(app, "NO POINT: OK ADDS"));
+    app.on_encoder(1, 1);
+    CHECK(notice_is(app, "ON TRIM: B AND D"));
+
+    // OK: halfway, 2,000, onto the crossing just before (the square flips at 2,000).
+    key(ENAGA_KEY_OK);
+    pump(1);
+    CHECK(notice_is(app, "POINT 1 ADDED"));
+    CHECK_EQ(int(prep_kit().slice_mode), int(kSliceMan));
+    CHECK_EQ(int(prep_kit().slice_man.count), 1);
+    CHECK_EQ(int(prep_kit().slice_man.at[0]), 1999);
+    CHECK_EQ(int(prep_kit().slice_man.file_frames), 4000);
+    CHECK_EQ(UiProbe::prep_point(app), 0);
+    CHECK_EQ(static_cast<const Sampler *>(app_engine().machine(0))->slice_count(), 2);
+    // The plain file still plays as itself: slicing is not a zone edit.
+    CHECK(zone_plays_as_file(prep_kit()));
+
+    // turn A: a column (33 frames) on, onto a crossing.
+    app.on_encoder(0, 1);
+    pump(1);
+    const uint32_t moved = prep_kit().slice_man.at[0];
+    CHECK(moved > 1999u && moved <= 1999u + 33u + 48u);
+    // OK again: halfway from the point to the end.
+    key(ENAGA_KEY_OK);
+    pump(1);
+    CHECK(notice_is(app, "POINT 2 ADDED"));
+    CHECK_EQ(int(prep_kit().slice_man.count), 2);
+    CHECK_EQ(UiProbe::prep_point(app), 1);
+    CHECK(prep_kit().slice_man.at[1] > moved);
+    check_layout(app, "PREP SLICE, MAN");
+    // LEFT walks back; CLR twice removes.
+    key(ENAGA_KEY_LEFT);
+    CHECK_EQ(UiProbe::prep_point(app), 0);
+    key(ENAGA_KEY_RIGHT);
+    key(ENAGA_KEY_CLR);
+    CHECK(notice_is(app, "CLR AGAIN: REMOVE"));
+    CHECK(UiProbe::prep_view(app));                   // CLR does not leave SLICE
+    key(ENAGA_KEY_CLR);
+    pump(1);
+    CHECK(notice_is(app, "POINT 2 REMOVED"));
+    CHECK_EQ(int(prep_kit().slice_man.count), 1);
+    CHECK_EQ(UiProbe::prep_point(app), 0);
+
+    // push A: onto the nearest hit the loader found (here, one put there by hand).
+    SlicePoints &hits = app_engine().slices_for_load(0);
+    hits.count = 0;
+    key(ENAGA_KEY_PUSH_A);
+    CHECK(notice_is(app, "NO HITS FOUND"));
+    hits.count = 1;
+    hits.at[0] = 1500;
+    key(ENAGA_KEY_PUSH_A);
+    pump(1);
+    CHECK(notice_is(app, "SNAP TO HIT"));
+    CHECK_EQ(int(prep_kit().slice_man.at[0]), 1500);
+
+    // push D: EVEN, AUTO, and MAN again with the same points.
+    key(ENAGA_KEY_PUSH_D);
+    pump(1);
+    CHECK(notice_is(app, "SLICES EVEN 1"));
+    CHECK_EQ(int(prep_kit().slice_mode), int(kSliceEqual));
+    key(ENAGA_KEY_PUSH_D);
+    pump(1);
+    CHECK(notice_is(app, "SLICES AUTO 1"));
+    key(ENAGA_KEY_PUSH_D);
+    pump(1);
+    CHECK(notice_is(app, "SLICES MAN 2"));
+    CHECK_EQ(int(prep_kit().slice_man.at[0]), 1500);
+
+    // push C hears the slice at the point (C#4); OK while it plays chops at the playhead.
+    key(ENAGA_KEY_PUSH_C);
+    CHECK(notice_is(app, "HEARING"));
+    pump(8);
+    const int32_t head = app_engine().status().wave[0].read().frame;
+    CHECK(head > 1500);
+    key(ENAGA_KEY_OK);
+    pump(1);
+    CHECK(notice_is(app, "POINT 2 ADDED"));
+    CHECK(FakeHost::the().last_log() != nullptr &&
+          std::strstr(FakeHost::the().last_log(), " chop") != nullptr);
+    CHECK(prep_kit().slice_man.at[1] > 1500u);
+    key(ENAGA_KEY_PUSH_C);
+    CHECK(notice_is(app, "HEAR OFF"));
+
+    // The screen key back to TRIM, and OK out.
+    key(ENAGA_KEY_SELECT_LEFT);
+    CHECK_EQ(UiProbe::prep_page(app), 0);
+    CHECK(notice_is(app, "PREP TRIM"));
+    key(ENAGA_KEY_OK);
+    CHECK(!UiProbe::prep_view(app));
+    key(ENAGA_KEY_CLR);
+    post_track(Cmd::set_slice_mode, 0, kSliceEqual);
+    pump(2);
+}
+
+TEST(ui_prep_slice_is_not_for_zones) {
+    Strata &app = fresh();
+    zone_track(3);
+    zones_open();
+    key(ENAGA_KEY_PUSH_C);
+    CHECK(UiProbe::prep_view(app));
+    key(ENAGA_KEY_SELECT_RIGHT);
+    CHECK(notice_is(app, "ZONES DO NOT SLICE"));
+    CHECK_EQ(UiProbe::prep_page(app), 0);
+    key(ENAGA_KEY_CLR);
     key(ENAGA_KEY_OK);
     key(ENAGA_KEY_CLR);
 }

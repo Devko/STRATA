@@ -600,6 +600,12 @@
             notice("NOTHING ON THIS KNOB");
             return;
         }
+        // SLC MAN: PREP's points decide the slices, and a turn of SLC would move nothing heard.
+        if (index == kSlcParam && engine_.machine_id(selected_) == uint8_t(MachineId::sample) &&
+            slices_man(selected_)) {
+            notice("SLICES SET IN PREP");
+            return;
+        }
         // In NOTE view a click on TUN or PIT is a semitone (core/tuning.hpp, `tune_step`).
         post(Cmd::set_param, uint8_t(selected_), 0, uint8_t(index),
              clamp_delta(shows_note(index) ? delta : delta * param_click(index)),

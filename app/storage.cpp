@@ -133,6 +133,8 @@ bool mutates_kit(Cmd cmd) {
         case Cmd::set_arp_ext:
         case Cmd::set_track_level:
         case Cmd::set_slice_mode:
+        case Cmd::slice_man_point:
+        case Cmd::slice_man_count:
         case Cmd::set_lfo_trig:
         case Cmd::set_mod_slot:
         case Cmd::set_choke:

@@ -72,6 +72,7 @@ using strata::test::fresh;
 using strata::test::kit_value;
 using strata::test::peak_of;
 using strata::test::post;
+using strata::test::post_u;
 using strata::test::pump;
 using strata::test::pump_until_idle;
 using strata::test::storage;
@@ -658,6 +659,8 @@ const Expect kTable[] = {
     {Cmd::launch_capture, kDirtyBank | kDirtyProject, "launch_capture"},
     // ZONES: a zone's sound is a kit setting.
     {Cmd::zone_set, kDirtyKit, "zone_set"},
+    {Cmd::slice_man_point, kDirtyKit, "slice_man_point"},
+    {Cmd::slice_man_count, kDirtyKit, "slice_man_count"},
 };
 
 // A command added without an entry here does not compile, which is the whole point of the table:
@@ -4971,6 +4974,56 @@ TEST(storage_a_sample_brings_its_slice_points_and_slc_auto_cuts_there) {
     post(Cmd::set_slice_mode, kLoopTrack, 0, kSliceEqual);
     pump(2);
     CHECK(!loop_sampler().slicing_by_points());
+}
+
+TEST(storage_slc_man_points_save_reload_and_reset_when_the_file_changes) {
+    clean();
+    CHECK(settle());
+    make_hits_wav("/SAMPLES/BREAK.WAV", 48000, 1, 16, 72000, kHitAt, kHitPeak, 4);
+    kit_sample(kLoopTrack, "/SAMPLES/BREAK.WAV");
+    CHECK(load_sample(kLoopTrack));
+
+    // Two points by hand, then the count with the file's length, then MAN.
+    post_u(Cmd::slice_man_point, kLoopTrack, 0, 0, 20000);
+    post_u(Cmd::slice_man_point, kLoopTrack, 1, 0, 40000);
+    post_u(Cmd::slice_man_count, kLoopTrack, 0, 2, 72000);
+    post(Cmd::set_slice_mode, kLoopTrack, 0, kSliceMan);
+    post(Cmd::set_param, kLoopTrack, 0, 1, 0);           // STA: the start
+    post(Cmd::set_param, kLoopTrack, 0, 2, 127);         // LEN: all of it
+    post(Cmd::set_param, kLoopTrack, 0, 3, 0);           // SLC 1: MAN does not ask it
+    play_loop_once();
+    FakeHost::the().set_running(false);
+    pump(2);
+    CHECK(loop_sampler().man_slices());
+    CHECK_EQ(loop_sampler().slice_count(), 3);
+    CHECK_EQ(loop_sampler().slice_start(1), 20000);
+    CHECK_EQ(loop_sampler().slice_start(2), 40000);
+
+    // Saved and reopened: the same points, MAN.
+    storage().request_save();
+    CHECK(pump_until_idle());
+    CHECK(storage().last_error() == nullptr);
+    storage().request_reload();
+    CHECK(settle());
+    const KitTrack &track = engine().project().kit.tracks[kLoopTrack];
+    CHECK_EQ(int(track.slice_mode), int(kSliceMan));
+    CHECK_EQ(int(track.slice_man.count), 2);
+    CHECK_EQ(loop_sampler().slice_count(), 3);
+    CHECK_EQ(loop_sampler().slice_start(2), 40000);
+
+    // The file rewritten at another length: the points go, the track is AUTO, and it is said.
+    const uint8_t resets = engine().status().slices_reset.load();
+    make_hits_wav("/SAMPLES/BREAK.WAV", 48000, 1, 16, 70000, kHitAt, kHitPeak, 4);
+    storage().request_reload();
+    CHECK(settle());
+    CHECK_EQ(int(engine().project().kit.tracks[kLoopTrack].slice_mode), int(kSliceAuto));
+    CHECK_EQ(int(engine().project().kit.tracks[kLoopTrack].slice_man.count), 0);
+    CHECK(!loop_sampler().man_slices());
+    CHECK_EQ(int(uint8_t(engine().status().slices_reset.load() - resets)), 1);
+    CHECK_EQ(int(engine().status().slices_reset_track.load()), kLoopTrack);
+
+    post(Cmd::set_slice_mode, kLoopTrack, 0, kSliceEqual);
+    pump(2);
 }
 
 TEST(storage_slice_points_survive_the_resample_and_the_chunked_load) {

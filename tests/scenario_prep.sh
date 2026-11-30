@@ -20,7 +20,7 @@
 # emulator through tools/emu_drive.py; the card file goes in through Emulation's card_files.
 # The emulator cannot read the screen, so the checks are the app's logged notices and lines.
 #
-# Keys (third_party/enaga/include/enaga/abi.h): PUSH_A = 0, PUSH_B = 1, PUSH_C = 2,
+# Keys (third_party/enaga/include/enaga/abi.h): PUSH_B = 0, PUSH_A = 1, PUSH_C = 2,
 # PUSH_D = 3, F1 (FUNC) = 19.
 set -euo pipefail
 
@@ -77,7 +77,7 @@ sys.path.insert(0, "tools")
 import emu_drive  # noqa: E402
 from emu_drive import Drive, M, PLAY, OK, UP, DOWN, CLR, F1, track_menu_up  # noqa: E402
 
-PUSH_A, PUSH_B, PUSH_C, PUSH_D = 0, 1, 2, 3
+PUSH_B, PUSH_A, PUSH_C, PUSH_D = 0, 1, 2, 3
 cycles = int(sys.argv[2])
 wavs = Path(sys.argv[3])
 card = {"/SAMPLES/TAKE.WAV": wavs / "TAKE.WAV"}

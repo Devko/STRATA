@@ -1428,6 +1428,18 @@ from `/SAMPLES`, on track 8 (SAMPLES, OK). PLAY with a trig on track 8.
 - OK: `TRACK MENU`. ZONES on a track with zones, push C on zone 2: `PREP T8 Z2`; UP/DOWN walk
   the zones; CLR comes back to ZONES on that zone. SAVE, reload: the trims and GAIN are kept. `____`
 
+**W108. PREP SLICE: slices by hand (5 min).** A drum loop from `/SAMPLES` on track 8 (SAMPLES,
+OK), SLC about halfway. PLAY with a trig on track 8.
+- Hold OK, DOWN to PREP, OK, then the right screen key: `PREP SLICE`, the loop dim with a dotted
+  line at each slice. Push D: `SLICES AUTO n`; again `SLICES MAN n`, the same lines. SRC's SLC
+  reads `MAN`; turning it says `SLICES SET IN PREP`. FUNC held: PREP SLICE is help page 2. `____`
+- RIGHT walks the points (`POINT 2/8 ...`). Turn A: the bright line moves, no click at the cut.
+  Push A: `SNAP TO HIT`, the line on a hit. Push C: that slice plays, held; again stops. `____`
+- Push C on the first point and press OK on each hit as it plays: `POINT n ADDED` near what you
+  heard. Pads play the new slices in order from C4. CLR, CLR: `POINT n REMOVED`. `____`
+- SAVE, reload: MAN and the points are kept. Copy a longer file over the loop's name on a PC,
+  reload: `T8 SLICES RESET`, SLC back to AUTO. `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

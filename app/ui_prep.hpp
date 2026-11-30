@@ -18,8 +18,20 @@
     //   push D          NORM: GAIN so the window peaks at -1 dBFS; again, GAIN back to 0
     //   UP / DOWN       the zone before or after, on a track with zones
     //   OK / CLR        back where PREP was opened from
+    //   screen keys     the pages: TRIM (above) and SLICE (below)
     // The edits are the main context's, through ZONES' zone_write (Cmd::zone_set): no reload,
     // except the first edit of a one-zone track that loaded as its plain file.
+    //
+    // SLICE (a track's one file; zones do not slice): SLC's cuts, and SLC MAN's hand-placed points
+    // (KitTrack::slice_man, the audio side's: Cmd::slice_man_point / slice_man_count).
+    //   push D          EVEN, AUTO, MAN and round; MAN starts from the cuts heard now
+    //   LEFT / RIGHT    the point
+    //   turn A          moves it, onto a zero crossing (FUNC: no snap); push A: onto the nearest hit
+    //   turn C          ZOOM
+    //   push C          hear the slice that starts at the point, held; again stops
+    //   OK              a point at the playhead while it plays, else halfway to the next
+    //   CLR, CLR        the point removed
+    // An edit in EVEN or AUTO makes the cuts heard MAN points first, so nothing jumps.
     static constexpr int kPrepColumns = 120;
     static constexpr int kPrepMid = 57, kPrepAmp = 25;
 
@@ -68,6 +80,9 @@
         prep_focus_ = kit.zones[prep_zone_].start;
         prep_norm_scan_ = false;
         prep_normed_ = false;
+        prep_page_ = kPrepTrim;
+        prep_point_ = -1;
+        prep_clear_armed_ = false;
         prep_hear_off();
         char *out = notice_buffer_;
         append(out, "PREP T");
@@ -100,14 +115,15 @@
         prep_hear_note_ = -1;
     }
 
-    // The zone's own note (C4 for zone 1), held: a LOOP or BAR zone would otherwise go on.
-    void prep_hear_toggle() {
+    // The zone's own note (C4 for zone 1), held: a LOOP or BAR zone would otherwise go on. On
+    // SLICE, the slice's note (C4 for slice 1).
+    void prep_hear_toggle(int offset) {
         if (prep_hear_note_ >= 0) {
             prep_hear_off();
             notice("HEAR OFF");
             return;
         }
-        const uint8_t note = uint8_t(60 + prep_zone_);
+        const uint8_t note = uint8_t(60 + offset);
         post(Cmd::trigger_note, uint8_t(prep_track_), 0, note, 100, 1);
         prep_hear_note_ = note;
         prep_hear_track_ = prep_track_;
@@ -175,6 +191,7 @@
             notice("PREP CLOSED");
             return;
         }
+        if (prep_page_ == kPrepSlice && !prep_slices_here()) prep_page_ = kPrepTrim;
         if (!prep_norm_scan_) return;
         PrepPcm pcm;
         if (!prep_pcm(pcm)) return;                    // loading: the scan waits for it
@@ -213,8 +230,14 @@
 
     void on_prep_turn(int encoder, int delta) {
         if (delta == 0) return;
+        prep_clear_armed_ = false;
         if (encoder == 2) {
             prep_step_zoom(delta);
+            return;
+        }
+        if (prep_page_ == kPrepSlice) {
+            if (encoder == 0) prep_slice_turn(delta);
+            else notice("ON TRIM: B AND D");
             return;
         }
         const KitZone &zone = prep_zone_record();
@@ -262,6 +285,7 @@
             return;
         }
         prep_hear_off();
+        prep_page_ = kPrepTrim;
         prep_zone_ = step_wrap(prep_zone_, step, 0, count - 1);
         prep_focus_ = kit.zones[prep_zone_].start;
         prep_norm_scan_ = false;
@@ -277,14 +301,25 @@
     bool on_prep_key(int key, bool down) {
         const bool push = key == ENAGA_KEY_PUSH_A || key == ENAGA_KEY_PUSH_B ||
                           key == ENAGA_KEY_PUSH_C || key == ENAGA_KEY_PUSH_D;
-        const bool mine = push || key == ENAGA_KEY_OK || key == ENAGA_KEY_CLR ||
+        const bool page = key == ENAGA_KEY_SELECT_LEFT || key == ENAGA_KEY_SELECT_RIGHT;
+        const bool mine = push || page || key == ENAGA_KEY_OK || key == ENAGA_KEY_CLR ||
                           key == ENAGA_KEY_UP || key == ENAGA_KEY_DOWN ||
                           key == ENAGA_KEY_LEFT || key == ENAGA_KEY_RIGHT;
         if (!mine) return false;
-        // FUNC + OK / CLR stay redo and undo, FUNC + a push the kill switches, and FUNC + the
-        // arrows are free.
+        // FUNC + OK / CLR stay redo and undo, FUNC + a push the kill switches, FUNC + a screen
+        // key TRANSPOSE, and FUNC + the arrows are free.
         if (shift_) return false;
         if (!down) return true;
+        if (page) {
+            prep_clear_armed_ = false;
+            prep_set_page(key == ENAGA_KEY_SELECT_LEFT ? kPrepTrim : kPrepSlice);
+            return true;
+        }
+        if (prep_page_ == kPrepSlice && key != ENAGA_KEY_UP && key != ENAGA_KEY_DOWN) {
+            if (key != ENAGA_KEY_CLR) prep_clear_armed_ = false;
+            on_prep_slice_key(key);
+            return true;
+        }
         switch (key) {
             case ENAGA_KEY_OK:
             case ENAGA_KEY_CLR:
@@ -304,7 +339,7 @@
                 prep_trim_silence(key == ENAGA_KEY_PUSH_A);
                 break;
             case ENAGA_KEY_PUSH_C:
-                prep_hear_toggle();
+                prep_hear_toggle(prep_zone_);
                 break;
             default:  // push D
                 prep_norm_press();
@@ -314,6 +349,10 @@
     }
 
     void draw_prep(enaga::Canvas &canvas) {
+        if (prep_page_ == kPrepSlice) {
+            draw_prep_slice(canvas);
+            return;
+        }
         char line[40];
         const KitZone &zone = prep_zone_record();
         PrepPcm pcm;
@@ -378,4 +417,426 @@
         paint::small_text(canvas.data(), 0, 97, line, 10);
         paint::small_text(canvas.data(), 0, 105, "A STA B END C ZOOM D GAIN", 10);
         paint::small_text(canvas.data(), 0, 113, "PUSH A B TRIM C HEAR D NORM", 10);
+    }
+
+    // --- SLICE ---------------------------------------------------------------------------------
+
+    static constexpr int kPrepTrim = 0, kPrepSlice = 1;
+
+    const KitTrack &prep_kit_track() const { return engine_.project().kit.tracks[prep_track_]; }
+
+    // Zones beyond one do not slice (the note picks the zone), so SLICE is the one file's.
+    bool prep_slices_here() const { return prep_kit_track().zone_count < 2; }
+
+    void prep_set_page(int page) {
+        if (page == kPrepSlice && !prep_slices_here()) {
+            notice("ZONES DO NOT SLICE");
+            return;
+        }
+        if (page != prep_page_) prep_hear_off();
+        prep_page_ = page;
+        if (page == kPrepSlice) {
+            const int n = prep_list(nullptr);
+            if (prep_point_ >= n) prep_point_ = n - 1;
+            if (prep_point_ < 0 && n > 0) prep_point_ = 0;
+        }
+        notice(page == kPrepSlice ? "PREP SLICE" : "PREP TRIM");
+    }
+
+    // The window slices act in: zone 1's START..END, in file frames. False when not loaded.
+    bool prep_slice_window(PrepPcm &pcm, uint32_t &first, uint32_t &end) const {
+        if (!prep_pcm(pcm)) return false;
+        const KitZone &zone = prep_zone_record();
+        end = prep_end_frame(zone, pcm.frames);
+        first = zone.start < end ? zone.start : 0u;
+        return true;
+    }
+
+    // The points the page walks: MAN's own (all of them), or the cuts EVEN or AUTO make now.
+    // `out` may be null for the count. Not loaded: MAN's points, or none.
+    int prep_list(uint32_t *out) const {
+        const KitTrack &kit = prep_kit_track();
+        if (kit.slice_mode == kSliceMan) {
+            const int n = kit.slice_man.count > kSliceManMax ? kSliceManMax : int(kit.slice_man.count);
+            for (int i = 0; out != nullptr && i < n; i++) out[i] = kit.slice_man.at[i];
+            return n;
+        }
+        PrepPcm pcm;
+        uint32_t first = 0, end = 0;
+        if (!prep_slice_window(pcm, first, end)) return 0;
+        uint32_t cuts[kSliceManMax];
+        const int n = prep_slice_cuts(kit.slice_mode, first, end, prep_slc_count(engine_.params(prep_track_).v[kSlcParam]),
+                                      engine_.slices_loaded(prep_track_), kit.slice_man, cuts);
+        for (int i = 0; out != nullptr && i < n; i++) out[i] = cuts[i];
+        return n;
+    }
+
+    // MAN's points to edit: the kit's in MAN (if they were placed on this file), otherwise the
+    // cuts heard now, so a first edit in EVEN or AUTO moves nothing else.
+    KitSliceMan prep_man_now(uint32_t file_frames) const {
+        const KitTrack &kit = prep_kit_track();
+        KitSliceMan man;
+        if (kit.slice_mode == kSliceMan && kit.slice_man.file_frames == file_frames) {
+            man = kit.slice_man;
+        } else {
+            man.count = uint8_t(prep_list(man.at));
+        }
+        man.file_frames = file_frames;
+        return man;
+    }
+
+    // The points to the audio side, then the count, then MAN.
+    void prep_man_send(const KitSliceMan &man) {
+        for (int i = 0; i < int(man.count) && i < kSliceManMax; i++) {
+            Command command;
+            command.cmd = Cmd::slice_man_point;
+            command.track = uint8_t(prep_track_);
+            command.step = uint8_t(i);
+            command.u = man.at[i];
+            post_command(command);
+        }
+        Command command;
+        command.cmd = Cmd::slice_man_count;
+        command.track = uint8_t(prep_track_);
+        command.a = man.count;
+        command.u = man.file_frames;
+        post_command(command);
+        if (prep_kit_track().slice_mode != kSliceMan) {
+            post(Cmd::set_slice_mode, uint8_t(prep_track_), 0, kSliceMan);
+        }
+    }
+
+    // "POINT 3/8 0.920S": the point, of how many, and where.
+    void prep_point_notice(const char *what, int index, int count, uint32_t at) {
+        char *out = notice_buffer_;
+        append(out, what);
+        append_number(out, uint32_t(index + 1));
+        *out++ = '/';
+        append_number(out, uint32_t(count));
+        *out++ = ' ';
+        append_zone_time(out, at);
+        append(out, "S");
+        *out = 0;
+        notice(notice_buffer_);
+    }
+
+    void prep_mode_notice(uint8_t mode, int cuts) {
+        char *out = notice_buffer_;
+        append(out, mode == kSliceMan ? "SLICES MAN " : mode == kSliceAuto ? "SLICES AUTO "
+                                                                           : "SLICES EVEN ");
+        append_number(out, uint32_t(cuts + 1));
+        *out = 0;
+        notice_logged(notice_buffer_);
+    }
+
+    // push D: EVEN, AUTO, MAN and round.
+    void prep_slice_mode_step() {
+        PrepPcm pcm;
+        uint32_t first = 0, end = 0;
+        const KitTrack &kit = prep_kit_track();
+        if (kit.slice_mode == kSliceEqual) {
+            post(Cmd::set_slice_mode, uint8_t(prep_track_), 0, kSliceAuto);
+            uint32_t cuts[kSliceManMax];
+            const int n = prep_slice_window(pcm, first, end)
+                              ? prep_slice_cuts(kSliceAuto, first, end,
+                                                prep_slc_count(engine_.params(prep_track_).v[kSlcParam]),
+                                                engine_.slices_loaded(prep_track_),
+                                                kit.slice_man, cuts)
+                              : 0;
+            prep_point_ = n > 0 ? 0 : -1;
+            prep_mode_notice(kSliceAuto, n);
+            return;
+        }
+        if (kit.slice_mode == kSliceAuto) {
+            if (!prep_slice_window(pcm, first, end)) {
+                notice("PREP: NOT LOADED");
+                return;
+            }
+            // The kit's earlier MAN points, if they were placed on this file; else AUTO's cuts.
+            KitSliceMan man = prep_man_now(pcm.frames);
+            if (kit.slice_man.count > 0 && kit.slice_man.file_frames == pcm.frames) {
+                man = kit.slice_man;
+            }
+            prep_man_send(man);
+            prep_point_ = man.count > 0 ? 0 : -1;
+            prep_mode_notice(kSliceMan, int(man.count));
+            return;
+        }
+        post(Cmd::set_slice_mode, uint8_t(prep_track_), 0, kSliceEqual);
+        uint32_t cuts[kSliceManMax];
+        const int n = prep_slice_window(pcm, first, end)
+                          ? prep_slice_cuts(kSliceEqual, first, end,
+                                            prep_slc_count(engine_.params(prep_track_).v[kSlcParam]),
+                                            engine_.slices_loaded(prep_track_), kit.slice_man,
+                                            cuts)
+                          : 0;
+        prep_point_ = n > 0 ? 0 : -1;
+        prep_mode_notice(kSliceEqual, n);
+    }
+
+    // The slice that starts at point `index`: its note offset from C4 (slice 1 is the window's
+    // start, before every point).
+    int prep_slice_of_point(int index) const {
+        uint32_t list[kSliceManMax];
+        const int n = prep_list(list);
+        if (index < 0 || index >= n) return 0;
+        PrepPcm pcm;
+        uint32_t first = 0, end = 0;
+        if (!prep_slice_window(pcm, first, end)) return index + 1;
+        int slice = 0;
+        for (int i = 0; i < n; i++) {
+            if (list[i] > first && list[i] < end && list[i] <= list[index]) slice++;
+        }
+        return list[index] > first && list[index] < end ? slice : 0;
+    }
+
+    void prep_slice_turn(int delta) {
+        PrepPcm pcm;
+        uint32_t first = 0, end = 0;
+        if (!prep_slice_window(pcm, first, end)) {
+            notice("PREP: NOT LOADED");
+            return;
+        }
+        KitSliceMan man = prep_man_now(pcm.frames);
+        if (prep_point_ < 0 || prep_point_ >= int(man.count)) {
+            notice("NO POINT: OK ADDS");
+            return;
+        }
+        const uint32_t at = man.at[prep_point_];
+        const PrepView view = prep_view(pcm.frames, prep_zoom_, at, kPrepColumns);
+        const uint32_t moved = prep_move(pcm, view, at, delta, !shift_);
+        man.at[prep_point_] = prep_slice_clamp(man, prep_point_, moved, first, end);
+        prep_man_send(man);
+        prep_focus_ = man.at[prep_point_];
+        prep_point_notice("POINT ", prep_point_, int(man.count), man.at[prep_point_]);
+    }
+
+    void on_prep_slice_key(int key) {
+        uint32_t list[kSliceManMax];
+        const int n = prep_list(list);
+        switch (key) {
+            case ENAGA_KEY_LEFT:
+            case ENAGA_KEY_RIGHT: {
+                if (n == 0) {
+                    notice("NO POINT: OK ADDS");
+                    return;
+                }
+                const int from = prep_point_ < 0 ? 0 : prep_point_;
+                prep_point_ = step_wrap(from, key == ENAGA_KEY_LEFT ? -1 : 1, 0, n - 1);
+                prep_focus_ = list[prep_point_];
+                prep_point_notice("POINT ", prep_point_, n, list[prep_point_]);
+                return;
+            }
+            case ENAGA_KEY_PUSH_C:
+                prep_hear_toggle(prep_slice_of_point(prep_point_));
+                return;
+            case ENAGA_KEY_PUSH_D:
+                prep_slice_mode_step();
+                return;
+            case ENAGA_KEY_PUSH_B:
+                notice("ON TRIM: B AND D");
+                return;
+            default:
+                break;
+        }
+        PrepPcm pcm;
+        uint32_t first = 0, end = 0;
+        if (!prep_slice_window(pcm, first, end)) {
+            notice("PREP: NOT LOADED");
+            return;
+        }
+        KitSliceMan man = prep_man_now(pcm.frames);
+        const int count = int(man.count);
+        if (key == ENAGA_KEY_PUSH_A) {
+            if (prep_point_ < 0 || prep_point_ >= count) {
+                notice("NO POINT: OK ADDS");
+                return;
+            }
+            uint32_t hit = 0;
+            if (!prep_nearest_hit(engine_.slices_loaded(prep_track_), man.at[prep_point_], hit)) {
+                notice("NO HITS FOUND");
+                return;
+            }
+            man.at[prep_point_] = prep_slice_clamp(man, prep_point_, hit, first, end);
+            prep_man_send(man);
+            prep_focus_ = man.at[prep_point_];
+            notice("SNAP TO HIT");
+            return;
+        }
+        if (key == ENAGA_KEY_CLR) {
+            if (prep_point_ < 0 || prep_point_ >= count) {
+                prep_clear_armed_ = false;
+                notice("NO POINT TO REMOVE");
+                return;
+            }
+            if (!prep_clear_armed_) {
+                prep_clear_armed_ = true;
+                notice("CLR AGAIN: REMOVE");
+                return;
+            }
+            prep_clear_armed_ = false;
+            const int removed = prep_point_;
+            prep_slice_remove(man, removed);
+            prep_man_send(man);
+            if (prep_point_ >= int(man.count)) prep_point_ = int(man.count) - 1;
+            char *out = notice_buffer_;
+            append(out, "POINT ");
+            append_number(out, uint32_t(removed + 1));
+            append(out, " REMOVED");
+            *out = 0;
+            notice_logged(notice_buffer_);
+            return;
+        }
+        // OK: a point at the playhead while the track plays, else halfway to the next.
+        const WaveView wave = engine_.status().wave[prep_track_].read();
+        uint32_t at = 0;
+        bool chop = false;
+        if (prep_hear_note_ >= 0 && wave.frame > 0 && uint32_t(wave.frame) > first &&
+            uint32_t(wave.frame) < end) {
+            at = uint32_t(wave.frame);
+            chop = true;
+        } else {
+            const bool selected = prep_point_ >= 0 && prep_point_ < count;
+            const uint32_t lo = selected ? man.at[prep_point_] : first;
+            uint32_t hi = end;
+            for (int i = 0; i < count; i++) {
+                if (man.at[i] > lo) {
+                    hi = man.at[i];
+                    break;
+                }
+            }
+            if (hi <= lo + 1) {
+                notice("NO ROOM HERE");
+                return;
+            }
+            at = lo + (hi - lo) / 2u;
+        }
+        at = prep_snap_zero(pcm, at);
+        if (at <= first || at >= end) {
+            notice("NO ROOM HERE");
+            return;
+        }
+        if (count >= kSliceManMax) {
+            notice("15 POINTS: FULL");
+            return;
+        }
+        const int index = prep_slice_add(man, at);
+        if (index < 0) {
+            notice("A POINT IS THERE");
+            return;
+        }
+        prep_man_send(man);
+        prep_point_ = index;
+        prep_focus_ = at;
+        char *out = notice_buffer_;
+        append(out, "prep slice add ");
+        append_number(out, at);
+        append(out, chop ? " chop" : "");
+        *out = 0;
+        enaga::log(notice_buffer_);                    // for the scenario
+        out = notice_buffer_;
+        append(out, "POINT ");
+        append_number(out, uint32_t(index + 1));
+        append(out, " ADDED");
+        *out = 0;
+        notice(notice_buffer_);
+    }
+
+    void draw_prep_slice(enaga::Canvas &canvas) {
+        char line[40];
+        const KitTrack &kit = prep_kit_track();
+        uint32_t list[kSliceManMax];
+        const int n = prep_list(list);
+        PrepPcm pcm;
+        uint32_t first = 0, end = 0;
+        const bool loaded = prep_slice_window(pcm, first, end);
+
+        char *out = line;
+        append(out, kit.slice_mode == kSliceMan ? "MAN " : kit.slice_mode == kSliceAuto ? "AUTO " : "EVEN ");
+        append_number(out, uint32_t(n + 1));
+        append(out, " SLICES");
+        if (prep_point_ >= 0 && prep_point_ < n) {
+            append(out, " P");
+            append_number(out, uint32_t(prep_point_ + 1));
+        }
+        *out = 0;
+        canvas.text(0, 20, line, 12);
+
+        if (!loaded) {
+            const char *why = storage_.loading_track() == prep_track_ ? "LOADING" : "NOT LOADED";
+            canvas.text(30, kPrepMid - 3, why, 15);
+        } else {
+            const uint32_t frames = pcm.frames;
+            const PrepView view = prep_view(frames, prep_zoom_, prep_focus_, kPrepColumns);
+            prep_columns(pcm, view, kPrepColumns, prep_lo_, prep_hi_);
+            const uint32_t per = view.per_column;
+            for (int x = 0; x < kPrepColumns; x++) {
+                const uint32_t at = view.first + uint32_t(x) * per;
+                if (at >= frames) {
+                    if (x % 3 == 0) canvas.pixel(x, kPrepMid, 3);
+                    continue;
+                }
+                const int up = int(prep_hi_[x]) > 0 ? int(prep_hi_[x]) * kPrepAmp / 127 : 0;
+                const int down = int(prep_lo_[x]) < 0 ? -int(prep_lo_[x]) * kPrepAmp / 128 : 0;
+                const bool in = at + per > first && at < end;
+                canvas.rect(x, kPrepMid - up, 1, up + down + 1, uint8_t(in ? 6 : 2));
+            }
+            // The points: the selected one full height and bright, the rest a dashed line.
+            for (int i = 0; i < n; i++) {
+                if (list[i] < view.first || list[i] > view.first + view.frames) continue;
+                int x = int((list[i] - view.first) / per);
+                if (x >= kPrepColumns) x = kPrepColumns - 1;
+                if (i == prep_point_) {
+                    canvas.rect(x, kPrepMid - kPrepAmp - 2, 1, 2 * kPrepAmp + 5, 15);
+                } else {
+                    for (int y = kPrepMid - kPrepAmp; y <= kPrepMid + kPrepAmp; y += 2) {
+                        canvas.pixel(x, y, 11);
+                    }
+                }
+            }
+            // The playhead while the track plays.
+            const WaveView wave = engine_.status().wave[prep_track_].read();
+            if (wave.frame >= 0 && uint32_t(wave.frame) >= view.first &&
+                uint32_t(wave.frame) < view.first + view.frames) {
+                int x = int((uint32_t(wave.frame) - view.first) / per);
+                if (x >= kPrepColumns) x = kPrepColumns - 1;
+                canvas.rect(x, kPrepMid + kPrepAmp + 4, 1, 3, 15);
+            }
+        }
+
+        out = line;
+        if (prep_point_ >= 0 && prep_point_ < n) {
+            append(out, "AT ");
+            append_zone_time(out, list[prep_point_]);
+            append(out, "S ");
+        }
+        append(out, "ZOOM X");
+        append_number(out, prep_zoom_factor(prep_zoom_));
+        *out = 0;
+        canvas.text(0, 86, line, 12);
+
+        out = line;
+        append(out, "T");
+        append_number(out, uint32_t(prep_track_ + 1));
+        append(out, " SLICE  OK ADD CLR DEL");
+        *out = 0;
+        paint::small_text(canvas.data(), 0, 97, line, 10);
+        paint::small_text(canvas.data(), 0, 105, "A MOVE C ZOOM < > POINT", 10);
+        paint::small_text(canvas.data(), 0, 113, "PUSH A HIT C HEAR D MODE", 10);
+    }
+
+    // SLC MAN's points dropped on a load (the file's length changed, Engine::check_slice_man):
+    // said once, wherever the screen is.
+    void service_slices_reset() {
+        const Status &status = engine_.status();
+        const uint8_t resets = status.slices_reset.load(std::memory_order_acquire);
+        if (resets == slices_reset_seen_) return;
+        slices_reset_seen_ = resets;
+        char *out = notice_buffer_;
+        append(out, "T");
+        append_number(out, uint32_t(status.slices_reset_track.load(std::memory_order_relaxed) + 1));
+        append(out, " SLICES RESET");
+        *out = 0;
+        notice_logged(notice_buffer_);
+        if (prep_view_) prep_point_ = -1;
     }

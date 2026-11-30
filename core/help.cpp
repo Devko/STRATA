@@ -844,6 +844,20 @@ constexpr Text kPrep = {"TRACK MENU PREP:", {
     "OK/CLR  BACK",
 }};
 
+// PREP's SLICE page, a screen key on from TRIM (app/ui_prep.hpp).
+constexpr Text kPrepSlice = {"PREP SLICE:", {
+    "SCREEN KEYS  PAGES",
+    "PUSH D  EVEN AUTO MAN",
+    "LEFT/RIGHT  POINT",
+    "A MOVE  SNAPPED",
+    "FUNC+A  NO SNAP",
+    "PUSH A  ONTO A HIT",
+    "C ZOOM",
+    "PUSH C  HEAR SLICE",
+    "OK  ADD AT PLAYHEAD",
+    "CLR TWICE  REMOVE",
+}};
+
 bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
               char rows[kHelpRows][kHelpChars + 1], int &count) {
     const Text *list[8] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
@@ -911,7 +925,10 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
             list[listed++] = &kArrRec;
             list[listed++] = &kTempoGuard;
             break;
-        case HelpScreen::prep:      list[listed++] = &kPrep; break;
+        case HelpScreen::prep:
+            list[listed++] = &kPrep;
+            list[listed++] = &kPrepSlice;
+            break;
         case HelpScreen::count:     break;
     }
 

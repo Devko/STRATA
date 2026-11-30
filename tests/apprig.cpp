@@ -82,6 +82,16 @@ void post(Cmd cmd, uint8_t track, uint8_t step, uint8_t a, uint8_t b, uint8_t c)
     g_engine.commands().post(command);
 }
 
+void post_u(Cmd cmd, uint8_t track, uint8_t step, uint8_t a, uint32_t u) {
+    Command command;
+    command.cmd = cmd;
+    command.track = track;
+    command.step = step;
+    command.a = a;
+    command.u = u;
+    g_engine.commands().post(command);
+}
+
 void post_delta(Cmd cmd, int track, int step, uint8_t a, int delta) {
     const int clamped = delta < -120 ? -120 : (delta > 120 ? 120 : delta);
     post(cmd, uint8_t(track), uint8_t(step), a, uint8_t(int8_t(clamped)));

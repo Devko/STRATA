@@ -71,6 +71,12 @@ the project file format or the controls.
   after it, push C plays it, and push D normalizes START..END to -1 dBFS (again: GAIN back to 0).
   The file on the card is not changed: the trim and GAIN are kept in the kit. FUNC held shows
   PREP's own help page.
+- **Slices by hand (PREP SLICE).** The right screen key on PREP shows where a SAMPLE track's file
+  is sliced, and push D steps EVEN, AUTO and a new MAN, where you place the cuts: LEFT/RIGHT pick
+  one, A moves it onto a zero crossing, push A onto the nearest hit, push C hears its slice, OK
+  adds one where the track is playing (chop a loop while it plays) and CLR twice removes one. Up
+  to 15 points, kept with the kit; SLC on SRC reads `MAN`. A file of another length drops them
+  (`SLICES RESET`), and an older build plays the track as AUTO.
 ### Changed
 
 - **ENERGY is FUNC + turn VALUE, on every screen.** The one knob from breakdown to peak no

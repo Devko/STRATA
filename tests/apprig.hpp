@@ -83,6 +83,8 @@ const float *last_block();
 // that wants that calls Storage directly, which is what app/app.cpp's `post_command` does).
 void post(Cmd cmd, uint8_t track = 0, uint8_t step = 0, uint8_t a = 0, uint8_t b = 0,
           uint8_t c = 0);
+// The same with Command::u, for the commands that carry a frame or a value in it.
+void post_u(Cmd cmd, uint8_t track, uint8_t step, uint8_t a, uint32_t u);
 
 // Drive one send or master byte to an exact value and apply it. The command carries a DELTA (so
 // that a sweep of clicks cannot be flattened by a stale read), so this is "the delta from where

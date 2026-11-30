@@ -246,6 +246,10 @@
                                                           : 3;
             if (edit_index(encoder) == kSlcParam) {
                 if (!down) return;
+                if (slices_man(selected_)) {
+                    notice("SLICES SET IN PREP");
+                    return;
+                }
                 const bool on = !slices_auto(selected_);
                 post(Cmd::set_slice_mode, uint8_t(selected_), 0, on ? kSliceAuto : kSliceEqual);
                 notice(on ? "SLICES AUTO" : "SLICES EVEN");
