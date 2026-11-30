@@ -3688,14 +3688,6 @@ hat track's OPN at about 60 (W111).
 
 ---
 
-**W117. The synthesis review's taste calls (5 min).** By ear, on headphones.
-- MNO with ACID, a 16th line with accents, RES up to about 118 and CUT swept: the resonance
-  squelches and thickens when pushed instead of whistling at one level; no runaway, no
-  dropouts. `____`
-- The same line on FAT and LEAD at their own RES: as before, to the ear. `____`
-- HAT, CLOSED and OPEN and RIDE: the tone is the same, with less harsh fizz at the very top. `____`
-- SNR, 909SN and 808SN: each hit has a short downward bend at its start, more "struck"; TUN
-  still sets the pitch it settles on. `____`
 **W116. The TECHNO kick and level-matched SOUNDS (4 min).** Load the demo (FUNC menu, LOAD
 DEMO), A01 playing.
 - The kick is TECHNO: SOUNDS on track 1 shows NOW on TECHNO, the first row after AS WAS. Is the
@@ -3704,3 +3696,12 @@ DEMO), A01 playing.
   same from sound to sound (PAD, STRING and SWELL on track 7 are quieter). Biggest jump by ear:
   `____`
 - A03 BREAK against A04 PEAK: BREAK is the quieter of the two. `____`
+
+**W117. The synthesis review's taste calls (5 min).** By ear, on headphones.
+- MNO with ACID, a 16th line with accents, RES up to about 118 and CUT swept: the resonance
+  squelches and thickens when pushed instead of whistling at one level; no runaway, no
+  dropouts. `____`
+- The same line on FAT and LEAD at their own RES: as before, to the ear. `____`
+- HAT, CLOSED and OPEN and RIDE: the tone is the same, with less harsh fizz at the very top. `____`
+- SNR, 909SN and 808SN: each hit has a short downward bend at its start, more "struck"; TUN
+  still sets the pitch it settles on. `____`
