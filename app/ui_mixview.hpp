@@ -61,7 +61,10 @@
             append_slap_value(v, slot, int(slap_byte(slot)));
         } else {
             const int8_t field = kMixerPages[mixer_bank_].field[slot];
-            if (field < 0) {
+            if (field == kMixerLoudField) {
+                append(n, "LUD");
+                append_mixer_value(v, mixer_bank_, slot);
+            } else if (field < 0) {
                 append(n, "---");
                 empty = true;
             } else {

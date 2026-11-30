@@ -3792,3 +3792,23 @@ track on a different file from the kit's own (a loud one-shot on step 1 is easie
   same. `____`
 - Select track 1 (the duck's source), EDIT MIX: `SOURCE: NO DCK`. SAVE, reopen: every value and
   the scene come back. `____`
+**W127. KEYS LAYOUT: the pads in the key (4 min).** A01, a VA POLY track and a VA MONO track,
+the key A minor (PROJECT page, B to A, C to MINOR), PLAY.
+- FUNC menu, DOWN to KEYS LAYOUT (under TEMPO GUARD), RIGHT: `KEYS SCALE`, the row reads `SCALE`.
+  HOME twice for KEYS: every pad lights as a scale note, the A pads bright. `____`
+- On the VA MONO track, lower pads left to right: A B C D E F G A, each in key; the upper pads
+  above them the same an octave up; the two octave pads still walk the octave. `____`
+- On the VA POLY track, a lower pad plays a three-note chord and says it (`T7 A3 MIN`, the C pad
+  `MAJ`, the B pad `DIM`); the chord stops when the pad comes up. The upper pads play one note. With
+  REC on, a pad's chord lands on one step. `____`
+- SAVE, NEW PROJECT, reopen it: the row still reads `SCALE`. Back to `PIANO` (OK on the row,
+  `KEYS PIANO`): the pads are a keyboard again. `____`
+
+**W128. LOUD on the master (4 min).** On headphones and then on speakers. LOAD DEMO, A01, PLAY.
+- MIXER, LEFT to CLIP: C reads `LUD 40` (the factory master). Turn C down to `OFF`: quieter and
+  more open, the kick's front sharper. Turn it up one detent at a time to `127` (`LOUD 42`,
+  `LOUD 44` …): each step a little louder and denser, with no jump anywhere; at the top the
+  kick is softened but not pumping, and nothing crackles. `____`
+- While LUD turns, EQ's D (PSH), CLIP's A and B, DRUMS's C move with it. Turn CLP on its own:
+  LUD reads `OWN`. Turn LUD one detent: all four are back on the curve. `____`
+- SAVE, RELOAD PROJECT: LUD reads what it read before the save. `____`

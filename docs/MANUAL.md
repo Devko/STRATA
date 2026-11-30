@@ -629,7 +629,15 @@ the track's colour, the root brightest; the screen draws the same keyboard. LEFT
 octave, UP/DOWN the track, and FUNC + a pad still mutes on the bar. **Hold OK** for the track menu
 (GENERATE and EVOLVE, below), as in GRID; the pads stay the piano while it is open. The STEP keys are the track's
 steps, as on GRID, with the pad-row keys for the step page, so you can play a line on the pads and
-place or fix steps at the same time. Press **REC** (it lights red) while playing and what you play is
+place or fix steps at the same time.
+
+**KEYS LAYOUT** (FUNC menu, `PIANO` or `SCALE`) changes what the pads play. On `SCALE` every pad
+is in the key: the lower pads are the key's degrees from its root, left to right, the eighth the
+octave, and each upper pad plays the degree to its left an octave higher. On a chord track (VA
+POLY, WAVE POLY, FM4 or MID) a lower pad plays the triad on its degree, the key's own chord, and
+the screen names it (`T7 A3 MIN`); the upper pads stay single notes for a melody on top. The
+octave pads and LEFT/RIGHT move the octave as on the piano. It is `PIANO` in a new project and
+saved with the project. Press **REC** (it lights red) while playing and what you play is
 recorded onto the selected track, quantized by the SETUP page's QUANTIZE amount (100% by
 default). Pads record too, with their velocity. REC again stops. Turning A-D while recording
 writes locks onto the steps as they pass (motion recording).
@@ -1962,6 +1970,14 @@ master stages:
   Clubs play their lows in mono, and stereo lows cancel there. `120HZ` suits most techno.
 
 Both are `OFF` in a new project and in every older one, and cost nothing when off.
+
+- **LUD**, LOUD (C: `OFF`, `1` to `127`), is the one knob for all of this. It turns PSH, CLP, MNO
+  and the drum bus's GLU together along one curve, tuned on the factory beat so each click is
+  about as much louder as the last: `OFF` is the master with none of them, `40` the factory
+  master (A01 at -13 LUFS), `127` about -7 LUFS with the peaks still under -2 dB. MNO comes in
+  first and stays near 85 Hz, CLP and GLU rise slower than PSH. Turn a stage on its own page and
+  LUD reads `OWN`: the next turn of LUD puts all four back on the curve, from where PSH is. LUD
+  stores nothing of its own, so a project sounds the same in any build.
 
 **DRUMS**, the page between CLIP and MST, is the drum bus. Every KICK, SNARE, HAT and PERC track's
 dry sound (after its own insert chain, before the master) is summed there and treated as one

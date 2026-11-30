@@ -858,3 +858,61 @@ lockable page on EDIT, rather than staying MIXER-only kit settings. They are par
   it left the fields), presets never write them, and they are not LFO or mod-slot targets.
 - SLAP's time, feedback and tone stay kit settings on MIXER's SLAP page: four knobs a page, and
   the level is the one worth automating.
+
+## KEYS LAYOUT
+
+The second review's proposal 12 (from 2026-11-29's proposal 5): a pad layout where nothing is out
+of key, for playing chords and lines without a keyboard player's hands.
+
+- **A FUNC menu row, not a gesture.** It is a setting a player picks once for a project, as
+  TEMPO GUARD is, and a row is named on the screen. One byte on the end of PROJECT.BIN's MIDI
+  section; an older file reads as `PIANO`.
+- **Lower pads the degrees, upper pads an octave up.** Eight lower pads hold a scale's seven
+  degrees and the octave. The upper pad between two lower pads plays the left one an octave up,
+  so the hand that plays a chord below finds the melody above it. The two pads that are octave
+  down and up on the piano keep that job, so pads 3 and 7 of the upper row are not notes here
+  either. CHROMATIC has a semitone per degree.
+- **Chords only on lower pads of chord tracks.** A chord track (`records_chords`: the POLY three
+  and MID) plays the diatonic triad, `chord_expand` with a major stack folded into the key, as the
+  step chords do. A mono track plays single notes, because a triad there would retrigger one
+  voice. The notice names the quality from the intervals (MIN, MAJ, DIM) so a player learns
+  where the minor chords sit.
+- **Release by what was played.** A pad keeps the notes it started (`pad_chord_notes_`), so a
+  key or octave change while it is held cannot strand a note.
+
+## LOUD
+
+The second review's proposal 12 (from 2026-11-29's "one LOUD macro"): the master's loudness
+stages are spread over three pages (PSH on EQ, CLP and MNO on CLIP, GLU on DRUMS); one knob gives
+the result and leaves the detail where it was.
+
+- **On CLIP, knob C.** MST's four knobs are taken. CLIP had two free slots and shows two of the
+  four stages LUD moves, so the player sees it work. Named `LUD` (knob names are three letters).
+- **Stores nothing.** The four bytes are the setting; LUD reads its position back from them
+  (`loud_position`), and PSH is the position itself, so the read is one comparison. A stage
+  turned by hand takes the master off the curve: LUD shows `OWN`, and its next turn starts from
+  PSH. No file change, and an older or newer build sounds the same.
+- **The curve** (core/loud.cpp), corners joined by straight lines, PSH = the position:
+
+  | LUD | CLP | MNO | GLU |
+  | --- | --- | --- | --- |
+  | 0 | 0 | 0 | 0 |
+  | 16 | 4 | 60 | 12 |
+  | 40 | 16 | 60 | 40 |
+  | 80 | 24 | 64 | 56 |
+  | 127 | 32 | 70 | 72 |
+
+  40 is core/factory.cpp's master, so the demo opens on the curve.
+- **Measured** on A01, 8 bars, host render (`make -C host render` writes A01_LOUD000.wav …),
+  integrated loudness and true peak by ffmpeg's ebur128:
+
+  | LUD | 0 | 16 | 40 | 64 | 80 | 100 | 127 |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | LUFS | -15.1 | -14.3 | -13.0 | -11.3 | -10.1 | -8.8 | -7.2 |
+  | true peak dB | -0.3 | -0.9 | -1.5 | -2.0 | -2.2 | -2.4 | -2.7 |
+
+  About 0.065 LU a position all the way, so equal turns sound like equal steps. A first curve
+  with CLP rising to 72 gave only -9.0 LUFS at the top with the peaks at -6 dB: the clipper
+  brings its drive back down, so a hard CLP spends the headroom PSH made. Hence CLP climbs
+  slowest. Measured on one beat; a sparse or a sustained mix moves differently, which is what
+  OWN is for.

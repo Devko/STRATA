@@ -38,7 +38,7 @@ pads and the performance mixer.
 | --- | --- | --- |
 | GRID | HOME (from anywhere) | All 8 tracks; STEP keys edit the selected track |
 | KEYS | HOME twice quickly (double-tap) | The pads are a piano (lower white, upper black keys), the STEP keys steps, on the selected track |
-| FUNC menu | FUNC+HOME ("system") | The project-wide rows in two parts. DO: save, GEN ALL (a part on every unmuted track, one undo level), JAM REC, ARR REC, ARR UNDO, save as, open, kits, new, reload, clear pattern, load demo. SET: click, count-in, REC MODE, quantize, auto-fill, FX glide, TRANSPOSE (scale or semitones), loop length, chain, song, PROG CHG OUT, TEMPO GUARD. The screen keys jump between the parts |
+| FUNC menu | FUNC+HOME ("system") | The project-wide rows in two parts. DO: save, GEN ALL (a part on every unmuted track, one undo level), JAM REC, ARR REC, ARR UNDO, save as, open, kits, new, reload, clear pattern, load demo. SET: click, count-in, REC MODE, quantize, auto-fill, FX glide, TRANSPOSE (scale or semitones), loop length, chain, song, PROG CHG OUT, TEMPO GUARD, KEYS LAYOUT. The screen keys jump between the parts |
 | EDIT | EDIT | The selected track's sound: pages SRC, FLTR, AMP, FX, LFO, ARP, and on the VA, WAVE, FM4 and GRAIN machines ENV and OSC, SCAN on the WAVE machines, OPS on FM4, and MIX on every machine |
 | MACHINE | FUNC+EDIT | Pick the machine on each track, and its MIDI OUT channel |
 | KIT | FUNC+EDIT twice, or the menu's KITS | Save and recall whole kits: 16 slots on the card, shared by all projects |
@@ -202,7 +202,7 @@ Page 1 NOTE VEL LEN MICR, page 2 PROB COND RTCH RAMP, page 3 ACNT SLID CHRD.
 | FUNC menu | Row | Change a setting row | — | — | A: row, B: change | Run the row / close | — |
 
 **STEP lights:** a trig is green as bright as its velocity (soft, medium, loud, accent), blinks with a condition or probability, is amber with locks; red = trigless, bright red = the playhead.
-**KEYS:** the pads are a piano: lower 1-8 C D E F G A B C, upper C# D# (octave down) F# G# A# (octave up), at the pad's velocity, held while down, pressure bends macro A; lit as a keyboard (root bright, scale dim, held white); FUNC + pad keeps its usual job. The STEP keys are the track's steps, as on GRID, and the pad-row keys their step page; LEFT/RIGHT or the two octave pads change the octave. Letting go of a pad also releases that note if the sequencer is playing it on the same track.
+**KEYS:** the pads are a piano: lower 1-8 C D E F G A B C, upper C# D# (octave down) F# G# A# (octave up), at the pad's velocity, held while down, pressure bends macro A; lit as a keyboard (root bright, scale dim, held white); FUNC + pad keeps its usual job. The STEP keys are the track's steps, as on GRID, and the pad-row keys their step page; LEFT/RIGHT or the two octave pads change the octave. Letting go of a pad also releases that note if the sequencer is playing it on the same track. FUNC menu KEYS LAYOUT SCALE: lower pads the key's degrees, upper pads the same an octave up, a chord track's lower pads its triads.
 **PROJECT:** STEP 1-16 queue that slot of the shown bank; the pad-row keys change the shown
 bank. On the slots a tap on OK queues the one under the cursor and a hold (0.5 s) opens the
 pattern menu: COPY, PASTE, CLEAR, DOUBLE (doubles every track up to 64 steps, copying the steps).
@@ -215,7 +215,8 @@ NEW, OK AGAIN: DEMO). NEW is empty; LOAD DEMO is the factory demo a first start 
 **FUNC menu (FUNC+HOME):** DO: SAVE, GEN ALL, JAM REC, ARR REC, ARR UNDO, SAVE AS, OPEN PROJECT,
 KITS, NEW PROJECT, RELOAD PROJECT, CLEAR PATTERN, LOAD DEMO. SET: CLICK, COUNT-IN, REC MODE,
 QUANTIZE, AUTO-FILL, FX GLIDE, TRANSPOSE (SCALE or SEMI), LOOP LEN, CHAIN, CHAIN END, PROG CHG
-OUT, TEMPO GUARD (ON: VALUE's turn is ENERGY and its tap shows the tempo; saved). It always opens on SAVE:
+OUT, TEMPO GUARD (ON: VALUE's turn is ENERGY and its tap shows the tempo; saved), KEYS LAYOUT (PIANO
+or SCALE: the pads as the key's degrees, chords on a chord track's lower pads; saved). It always opens on SAVE:
 DOWN once is GEN ALL (GENERATE on every unmuted track, each of its own TYPE, one undo level; OK
 again for another), twice JAM REC, three times ARR REC. The right screen key jumps to SET (CLICK),
 the left one back to SAVE. UP/DOWN or A
@@ -419,7 +420,7 @@ OFF-100% (SRC: the source, never ducked) · DUCK: SRC source track, ATK attack 1
 FBK feedback, TON tone, LVL · DLY+: TYP CLAS/LONG (push A flips it), MUL X1-X8 (LONG: time x MUL,
 up to 12 s), WOW tape wobble, DIF diffusion · REV: DEC decay, DMP damping, HPF high-pass, LVL ·
 REV+: TYP ROOM/HALL (push A), SIZ size, MOD sweep, SHM octave-up shimmer · ROUTE: PNG ping-pong,
-D>R delay into reverb, LCT the LONG delay's low cut, RDK the reverb's return under the duck · CHO 1-4, CHO 5-8: each track's chorus send, OFF-127 (push A-D: OFF or 64; saved in the kit) · CHO: RAT sweep 0.05-5 Hz, DEP depth, LVL return, C>R chorus into the reverb · IN: the line input, LVL (100 = 0 dB), PAN, DLY, REV sends (push A: on/off) · IN+: CHO send, DCK duck depth, TON tone, SRC jack LINE/LINE L/MIC/DYN MIC/HI-Z/USB (push D: gain LOW/NORM/HIGH; saved in the project) · RUMBLE: RDR the reverb return's drive, RLP its 24 dB low-pass (both OFF = as before) · CLIP: CLP master soft clipper 0-12 dB, MNO mono below 40-200 Hz · DRUMS: the drum bus for KCK SNR HAT PRC tracks, DRV drive, BOM boom at the kick's note, GLU glue, OTT lift the lows (all 0 = no bus) · MST master: DJ filter, CMP compressor, LIM limiter, LVL · EQ master kill EQ (D: PSH, 0-12 dB into the limiter):
+D>R delay into reverb, LCT the LONG delay's low cut, RDK the reverb's return under the duck · CHO 1-4, CHO 5-8: each track's chorus send, OFF-127 (push A-D: OFF or 64; saved in the kit) · CHO: RAT sweep 0.05-5 Hz, DEP depth, LVL return, C>R chorus into the reverb · IN: the line input, LVL (100 = 0 dB), PAN, DLY, REV sends (push A: on/off) · IN+: CHO send, DCK duck depth, TON tone, SRC jack LINE/LINE L/MIC/DYN MIC/HI-Z/USB (push D: gain LOW/NORM/HIGH; saved in the project) · RUMBLE: RDR the reverb return's drive, RLP its 24 dB low-pass (both OFF = as before) · CLIP: CLP master soft clipper 0-12 dB, MNO mono below 40-200 Hz, LUD the LOUD macro (PSH CLP MNO GLU together, OFF-127, 40 = factory; OWN after one is turned by hand) · DRUMS: the drum bus for KCK SNR HAT PRC tracks, DRV drive, BOM boom at the kick's note, GLU glue, OTT lift the lows (all 0 = no bus) · MST master: DJ filter, CMP compressor, LIM limiter, LVL · EQ master kill EQ (D: PSH, 0-12 dB into the limiter):
 LOW (below 250 Hz), MID, HI (above 2.5 kHz), each flat at centre, KILL at the bottom, +6 dB at the top.
 
 **Lists:** queue modes END (end of pattern), 16, 32 (steps), NOW · repeat 1/4 1/8 1/16 1/32 1/4T

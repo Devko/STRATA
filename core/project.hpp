@@ -906,6 +906,13 @@ struct ProjectSettings {
     // after PROG CHG OUT: a set setting, like it. Off by default and in an older file.
     bool tempo_guard = false;
 
+    // KEYS LAYOUT (FUNC menu; review 2026-11-29, proposal 5): false the pads are a piano, true
+    // they are the key's scale -- the lower eight its degrees and the octave, the upper pads the
+    // lower pad to their left an octave up, and on a chord track (the POLY three, MID) a lower
+    // pad its degree's triad. How the player plays, so saved with TEMPO GUARD on the end of the
+    // MIDI section. PIANO in an older file.
+    bool keys_scale = false;
+
     // EVOLVE (core/evolve.hpp), saved so a set comes back evolving (Roland, 2026-11-27). Each
     // track's period as kEvolvePeriod's index (0 OFF, then 1, 2, 4 or 8 loops), and the mode,
     // mutation and amount every track shares. The mutation and amount are also PERFORM's MUTATE
