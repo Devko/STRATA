@@ -1449,14 +1449,6 @@ track 8, in a project saved at least once. PLAY.
 - On a PC, the new file is in the project's SAMPLES folder and the original is unchanged. A new,
   never-saved project: WRITE says `TO /RECORD` and writes there. `____`
 
-**W110. GEN ALL as a band (4 min).** NEW PROJECT (FUNC menu), PLAY.
-- FUNC+HOME, UP, OK, then OK four more times, a few bars each: track 6 (the bass) low, from C2,
-  on the off-beats and never on a kick; track 5 (the acid) an octave or more over it, only where
-  the bass rests. Do the two lines sound like one part answering the other? `____`
-- Track 2 (the clap): two and four and at most two extra claps a press. Track 8 (the loop, SLC
-  above 1): its hits on different slices, the loop's own order heard. `____`
-- Mute track 1, GEN ALL again: the bass may land on the beats now. Unmute, hold OK on track 6,
-  GENERATE: the new bass still keeps off the kick. `____`
 **W110. The second review's fixes (4 min).** A SAMPLE track with three zones (W103), PLAY.
 - ZONES, push C on zone 2 (PREP), then CLR three times quickly: `ZONES`, then `OK GOES BACK`;
   all three zones are still listed. Wait 3 s, CLR twice: `CLR AGAIN: REMOVE 2`, then it goes.
@@ -1468,6 +1460,14 @@ track 8, in a project saved at least once. PLAY.
 - The demo's A03 BREAK, FUNC + turn VALUE to +64: the ghost hats after the open hat at the end
   of the bar are short closed ones, not more open ones. `____`
 
+**W111. GEN ALL as a band (4 min).** NEW PROJECT (FUNC menu), PLAY.
+- FUNC+HOME, UP, OK, then OK four more times, a few bars each: track 6 (the bass) low, from C2,
+  on the off-beats and never on a kick; track 5 (the acid) an octave or more over it, only where
+  the bass rests. Do the two lines sound like one part answering the other? `____`
+- Track 2 (the clap): two and four and at most two extra claps a press. Track 8 (the loop, SLC
+  above 1): its hits on different slices, the loop's own order heard. `____`
+- Mute track 1, GEN ALL again: the bass may land on the beats now. Unmute, hold OK on track 6,
+  GENERATE: the new bass still keeps off the kick. `____`
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 
