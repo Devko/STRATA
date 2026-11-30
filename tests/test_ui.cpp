@@ -10139,8 +10139,24 @@ TEST(ui_screenshots) {
         pump(4);
         CHECK(UiProbe::prep_view(app));
         write_shot(folder, "prep", 2000);
+        // SLICE: MAN from the cuts AUTO makes, a point added and the next one selected.
+        key(ENAGA_KEY_SELECT_RIGHT);
+        key(ENAGA_KEY_PUSH_D);
+        pump(2);
+        key(ENAGA_KEY_PUSH_D);
+        pump(2);
+        key(ENAGA_KEY_OK);
+        pump(2);
+        key(ENAGA_KEY_OK);
+        pump(2);
+        key(ENAGA_KEY_LEFT);
+        pump(2);
+        write_shot(folder, "prep_slice", 2000);
+        key(ENAGA_KEY_SELECT_LEFT);
         key(ENAGA_KEY_OK);
         key(ENAGA_KEY_CLR);
+        post_track(Cmd::set_slice_mode, track, kSliceEqual);
+        pump(2);
         kit = was;
     }
 

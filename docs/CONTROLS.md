@@ -512,7 +512,7 @@ redo, so FUNC + OK is free there. A plain OK on a track of two or more zones ask
 
 ## PREP (the track menu's PREP row, or push C on ZONES)
 
-Samples step, PREP PR 1 (Roland, 2026-11-30), `app/ui_prep.hpp`, docs/DESIGN_NOTES.md "Prep".
+Samples step, PREP PR 1 and 2 (Roland, 2026-11-30), `app/ui_prep.hpp`, docs/DESIGN_NOTES.md "Prep".
 Trims and normalizes one file of a SAMPLE track: the track's file (zone 1) from the track menu,
 or the zone under the cursor from ZONES. The waveform fills the screen, bright between START and
 END, with START and END in seconds above it and GAIN and ZOOM under it. Nothing is written to the
@@ -534,7 +534,32 @@ one zone, which plays exactly as the file did. A file that streams (too long for
 
 FUNC + OK / CLR stay redo and undo, FUNC + a push the kill switches, FUNC + the arrows free.
 While the file is loading the markers wait (`PREP: NOT LOADED`); GAIN still turns. NORM never
-cuts: a window already at or over -1 dBFS keeps GAIN 0. FUNC held shows PREP's own help page.
+cuts: a window already at or over -1 dBFS keeps GAIN 0. FUNC held shows PREP's own help pages.
+
+The screen keys are PREP's pages: LEFT TRIM (above), RIGHT **SLICE** (`PREP SLICE`, `PREP TRIM`).
+SLICE is for a track's one file: on a track of two or more zones it says `ZONES DO NOT SLICE`.
+It shows the slices the track cuts now: SLC's even ones, AUTO's hits, or MAN's points placed by
+hand (KIT.BIN section 20). The waveform is dim, each point a dotted line, the selected one bright,
+and a mark under the waveform where the track plays. Samples step, PREP PR 2 (SLICE).
+
+| Key | Does | Says |
+| --- | --- | --- |
+| Push D | The mode: EVEN, AUTO, MAN and round. MAN starts from the cuts heard now, or from the points placed before on this file | `SLICES AUTO 9`, `SLICES MAN 9`, `SLICES EVEN 9` (how many slices) |
+| LEFT / RIGHT | The point before or after, round | `POINT 3/8 0.920S`, `NO POINT: OK ADDS` |
+| Turn A | Moves the point a column a click onto a zero crossing, between its neighbours; FUNC: no snap | `POINT 3/8 0.931S` |
+| Push A | The point onto the nearest hit the loader found | `SNAP TO HIT`, `NO HITS FOUND` |
+| Turn C | ZOOM, as on TRIM | `ZOOM X16` |
+| Push C | Hear the slice that starts at the point (C4 is slice 1), held; again stops | `HEARING`, `HEAR OFF` |
+| OK | A point at the playhead while the track plays (chop while it plays), else halfway from the point to the next | `POINT 4 ADDED`, `15 POINTS: FULL`, `A POINT IS THERE`, `NO ROOM HERE` |
+| CLR, CLR | The point removed | `CLR AGAIN: REMOVE`, `POINT 4 REMOVED`, `NO POINT TO REMOVE` |
+| Turn B / D, push B | Nothing here: they are TRIM's | `ON TRIM: B AND D` |
+| UP / DOWN | As on TRIM (back to TRIM on another zone) | `ONE ZONE ONLY` |
+
+An edit in EVEN or AUTO first makes the cuts heard into MAN points, so nothing else moves. In MAN
+the points decide the slices, up to 15 points and 16 slices, C4 slice 1 as always; SLC on the
+SRC page reads `MAN`, and its turn or push says `SLICES SET IN PREP` and changes nothing. Points
+are kept in frames with the file's length: a file of another length at the next load drops them
+and the track slices AUTO (`T8 SLICES RESET`). An older build reads a MAN track as AUTO.
 
 ## FEEL (the PATTERN page)
 

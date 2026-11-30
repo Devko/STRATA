@@ -78,6 +78,10 @@
 //         record size (126), then per track a zone count 0-16 and its 126-byte records (path,
 //         START, END, LVL, TUN, MODE, CHK, GAIN, FLAGS; core/project.hpp, kSectionKitZones).
 //         Zone 1's path is also the track section's sample path. Absent: no zones
+//     SLC MAN (id 20), only in a kit with a MAN track, variable length: the track count (8),
+//         then per track a point count 0-15, the file's frames (u32) and the points (u32 each,
+//         ascending; core/project.hpp, kSectionKitSliceMan). Section 4 says AUTO for a MAN track.
+//         Absent: no MAN track
 //
 // BANK_x.BIN, one section holding 16 patterns, each one `pattern_write`'s own container back to
 // back. The patterns are the section's bytes, so the bank's CRC covers them as well as its own

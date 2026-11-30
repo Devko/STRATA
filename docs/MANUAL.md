@@ -879,6 +879,27 @@ plays exactly as before. A file too long for RAM, which streams, cannot be prepp
 
 <p><img src="screens/prep.png" width="256" alt="PREP: a take trimmed and normalized"></p>
 
+**Slicing by hand.** The right screen key turns PREP to its SLICE page (the left one back to
+TRIM). It shows where the track's file is cut into slices, and lets you put the cuts where you
+want them: push D steps EVEN, AUTO and MAN. MAN starts from the cuts you hear, then:
+
+| Key | Does |
+| --- | --- |
+| LEFT / RIGHT | pick a point |
+| A | move it, onto a zero crossing; with FUNC, exactly where turned |
+| push A | move it onto the nearest hit |
+| C | ZOOM |
+| push C | hear the slice that starts at the point; again stops |
+| OK | add a point: where the track is playing, or halfway to the next point |
+| CLR, CLR | remove the point |
+
+To chop a loop while it plays, push C on the first point and press OK on each hit as you hear it.
+Up to 15 points make 16 slices, C4 playing the first as always. In MAN the SLC knob reads `MAN`.
+The points belong to the file: replace it with one of another length and the track goes back to
+AUTO (`T8 SLICES RESET`). SLICE is for a track's one file; zones are not sliced.
+
+<p><img src="screens/prep_slice.png" width="256" alt="PREP SLICE: points placed by hand"></p>
+
 **The waveform.** The SRC page draws the sample across the screen: the STA..LEN window bright with
 a line at each end, the rest dim, a dotted line at each slice (even or AUTO), and a column
 running through it for each voice that plays. A track with no file shows the placeholder it plays
