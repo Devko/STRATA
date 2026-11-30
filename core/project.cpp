@@ -74,6 +74,10 @@
 //     slap (id 17), 8 x 4 bytes: KitTrack::slap, slap_time, slap_feedback, slap_tone (absent:
 //         off, the defaults)
 //     lfo slow (id 18), 8 x 1 byte: KitTrack::lfo_slow, 0-2 (absent: x1)
+//     zones (id 19), only in a kit that has zones, variable length: the track count (8), the
+//         record size (126), then per track a zone count 0-16 and its 126-byte records (path,
+//         START, END, LVL, TUN, MODE, CHK, GAIN, FLAGS; core/project.hpp, kSectionKitZones).
+//         Zone 1's path is also the track section's sample path. Absent: no zones
 //
 // BANK_x.BIN, one section holding 16 patterns, each one `pattern_write`'s own container back to
 // back. The patterns are the section's bytes, so the bank's CRC covers them as well as its own
@@ -442,6 +446,12 @@ constexpr uint32_t kKitSlapOffset = kKitScnOffset + kKitScnBytes;
 constexpr uint32_t kKitLfoSlowBytes = uint32_t(kTracks);
 constexpr uint32_t kKitLfoSlowOffset = kKitSlapOffset + kKitSlapBytes;
 constexpr uint32_t kKitTotalBytes = kHeaderBytes + kKitLfoSlowOffset + kKitLfoSlowBytes;
+static_assert(kKitTotalBytes == kKitPlainBytes, "project.hpp states a zoneless KIT.BIN's size");
+// The zones' section (kSectionKitZones) is the 19th, and only a kit with zones writes it, so the
+// eighteen above are the whole file without zones. With them every offset moves on by the one
+// extra table entry, and the section follows LFO SLOW's.
+constexpr uint32_t kKitSectionsWithZones = kKitSections + 1;
+constexpr uint32_t kKitZonesHeadBytes = 2;   // the track count, the record size
 static_assert(kKitSoundParams == 16, "KIT.BIN's track section has carried 16 parameters since M4");
 
 // --- BANK_x.BIN sizes -----------------------------------------------------
@@ -457,8 +467,8 @@ static_assert(kBankMaxBytes == kHeaderBytes + kBankTableBytes +
               "kBankMaxBytes and the bank's section table have diverged");
 
 void kit_clear(Kit &kit) {
-    // One track at a time: `kit = Kit{}` would be a kilobyte of temporary, and the same habit
-    // one struct up would be a megabyte (project.hpp).
+    // One track at a time: `kit = Kit{}` would be 18 KB of temporary (the zones are most of it),
+    // and the same habit one struct up would be a megabyte (project.hpp).
     for (int t = 0; t < kTracks; t++) kit.tracks[t] = KitTrack{};
     kit.duck = KitDuck{};
 
@@ -995,13 +1005,36 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
 
 // --- KIT.BIN --------------------------------------------------------------
 
-uint32_t kit_bytes() { return kKitTotalBytes; }
+namespace {
+
+// The zones' section in bytes, 0 when no track has a zone (and then it is not written).
+uint32_t kit_zones_bytes(const Kit &kit) {
+    uint32_t zones = 0;
+    for (int t = 0; t < kTracks; t++) {
+        const int n = kit.tracks[t].zone_count;
+        zones += uint32_t(n < kZonesMax ? n : kZonesMax);
+    }
+    if (zones == 0) return 0;
+    return kKitZonesHeadBytes + uint32_t(kTracks) + zones * kKitZoneRecordBytes;
+}
+
+}  // namespace
+
+uint32_t kit_bytes(const Kit &kit) {
+    const uint32_t zones = kit_zones_bytes(kit);
+    return zones == 0 ? kKitTotalBytes : kKitTotalBytes + kSectionEntryBytes + zones;
+}
 
 SerializeResult kit_write(const Kit &kit, uint8_t *buffer, uint32_t capacity, uint32_t *written) {
     if (written != nullptr) *written = 0;
-    if (buffer == nullptr || capacity < kKitTotalBytes) return SerializeResult::buffer_too_small;
+    const uint32_t zones_bytes = kit_zones_bytes(kit);
+    const uint32_t total = kit_bytes(kit);
+    if (buffer == nullptr || capacity < total) return SerializeResult::buffer_too_small;
+    // The extra table entry the zones take, which every offset below moves on by.
+    const uint32_t shift = zones_bytes == 0 ? 0 : kSectionEntryBytes;
+    const uint32_t count = zones_bytes == 0 ? kKitSections : kKitSectionsWithZones;
 
-    const Section sections[kKitSections] = {
+    Section sections[kKitSectionsWithZones] = {
         {kSectionKitTracks, kKitTracksOffset, kKitTracksBytes},
         {kSectionKitLfo, kKitLfoOffset, kKitLfoBytes},
         {kSectionKitArp, kKitArpOffset, kKitArpBytes},
@@ -1020,17 +1053,20 @@ SerializeResult kit_write(const Kit &kit, uint8_t *buffer, uint32_t capacity, ui
         {kSectionKitScn, kKitScnOffset, kKitScnBytes},
         {kSectionKitSlap, kKitSlapOffset, kKitSlapBytes},
         {kSectionKitLfoSlow, kKitLfoSlowOffset, kKitLfoSlowBytes},
+        {kSectionKitZones, kKitLfoSlowOffset + kKitLfoSlowBytes, zones_bytes},
     };
+    for (uint32_t i = 0; i < count; i++) sections[i].offset += shift;
 
     Writer w(buffer, capacity);
-    write_container(w, kKitVersion, sections, kKitSections, kKitTotalBytes - kHeaderBytes);
+    write_container(w, kKitVersion, sections, count, total - kHeaderBytes);
 
     for (int t = 0; t < kTracks; t++) {
         const KitTrack &track = kit.tracks[t];
         for (int p = 0; p < kKitSoundParams; p++) w.u8(track.params[p]);
         w.u8(track.machine);
         w.u16(level_to_milli(track.level));
-        write_path(w, track.sample);
+        // Zone 1 is the track's sample, so a build without zones plays it.
+        write_path(w, track.zone_count > 0 ? track.zones[0].path : track.sample);
     }
     for (int t = 0; t < kTracks; t++) {
         for (int p = kKitSoundParams; p < kKitLfoEnd; p++) w.u8(kit.tracks[t].params[p]);
@@ -1079,8 +1115,30 @@ SerializeResult kit_write(const Kit &kit, uint8_t *buffer, uint32_t capacity, ui
     }
     for (int t = 0; t < kTracks; t++) w.u8(lfo_slow_sanitized(kit.tracks[t].lfo_slow));
 
-    if (!w.ok() || w.size() != kKitTotalBytes) return SerializeResult::buffer_too_small;
-    return finish_container(w, buffer, kKitTotalBytes, written);
+    if (zones_bytes != 0) {
+        w.u8(uint8_t(kTracks));
+        w.u8(uint8_t(kKitZoneRecordBytes));
+        for (int t = 0; t < kTracks; t++) {
+            const KitTrack &track = kit.tracks[t];
+            const int n = track.zone_count < kZonesMax ? track.zone_count : kZonesMax;
+            w.u8(uint8_t(n));
+            for (int z = 0; z < n; z++) {
+                const KitZone &zone = track.zones[z];
+                write_path(w, zone.path);
+                w.u32(zone.start);
+                w.u32(zone.end);
+                w.u8(uint8_t(zone_level_sanitized(zone.level)));
+                w.u8(uint8_t(zone_tune_sanitized(zone.tune)));
+                w.u8(zone_mode_sanitized(zone.mode));
+                w.u8(zone_choke_sanitized(zone.choke));
+                w.u8(zone_gain_sanitized(zone.gain));
+                w.u8(zone_flags_sanitized(zone.flags));
+            }
+        }
+    }
+
+    if (!w.ok() || w.size() != total) return SerializeResult::buffer_too_small;
+    return finish_container(w, buffer, total, written);
 }
 
 SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
@@ -1089,17 +1147,18 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
         return why;
     };
 
-    const uint16_t wanted[kKitSections] = {kSectionKitTracks, kSectionKitLfo, kSectionKitArp,
+    const uint16_t wanted[kKitSectionsWithZones] = {kSectionKitTracks, kSectionKitLfo, kSectionKitArp,
                                            kSectionKitSlices, kSectionKitAsr, kSectionKitDuck,
                                            kSectionKitOsc, kSectionKitFilter, kSectionKitLfoTrig,
                                            kSectionKitMod, kSectionKitChoke, kSectionKitArpExt,
                                            kSectionKitLfoLayout, kSectionKitChorus,
                                            kSectionKitWidth, kSectionKitScn, kSectionKitSlap,
-                                           kSectionKitLfoSlow};
-    uint32_t offset[kKitSections] = {};
-    uint32_t length[kKitSections] = {};
-    const SerializeResult found = find_sections(buffer, size, kKitVersion, wanted, kKitSections,
-                                                offset, length, kKitOptionalSections);
+                                           kSectionKitLfoSlow, kSectionKitZones};
+    uint32_t offset[kKitSectionsWithZones] = {};
+    uint32_t length[kKitSectionsWithZones] = {};
+    const SerializeResult found =
+        find_sections(buffer, size, kKitVersion, wanted, kKitSectionsWithZones, offset, length,
+                      kKitOptionalSections + 1);
     if (found != SerializeResult::ok) return refuse(found);
     if (length[0] < kKitTracksBytes) return refuse(SerializeResult::malformed);
     // Present but short is damage; absent is a kit from before the LFO.
@@ -1361,6 +1420,59 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
         if (!r.seek(kHeaderBytes + offset[17])) return refuse(SerializeResult::malformed);
         for (int t = 0; t < kTracks; t++) kit.tracks[t].lfo_slow = lfo_slow_sanitized(r.u8());
         if (!r.ok()) return refuse(SerializeResult::truncated);
+    }
+
+    // The zones. Absent is a kit without any: every track plays its sample alone, set
+    // explicitly for the reason the LFO's section gives. The section's own lengths are checked
+    // against its declared length, so a count that runs past it is damage, not a read into the
+    // next section. A record longer than this build's is a later build's: its extra bytes are
+    // skipped, and zones past the 16th are a later build's longer list, skipped too. A zone with
+    // an empty path is dropped and the ones after it close up.
+    for (int t = 0; t < kTracks; t++) kit.tracks[t].zone_count = 0;
+    if (offset[18] != 0) {
+        const uint32_t section_end = kHeaderBytes + offset[18] + length[18];
+        if (length[18] < kKitZonesHeadBytes + uint32_t(kTracks)) {
+            return refuse(SerializeResult::malformed);
+        }
+        if (!r.seek(kHeaderBytes + offset[18])) return refuse(SerializeResult::malformed);
+        const uint8_t tracks = r.u8();
+        const uint32_t record = r.u8();
+        if (tracks != uint8_t(kTracks) || record < kKitZoneRecordBytes) {
+            return refuse(SerializeResult::malformed);
+        }
+        for (int t = 0; t < kTracks; t++) {
+            KitTrack &track = kit.tracks[t];
+            const uint8_t n = r.u8();
+            if (!r.ok()) return refuse(SerializeResult::truncated);
+            if (r.position() + uint32_t(n) * record > section_end) {
+                return refuse(SerializeResult::malformed);
+            }
+            // More than 16 is a later build's longer list: this one plays the first 16.
+            const int take = n < kZonesMax ? int(n) : kZonesMax;
+            int kept = 0;
+            for (int z = 0; z < take; z++) {
+                KitZone &zone = track.zones[kept];
+                read_path(r, zone.path);
+                zone.start = r.u32();
+                zone.end = r.u32();
+                zone.level = zone_level_sanitized(int8_t(r.u8()));
+                zone.tune = zone_tune_sanitized(int8_t(r.u8()));
+                zone.mode = zone_mode_sanitized(r.u8());
+                zone.choke = zone_choke_sanitized(r.u8());
+                zone.gain = zone_gain_sanitized(r.u8());
+                zone.flags = zone_flags_sanitized(r.u8());
+                r.skip(record - kKitZoneRecordBytes);
+                if (zone.path[0] != '\0') kept++;
+            }
+            r.skip(uint32_t(n - take) * record);
+            if (!r.ok()) return refuse(SerializeResult::truncated);
+            track.zone_count = uint8_t(kept);
+            // Zone 1 is the track's sample (the writer put it in the track section too; this
+            // makes the two agree whatever the file says).
+            if (kept > 0) {
+                for (int i = 0; i < kSamplePathBytes; i++) track.sample[i] = track.zones[0].path[i];
+            }
+        }
     }
     return SerializeResult::ok;
 }
