@@ -594,6 +594,7 @@ const Expect kTable[] = {
     // PROG CHG OUT on the end of the same section; the MIDI CH is Enaga's and a song position is
     // live state, so neither touches a file.
     {Cmd::set_program_out, kDirtyProject, "set_program_out"},
+    {Cmd::set_tempo_guard, kDirtyProject, "set_tempo_guard"},
     {Cmd::set_midi_channel, 0u, "set_midi_channel"},
     {Cmd::locate, 0u, "locate"},
 
@@ -639,6 +640,7 @@ const Expect kTable[] = {
     // GEN writes steps, and HOME puts them back: the bank. EVOLVE's settings are PROJECT.BIN's
     // (core/project.hpp), and HOME stops EVOLVE too.
     {Cmd::generate, kDirtyBank, "generate"},
+    {Cmd::generate_all, kDirtyBank, "generate_all"},
     {Cmd::gen_type, kDirtyProject, "gen_type"},
     {Cmd::evolve_set, kDirtyProject, "evolve_set"},
     {Cmd::evolve_config, kDirtyProject, "evolve_config"},
@@ -839,8 +841,8 @@ TEST(storage_every_file_of_a_project_round_trips_through_the_card) {
 
     // The sizes tests/test_project.cpp pins from the serializer, reached here through the real
     // card protocol: a file that came out a different size means the two have drifted apart.
-    CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN")), 1016);
-    CHECK_EQ(project_bytes(), 1016u);
+    CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN")), 1017);
+    CHECK_EQ(project_bytes(), 1017u);
     CHECK_EQ(host.file_bytes(card_path("KIT.BIN")), 1614);
     CHECK_EQ(kit_bytes(engine().project().kit), 1614u);
     CHECK_EQ(host.file_bytes(card_path("PERFORM.BIN")), 5773);
@@ -1752,7 +1754,7 @@ TEST(storage_an_autosave_writes_every_file_and_leaves_the_project_dirty) {
         }
         CHECK(host.has_file(card_path(kFiles[i], true)));
     }
-    CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN", true)), 1016);
+    CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN", true)), 1017);
     CHECK_EQ(host.file_bytes(card_path("KIT.BIN", true)), 1614);
     CHECK_EQ(host.file_bytes(card_path("PERFORM.BIN", true)), 5773);
 

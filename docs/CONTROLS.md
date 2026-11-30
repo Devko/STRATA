@@ -105,7 +105,8 @@ HOME "system", PLAY "◀◀", STOP "▶▶", MIXER "fx", EDIT "rec src".
      **Where VALUE is the tempo, the press is tap tempo** (2026-11-28): from the third tap, once
      two gaps agree within 25%, the tempo follows the last four taps (`TAP TEMPO` twice, then
      `TAP 128.0`), set and saved as a turn sets it; two stray taps set nothing. A gap over 2 s
-     or a tap at half or twice the pace starts a new count.
+     or a tap at half or twice the pace starts a new count. **TEMPO GUARD** (FUNC menu) on: the
+     turn and the tap leave the tempo and say `TEMPO GUARD 130.0`.
    - **STEP keys:** the sixteen of whatever the pad-row keys chose. **On every playing screen,
      PERFORM and KEYS included, they are steps** (D12, 2026-11-25): tap, hold + knob, hold + OK
      work as on GRID. MUTE MODE (STEP 1-8 the mute states), a held scene pad, push VALUE (the
@@ -162,8 +163,8 @@ keys, screen keys and pad-row keys do nothing in it. FUNC + CLR / OK stay undo a
 FUNC + a screen key stays TRANSPOSE.
 The rows run by how often a jam reaches for them: the live toggles first, the file actions at
 the bottom. The cursor starts on SAVE every time, so **FUNC + HOME, OK saves** and
-**FUNC + HOME, DOWN, OK starts or stops JAM REC**; the list wraps, so the file rows are a few UPs
-away. JAM REC has a key of its own as well: **FUNC + REC twice** (RESAMPLE, then again), as
+**FUNC + HOME, DOWN, OK starts or stops JAM REC**; the list wraps, so **FUNC + HOME, UP, OK is
+GEN ALL** and the file rows are a few UPs away. JAM REC has a key of its own as well: **FUNC + REC twice** (RESAMPLE, then again), as
 FUNC + EDIT twice is KIT.
 
 | Row | What OK does | Value (LEFT/RIGHT, B, or OK steps) |
@@ -183,13 +184,15 @@ FUNC + EDIT twice is KIT.
 | CHAIN END | | SONG (play once) / LOOP |
 | ARR UNDO | swaps the chain the last ARR REC take replaced back in (`ARR UNDONE`); OK again brings the take back (`ARR REDONE`), unless the take captured launched lanes: then the undo also empties the slots it captured into and is final. `NO ARR TO UNDO` with none, or during a take | |
 | PROG CHG OUT | | `OFF` (a new project) / `ON`: a program change on MIDI CH every time the playing pattern changes, the pattern's number 0-127. Saved with the project |
+| TEMPO GUARD | | `OFF` (a new project) / `ON`: a plain turn or tap of VALUE where it would set the tempo changes nothing and says `TEMPO GUARD 130.0`; turn the row off to change the tempo. The nudge, VariSpeed, swing and a section's BPM still play (review 2026-11-29, proposal 9; Roland chose this over push + turn, which is swing, 2026-11-30). `EXT CLOCK` first under an outside clock. Saved with the project |
 | SAVE AS | PROJECTS page with the name entry open | |
 | OPEN PROJECT | PROJECTS page; OK twice there opens | |
 | KITS | the kit browser | |
 | NEW PROJECT | OK twice within 2 s: a new, empty project (the factory sounds, every pan centred, no steps, scenes or macros) | |
 | RELOAD PROJECT | OK twice within 2 s: read the project back from the card | |
-| CLEAR PATTERN | OK twice within 2 s: every track's trigs and locks gone, one undo level (FUNC + CLR). The second-last row: FUNC + HOME, UP, UP | |
-| LOAD DEMO | OK twice within 2 s: the factory demo project (the boot beat), under a new name. The last row: FUNC + HOME, UP | |
+| CLEAR PATTERN | OK twice within 2 s: every track's trigs and locks gone, one undo level (FUNC + CLR). FUNC + HOME, UP three times | |
+| LOAD DEMO | OK twice within 2 s: the factory demo project (the boot beat), under a new name. FUNC + HOME, UP, UP | |
+| GEN ALL | GENERATE on every unmuted track at once, each of its own TYPE, with the track menu's DENSITY, RANGE, LEAP and WHAT: a whole idea from one press. One undo level (FUNC + CLR takes every track back at once); the menu stays open, so OK again is the next idea. A lane playing another pattern's part (LAUNCH) is passed over. `GEN ALL: ALL MUTED` when nothing would be written. The last row: FUNC + HOME, UP | `GEN ALL 7 TRACKS` |
 
 Moved here from: FUNC + PROJECT twice (save), PROJECT's FUNC + UP/DOWN/LEFT/RIGHT (chain,
 reload, new), PROJECTS' FUNC + DOWN (save as, still there too), CHAIN's FUNC +

@@ -244,6 +244,10 @@ enum class Cmd : uint8_t {
     generate,          // track, a: density 0-100, b: range 1-3, c: leap 0-100, d: GenWhat
     // The track's GEN TYPE, PROJECT.BIN's (core/project.hpp): a: 1 + GenType, 0 the machine's.
     gen_type,          // track, a: the saved byte
+    // GEN ALL (FUNC menu): `generate` on every unmuted track with its own TYPE, the same knobs
+    // and the same variant, as ONE edit, so the UI's one mark makes it one undo level. A track
+    // a launched lane borrows is passed over, not refused (Engine::launch_refuses).
+    generate_all,      // a-d as `generate`; `track` is ignored
 
     // EVOLVE (core/evolve.hpp): RAM only, no undo level. `evolve_set` with a: 0 is a KEEP.
     evolve_set,        // track, a: period index 0-4
@@ -366,6 +370,9 @@ enum class Cmd : uint8_t {
     // PROG CHG OUT (core/project.hpp, `program_out`): a: 1 on, 0 off. Every change of the playing
     // pattern then sends its number, 0-127 for A01-H16, as a program change on the user's MIDI CH.
     set_program_out,
+    // TEMPO GUARD (core/project.hpp, `tempo_guard`): a: 1 on, 0 off. On, a plain turn or tap of
+    // VALUE leaves the tempo alone (app/ui_gestures.hpp). Saved with the project.
+    set_tempo_guard,
     // The user's MIDI CH (Enaga's setting, 0-15), which only the main context reads: posted at
     // start and whenever it changes. a: the channel. Live state, not saved.
     set_midi_channel,

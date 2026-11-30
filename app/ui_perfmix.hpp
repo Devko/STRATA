@@ -13,11 +13,12 @@
     // over. The cursor always starts on SAVE, so FUNC + HOME, OK saves.
 
     // Project-wide rows only, ordered by how often a jam reaches for them: the live toggles
-    // first, the file actions at the bottom. The selected track's rows (SPEED, PLAY, FREEZE,
+    // first, the file actions at the bottom, and GEN ALL last of all, which the wrap makes one
+    // UP from SAVE (FUNC + HOME, UP, OK) without moving JAM REC and ARR REC off their DOWNs. The selected track's rows (SPEED, PLAY, FREEZE,
     // RELOAD SAMPLE) are in GRID's track menu (app/ui_trackmenu.hpp).
     enum class MenuItem : uint8_t { save, jam, arr, click, count_in, rec_mode, quantize,
                                     autofill, glide, transpose, loop_len, chain, song, arr_undo,
-                                    prog_out, save_as, open, kits, fresh, reload, clear, demo,
+                                    prog_out, tempo_guard, save_as, open, kits, fresh, reload, clear, demo, gen_all,
                                     count };
     static constexpr int kMenuItems = int(MenuItem::count);
     static constexpr int kMenuRows = 9;
@@ -25,6 +26,7 @@
     static const char *menu_item_name(MenuItem item) {
         switch (item) {
             case MenuItem::save:     return "SAVE";
+            case MenuItem::gen_all:  return "GEN ALL";
             case MenuItem::save_as:  return "SAVE AS";
             case MenuItem::open:     return "OPEN PROJECT";
             case MenuItem::fresh:    return "NEW PROJECT";
@@ -34,6 +36,7 @@
             case MenuItem::chain:    return "CHAIN";
             case MenuItem::song:     return "CHAIN END";
             case MenuItem::prog_out: return "PROG CHG OUT";
+            case MenuItem::tempo_guard: return "TEMPO GUARD";
             case MenuItem::autofill: return "AUTO-FILL";
             case MenuItem::quantize: return "QUANTIZE";
             case MenuItem::rec_mode: return "REC MODE";
@@ -61,6 +64,9 @@
                 break;
             case MenuItem::prog_out:
                 append(out, engine_.project().settings.program_out ? "ON" : "OFF");
+                break;
+            case MenuItem::tempo_guard:
+                append(out, tempo_guarded() ? "ON" : "OFF");
                 break;
             case MenuItem::autofill:
                 append(out, auto_fill_name(engine_.auto_fill()));
@@ -684,6 +690,7 @@
             notice("EXT CLOCK");
             return;
         }
+        if (tempo_guard_refuses()) return;
         const uint32_t tenths = tap_tempo(tap_, value_down_ms_);
         if (tenths == 0) {
             notice_logged("TAP TEMPO");
@@ -789,6 +796,14 @@
                 if (on) append_number(out, uint32_t((enaga::midi::channel() & 0x0F) + 1));
                 *out = 0;
                 notice(notice_buffer_);
+                break;
+            }
+            case MenuItem::tempo_guard: {
+                // A switch: either arrow, B or OK flips it. On, VALUE's plain turn and tap
+                // leave the tempo (tempo_guard_refuses, app/ui_gestures.hpp).
+                const bool on = !tempo_guarded();
+                post(Cmd::set_tempo_guard, 0, 0, on ? 1 : 0);
+                notice_logged(on ? "TEMPO GUARD ON" : "TEMPO GUARD OFF");
                 break;
             }
             case MenuItem::autofill: {
@@ -919,6 +934,9 @@
                 if (arm_card_action(action)) close_menu(false);
                 break;
             }
+            case MenuItem::gen_all:
+                gen_all();
+                break;
             case MenuItem::kits:
                 open_kits();
                 break;
@@ -933,6 +951,38 @@
                 menu_value(+1, true);
                 break;
         }
+    }
+
+    // GEN ALL (Fable review, 2026-11-29, proposal 3): a whole new idea from one press. GENERATE
+    // on every unmuted track, each of its own TYPE, with the track menu's DENSITY, RANGE, LEAP
+    // and WHAT, all from one variant: one edit and so one undo level (FUNC + CLR takes back
+    // every track at once). Not armed like CLEAR PATTERN: nothing is lost that undo does not
+    // bring back, and the menu stays open so OK again is the next idea while the last one plays.
+    void gen_all() {
+        int tracks = 0;
+        for (int t = 0; t < kTracks; t++) {
+            if (!engine_.muted(t) && !lane_borrowed(engine_.project(), t)) tracks++;
+        }
+        if (tracks == 0) {
+            notice_logged("GEN ALL: ALL MUTED");
+            return;
+        }
+        mark(GestureKind::paste, selected_, 0);
+        Command command;
+        command.cmd = Cmd::generate_all;
+        command.a = uint8_t(gen_density_);
+        command.b = uint8_t(gen_range_);
+        command.c = uint8_t(gen_leap_);
+        command.d = uint8_t(gen_what_);
+        command.u = gen_variant_++;          // the track menu's counter: a new idea each press
+        post_command(command);
+        end_gesture();
+        char *out = notice_buffer_;
+        append(out, "GEN ALL ");
+        append_number(out, uint32_t(tracks));
+        append(out, tracks == 1 ? " TRACK" : " TRACKS");
+        *out = 0;
+        notice_logged(notice_buffer_);
     }
 
     bool on_menu_key(int key) {

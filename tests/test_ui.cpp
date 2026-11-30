@@ -429,8 +429,10 @@ void open_keys() {
 // The FUNC menu's rows, in order (app/ui_perfmix.hpp, MenuItem).
 enum MenuRow : int { kMenuSave, kMenuJam, kMenuArr, kMenuClick, kMenuCountIn, kMenuRecMode,
                      kMenuQuantize, kMenuAutofill, kMenuGlide, kMenuTranspose, kMenuLoopLen,
-                     kMenuChain, kMenuSong, kMenuArrUndo, kMenuProgOut, kMenuSaveAs, kMenuOpen,
-                     kMenuKits, kMenuNew, kMenuReload, kMenuClear, kMenuDemo, kMenuRowCount };
+                     kMenuChain, kMenuSong, kMenuArrUndo, kMenuProgOut, kMenuTempoGuard,
+                     kMenuSaveAs, kMenuOpen,
+                     kMenuKits, kMenuNew, kMenuReload, kMenuClear, kMenuDemo, kMenuGenAll,
+                     kMenuRowCount };
 
 // GRID's track menu's rows, in order (app/ui_trackmenu.hpp, TrackRow).
 enum TrackMenuRow : int { kTrackGenerate, kTrackType, kTrackDensity, kTrackRange, kTrackLeap, kTrackWhat,
@@ -5544,7 +5546,7 @@ TEST(ui_undo_and_redo_work_in_project_and_the_card_actions_are_in_the_menu) {
     }
     CHECK_EQ(int(app_engine().project_for_load().kit.tracks[2].params[13]), 64);   // PAN (FX page, second byte)
 
-    // LOAD DEMO, the last row (UP from SAVE), brings the factory project back, two OKs too.
+    // LOAD DEMO, the second-last row (UP, UP from SAVE), brings the factory project back, two OKs too.
     menu_run(kMenuDemo);
     CHECK_EQ(UiProbe::notice(app), "OK AGAIN: DEMO");
     key(ENAGA_KEY_OK);
@@ -5622,6 +5624,61 @@ TEST(ui_clear_pattern_in_the_menu_empties_every_track_in_one_undo_level) {
     CHECK_EQ(UiProbe::notice(app), "OK AGAIN: CLEAR");
     CHECK(trig_at(0, 0));
     key(ENAGA_KEY_CLR);                               // close the menu
+}
+
+TEST(ui_gen_all_writes_every_unmuted_track_in_one_undo_level) {
+    // Fable review, 2026-11-29, proposal 3: an idea from nothing took six rounds of select,
+    // hold OK, OK. FUNC menu, GEN ALL, OK writes a part on every unmuted track of its own TYPE;
+    // FUNC + CLR takes all of it back, and the menu stays open for the next one.
+    Strata &app = fresh();
+    const Pattern &pattern = app_engine().pattern();
+    post_cmd_track(Cmd::set_mute, 5, 1);                // track 6 out
+    pump(2);
+    const int depth = int(undo_depth());
+
+    menu_run(kMenuGenAll);
+    pump(2);
+    CHECK_EQ(UiProbe::notice(app), "GEN ALL 7 TRACKS");
+    CHECK_EQ(UiProbe::mode(app), int(Mode::menu));
+    CHECK_EQ(int(undo_depth()), depth + 1);
+    auto trigs = [&](int t) {
+        int count = 0;
+        for (int s = 0; s < kStepsPerTrack; s++) count += (step_of(t, s).flags & kStepTrig) != 0;
+        return count;
+    };
+    int written = 0;
+    for (int t = 0; t < kTracks; t++) written += trigs(t) > 0;
+    CHECK(written >= 6);                                // DENSITY 50: a sparse type may miss
+    CHECK_EQ(trigs(5), 0);
+
+    // OK again: another idea, another undo level.
+    Pattern first = pattern;
+    key(ENAGA_KEY_OK);
+    pump(2);
+    CHECK_EQ(int(undo_depth()), depth + 2);
+    bool differs = false;
+    for (int t = 0; t < kTracks; t++) {
+        for (int s = 0; s < kStepsPerTrack; s++) {
+            differs |= first.tracks[t].steps[s].flags != pattern.tracks[t].steps[s].flags;
+        }
+    }
+    CHECK(differs);
+
+    // FUNC + CLR twice: back to the empty pattern.
+    shift_key(ENAGA_KEY_CLR);
+    shift_key(ENAGA_KEY_CLR);
+    pump(2);
+    for (int t = 0; t < kTracks; t++) CHECK_EQ(trigs(t), 0);
+
+    // Every track muted: nothing is written and no undo level is spent.
+    for (int t = 0; t < kTracks; t++) post_cmd_track(Cmd::set_mute, t, 1);
+    pump(2);
+    const int before = int(undo_depth());
+    key(ENAGA_KEY_OK);
+    pump(2);
+    CHECK_EQ(UiProbe::notice(app), "GEN ALL: ALL MUTED");
+    CHECK_EQ(int(undo_depth()), before);
+    key(ENAGA_KEY_CLR);
 }
 
 // --- the arrow keys ---------------------------------------------------------------------------
@@ -14639,6 +14696,106 @@ TEST(ui_value_taps_set_the_tempo_and_it_is_saved) {
     app.on_encoder(4, int(before) - 1286);
     pump(2);
     CHECK_EQ(UiProbe::tempo_tenths(app), before);
+}
+
+// TEMPO GUARD (FUNC menu, review 2026-11-29 proposal 9): on, VALUE's plain turn and its taps show
+// the tempo and leave it; the nudge, VariSpeed and swing still move. Off again, VALUE turns it.
+TEST(ui_the_tempo_guard_holds_the_tempo_against_value) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    pump(2);
+    const uint32_t before = UiProbe::tempo_tenths(app);
+    menu_to(kMenuTempoGuard);
+    CHECK(screen_has(app, "TEMPO GUARD"));
+    CHECK(screen_has(app, "OFF"));
+    key(ENAGA_KEY_RIGHT);
+    pump(2);
+    CHECK_EQ(UiProbe::notice(app), "TEMPO GUARD ON");
+    CHECK(app_engine().project().settings.tempo_guard);
+    CHECK(screen_has(app, "ON"));
+    check_layout(app, "the FUNC menu on TEMPO GUARD");
+    key(ENAGA_KEY_CLR);
+    CHECK_EQ(UiProbe::mode(app), int(Mode::grid));
+
+    // A plain turn: refused, the tempo named, the clock and the project untouched.
+    app.on_encoder(4, 5);
+    pump(2);
+    char expect[24];
+    std::snprintf(expect, sizeof(expect), "TEMPO GUARD %u.%u", unsigned(before / 10),
+                  unsigned(before % 10));
+    CHECK(std::strcmp(UiProbe::notice(app), expect) == 0);
+    CHECK_EQ(UiProbe::tempo_tenths(app), before);
+    CHECK_NEAR(host.tempo(), float(before) * 0.1f, 0.01f);
+    CHECK_EQ(int(app_engine().project().settings.tempo_centi_bpm), int(before * 10));
+    check_layout(app, "GRID, TEMPO GUARD refusing a turn");
+
+    // Taps that agree: refused too, none of them counted.
+    tap_value_after(app, 3000);
+    CHECK(std::strcmp(UiProbe::notice(app), expect) == 0);
+    tap_value_after(app, 500);
+    tap_value_after(app, 500);
+    tap_value_after(app, 500);
+    CHECK(std::strcmp(UiProbe::notice(app), expect) == 0);
+    CHECK_EQ(UiProbe::tempo_tenths(app), before);
+
+    // Push + turn is still the swing, and FUNC + push + turn still nudges.
+    const uint8_t swing = app_engine().pattern().swing;
+    app.on_key(ENAGA_KEY_PUSH_VALUE, true);
+    app.on_encoder(4, 2);
+    app.on_key(ENAGA_KEY_PUSH_VALUE, false);
+    pump(2);
+    CHECK(int(app_engine().pattern().swing) != int(swing));
+    app.on_key(ENAGA_KEY_F1, true);
+    app.on_key(ENAGA_KEY_PUSH_VALUE, true);
+    app.on_encoder(4, 1);
+    app.on_key(ENAGA_KEY_PUSH_VALUE, false);
+    app.on_key(ENAGA_KEY_F1, false);
+    CHECK_EQ(UiProbe::notice(app), "NUDGE FASTER");
+    g_ms += 300;
+    pump(2);
+    CHECK_EQ(UiProbe::tempo_tenths(app), before);
+
+    // A picked effect still owns VALUE: the guard is only on the tempo.
+    app.on_key(ENAGA_KEY_PUSH_VALUE, true);
+    key(ENAGA_KEY_STEP1 + 3);
+    app.on_key(ENAGA_KEY_PUSH_VALUE, false);
+    pump(2);
+    app.on_encoder(4, 4);
+    pump(2);
+    CHECK(app_engine().perf_fx() != PerfFx::none);
+    CHECK(std::strncmp(UiProbe::notice(app), "TEMPO GUARD", 11) != 0);
+    app.on_key(ENAGA_KEY_PUSH_VALUE, true);
+    key(ENAGA_KEY_STEP1 + 3);
+    app.on_key(ENAGA_KEY_PUSH_VALUE, false);
+    pump(2);
+
+    // Off again: VALUE turns the tempo.
+    menu_to(kMenuTempoGuard);
+    key(ENAGA_KEY_OK);
+    pump(2);
+    CHECK_EQ(UiProbe::notice(app), "TEMPO GUARD OFF");
+    CHECK(!app_engine().project().settings.tempo_guard);
+    key(ENAGA_KEY_CLR);
+    app.on_encoder(4, 5);
+    pump(2);
+    CHECK_EQ(UiProbe::tempo_tenths(app), before + 5);
+    app.on_encoder(4, -5);
+    pump(2);
+}
+
+// Under an outside clock the tempo is not STRATA's: EXT CLOCK says so before the guard does.
+TEST(ui_the_tempo_guard_gives_way_to_ext_clock) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    pump(2);
+    post_cmd(Cmd::set_tempo_guard, 1);
+    pump(2);
+    host.set_source(ENAGA_CLOCK_MIDI);
+    app.on_encoder(4, 3);
+    CHECK_EQ(UiProbe::notice(app), "EXT CLOCK");
+    host.set_source(ENAGA_CLOCK_INTERNAL);
+    post_cmd(Cmd::set_tempo_guard, 0);
+    pump(2);
 }
 
 TEST(ui_value_taps_are_refused_under_an_outside_clock) {

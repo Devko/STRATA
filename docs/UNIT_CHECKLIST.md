@@ -239,7 +239,7 @@ quickly: `KEYS`, on track 7.
   PLAY: the snare stays muted. FUNC + pad 2 again.
 - **NEW is empty, LOAD DEMO.** FUNC+HOME, NEW PROJECT, OK, OK: GRID shows no steps, every pad
   still plays its sound, centred (headphones: kick, hats and perc all in the middle).
-  FUNC+HOME, UP (`LOAD DEMO`, the last row), OK, OK: `DEMO PROJECT`, and the demo beat is back.
+  FUNC+HOME, UP, UP (`LOAD DEMO`), OK, OK: `DEMO PROJECT`, and the demo beat is back.
 
 **W13. Play modes (#148, 3 min).** PLAY A01, lower pad 3 (hats).
 - GRID, hold OK (the track menu), UP to `PLAY` (under SPEED): `FWD`. RIGHT: `T3 PLAY REV`, the hats
@@ -266,7 +266,7 @@ beat playing.
   sound is back. Does editing feel normal? `____`
 
 **W16. CLEAR PATTERN (#86, 1 min).** Beat playing.
-- FUNC+HOME, UP, UP (CLEAR PATTERN), OK: `OK AGAIN: CLEAR`, nothing changes.
+- FUNC+HOME, UP three times (CLEAR PATTERN), OK: `OK AGAIN: CLEAR`, nothing changes.
 - OK again: `CLEARED FUNC+CLR UNDO`, the menu closes, every track silent, GRID empty.
 - FUNC+CLR: the whole beat is back at once.
 - One OK, wait 3 s, OK: it only asks again.
@@ -662,7 +662,7 @@ hit, a 44.1 kHz loop and a long stem (a minute or more). Beat stopped, A01.
 - Save the project, load another and back: T3 and T4 still say `C1`. `____`
 
 **W47. CLICK and COUNT-IN (3 min).** Beat stopped, A01.
-- FUNC + HOME, UP six times: CLICK. OK: `CLICK ON`. PLAY: a click on every beat over the beat, the
+- FUNC + HOME, DOWN three times: CLICK. OK: `CLICK ON`. PLAY: a click on every beat over the beat, the
   first of each bar higher. It sits on the kick, not before or after it. RESAMPLE a bar: the take
   has no click in it. `____`
 - STOP. In the menu, DOWN to COUNT-IN, OK: `COUNT-IN 1 BAR`. CLR. REC on, PLAY: four clicks
@@ -1309,6 +1309,25 @@ DEMO), A01 playing.
 - PERFORM, hold FUNC: the gauges read `REL LEN VS RND`. FUNC + turn C: `VARISPEED +0.1 ...`,
   the beat faster and higher; back down it stops on `VARISPEED 0 130.0`. Is ENERGY easier to
   reach mid-set this way, and does VariSpeed on C feel right? `____`
+**W98. GEN ALL (4 min).** NEW PROJECT (FUNC menu), PLAY: nothing sounds.
+- FUNC+HOME, UP: `GEN ALL`, the last row. OK: `GEN ALL 8 TRACKS`, and within the bar every track
+  plays a part of its own kind: a kick on the floor, a clap on two and four, off-beat hats, perc
+  around them, a bass line and chord stabs in the key. The menu stays open. Sounds like a start
+  of a track rather than noise? `____`
+- OK again: a different idea on every track. Twice more. FUNC+CLR: the one before, every track at
+  once; FUNC+CLR until GRID is empty again. `____`
+- CLR, FUNC + lower pad 1 (the kick muted). FUNC+HOME, UP, OK: `GEN ALL 7 TRACKS`, and GRID's
+  track 1 keeps what it had. MAX on the CPU page right after each press: `________ %` `____`
+
+**W99. TEMPO GUARD (3 min).** Beat playing, A01, on GRID.
+- FUNC menu, DOWN to TEMPO GUARD (under PROG CHG OUT), RIGHT: `TEMPO GUARD ON`, the row reads `ON`.
+  CLR. `____`
+- Turn VALUE either way and tap it four times in time: `TEMPO GUARD 130.0` (the project's tempo)
+  each time, the top bar's tempo and the beat unchanged. `____`
+- Push + turn VALUE still moves the swing; FUNC + push + turn still nudges (`NUDGE FASTER`);
+  push VALUE + STEP 4 then a turn still moves that effect. `____`
+- SAVE, turn the unit off and on, open the project: the row reads `ON`. Turn it off (OK on the
+  row, `TEMPO GUARD OFF`); VALUE turns the tempo again. `____`
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

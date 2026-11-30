@@ -464,6 +464,13 @@ four-note ones), LEAP how often the line jumps or the chords move, and WHAT whet
 the rhythm, the notes or both. On a drum type LEAP reads **FILL**: how often SNARE fills and HATS
 ratchet. Every press is a new part and one undo level.
 
+**GEN ALL** does this for every track at once: the FUNC menu's last row, **FUNC+HOME, UP, OK**.
+Each unmuted track gets a new part of its own TYPE, with the DENSITY, RANGE, LEAP and WHAT the
+track menu is set to, so an empty pattern becomes a whole idea in one press: a kick, a clap, hats,
+perc, a bass line and chords, all in the key. Mute a track first to keep what it has. The menu
+stays open, so OK again is the next idea; **FUNC+CLR** takes the whole press back at once, every
+track together.
+
 **EVOLVE** makes the track mutate on its own, every 1, 2, 4 or 8 loops, with the mutation and
 amount PERFORM's MUTATE uses. In **ORBIT** each change starts again from the part as it was when
 EVOLVE went on (its HOME), so it varies around itself and never wanders off; in **DRIFT** the
@@ -1442,6 +1449,14 @@ and saved as a turn of VALUE sets it.
 SLOWER`) for a quarter of a second, then the tempo goes back to where it was set. The beat ends
 up a little earlier or later and the tempo stays put, which is how to line STRATA up by ear with
 a turntable or a band that sends no clock. Both are refused under an outside clock (`EXT CLOCK`).
+
+**TEMPO GUARD** (FUNC menu, `OFF` or `ON`) keeps VALUE off the tempo during a set, where a hand
+brushing the knob would move the BPM on any screen. With it on, a turn or a tap of VALUE where it
+would set the tempo changes nothing and shows the tempo instead (`TEMPO GUARD 128.0`). To change
+the tempo, turn the row off. The nudge, VariSpeed, swing (push + turn) and a section's BPM are
+moves of their own and still play, and VALUE still turns a picked effect, the morph and the
+fields it edits. Under an outside clock `EXT CLOCK` comes first. It is off in a new project and
+saved with the project.
 
 ### Mutes
 

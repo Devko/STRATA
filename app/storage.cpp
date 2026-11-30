@@ -97,6 +97,7 @@ bool mutates_pattern(Cmd cmd) {
         // GEN writes steps as the generator above does; EVOLVE's HOME puts steps back. An
         // EVOLVE turn is no command at all: the UI marks the bank on Status::evolve_turns.
         case Cmd::generate:
+        case Cmd::generate_all:
         case Cmd::evolve_home:
         // And these two write BOTH stores. `project_.settings` holds the key and scale for
         // PROJECT.BIN, but `Engine` also writes `live().root` and `live().scale`, which
@@ -196,6 +197,8 @@ bool mutates_project(Cmd cmd) {
         case Cmd::set_midi_out:
         // And PROG CHG OUT, on the end of the same section.
         case Cmd::set_program_out:
+        // And TEMPO GUARD, after it.
+        case Cmd::set_tempo_guard:
         // A LOCK tap puts the send and master bytes and the live mutes back.
         case Cmd::lock_tap:
         // Track Launch: the lane sources and pins are PROJECT.BIN's section 8, and CAPTURE moves

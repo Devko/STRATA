@@ -359,8 +359,10 @@ constexpr uint32_t kProjectSongBytes = 1 + uint32_t(kChainEntries);
 constexpr uint32_t kProjectSongOffset = kProjectLiveOffset + kProjectLiveBytes;
 // The MIDI section: each track's MIDI OUT channel, then PROG CHG OUT (2026-11-28) on the end. A
 // section that stops after the channels is a file from before it, which sent no program changes.
+// Then TEMPO GUARD (2026-11-30); a section that stops before it is a file with the guard off.
 constexpr uint32_t kProjectMidiBytesV1 = uint32_t(kTracks);   // MIDI OUT channel per track
-constexpr uint32_t kProjectMidiBytes = kProjectMidiBytesV1 + 1;
+constexpr uint32_t kProjectMidiBytesV2 = kProjectMidiBytesV1 + 1;
+constexpr uint32_t kProjectMidiBytes = kProjectMidiBytesV2 + 1;
 constexpr uint32_t kProjectMidiOffset = kProjectSongOffset + kProjectSongBytes;
 // EVOLVE: each track's period, then mode, mutation and amount; then (2026-11-29) each track's
 // GEN TYPE on the end, which a section from before it lacks: there every track offers its
@@ -607,6 +609,7 @@ SerializeResult project_write(const Project &project, uint8_t *buffer, uint32_t 
     }
     for (int t = 0; t < kTracks; t++) w.u8(s.midi_out[t]);
     w.u8(s.program_out ? 1 : 0);
+    w.u8(s.tempo_guard ? 1 : 0);
     for (int t = 0; t < kTracks; t++) w.u8(s.evolve_period[t]);
     w.u8(s.evolve_mode);
     w.u8(s.evolve_kind);
@@ -872,6 +875,7 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
     // is damage and turns that track's MIDI out off rather than onto some channel nobody chose.
     for (int t = 0; t < kTracks; t++) s.midi_out[t] = kMidiOutOff;
     s.program_out = false;
+    s.tempo_guard = false;
     if (offset[5] != 0) {
         if (!r.seek(kHeaderBytes + offset[5])) return refuse(SerializeResult::malformed);
         for (int t = 0; t < kTracks; t++) {
@@ -880,7 +884,9 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
         }
         // PROG CHG OUT: only 1 is on, so damage leaves it off rather than sending program
         // changes to gear nobody asked to have them.
-        s.program_out = length[5] >= kProjectMidiBytes && r.u8() == 1;
+        s.program_out = length[5] >= kProjectMidiBytesV2 && r.u8() == 1;
+        // TEMPO GUARD, the same way: only 1 is on, and a section without it is off.
+        s.tempo_guard = length[5] >= kProjectMidiBytes && r.u8() == 1;
         if (!r.ok()) return refuse(SerializeResult::truncated);
     }
 
