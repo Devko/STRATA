@@ -490,6 +490,28 @@ constexpr Text kKeysLayout = {"KEYS LAYOUT:", {
     "SAVED WITH PROJECT",
 }};
 
+// CATCH, the FUNC menu's row that keeps what was played with REC off (core/catchring.hpp).
+constexpr Text kCatch = {"CATCH:", {
+    "REC OFF: PADS KEYS",
+    "AND MIDI ARE KEPT",
+    "OK WRITES THE LAST",
+    "TWO PASSES AS REC",
+    "EVERY TRACK PLAYED",
+    "FUNC+CLR UNDOES IT",
+    "96 NOTES AT MOST",
+}};
+
+// STEMS, the FUNC menu's row under CATCH (app/storage.hpp, "stems").
+constexpr Text kStems = {"STEMS:", {
+    "OK  EVERY TRACK AND",
+    "THE FX RETURNS TO",
+    "/RECORD AT ONCE",
+    "STOPPED: PLAYS TOO",
+    "STOP OR OK ENDS IT",
+    "SPLIT ON A COMPUTER",
+    "TOOLS/SPLIT STEMS.PY",
+}};
+
 // TEMPO GUARD, the FUNC menu's row that keeps VALUE off the tempo during a set.
 constexpr Text kTempoGuard = {"TEMPO GUARD:", {
     "ON: A VALUE TURN IS",
@@ -996,6 +1018,8 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
             list[listed++] = &kMenu;
             list[listed++] = &kGenAll;
             list[listed++] = &kArrRec;
+            list[listed++] = &kCatch;
+            list[listed++] = &kStems;
             list[listed++] = &kTempoGuard;
             list[listed++] = &kKeysLayout;
             break;

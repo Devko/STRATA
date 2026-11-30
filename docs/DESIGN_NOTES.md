@@ -916,3 +916,55 @@ the result and leaves the detail where it was.
   brings its drive back down, so a hard CLP spends the headroom PSH made. Hence CLP climbs
   slowest. Measured on one beat; a sparse or a sustained mix moves differently, which is what
   OWN is for.
+
+## CATCH
+
+The second review's proposal 12, option A (Roland, 2026-11-30): keep what was played without
+REC, and write it with one press.
+
+- **The same stamp as REC.** record_note (app/ui_lights.hpp) stamps every pad, KEYS and MIDI
+  note whether REC is on or not; with REC off the stamp goes into a ring per track
+  (core/catchring.hpp) instead of the engine. CATCH replays the ring through the same
+  quantize_hit and play_step, so a caught note lands exactly where a take would have put it,
+  with the same micro-timing, LEN (from the key's hold), chord joins and REC MODE.
+- **The last pass and the one before.** catch_window_start: from the start of the pass before
+  the one playing, per track (polymeter: each track's own loop). Just after a wrap the pass
+  playing is nearly empty, so the one before is what was meant.
+- **Origins.** Every hit keeps the pattern's origin; a pattern change or chain entry moves it,
+  so notes played into another pattern are never caught into this one. START empties the ring,
+  since ticks restart from 0 there.
+- **96 notes a press.** A note posts a record_hit and a record_length, and the command ring
+  holds 256 (app/commands.hpp). Over 96 only the pass playing is caught, and past that the
+  notes are left out and the notice says `CUT`.
+- **A menu row first.** FUNC + REC is RESAMPLE, and FUNC + REC again there is JAM REC; a
+  gesture on REC itself (held, or twice) can come once CATCH has been played with. The row sits
+  under ARR REC, three DOWNs from SAVE.
+- **Memory.** 256 hits a track, 32 bytes each: 64 KiB in the app object, nothing at init().
+
+## STEMS
+
+The second review's proposal 12, option A (Roland, 2026-11-30): one pass, every track and the
+send returns to the card, for mixing elsewhere.
+
+- **One 16-channel file, not eight.** Enaga opens at most 8 files and 8 streams, sample
+  streaming and JAM REC take some, and a wav::Writer frame is at most 32 bytes: eight stereo
+  tracks fit as 16 channels of 16 bits, exactly 32. The returns go in a second, stereo 16-bit
+  file. tools/split_stems.py makes the eight stereo WAVs on a computer.
+- **Where a stem is taken.** Mixer::add_any (dsp/buses.cpp): with stems on, a track's chain adds
+  into a cleared pair, which joins both the track's stem and the bus it was going to, so the mix
+  is unchanged. That is after the inserts, fader and pan, before the drum bus: a drum track's
+  stem does not have the bus's compression. The returns' stem is the mix after the sends minus
+  the mix before them (every step between only adds), so the nine stems sum to what master()
+  gets, less the drum bus's change.
+- **Cost, and why the packing is not in audio().** With stems on, a track's chain adds into its
+  own stem plane and finish_block adds the plane to its bus: two adds a track a block. audio()
+  then copies the eighteen planes into a ring (core/stemring.hpp), and the main context packs
+  them into 16-bit frames (strata_stem_pack16, dsp/masterloops.ti.c) for Writer::write_bytes.
+  Packing in audio() cost about 8 points of load GCC-only and the Writers' copy 4 more (the
+  default beat went from 56% to 70.7% in scenario_stems); queued, the same take peaks at 59.9%
+  GCC-only. The ring holds 0.68 s for the main loop's slow moments, the Writers' rings 1.4 s
+  each for the card's; 1.7 MB/s to the card. Both returns and tracks are 16-bit.
+- **A pass.** From a stopped transport the row starts it, and STOP ends the stems
+  (service_stems_ui), so one OK and one STOP make a take. Under an outside clock the start is
+  refused, the stems wait for it, and its STOP ends them. The protocol is JAM REC's: create both,
+  post the start, write in audio(), post the stop, and close once Status::stems_epoch has moved.

@@ -854,6 +854,12 @@ void Mixer::begin_block(int frames) {
         enaga_clear(drum_l_, frames_);
         enaga_clear(drum_r_, frames_);
     }
+    if (stems_on_) {
+        for (int s = 0; s < kStems; s++) {
+            enaga_clear(stems_[s][0], frames_);
+            enaga_clear(stems_[s][1], frames_);
+        }
+    }
     // One duck envelope for the whole mixer; false means idle, and then no chain touches it.
     duck_active_ = duck_.render(duck_curve_, frames_);
 }
@@ -872,8 +878,17 @@ void Mixer::add_any(int track, float *mono, float *right, float *tap, bool tail)
     if (track < 0 || track >= kTracks || frames_ <= 0) return;
     // A drum track's dry sound goes to the drum bus while it is on; its sends stay its own.
     const bool to_bus = drum_on_ && (drum_tracks_ >> track & 1u) != 0;
-    add_through(chains_[track], mono, right, tap, to_bus ? drum_l_ : mix_l_,
-                to_bus ? drum_r_ : mix_r_, tail);
+    float *dry_l = to_bus ? drum_l_ : mix_l_;
+    float *dry_r = to_bus ? drum_r_ : mix_r_;
+    if (!stems_on_) {
+        add_through(chains_[track], mono, right, tap, dry_l, dry_r, tail);
+        return;
+    }
+    // STEMS: the chain adds into the track's stem, cleared at begin_block, and finish_block adds
+    // each stem to the bus it was going to, so the mix is what it is with stems off.
+    add_through(chains_[track], mono, right, tap, stems_[track][0], stems_[track][1], tail);
+    stems_added_ |= uint8_t(1u << track);
+    if (to_bus) stems_to_bus_ |= uint8_t(1u << track);
 }
 
 void Mixer::add_tail(int track, float *silence) { add_any(track, silence, nullptr, nullptr, true); }
@@ -928,7 +943,27 @@ void Mixer::finish_block(float *out, int frames) {
     const int n = frames_;
 
     // --- the drum bus, into the mix before the returns join it -------------------------------
+    // STEMS: the tracks' stems into the buses they were going to, before the drum bus works.
+    if (stems_on_ && n > 0) {
+        for (int t = 0; t < kTracks; t++) {
+            if ((stems_added_ >> t & 1u) == 0) continue;
+            const bool bus = (stems_to_bus_ >> t & 1u) != 0;
+            enaga_add(bus ? drum_l_ : mix_l_, stems_[t][0], n);
+            enaga_add(bus ? drum_r_ : mix_r_, stems_[t][1], n);
+        }
+    }
+    stems_added_ = 0;
+    stems_to_bus_ = 0;
+
     if (drum_on_ && n > 0) drum_bus(n);
+
+    // STEMS: the returns' stem starts as the mix before them, negated; it becomes their sum below.
+    if (stems_on_ && n > 0) {
+        enaga_clear(stems_[kStemReturns][0], n);
+        enaga_clear(stems_[kStemReturns][1], n);
+        enaga_mix(stems_[kStemReturns][0], mix_l_, n, -1.0f);
+        enaga_mix(stems_[kStemReturns][1], mix_r_, n, -1.0f);
+    }
 
     // --- send A: the delay -------------------------------------------------------------------
     // A freeze keeps the delay running whatever its tail says, and while held cuts its feed.
@@ -1062,6 +1097,11 @@ void Mixer::finish_block(float *out, int frames) {
     } else if (duck_return && n > 0 && running_b) {
         strata_duck_mix(mix_l_, wet_l_, duck_curve_, reverb_duck_, n);
         strata_duck_mix(mix_r_, wet_r_, duck_curve_, reverb_duck_, n);
+    }
+
+    if (stems_on_ && n > 0) {
+        enaga_mix(stems_[kStemReturns][0], mix_l_, n, 1.0f);
+        enaga_mix(stems_[kStemReturns][1], mix_r_, n, 1.0f);
     }
 
     // --- master ------------------------------------------------------------------------------

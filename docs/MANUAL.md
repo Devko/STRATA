@@ -1525,7 +1525,7 @@ To hear it, set CHAIN END to SONG, turn CHAIN on and press PLAY from stop: the j
 its patterns, mutes, scenes, breakdowns, key changes and tempo changes, quantized to whole passes. Edit any
 entry on the CHAIN page or in its SECTION view. A morph swept by hand is written as the side it
 ended a pass nearer to; set RIDE or BACK on the entry for a sweep. **ARR UNDO** (the FUNC menu,
-under ARR REC) swaps the chain from before the take back in (`ARR UNDONE`), and OK again brings
+under STEMS) swaps the chain from before the take back in (`ARR UNDONE`), and OK again brings
 the take back (`ARR REDONE`). It keeps one chain until the next take or until a project is
 opened. After a take that wrote launched tracks into slots, ARR UNDO also empties those slots, so
 the jam leaves nothing behind in the bank; a slot you have edited since, or one playing at that
@@ -1584,6 +1584,32 @@ and the notes played with it join it; **ADD** adds every note to what the step h
 can be built up one pass at a time. The edit line says `REC+` under ADD. Transposing a range,
 MUTATE's note moves and turning NOTE move the whole chord. VA MONO, WAVE MONO, SAMPLE, GRAIN and
 the drums keep one note a step: the last one played.
+
+**CATCH keeps what you played without REC.** With REC off, every pad hit, KEYS note and MIDI note
+is still stamped and kept, per track. **CATCH** (FUNC menu, under ARR REC: FUNC + HOME, DOWN four
+times, OK) writes the last pass and the one before it into the pattern, exactly as REC would have
+written them: QUANTIZE, micro-timing, LEN from the hold, chords note for note, REC MODE. Every
+track you played on is caught at once (`CATCH T7 12 NOTES`, or `CATCH 20 NOTES` over several
+tracks), as one undo level, and the menu stays open. What was caught is gone from the store, so
+a second CATCH says `CATCH: NOTHING PLAYED`; notes from before a PLAY, a pattern change or a
+chain entry are never caught into the pattern playing. One CATCH writes at most 96 notes: past
+that only the pass playing is caught, and what still does not fit is left out (`CUT`). With the
+transport stopped it says `CATCH: PLAY FIRST`.
+
+**STEMS records every track apart, for mixing on a computer.** **STEMS** (FUNC menu, under CATCH:
+FUNC + HOME, DOWN five times, OK) writes two files to `/RECORD` at once and closes the menu
+(`STEMS 3`): `STEMS_3.WAV` holds the eight tracks, each what it adds to the mix after its inserts,
+fader and pan, as 16 channels (track 1 left, track 1 right, track 2 left and so on, 16-bit), and
+`STEMS_3_FX.WAV` holds the delay, reverb and chorus returns in stereo (16-bit). All of them added
+together at unity are the mix before the drum bus and the master, so the master's EQ and
+compression are left to the computer. From a stopped transport STEMS starts it too, so one OK
+records a pass from where PLAY would start; STOP ends the stems, and so does OK on the row again
+(`STEMS STOPPING`). Once the files are closed it says `SAVED STEMS 3`. The row shows how long it
+has run, and the top bar's REC dot blinks as for JAM REC, which can run at the same time.
+On a computer, `python3 tools/split_stems.py STEMS_3.WAV` writes `STEMS_3_T1.WAV` to
+`STEMS_3_T8.WAV` beside it (`--skip-silent` leaves out empty tracks). The two files take about
+1.7 MB a second; a card too slow for that says `STEMS: CARD TOO SLOW`, and the files then have
+gaps.
 
 <p><img src="screens/menu_click.png" width="256" alt="The FUNC menu on CLICK, the first row of its SET part, with COUNT-IN below"></p>
 
