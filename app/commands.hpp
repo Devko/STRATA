@@ -125,6 +125,12 @@ enum class Cmd : uint8_t {
     // before a save, `recall` after a load. Both run on the audio side, which owns both.
     kit_store,
     kit_recall,        // a: 1 = from Engine::kit_for_recall (the kit browser), 0 = re-apply project_.kit
+    // A section's KIT, read ahead into Engine::section_kit_inbox (app/storage.cpp,
+    // service_section_kits). a: the chain entry it is for, b: the song kit (1-8), c: the hand-off's
+    // number, which Status::section_kit_done echoes when the audio side lets go of the inbox;
+    // d: 1 when the entry is already playing (it started before the kit was read), so it lands at
+    // once, late, rather than waiting for the entry's next start.
+    section_kit,
 
     // The global key and scale (docs/SPEC.md, "Musical defaults that help creativity"). Both
     // apply to the PROJECT's settings and to the live pattern at once: the pattern's own copy is
@@ -865,6 +871,16 @@ struct Status {
     std::atomic<uint16_t> section_tempo{0};
     std::atomic<uint8_t> tempo_due{0};
     std::atomic<uint8_t> morph_riding{0};
+    // A section's KIT (Cmd::section_kit). `section_kit_done` echoes the command's `c` once the
+    // audio side has let go of the inbox, `section_kit_landed` (written first) saying whether the
+    // kit was applied (1, 2 when after its boundary) or dropped (0): the main context then puts
+    // the landed kit's sample paths in place and may fill the inbox again. `section_kit_missed`
+    // is bumped when an entry with a KIT started and no kit was there for it,
+    // `section_kit_missed_entry` naming the entry, so the main context reads it late.
+    std::atomic<uint8_t> section_kit_done{0};
+    std::atomic<uint8_t> section_kit_landed{0};
+    std::atomic<uint8_t> section_kit_missed{0};
+    std::atomic<uint8_t> section_kit_missed_entry{0};
     // Bumped as the last thing Cmd::project_loaded does: the main context takes the loaded
     // project's tempo on the change, and puts its copies of the live moves and VariSpeed to rest
     // as the engine did. A counter rather than a comparison with the engine's copy

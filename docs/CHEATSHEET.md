@@ -51,7 +51,7 @@ pads and the performance mixer.
 | CHAIN | PROJECT, then screen key RIGHT | The pattern chain as a list |
 | PATTERN | PROJECT, screen key RIGHT twice | Master length (LEN), swing (SWG), FEEL and each track's own swing of the playing pattern |
 | SETUP | PROJECT, screen key RIGHT three times | Record quantize; shows clock and MIDI settings |
-| PROJECTS | PROJECT, screen key RIGHT four times, or the menu's OPEN PROJECT | Open another project from the card, save this one under a new name, rename or delete one |
+| PROJECTS | PROJECT, screen key RIGHT four times, or the menu's OPEN PROJECT | Open another project from the card, queue the next song, save this one under a new name, rename or delete one |
 | LAUNCH | PROJECT twice quickly | Each track from another pattern: STEP launches that slot on the selected track (or held pads, silent here), CLR back to its own part, push B pins, **hold OK** CAPTUREs what plays into a free slot. A launched track is READ ONLY, but COPY copies the part it plays |
 | RESAMPLE | FUNC+REC ("sampling") | Record the output, or the audio input, to a file or a track |
 | Step page | Hold STEP + OK | One step's own fields (opens over GRID) |
@@ -196,7 +196,7 @@ Page 1 NOTE VEL LEN MICR, page 2 PROB COND RTCH RAMP, page 3 ACNT SLID CHRD.
 | RESAMPLE | Bars 1/2/4/8 | Destination FILE, TRK 1-8 | Destination | Step page | A: bars, B: source, C: input level | Arm / cancel | Copy / paste |
 | PROJECT | Slot cursor by row | Slot cursor | Page: PROJECT CHAIN PATTERN SETUP PROJECTS | Bank A-H | A: queue mode, B: key, C: scale | Queue slot / cancel queue | — (FUNC menu) |
 | CHAIN | Entry | Entry's pattern -/+ | Page | Bank A-H | A: repeats X1-X16, B: mute recall --/M1-M8; push A: SECTION view | Add entry / remove entry (twice; empty: back) | — (FUNC menu) |
-| SECTION | Entry | Entry's pattern -/+ | SECT / MOVE | Bank A-H | SECT: PAT REP MUT SCN, MOVE: MRP NRG BPM TRN; push: field to -- | Back (hold: fill from what plays) / back | — |
+| SECTION | Entry | Entry's pattern -/+ | SECT / MOVE / KIT | Bank A-H | SECT: PAT REP MUT SCN, MOVE: MRP NRG BPM TRN, KIT: A song kit K1-K8; push: field to -- | Back (hold: fill from what plays) / back | — |
 | PATTERN | Change field -/+ | Field LEN / SWG / FEEL / track 1-8 swing | Page | Bank A-H | A: LEN 1-64, B: SWG, C: track swing (PAT, 50-75), D: FEEL (OFF, DRIFT 1-6, WAVE 1-6) | — / back | — |
 | PERFORM | Mutation type | Macro A-D | Mutate amount (±10) | Step page | Macros A-D (push: MACRO LEARN; FUNC + A: REL ALL, FUNC + B: LEN ALL, FUNC + C: VariSpeed, FUNC + D: LIVE RND; held FUNC names them on the gauges; FUNC + lower pad: track in/out of LIVE RND) | Capture scene / clear macro | — (auto-fill: FUNC menu) |
 | FUNC menu | Row | Change a setting row | — | — | A: row, B: change | Run the row / close | — |
@@ -245,6 +245,10 @@ under that name (NAME TAKEN if another project has it), CLR cancels. FUNC+UP rea
 Push B renames the project under the cursor (the same entry, titled RENAME; the open one too).
 Push C deletes it: OK TWICE: DELETE, then OK twice within 2 s; CLR or any other key keeps it; the
 open project cannot be deleted (PROJECT IS OPEN).
+Push A queues the project under the cursor as the NEXT song (`NEXT FIRST` on every screen): it
+opens when the transport stops (SONG END or STOP) while the tails ring, and starts by itself under
+the internal clock (`NEXT PLAYS`); under an outside clock it opens on the outside STOP. Push A on
+the queued or open one: `NEXT OFF`. Unsaved edits: `A AGAIN: LOSE EDITS`.
 **CHAIN:** a STEP key puts that slot of the shown bank into the entry under the cursor (or starts
 the chain); VALUE also sets repeats; OK adds a copy after the cursor (the playing pattern when
 empty), up to 64 entries. CLR twice within 2 s removes the entry under the cursor (`CLR AGAIN: REMOVE`, then `ENTRY REMOVED`; not undoable); on an empty chain CLR goes back. B recalls a mute state as the entry starts. The FUNC menu's CHAIN turns the chain on and off, and CHAIN END
@@ -252,7 +256,7 @@ switches SONG (play the chain once and stop, `SONG END`) and LOOP. Chain edits a
 **SECTION (push A on CHAIN):** the entry's fields applied as it starts. MUT --/M1-M8/CAP (an
 exact mute mask), SCN --/1-16 (scene on side B), MRP --/SNAP/RIDE/BACK/SNAP A (morph to B at once,
 to B over the entry, to A over the entry, to A at once), NRG --/-64..+64 (ENERGY), BPM --/20-300 (skipped under an
-outside clock: `EXT CLOCK: BPM SKIPPED`), TRN --/-12..+12 (TRANSPOSE, in the FUNC menu row's unit). Push a knob: `--`. Hold OK: `SECTION FILLED` from what
+outside clock: `EXT CLOCK: BPM SKIPPED`), TRN --/-12..+12 (TRANSPOSE, in the FUNC menu row's unit), KIT --/K1-K8 (a song kit, recalled on the first beat; `KIT LATE` if read too late). Push a knob: `--`. Hold OK: `SECTION FILLED` from what
 plays. The hands win until the next entry.
 **PATTERN:** VALUE also changes the field under `>`. LEN is the master length that a queued change
 (END) and the chain wait for. The eight TRACK SWING fields read `PAT` (follow SWG) or 50-75%: C
@@ -376,7 +380,7 @@ MNO VA mono · PLY VA poly · WMN wavetable mono · WPL wavetable poly · FM4 fo
 
 **FM4 pages:** ENV = ATK SUS REL ISU (index sustain). OSC = DET `OFF`/`D1`-`D25` the second pair sharp · FIN fine ratio, `0` at 64 · BRT index keytrack · CAR carrier ratio 1 0.5 2 3 4.
 
-**SECTION (CHAIN, push A):** SECT = PAT pattern · REP repeats · MUT mute state (`--`, M1-M8, CAP an exact mask) · SCN scene on side B. MOVE = MRP morph move (SNAP, RIDE, BACK, SNAP A) · NRG ENERGY · BPM tempo · TRN TRANSPOSE.
+**SECTION (CHAIN, push A):** SECT = PAT pattern · REP repeats · MUT mute state (`--`, M1-M8, CAP an exact mask) · SCN scene on side B. MOVE = MRP morph move (SNAP, RIDE, BACK, SNAP A) · NRG ENERGY · BPM tempo · TRN TRANSPOSE. KIT = A song kit K1-K8 (KIT_1..8.BIN in the project folder), recalled on the entry's first beat; `KIT LATE` when it was read too late.
 
 **ARP page:** MOD OFF UP DN U/D ORD RND · RAT `1/4` to `1/32T` · OCT `X1`-`X4` · GAT note length, `50%`-`99%` of the spacing. On, a step plays a run for its length (PLY: through its chord); in KEYS, held keys are arpeggiated. Lockable and scene-able. Push A VAR (CONV DIVG THUMB PINKY), push B RHYTHM (rests; a rest holds the note), push C ACCENT (patterns, CYC), push D RATCHET (2:4 2:8 3:8 4:16 2ALL RND2 RND3): kit settings, not lockable. OK: ARPS, 14 factory arps.
 

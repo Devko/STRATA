@@ -376,10 +376,13 @@ constexpr uint32_t kProjectLaunchOffset = kProjectEvolveOffset + kProjectEvolveB
 // The line input's strip, one byte a field.
 constexpr uint32_t kProjectInputBytes = uint32_t(kInputFields);
 constexpr uint32_t kProjectInputOffset = kProjectLaunchOffset + kProjectLaunchBytes;
-// The song sections: a layout byte, then a record per chain entry.
+// The song sections: a layout byte, then a record per chain entry, then (2026-11-30) each
+// entry's KIT, a byte apiece. The KIT bytes went on the END so that every byte an older build
+// reads stays where it was: that build checks for at least its own length and reads no further.
 constexpr uint32_t kSectionRecordBytes = 8;
 constexpr uint8_t kSectionLayout = 0;
-constexpr uint32_t kProjectSectionsBytes = 1 + uint32_t(kChainEntries) * kSectionRecordBytes;
+constexpr uint32_t kProjectSectionsBytesV1 = 1 + uint32_t(kChainEntries) * kSectionRecordBytes;
+constexpr uint32_t kProjectSectionsBytes = kProjectSectionsBytesV1 + uint32_t(kChainEntries);
 constexpr uint32_t kProjectSectionsOffset = kProjectInputOffset + kProjectInputBytes;
 constexpr uint32_t kProjectTotalBytes = kHeaderBytes + kProjectSectionsOffset + kProjectSectionsBytes;
 
@@ -630,6 +633,7 @@ SerializeResult project_write(const Project &project, uint8_t *buffer, uint32_t 
         w.u16(e.bpm);
         w.u8(e.transpose);   // TRN, in what was a reserved byte: older builds ignore it
     }
+    for (int i = 0; i < kChainEntries; i++) w.u8(project.chain_extra[i].kit);
 
     if (!w.ok() || w.size() != kProjectTotalBytes) return SerializeResult::buffer_too_small;
     return finish_container(w, buffer, kProjectTotalBytes, written);
@@ -967,7 +971,7 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
         if (!r.seek(kHeaderBytes + offset[9])) return refuse(SerializeResult::malformed);
         const uint8_t layout = r.u8();
         if (!r.ok()) return refuse(SerializeResult::truncated);
-        if (layout == kSectionLayout && length[9] >= kProjectSectionsBytes) {
+        if (layout == kSectionLayout && length[9] >= kProjectSectionsBytesV1) {
             for (int i = 0; i < kChainEntries; i++) {
                 const uint8_t cap = r.u8();
                 const uint8_t mask = r.u8();
@@ -988,6 +992,15 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
                 if (e.cap != 0) project.chain[i].mutes = 0;
             }
             if (!r.ok()) return refuse(SerializeResult::truncated);
+            // KIT: absent before 2026-11-30, which is every entry at `--`.
+            if (length[9] >= kProjectSectionsBytes) {
+                for (int i = 0; i < kChainEntries; i++) {
+                    const uint8_t kit = r.u8();
+                    if (project.chain[i].repeats == 0) continue;
+                    project.chain_extra[i].kit = kit <= kSongKits ? kit : uint8_t(0);
+                }
+                if (!r.ok()) return refuse(SerializeResult::truncated);
+            }
         }
     }
 

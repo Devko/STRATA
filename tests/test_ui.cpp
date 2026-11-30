@@ -5116,6 +5116,37 @@ TEST(ui_section_view_edits_an_entrys_section_fields) {
     close_section_view();
 }
 
+TEST(ui_section_view_kit_page_picks_a_song_kit) {
+    Strata &app = fresh();
+    const Project &project = app_engine().project();
+    open_section_view(app, 2);
+    // Two pages on: KIT, whose A walks --, K1-K8 and whose push puts it back.
+    key(ENAGA_KEY_SELECT_RIGHT);
+    key(ENAGA_KEY_SELECT_RIGHT);
+    CHECK_EQ(UiProbe::notice(app), "KIT PAGE");
+    app.on_encoder(0, +3);
+    pump(2);
+    CHECK_EQ(int(project.chain_extra[0].kit), 3);
+    CHECK_EQ(UiProbe::notice(app), "KIT");
+    CHECK(screen_has(app, "K3"));
+    check_layout(app, "SECTION, KIT, K3");
+    // B-D have no field here: nothing changes.
+    app.on_encoder(1, +3);
+    pump(2);
+    CHECK_EQ(int(project.chain_extra[0].kit), 3);
+    key(ENAGA_KEY_PUSH_A);
+    pump(2);
+    CHECK_EQ(int(project.chain_extra[0].kit), 0);
+    CHECK_EQ(UiProbe::notice(app), "KIT --");
+    // And round: SEL RIGHT from KIT is SECT again, SEL LEFT from SECT is KIT.
+    key(ENAGA_KEY_SELECT_RIGHT);
+    CHECK_EQ(UiProbe::notice(app), "SECT PAGE");
+    key(ENAGA_KEY_SELECT_LEFT);
+    CHECK_EQ(UiProbe::notice(app), "KIT PAGE");
+    key(ENAGA_KEY_SELECT_RIGHT);
+    close_section_view();
+}
+
 TEST(ui_section_view_hold_ok_fills_from_what_plays) {
     Strata &app = fresh();
     const Project &project = app_engine().project();
@@ -6255,13 +6286,20 @@ TEST(ui_the_kit_cursor_follows_the_arrows_the_step_keys_and_encoder_a) {
     CHECK_EQ(UiProbe::kit_cursor(app), 2);
     key(ENAGA_KEY_RIGHT);                          // the page of eight
     CHECK_EQ(UiProbe::kit_cursor(app), 10);
+    key(ENAGA_KEY_RIGHT);                          // the third page: the song kits
+    CHECK_EQ(UiProbe::kit_cursor(app), 18);
+    CHECK(screen_has(app, "SONG KITS"));
     key(ENAGA_KEY_RIGHT);
-    CHECK_EQ(UiProbe::kit_cursor(app), 15);
+    CHECK_EQ(UiProbe::kit_cursor(app), 23);        // K8, the last
     key(ENAGA_KEY_LEFT);
-    CHECK_EQ(UiProbe::kit_cursor(app), 7);
-    key(ENAGA_KEY_SELECT_RIGHT);                   // the selection keys flip the page too
     CHECK_EQ(UiProbe::kit_cursor(app), 15);
+    key(ENAGA_KEY_SELECT_RIGHT);                   // the selection keys flip the page too
+    CHECK_EQ(UiProbe::kit_cursor(app), 23);
     app.on_encoder(0, -3);
+    CHECK_EQ(UiProbe::kit_cursor(app), 20);
+    key(ENAGA_KEY_STEP1 + 4);                      // on the song page, STEP 5 is K5
+    CHECK_EQ(UiProbe::kit_cursor(app), Storage::kSongKitFirst + 4);
+    key(ENAGA_KEY_STEP1 + 12);                     // and 9-16 the library's
     CHECK_EQ(UiProbe::kit_cursor(app), 12);
     key(ENAGA_KEY_STEP1 + 4);                      // a STEP key is that slot, and loads nothing
     CHECK_EQ(UiProbe::kit_cursor(app), 4);
@@ -6272,6 +6310,43 @@ TEST(ui_the_kit_cursor_follows_the_arrows_the_step_keys_and_encoder_a) {
     app.on_encoder(1, +5);
     pump(2);
     CHECK_EQ(int(app_engine().params(UiProbe::selected(app)).v[1]), int(before));
+    key(ENAGA_KEY_F4);
+}
+
+TEST(ui_a_song_kit_is_stored_into_the_projects_folder_once_it_has_one) {
+    Strata &app = fresh();
+    app_storage().request_new(true);                // a project never saved: no folder yet
+    CHECK(pump_until_idle());
+    shift_key(ENAGA_KEY_F8);
+    shift_key(ENAGA_KEY_F8);
+    CHECK(pump_until_idle());
+    key(ENAGA_KEY_RIGHT);
+    key(ENAGA_KEY_RIGHT);
+    key(ENAGA_KEY_STEP1 + 1);                       // K2
+    CHECK_EQ(UiProbe::kit_cursor(app), Storage::kSongKitFirst + 1);
+    for (int i = 0; i < 400 && app_storage().kit_slot(Storage::kSongKitFirst + 1).state ==
+                                   Storage::SlotState::unknown; i++) {
+        pump();
+    }
+    check_layout(app, "KIT, the song kits of a project never saved");
+    shift_key(ENAGA_KEY_DOWN);
+    CHECK_EQ(UiProbe::notice(app), "SAVE PROJECT FIRST");
+    app_storage().request_save();
+    CHECK(pump_until_idle());
+    for (int i = 0; i < 400 && !app_storage().song_kits_ready(); i++) pump();
+    shift_key(ENAGA_KEY_DOWN);
+    CHECK_EQ(UiProbe::notice(app), "SAVING KIT");
+    for (int i = 0; i < 4000 && app_storage().kit_slot(Storage::kSongKitFirst + 1).state !=
+                                    Storage::SlotState::used; i++) {
+        pump();
+    }
+    CHECK_EQ(int(app_storage().kit_slot(Storage::kSongKitFirst + 1).state),
+             int(Storage::SlotState::used));
+    char path[96];
+    std::snprintf(path, sizeof path, "/ENAGA/DATA/STRATA/PROJECTS/%s/KIT_2.BIN",
+                  app_storage().project_name());
+    CHECK(FakeHost::the().has_file(path));
+    check_layout(app, "KIT, a stored song kit");
     key(ENAGA_KEY_F4);
 }
 
@@ -7238,6 +7313,174 @@ TEST(ui_projects_a_press_on_another_entry_disarms_the_open) {
     pump(4);
     CHECK(std::strcmp(app_storage().project_name(), "SECOND") == 0);
     key(ENAGA_KEY_CLR);
+    key(ENAGA_KEY_F4);
+}
+
+namespace {
+
+// SECOND with a trig at step 5 of track 1, FIRST without; SECOND open, the cursor on FIRST.
+void next_song_setup(Strata &app) {
+    two_projects();
+    CHECK(app_storage().request_save_as("FIRST"));
+    CHECK(pump_until_idle());
+    step_down(4);
+    step_up(4);
+    pump(2);
+    CHECK(trig_at(0, 4));
+    CHECK(app_storage().request_save_as("SECOND"));
+    CHECK(pump_until_idle());
+    to_projects_page(app);
+    const int first = app_storage().browse_list().find("FIRST");
+    CHECK(first >= 0);
+    app.on_encoder(0, first - UiProbe::project_cursor(app));
+    CHECK_EQ(UiProbe::project_cursor(app), first);
+}
+
+// Pump until the queued song has opened and its samples are in: the card quiet for 50 passes
+// in a row (a load leaves gaps between its sample jobs).
+bool pump_until_opened(const char *name, int limit = 4000) {
+    int quiet = 0;
+    for (int i = 0; i < limit; i++) {
+        pump();
+        const bool idle = std::strcmp(app_storage().project_name(), name) == 0 &&
+                          app_storage().busy_text() == nullptr &&
+                          FakeHost::the().pending_loads() == 0 &&
+                          app_storage().next_name() == nullptr;
+        quiet = idle ? quiet + 1 : 0;
+        if (quiet >= 50) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+TEST(ui_next_song_opens_on_stop_and_plays_by_itself) {
+    Strata &app = fresh();
+    next_song_setup(app);
+    FakeHost &host = FakeHost::the();
+    key(ENAGA_KEY_F5);
+    CHECK(host.running());
+
+    // Push A queues it: said, marked on the list and on every screen's strip, nothing read yet.
+    key(ENAGA_KEY_PUSH_A);
+    CHECK_EQ(UiProbe::notice(app), "NEXT FIRST");
+    CHECK(app_storage().next_name() != nullptr);
+    CHECK(std::strcmp(app_storage().next_name(), "FIRST") == 0);
+    check_layout(app, "PROJECTS, a NEXT queued");
+    pump(20);
+    CHECK(std::strcmp(app_storage().project_name(), "SECOND") == 0);
+    CHECK(host.running());
+    CHECK(trig_at(0, 4));
+
+    // The stop opens it, and under the internal clock it starts by itself, from the top.
+    const int starts = host.control_calls(ENAGA_CLOCK_START);
+    key(ENAGA_KEY_F6);
+    CHECK(!host.running());
+    CHECK(pump_until_opened("FIRST"));
+    CHECK(app_storage().last_error() == nullptr);
+    CHECK(!trig_at(0, 4));
+    CHECK(host.running());
+    CHECK_EQ(host.control_calls(ENAGA_CLOCK_START), starts + 1);
+    CHECK_EQ(UiProbe::notice(app), "NEXT PLAYS");
+    key(ENAGA_KEY_F6);
+    key(ENAGA_KEY_F6);
+    key(ENAGA_KEY_CLR);
+    key(ENAGA_KEY_F4);
+}
+
+TEST(ui_next_song_at_the_end_of_a_song_chain) {
+    // SONG END stops the transport from this side; that stop opens NEXT as STOP's does.
+    Strata &app = fresh();
+    next_song_setup(app);
+    FakeHost &host = FakeHost::the();
+    key(ENAGA_KEY_F5);
+    key(ENAGA_KEY_PUSH_A);
+    const_cast<Status &>(app_engine().status()).bump_song_end();
+    pump(2);
+    CHECK(!host.running());
+    CHECK(pump_until_opened("FIRST"));
+    CHECK(!trig_at(0, 4));
+    CHECK(host.running());
+    key(ENAGA_KEY_F6);
+    key(ENAGA_KEY_F6);
+    key(ENAGA_KEY_CLR);
+    key(ENAGA_KEY_F4);
+}
+
+TEST(ui_next_song_asks_twice_over_unsaved_edits_and_push_a_again_takes_it_off) {
+    Strata &app = fresh();
+    next_song_setup(app);
+    key(ENAGA_KEY_F5);
+    // An edit not saved: the first push only asks.
+    post_cmd(Cmd::set_pattern_swing, 60);
+    pump(2);
+    app_storage().note_command(Cmd::set_pattern_swing, 0);
+    CHECK(app_storage().dirty());
+    key(ENAGA_KEY_PUSH_A);
+    CHECK_EQ(UiProbe::notice(app), "A AGAIN: LOSE EDITS");
+    CHECK(app_storage().next_name() == nullptr);
+    // Another key lets the question go.
+    key(ENAGA_KEY_DOWN);
+    key(ENAGA_KEY_UP);
+    key(ENAGA_KEY_PUSH_A);
+    CHECK_EQ(UiProbe::notice(app), "A AGAIN: LOSE EDITS");
+    key(ENAGA_KEY_PUSH_A);
+    CHECK_EQ(UiProbe::notice(app), "NEXT FIRST");
+    CHECK(app_storage().next_name() != nullptr);
+    // On the queued one again: off, and the stop then opens nothing.
+    key(ENAGA_KEY_PUSH_A);
+    CHECK_EQ(UiProbe::notice(app), "NEXT OFF");
+    CHECK(app_storage().next_name() == nullptr);
+    key(ENAGA_KEY_F6);
+    pump(40);
+    CHECK(std::strcmp(app_storage().project_name(), "SECOND") == 0);
+    // On the open one there is nothing to queue.
+    const int second = app_storage().browse_list().find("SECOND");
+    app.on_encoder(0, second - UiProbe::project_cursor(app));
+    key(ENAGA_KEY_PUSH_A);
+    CHECK_EQ(UiProbe::notice(app), "ALREADY OPEN");
+    key(ENAGA_KEY_CLR);
+    key(ENAGA_KEY_F4);
+}
+
+TEST(ui_next_song_while_stopped_opens_at_once_and_waits_for_play) {
+    Strata &app = fresh();
+    next_song_setup(app);
+    FakeHost &host = FakeHost::the();
+    CHECK(!host.running());
+    key(ENAGA_KEY_PUSH_A);
+    CHECK_EQ(UiProbe::notice(app), "OPENING");
+    CHECK(pump_until_opened("FIRST"));
+    CHECK(!trig_at(0, 4));
+    CHECK(!host.running());
+    key(ENAGA_KEY_F4);
+}
+
+TEST(ui_next_song_under_an_outside_clock_loads_on_its_stop_and_does_not_start_it) {
+    Strata &app = fresh();
+    next_song_setup(app);
+    FakeHost &host = FakeHost::the();
+    host.set_source(ENAGA_CLOCK_MIDI);
+    host.set_running(true);
+    pump(2);
+    key(ENAGA_KEY_PUSH_A);
+    CHECK_EQ(UiProbe::notice(app), "NEXT WAITS FOR STOP");
+    // SONG END cannot stop an outside clock: NEXT waits.
+    const_cast<Status &>(app_engine().status()).bump_song_end();
+    pump(2);
+    CHECK(host.running());
+    CHECK_EQ(UiProbe::notice(app), "NEXT WAITS FOR STOP");
+    pump(20);
+    CHECK(std::strcmp(app_storage().project_name(), "SECOND") == 0);
+    // The master stops: the song loads, and the master's START plays it.
+    const int starts = host.control_calls(ENAGA_CLOCK_START);
+    host.set_running(false);
+    app.on_transport(ENAGA_TRANSPORT_STOP, 0);
+    CHECK(pump_until_opened("FIRST"));
+    CHECK(!trig_at(0, 4));
+    CHECK(!host.running());
+    CHECK_EQ(host.control_calls(ENAGA_CLOCK_START), starts);
+    host.set_source(ENAGA_CLOCK_INTERNAL);
     key(ENAGA_KEY_F4);
 }
 
@@ -8673,11 +8916,11 @@ void enter(Strata &app, int s) {
 void settle_screen(int s) {
     post_cmd(Cmd::stop, 1);                // a = 1 cuts (it was c = 1, a release: see fresh())
     pump(2);
-    // KIT reads its sixteen slots from the card a pass at a time, and says READING KITS until
-    // all sixteen are in, not only the eight on its first page.
-    for (int i = 0; s == s_kit && i < 2000; i++) {
+    // KIT reads its sixteen slots and the eight song kits from the card a pass at a time, and
+    // says READING KITS until all are in, not only the eight on its first page.
+    for (int i = 0; (s == s_kit || s == s_section) && i < 2000; i++) {
         bool reading = false;
-        for (int k = 0; k < Storage::kKitSlots; k++) {
+        for (int k = 0; k < Storage::kKitBrowserSlots; k++) {
             reading = reading || app_storage().kit_slot(k).state == Storage::SlotState::unknown;
         }
         if (!reading) break;

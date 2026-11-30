@@ -49,8 +49,8 @@ using namespace strata;
 // (12), a layout byte and 8 bytes per chain entry (513). 998 since PROG CHG OUT:
 // one byte on the end of the MIDI section. 999 since the reverb's duck: one send byte on the end
 // of the mixer section. 1008 since GEN TYPE: one byte per track on the end of
-// the EVOLVE section. 1012 since RDR RLP CLP MNO: four on the end of the mixer section. 1015 since the drum bus: three more. 1016 since its OTT. 1017 since TEMPO GUARD, on the end of the MIDI section.
-constexpr uint32_t kProjectFileBytes = 1017;
+// the EVOLVE section. 1012 since RDR RLP CLP MNO: four on the end of the mixer section. 1015 since the drum bus: three more. 1016 since its OTT. 1017 since TEMPO GUARD, on the end of the MIDI section. 1081 since a section's KIT: 64 on the end of section 10.
+constexpr uint32_t kProjectFileBytes = 1081;
 constexpr uint32_t kKitFileBytes = 1614;   // 1594 before LFO SLOW (12 + 8), 1550 before SLAP (12 + 32), 1506 before the SCN page (12 + 32), 1486 before the widths (12 + 8), 1466 before the chorus sends (12 + 8), 1453 before the LFO layout (12 + 1), 1409 before the arp settings (12 + 32), 1389 before the choke groups (12 + 8), 1329 before the mod slots (12 + 48), 1309 before LFO TRIG (12 + 8), 1296 before the filter layout (12 + 1), 1076 before the LFO and arp (12 + 8 x 4 each), 1164 before SLC AUTO (12 + 8), 1184 before ASR (12 + 32), 1228 before the duck (12 + 12), 1252 before OSC (12 + 32)
 
 // Room past the end of every file, filled with a sentinel, so that a writer going one byte long
@@ -1170,7 +1170,7 @@ TEST(project_a_file_from_before_song_mode_loops_and_recalls_no_mutes) {
     old_size = drop_last_section(g_project_alt, g_project_alt);
     old_size = drop_last_section(g_project_alt, g_project_alt);
     old_size = drop_last_section(g_project_alt, g_project_alt);
-    CHECK_EQ(old_size, kProjectFileBytes - 12 - 513 - 12 - 10 - 12 - 9 - 12 - 19 - 12 - 10 - 12 - 65);
+    CHECK_EQ(old_size, kProjectFileBytes - 12 - 577 - 12 - 10 - 12 - 9 - 12 - 19 - 12 - 10 - 12 - 65);
     // A previous project's song settings, which must not survive into this one.
     project_init(g_loaded);
     g_loaded.settings.chain_song = true;
@@ -1210,6 +1210,7 @@ void fill_sections(Project &project) {
         e.energy = uint8_t((i * 7) % 130);
         e.bpm = i % 5 == 0 ? uint16_t(0) : uint16_t(kTempoCentiMin + i * 400);
         e.transpose = uint8_t(i % 26);
+        e.kit = uint8_t(i % 9);
     }
 }
 
@@ -1234,6 +1235,7 @@ TEST(project_song_sections_round_trip) {
         CHECK_EQ(int(b.energy), int(a.energy));
         CHECK_EQ(int(b.bpm), int(a.bpm));
         CHECK_EQ(int(b.transpose), int(a.transpose));
+        CHECK_EQ(int(b.kit), int(a.kit));
         CHECK_EQ(int(g_loaded.chain[i].mutes), int(g_source.chain[i].mutes));
     }
     // The record's layout, byte by byte: entry 3 is CAP 0x82, SCN 3, MRP 3, NRG 21, BPM 3200,
@@ -1248,6 +1250,52 @@ TEST(project_song_sections_round_trip) {
     CHECK_EQ(int(g_project[r + 4]), 21);
     CHECK_EQ(int(peek_u16(g_project, r + 5)), int(kTempoCentiMin) + 3 * 400);
     CHECK_EQ(int(g_project[r + 7]), 3);               // TRN
+    // KIT after all 64 records, a byte an entry: entry 3's is K3, entry 8's K8, entry 9's --.
+    const uint32_t kits = at + 1 + 64 * 8;
+    CHECK_EQ(int(g_project[kits + 3]), 3);
+    CHECK_EQ(int(g_project[kits + 8]), 8);
+    CHECK_EQ(int(g_project[kits + 9]), 0);
+}
+
+// A file from before KIT (2026-11-30) has the 513-byte section 10: every field reads as it was
+// written and every KIT is `--`. And what a build from before KIT reads in a newer file is those
+// same 513 bytes, byte for byte, which is why KIT went on the end.
+TEST(project_a_section_without_kit_bytes_opens_with_every_kit_left_alone) {
+    fill_project(g_source, 0);
+    fill_sections(g_source);
+    uint32_t written = 0;
+    CHECK_EQ(int(project_write(g_source, g_project, uint32_t(sizeof(g_project)), &written)),
+             int(SerializeResult::ok));
+    // Section 10 is the file's last: cut its 64 KIT bytes off the end.
+    poke_u32(g_project, section_entry_at(g_project, kSectionProjectSections) + 8, 513u);
+    poke_u32(g_project, 8, peek_u32(g_project, 8) - 64u);      // the payload's length
+    refresh_crc(g_project);
+    project_init(g_loaded);
+    for (int i = 0; i < kChainEntries; i++) g_loaded.chain_extra[i].kit = 5;   // a previous project's
+    CHECK_EQ(int(project_read(g_loaded, g_project, written - 64)), int(SerializeResult::ok));
+    for (int i = 0; i < kChainEntries; i++) {
+        CHECK_EQ(int(g_loaded.chain_extra[i].kit), 0);
+        CHECK_EQ(int(g_loaded.chain_extra[i].scene), int(g_source.chain_extra[i].scene));
+        CHECK_EQ(int(g_loaded.chain_extra[i].transpose), int(g_source.chain_extra[i].transpose));
+        CHECK_EQ(int(g_loaded.chain_extra[i].bpm), int(g_source.chain_extra[i].bpm));
+    }
+}
+
+TEST(project_a_damaged_kit_byte_reads_as_left_alone) {
+    fill_project(g_source, 0);
+    fill_sections(g_source);
+    uint32_t written = 0;
+    CHECK_EQ(int(project_write(g_source, g_project, uint32_t(sizeof(g_project)), &written)),
+             int(SerializeResult::ok));
+    const uint32_t kits = section_at(g_project, kSectionProjectSections) + 1 + 64 * 8;
+    g_project[kits + 2] = 9;        // past K8
+    g_project[kits + 4] = 0xFF;
+    refresh_crc(g_project);
+    project_init(g_loaded);
+    CHECK_EQ(int(project_read(g_loaded, g_project, written)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_loaded.chain_extra[2].kit), 0);
+    CHECK_EQ(int(g_loaded.chain_extra[4].kit), 0);
+    CHECK_EQ(int(g_loaded.chain_extra[5].kit), 5);
 }
 
 // The 1.0 rule both ways. An older file has no section 10 and opens with every field `--`; an
@@ -1260,7 +1308,7 @@ TEST(project_an_older_file_opens_with_every_section_field_left_alone) {
     CHECK_EQ(int(project_write(g_source, g_project, uint32_t(sizeof(g_project)), &written)),
              int(SerializeResult::ok));
     const uint32_t old_size = drop_last_section(g_project, g_project_alt);
-    CHECK_EQ(old_size, kProjectFileBytes - 12 - 513);
+    CHECK_EQ(old_size, kProjectFileBytes - 12 - 577);
     // A previous project's sections, which must not survive into this one.
     project_init(g_loaded);
     for (int i = 0; i < kChainEntries; i++) g_loaded.chain_extra[i].scene = 4;
@@ -1295,6 +1343,7 @@ TEST(project_a_damaged_song_section_reads_as_left_alone) {
     g_project[at + 8 + 3] = 5;      // MRP past SNAP A
     g_project[at + 8 + 4] = 130;    // NRG past +64
     g_project[at + 8 + 7] = 26;     // TRN past +12
+    g_project[at + 64 * 8 + 1] = 9; // KIT past K8
     poke_u16(g_project, at + 8 + 5, uint16_t(kTempoCentiMax + 1));
     // Entry 2: a BPM under the clock's range; entry 3 (CAP) with a recall in section 5 too.
     poke_u16(g_project, at + 16 + 5, uint16_t(kTempoCentiMin - 1));
@@ -1705,7 +1754,7 @@ TEST(project_the_header_says_strata_and_the_version) {
     CHECK_EQ(input, launch + 9);
     const uint32_t sections = section_at(g_project, kSectionProjectSections);
     CHECK_EQ(sections, input + uint32_t(kInputFields));
-    CHECK_EQ(sections + 1 + 64 * 8, kProjectFileBytes);
+    CHECK_EQ(sections + 1 + 64 * 8 + 64, kProjectFileBytes);   // the records, then the KITs
 }
 
 // --- PROJECT.BIN: value-tolerant ------------------------------------------

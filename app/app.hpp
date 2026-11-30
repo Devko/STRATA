@@ -905,6 +905,9 @@ private:
     // Song sections: Status::section_event and Status::tempo_due as last acted on, and whether
     // this run of the transport has already said a section's BPM was refused (once a song).
     uint8_t section_event_seen_ = 0;
+    // A section's KIT: Storage's late and failed counts as last said.
+    uint8_t section_kit_lates_seen_ = 0;
+    uint8_t section_kit_errors_seen_ = 0;
     uint8_t tempo_due_seen_ = 0;
     // Status::project_loads as last acted on: a change is a load, whose tempo the clock takes.
     uint8_t project_loads_seen_ = 0;
@@ -1141,6 +1144,13 @@ private:
     bool projects_reread_ = false; // list again once a SAVE AS has landed
     int open_armed_ = -1;          // OK once on this entry; the second within kSaveArmMs opens
     uint32_t open_armed_at_ms_ = 0;
+    // NEXT (push A on PROJECTS, app/ui_browsers.hpp): a song with unsaved edits takes the push
+    // twice; the transport as last seen, whose stop opens it; and whether the song it opens
+    // starts by itself (internal clock) once its samples are in.
+    int next_armed_ = -1;
+    uint32_t next_armed_at_ms_ = 0;
+    bool next_was_running_ = false;
+    bool next_autostart_ = false;
     enaga::ui::TextEntry name_entry_;
     // What the name entry is for: SAVE AS (FUNC+DOWN, the menu) or a rename (push B), and the
     // project the rename is of.
