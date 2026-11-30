@@ -3667,3 +3667,12 @@ headphones in, the transport STOPPED.
 - A to 1 BAR, OK, play a note: the take is exactly a bar at the tempo (SAMPLE loops it in time).
   OK again while it waits: `WAITING FOR INPUT`; CLR: `CANCELLED`. D to the floor's value or
   under, OK: the take starts at once. MIXER IN with the strip on: peak hold and `CLIP`. `____`
+
+**W114. The synthesis review's taste calls (5 min).** By ear, on headphones.
+- MNO with ACID, a 16th line with accents, RES up to about 118 and CUT swept: the resonance
+  squelches and thickens when pushed instead of whistling at one level; no runaway, no
+  dropouts. `____`
+- The same line on FAT and LEAD at their own RES: as before, to the ear. `____`
+- HAT, CLOSED and OPEN and RIDE: the tone is the same, with less harsh fizz at the very top. `____`
+- SNR, 909SN and 808SN: each hit has a short downward bend at its start, more "struck"; TUN
+  still sets the pitch it settles on. `____`

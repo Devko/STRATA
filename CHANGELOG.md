@@ -91,6 +91,14 @@ the project file format or the controls.
   original is never written over; slice points move with the trim.
 ### Changed
 
+- **VA MONO: the filter saturates.** Resonance compresses and thickens as it is driven, like a
+  ladder filter's, instead of keeping one shape at every level: acid lines squelch. Quiet and
+  unresonant sounds are unchanged; resonant ones come out a little lower (ACID by about 1 dB).
+  VA POLY and the WAVE machines keep the clean filter.
+- **HAT: less fizz on top.** The six metal oscillators are band-limited, so the hats lose the
+  fold-back grit above 8 kHz and keep their tone.
+- **SNARE: the body snaps.** It starts about a fourth sharp and settles within 20 ms, like a
+  struck head, on every snare sound.
 - **GENERATE reads the other tracks.** On the bass (the MONO track with the most SUB) it writes
   from C2, on the off-beats and off the kick's steps; on any other MONO track, while there is a
   bass, an octave or more above the bass and in its gaps. PERC on a sliced SAMPLE track spreads
