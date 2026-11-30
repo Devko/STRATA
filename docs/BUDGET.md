@@ -315,21 +315,41 @@ LFO's settings are made (`LfoSettings::make`), and the LFO then steps once a blo
 WAV changes which table operators 2 and 4 read: `strata_fm_add` and `strata_fm_add_free` take a
 second table pointer and are otherwise the loops they were, and the choice of table is made at
 control rate. No cost is expected. `scenario_fmwave` is `scenario_fm` with WAV on DBL.
-**Not measured yet**: cl6x and the emulator run on Roland's PC; the cl6x listing of the two
-loops should be compared with the one before (`tools/ti_loops.py`).
+Measured at 53eca01 (emulator, Enaga v0.4.0, 87 scenarios): **nothing**. cl6x compiles
+`fmloops.ti.c` without a remark.
+
+| Scenario, peak | cl6x | GCC-only |
+|---|---|---|
+| `fm` (WAV on SIN) | 29.65% | 61.65% |
+| `fmwave` (WAV on DBL) | 29.65% | 61.65% |
+| `stack` | 42.22% | 83.44% |
+| `genall` (the worst case with cl6x) | 43.49% | 76.47% |
+| `genload` | 33.54% | 67.07% |
+
+cl6x: 86 of 87 pass; the one failure is `prep_slice`'s log check, which still expects CLR to
+remove a slice point (push B since #310), not a load. GCC-only: 67 of 87; `fm` and `fmwave` are
+over their 60% line there, as `fm` was before.
 
 ### FM4's ACC (2026-11-30)
 
-One multiply a voice a control slice, on accented notes' index: no loop changes and no cost.
-`scenario_fmwave` turns it up with WAV on DBL.
+One multiply a voice a control slice, on accented notes' index: no loop changes. Measured at
+2548577 with cl6x: `fm` 29.71% (29.65% before). `fmwave`, which turns ACC up 60 clicks while the
+beat plays, peaks at 30.90% (29.65% before it turned the knob): the 1.25 points are taken to be
+the knob's turns, each a new `FmSettings::make`, as on any FM4 knob, and not ACC at rest. Not
+separated by a run with ACC set and left.
 
 ### PERC's NOIS (2026-11-30)
 
 The noise layer is, a sounding voice, a block of `enaga_noise_add`, one envelope render, one
 `strata_svf_inplace` and two multiply-adds, and only while NSE is above 0; PERC has two voices.
 `scenario_nois` is the default beat with track 4's NSE and NDC turned up, against `scenario_m7`.
-**Not measured yet**: cl6x and the emulator run on Roland's PC. HAT's CYM tail is the same kind
-of work (an SVF and an envelope a voice) and measured 1 to 1.4 points with cl6x.
+Measured at 53eca01 (emulator, Enaga v0.4.0): **1.0 point with cl6x**, 1.6 GCC-only, as HAT's
+CYM tail, the same kind of work.
+
+| Scenario, peak | cl6x | GCC-only |
+|---|---|---|
+| `m7` (the default beat) | 27.90% | 57.37% |
+| `nois` (the same, the rim's NSE and NDC up) | 28.91% | 58.94% |
 
 ### SNARE's CLAP and HAT's CYM (2026-11-29, emulator, Enaga v0.4.0)
 
