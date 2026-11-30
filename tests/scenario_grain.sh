@@ -13,6 +13,12 @@
 # F1+F8 opens MACHINE, whose DOWN walks the machine list (SMP 4 -> GRN 5: one press). The list
 # opens on CLOUD, the sound the switch loaded; DOWN, OK loads PAD; DOWN twice, OK loads SHIMMR.
 # The first press comes late: the panel link is not streaming in the first ~200 M cycles.
+#
+# --wide (tests/scenario_grainwide.sh) goes on to MIXER's WID 5-8 and pushes D: track 8's WID
+# steps to 48, logged as `T8 WIDTH 48`, and SHIMMR's grains each take a place between the
+# speakers, through the stereo insert chain. Its peak against this scenario's is what a wide
+# cloud costs (docs/BUDGET.md). F7 = 21 MIXER, SELECT_RIGHT = 9 (six presses: TRK 5-8, DCK 1-4,
+# DCK 5-8, DUCK, WID 1-4, WID 5-8), PUSH_D = 3.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -20,10 +26,12 @@ cd "$(dirname "$0")/.."
 source tools/env.sh
 
 CYCLES=1600000000
+WIDE=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --cycles) CYCLES="$2"; shift 2 ;;
+        --wide) WIDE=1; shift ;;
         *) echo "error: unknown argument: $1" >&2; exit 2 ;;
     esac
 done
@@ -41,6 +49,13 @@ STAGE="$ENAGA_BUILD/stage/STRATA"
 mkdir -p "$ENAGA_BUILD"
 LOG="$ENAGA_BUILD/scenario_grain.log"
 
+wide=()
+if [ "$WIDE" -eq 1 ]; then
+    wide=(--key 21@1000000000)
+    for i in 0 1 2 3 4 5; do wide+=(--key "9@$((1040000000 + i * 60000000))"); done
+    wide+=(--key 3@1420000000)
+fi
+
 echo "running the emulator for $CYCLES cycles: play, track 8 to GRN, SOUNDS, PAD, SHIMMR ..."
 python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
     --key 22@300000000 \
@@ -54,6 +69,7 @@ python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
     --key 25@760000000 --key 23@800000000 \
     --key 25@840000000 --key 25@880000000 --key 23@920000000 \
     --key 30@960000000 \
+    "${wide[@]}" \
     > "$LOG" 2>&1 || {
     echo "FAIL: emulate.py exited non-zero" >&2
     tail -30 "$LOG" >&2
@@ -61,8 +77,8 @@ python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
 }
 
 rc=0
-python3 - "$LOG" <<'PY' || rc=$?
-import json, re, sys
+WIDE="$WIDE" python3 - "$LOG" <<'PY' || rc=$?
+import json, os, re, sys
 
 CYCLES_PER_BLOCK = 496_000
 
@@ -97,8 +113,15 @@ check("scr SOUNDS" in log, "OK in EDIT opened GRAIN's SOUNDS", f"log={log}")
 loads = [line for line in log if line.startswith("snd ")]
 check(loads == ["snd PAD", "snd SHIMMR"], "PAD, then SHIMMR loaded in order", f"lines={loads}")
 screens = [line for line in log if line.startswith("scr ")]
-check(bool(screens) and screens[-1].startswith("scr EDIT"), "CLR went back to EDIT",
-      f"screens={screens}")
+if os.environ.get("WIDE") == "1":
+    check("scr EDIT" in " ".join(screens), "CLR went back to EDIT", f"screens={screens}")
+    check(bool(screens) and screens[-1] == "scr MIXER WID 5-8", "drew WID 5-8 and stayed there",
+          f"screens={screens}")
+    widths = [line for line in log if line.startswith("T8 ")]
+    check(widths == ["T8 WIDTH 48"], "the push widened track 8's cloud", f"widths={widths}")
+else:
+    check(bool(screens) and screens[-1].startswith("scr EDIT"), "CLR went back to EDIT",
+          f"screens={screens}")
 
 blocks = report.get("audio_blocks", 0)
 check(blocks > 1000, "audio ran throughout", f"blocks={blocks}")

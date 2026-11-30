@@ -101,6 +101,11 @@ the project file format or the controls.
   original is never written over; slice points move with the trim.
 ### Changed
 
+- **GRAIN: WID spreads the grains.** With a GRAIN track's WID up (MIXER, WID 1-4 and 5-8), each
+  grain takes its own place between the speakers, on alternating sides, as far out as the knob
+  says: a cloud becomes a wide wash. The cloud plays the same grains at any WID, and WID 0 is the
+  mono cloud. On GRAIN this replaces the widening of the highs that WID does on the other mono
+  machines.
 - **VA MONO: the filter saturates.** Resonance compresses and thickens as it is driven, like a
   ladder filter's, instead of keeping one shape at every level: acid lines squelch. Quiet and
   unresonant sounds are unchanged; resonant ones come out a little lower (ACID by about 1 dB).

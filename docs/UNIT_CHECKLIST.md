@@ -3720,3 +3720,13 @@ DEMO), A01 playing.
 - RESAMPLE (FUNC + REC), A to `FREE`, B to MIC or LINE: OK, make a sound, OK. `TAKE STOPPED`,
   then the take is offered; OK on the SAMPLE track opens PREP on it. Push A cuts the silence
   before the sound. Length of the take as the screen said it: `____`
+
+**W120. GRAIN in stereo (4 min).** Track 8 on GRN with a sample, SOUNDS: SHIMMR, a held note or a
+looping step. Headphones.
+- MIXER, WID 5-8, knob D at 0: the cloud sits in the middle, as it always did. `____`
+- Knob D up to about 64, then 127: the grains scatter left and right, wider as the knob rises;
+  the cloud's pitch, density and level stay what they were. `____`
+- Push D steps OFF, 48, 96 and the notice reads `T8 WIDTH 48`, never UNISON. `____`
+- PAN on the track's FX page still leans the whole cloud; no clicks when WID moves under a
+  sounding cloud. `____`
+- CPU with WID at 127 against WID 0 on the same cloud (the readout): `____` / `____`

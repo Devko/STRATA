@@ -965,6 +965,9 @@ X1 with SHP up for stutters and chops, SCN for a stretch.
 SCN is free-running, not tempo-locked. To make a cloud move in time, **lock POS on steps**, or
 motion record a sweep of POS. The trig note transposes, so a cloud plays chromatically.
 
+**A wide cloud.** The track's **WID** (MIXER, WID 1-4 and WID 5-8) spreads the grains across the
+stereo field, each at its own place. See "Stereo width: WID".
+
 **The cloud on screen.** The SRC page draws the sample with a bracket where the next grain
 starts (POS, moving with SCN, as wide as one grain) and a tick for every grain in the air, as
 bright as that grain is loud. AMP and ENV draw the cloud's envelope.
@@ -2175,7 +2178,13 @@ DUCK), in zones as OS2 is:
 wide track, as a balance, and the sends, a bounce and a freeze take the track's middle (a frozen
 wide track plays mono).
 
-**On every other machine** (the drums, VA and WAVE MONO, SAMPLE, GRAIN, STRING), WID widens the
+**On GRAIN**, WID places the grains: each grain takes its own spot between the speakers, on
+alternating sides, and 1-127 is how far from the middle the spots reach, with no zones. The cloud
+plays the same grains at any WID, only spread out, so a dense cloud with SPR up becomes a wide
+wash and a sparse one scatters left and right. A stereo sample is still read as its middle: the
+place is the grain's. PAN, the sends, a bounce and a freeze work as on a wide POLY track.
+
+**On every other machine** (the drums, VA and WAVE MONO, SAMPLE, STRING), WID widens the
 track's **highs** and leaves its lows in the middle: everything above about 150 Hz is copied 12 ms
 late, added to the left and taken from the right. 1-127 is how much, with no zones: a hat, clap,
 ride or stab at 40-80 sounds wide, while the kick's and the bass's lows stay mono. Played in mono
@@ -2186,7 +2195,8 @@ kit saved by 0.6.0 or earlier opens with WID at 0 on its mono tracks, which 0.6.
 WID is part of the **kit**, saved with the project and in the kit library, but not a parameter:
 FM4 has no free knob slot, so no lock, scene or LFO moves it. A project or kit from before it
 opens with every track mono. Spread costs a little (each voice is panned and the track's chain
-runs twice); unison costs the voices it adds (docs/BUDGET.md "Stereo width").
+runs twice), and so does a wide cloud; unison costs the voices it adds (docs/BUDGET.md "Stereo
+width").
 
 ### SLAP: a track's own echo
 

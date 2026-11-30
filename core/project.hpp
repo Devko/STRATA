@@ -286,6 +286,12 @@ constexpr bool machine_is_poly(uint8_t id) {
            id == uint8_t(MachineId::fm);
 }
 
+// The machines that play WID themselves, in stereo: the POLY machines' voices and GRAIN's grains
+// each take a place (core/width.hpp). On every other machine WID widens the highs in the chain.
+constexpr bool machine_plays_width(uint8_t id) {
+    return machine_is_poly(id) || id == uint8_t(MachineId::grain);
+}
+
 // --- one filter on the synth machines (D8) --------------------------------------------------
 //
 // The VAs and the WAVE pair have a filter of their own (CUT RES on SRC, ENV on AMP), and they

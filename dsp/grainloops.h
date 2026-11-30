@@ -114,6 +114,15 @@ void strata_grain_add_mono(float *out, int n, const int16_t *src, const float *w
 void strata_grain_add_stereo(float *out, int n, const int16_t *src, const float *window,
                              strata_grain *g);
 
+/* The two loops above for a grain with a place between the speakers (WID on a GRAIN track,
+ * core/width.hpp): the same windowed sample ADDED into `left` times `gl` and `right` times `gr`.
+ * `left` and `right` must not overlap. With gl = gr = 1 each side is what the mono loop adds. A
+ * two-channel source is still summed: the grain's place is the pan's, not the file's. */
+void strata_grain_add_mono_pair(float *left, float *right, int n, const int16_t *src,
+                                const float *window, strata_grain *g, float gl, float gr);
+void strata_grain_add_stereo_pair(float *left, float *right, int n, const int16_t *src,
+                                  const float *window, strata_grain *g, float gl, float gr);
+
 #ifdef __cplusplus
 }
 #endif

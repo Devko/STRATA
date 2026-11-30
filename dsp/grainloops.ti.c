@@ -159,3 +159,83 @@ void strata_grain_add_stereo(float *restrict out, int n, const int16_t *restrict
     g->frac = frac;
     g->q = q;
 }
+
+/* ---- the pair loops: a grain at its own place between the speakers (WID on a GRAIN track) ----
+ *
+ * The mono loops above with one more multiply-add: the windowed sample goes into `left` times
+ * `gl` and into `right` times `gr`, the grain's two pan gains, latched at its onset like its
+ * gain. Separate functions for the reason the mono and stereo source loops are separate: a track
+ * at WID 0 must go on running the loops above, bit for bit, and a pan test inside them would
+ * cost every mono cloud a select a sample. */
+void strata_grain_add_mono_pair(float *restrict left, float *restrict right, int n,
+                                const int16_t *restrict src, const float *restrict window,
+                                strata_grain *restrict g, float gl, float gr) {
+    int32_t pos = g->pos;
+    uint32_t frac = g->frac;
+    float q = g->q;
+    const int32_t istep = g->istep;
+    const uint32_t fstep = g->fstep;
+    const float dq = g->dq;
+    const float peak = g->peak;
+    const float rise = g->rise;
+    const float fall = g->fall;
+    const float gain_l = g->gain * gl;
+    const float gain_r = g->gain * gr;
+    int i;
+
+    for (i = 0; i < n; i++) {
+        const float t = (float)(int32_t)frac * STRATA_GRAIN_INV_FRAC;
+        const float a = (float)src[pos];
+        const float b = (float)src[pos + 1];
+        const float v = strata_grain_window(window, q, peak, rise, fall) * (a + (b - a) * t);
+
+        left[i] += gain_l * v;
+        right[i] += gain_r * v;
+
+        const uint32_t sum = frac + fstep;
+        pos += istep + (int32_t)(sum >> STRATA_GRAIN_FRAC_BITS);
+        frac = sum & STRATA_GRAIN_FRAC_MASK;
+        q += dq;
+    }
+
+    g->pos = pos;
+    g->frac = frac;
+    g->q = q;
+}
+
+void strata_grain_add_stereo_pair(float *restrict left, float *restrict right, int n,
+                                  const int16_t *restrict src, const float *restrict window,
+                                  strata_grain *restrict g, float gl, float gr) {
+    int32_t pos = g->pos;
+    uint32_t frac = g->frac;
+    float q = g->q;
+    const int32_t istep = g->istep;
+    const uint32_t fstep = g->fstep;
+    const float dq = g->dq;
+    const float peak = g->peak;
+    const float rise = g->rise;
+    const float fall = g->fall;
+    const float gain_l = g->gain * gl;
+    const float gain_r = g->gain * gr;
+    int i;
+
+    for (i = 0; i < n; i++) {
+        const float t = (float)(int32_t)frac * STRATA_GRAIN_INV_FRAC;
+        const int32_t o = pos + pos;
+        const float a = (float)STRATA_PAIR_SUM(src + o);
+        const float b = (float)STRATA_PAIR_SUM(src + o + 2);
+        const float v = strata_grain_window(window, q, peak, rise, fall) * (a + (b - a) * t);
+
+        left[i] += gain_l * v;
+        right[i] += gain_r * v;
+
+        const uint32_t sum = frac + fstep;
+        pos += istep + (int32_t)(sum >> STRATA_GRAIN_FRAC_BITS);
+        frac = sum & STRATA_GRAIN_FRAC_MASK;
+        q += dq;
+    }
+
+    g->pos = pos;
+    g->frac = frac;
+    g->q = q;
+}
