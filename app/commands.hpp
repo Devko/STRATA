@@ -802,9 +802,11 @@ struct Status {
         std::atomic<uint32_t> cuts[4] = {};
         std::atomic<uint8_t> mark[WaveView::kMarks] = {};
         std::atomic<uint8_t> glow[WaveView::kMarks] = {};
+        std::atomic<int32_t> frame{-1};
 
         // Audio context only: one writer.
         void publish(const WaveView &view) {
+            frame.store(view.frame, std::memory_order_relaxed);
             lo.store(view.lo, std::memory_order_relaxed);
             hi.store(view.hi, std::memory_order_relaxed);
             for (int i = 0; i < 4; i++) cuts[i].store(view.cuts[i], std::memory_order_relaxed);
@@ -815,6 +817,7 @@ struct Status {
         }
         WaveView read() const {
             WaveView view;
+            view.frame = frame.load(std::memory_order_relaxed);
             view.lo = lo.load(std::memory_order_relaxed);
             view.hi = hi.load(std::memory_order_relaxed);
             for (int i = 0; i < 4; i++) view.cuts[i] = cuts[i].load(std::memory_order_relaxed);

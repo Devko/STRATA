@@ -372,6 +372,8 @@ public:
     // copies it into the Sampler when it applies that command. A set_sample is only posted after
     // the track's previous one has been applied (the clear_sample epoch), so the two never meet.
     SlicePoints &slices_for_load(int track) { return slice_inbox_[track]; }
+    // The same for reading: the found hits of the sample the track loaded last (PREP's SLICE).
+    const SlicePoints &slices_loaded(int track) const { return slice_inbox_[track]; }
     // And its zones (core/zones.hpp, ZoneLayout): where each file sits in the buffer and how it
     // plays, count 0 for a plain file. The same inbox rule as the slice points.
     ZoneLayout &zones_for_load(int track) { return zone_inbox_[track]; }

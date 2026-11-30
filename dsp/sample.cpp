@@ -485,11 +485,16 @@ void Sampler::wave_view(WaveView &view) const {
     const int count = fifo_ != nullptr ? 1 : slice_count();
     for (int i = 1; i < count; i++) wave_set_cut(view, wave_column(float(slice_start(i)), scale));
     int m = 0;
+    float loudest = -1.0f;
     for (const Voice &v : voices_) {
         if (!v.playing || m >= WaveView::kMarks) continue;
         // pos counts up from the window's start whichever way the voice plays (sample.hpp).
         const int32_t frame = v.read0 + (v.dir > 0 ? v.pos : -v.pos);
         const float level = v.amp.level() * v.gain;
+        if (level > loudest) {
+            loudest = level;
+            view.frame = frame;
+        }
         const int glow = 1 + int(level * 14.0f + 0.5f);
         view.mark[m] = wave_column(float(frame), scale);
         view.glow[m] = uint8_t(glow > 15 ? 15 : glow);

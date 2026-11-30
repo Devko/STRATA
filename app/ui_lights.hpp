@@ -467,6 +467,7 @@
             post(Cmd::lock_store);
         }
         service_lock_event();
+        service_slices_reset();
 
         // FX GLIDE's rides, and a STEP held with VALUE pushed long enough to push its effect in.
         service_perf(ms);

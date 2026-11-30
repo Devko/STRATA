@@ -1198,6 +1198,10 @@ private:
     PrepPeak prep_peak_;
     int prep_hear_note_ = -1;          // push C's held note, or -1
     int prep_hear_track_ = 0;
+    int prep_page_ = 0;                // kPrepTrim or kPrepSlice
+    int prep_point_ = -1;              // SLICE's selected point, or -1
+    bool prep_clear_armed_ = false;    // SLICE: CLR once, CLR AGAIN: REMOVE
+    uint8_t slices_reset_seen_ = 0;    // Status::slices_reset last said
     int8_t prep_lo_[120] = {};
     int8_t prep_hi_[120] = {};
     // SAMPLES' OK on a zone track asks again before one file replaces every zone.

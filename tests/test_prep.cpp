@@ -192,3 +192,78 @@ TEST(prep_columns_draw_the_low_and_high_of_each_column_and_nothing_past_the_file
     prep_columns(big, two, 2, lo, hi);
     CHECK_EQ(int(hi[1]), 90);
 }
+
+// --- SLICE ---
+
+TEST(prep_slc_count_matches_the_sampler) {
+    CHECK_EQ(prep_slc_count(0), 1);
+    CHECK_EQ(prep_slc_count(127), 16);
+    // The sampler's float rounding, for every byte (dsp/sample.cpp, prepare).
+    for (int v = 0; v < 128; v++) {
+        const float unit = float(v) * (1.0f / 127.0f);
+        const int want = 1 + int(unit * 15.0f + 0.5f);
+        CHECK_EQ(prep_slc_count(uint8_t(v)), want);
+    }
+}
+
+TEST(prep_slice_cuts_even_auto_and_man) {
+    SlicePoints hits;
+    hits.count = 3;
+    hits.at[0] = 1000; hits.rank[0] = 2;
+    hits.at[1] = 3000; hits.rank[1] = 0;
+    hits.at[2] = 5000; hits.rank[2] = 1;
+    KitSliceMan man;
+    uint32_t out[kSliceManMax];
+
+    // EVEN: SLC 4 over 0..8000.
+    CHECK_EQ(prep_slice_cuts(kSliceEqual, 0, 8000, 4, hits, man, out), 3);
+    CHECK_EQ(out[0], 2000u);
+    CHECK_EQ(out[2], 6000u);
+    // AUTO, SLC 3: the two strongest, in place order.
+    CHECK_EQ(prep_slice_cuts(kSliceAuto, 0, 8000, 3, hits, man, out), 2);
+    CHECK_EQ(out[0], 3000u);
+    CHECK_EQ(out[1], 5000u);
+    // AUTO with no hit inside the window: the even cuts, as the sampler falls back.
+    CHECK_EQ(prep_slice_cuts(kSliceAuto, 6000, 8000, 2, hits, man, out), 1);
+    CHECK_EQ(out[0], 7000u);
+    // SLC 1: no cuts, EVEN or AUTO.
+    CHECK_EQ(prep_slice_cuts(kSliceAuto, 0, 8000, 1, hits, man, out), 0);
+    // MAN: the points inside the window, SLC aside.
+    man.count = 3;
+    man.at[0] = 500; man.at[1] = 4000; man.at[2] = 9000;
+    CHECK_EQ(prep_slice_cuts(kSliceMan, 0, 8000, 1, hits, man, out), 2);
+    CHECK_EQ(out[1], 4000u);
+}
+
+TEST(prep_slice_points_add_remove_and_clamp_in_order) {
+    KitSliceMan man;
+    CHECK_EQ(prep_slice_add(man, 4000), 0);
+    CHECK_EQ(prep_slice_add(man, 1000), 0);
+    CHECK_EQ(prep_slice_add(man, 2000), 1);
+    CHECK_EQ(prep_slice_add(man, 2000), -1);          // already there
+    CHECK_EQ(int(man.count), 3);
+    CHECK_EQ(man.at[2], 4000u);
+    // Between its neighbours, never on them.
+    CHECK_EQ(prep_slice_clamp(man, 1, 500, 0, 8000), 1001u);
+    CHECK_EQ(prep_slice_clamp(man, 1, 9000, 0, 8000), 3999u);
+    CHECK_EQ(prep_slice_clamp(man, 2, 9000, 0, 8000), 7999u);
+    CHECK_EQ(prep_slice_clamp(man, 0, 0, 100, 8000), 101u);
+    CHECK(prep_slice_remove(man, 1));
+    CHECK_EQ(int(man.count), 2);
+    CHECK_EQ(man.at[1], 4000u);
+    CHECK_EQ(man.at[2], 0u);
+    CHECK(!prep_slice_remove(man, 2));
+    // Fifteen and no more.
+    for (uint32_t i = 0; i < 20; i++) prep_slice_add(man, 10000 + i);
+    CHECK_EQ(int(man.count), kSliceManMax);
+    CHECK_EQ(prep_slice_add(man, 50), -1);
+
+    SlicePoints hits;
+    uint32_t hit = 0;
+    CHECK(!prep_nearest_hit(hits, 100, hit));
+    hits.count = 2;
+    hits.at[0] = 1000;
+    hits.at[1] = 3000;
+    CHECK(prep_nearest_hit(hits, 2100, hit));
+    CHECK_EQ(hit, 3000u);
+}

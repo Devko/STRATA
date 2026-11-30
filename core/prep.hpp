@@ -12,6 +12,9 @@
 
 #include <cstdint>
 
+#include "onsets.hpp"
+#include "project.hpp"
+
 namespace strata {
 
 // START and END snap to the nearest zero crossing within this many frames (1 ms at 48 kHz).
@@ -89,5 +92,32 @@ void prep_columns(const PrepPcm &pcm, const PrepView &view, int columns, int8_t 
 // A marker turned `detents` (negative: earlier) by one column of `view` each, kept in
 // [0, file_frames]. `snap` moves it on to the nearest zero crossing; FUNC turns without.
 uint32_t prep_move(const PrepPcm &pcm, const PrepView &view, uint32_t at, int detents, bool snap);
+
+// --- PREP's SLICE page: SLC MAN's points (KitTrack::slice_man) ---------------------------------
+
+// SLC's slice count from its byte, as the sampler reads it (dsp/sample.cpp, prepare): 1 to 16.
+int prep_slc_count(uint8_t value);
+
+// The cuts a slice mode makes in the window [first, end), ascending, without `first` itself:
+// what the track slices at now, and where MAN starts from. EQUAL: SLC's even cuts. AUTO: the
+// found hits ranked under SLC - 1 inside the window (none: the even cuts, as the sampler falls
+// back). MAN: the points inside the window. At most kSliceManMax; returns how many.
+int prep_slice_cuts(uint8_t mode, uint32_t first, uint32_t end, int slc, const SlicePoints &hits,
+                    const KitSliceMan &man, uint32_t *out);
+
+// `at` added in place, the points kept ascending: its index, or -1 when MAN is full or a point
+// is already there.
+int prep_slice_add(KitSliceMan &man, uint32_t at);
+
+// The point at `index` taken out, the rest closing up. False past the last.
+bool prep_slice_remove(KitSliceMan &man, int index);
+
+// Where the point at `index` may go: strictly between its neighbours (the window's ends for the
+// first and last), so the points stay ascending and no slice is empty.
+uint32_t prep_slice_clamp(const KitSliceMan &man, int index, uint32_t at, uint32_t first,
+                          uint32_t end);
+
+// The found hit nearest `at`, in `hit`; false when the file has none.
+bool prep_nearest_hit(const SlicePoints &hits, uint32_t at, uint32_t &hit);
 
 }  // namespace strata

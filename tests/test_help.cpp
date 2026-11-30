@@ -196,6 +196,7 @@ TEST(help_starts_on_the_screens_own_page) {
     CHECK(first_page_has(place_of(HelpScreen::sounds, 0, 0), "AS WAS"));
     CHECK(first_page_has(place_of(HelpScreen::menu, 0, 0), "FUNC MENU"));
     CHECK(first_page_has(place_of(HelpScreen::prep, 0, 0), "PUSH D  NORM -1DB"));
+    CHECK(page_has(place_of(HelpScreen::prep, 0, 0), "PUSH D  EVEN AUTO MAN"));
 }
 
 TEST(help_covers_the_gestures_added_on_2026_11_23) {

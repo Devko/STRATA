@@ -160,4 +160,87 @@ uint32_t prep_move(const PrepPcm &pcm, const PrepView &view, uint32_t at, int de
     return snapped;
 }
 
+// --- SLICE ---------------------------------------------------------------------------------
+
+int prep_slc_count(uint8_t value) {
+    const int v = value > 127 ? 127 : int(value);
+    return 1 + (v * 15 + 63) / 127;
+}
+
+int prep_slice_cuts(uint8_t mode, uint32_t first, uint32_t end, int slc, const SlicePoints &hits,
+                    const KitSliceMan &man, uint32_t *out) {
+    if (end <= first) return 0;
+    int n = 0;
+    if (mode == kSliceMan) {
+        const int count = man.count > kSliceManMax ? kSliceManMax : int(man.count);
+        for (int i = 0; i < count; i++) {
+            if (man.at[i] > first && man.at[i] < end) out[n++] = man.at[i];
+        }
+        return n;
+    }
+    const int slices = slc < 1 ? 1 : (slc > kSliceManMax + 1 ? kSliceManMax + 1 : slc);
+    if (mode == kSliceAuto && slices > 1) {
+        const int count = hits.count > SlicePoints::kMax ? 0 : int(hits.count);
+        for (int i = 0; i < count && n < kSliceManMax; i++) {
+            if (int(hits.rank[i]) >= slices - 1) continue;
+            if (hits.at[i] > first && hits.at[i] < end) out[n++] = hits.at[i];
+        }
+        if (n > 0) return n;
+    }
+    const uint64_t span = uint64_t(end - first);
+    for (int i = 1; i < slices; i++) {
+        // A divide per cut on the main context, at most fifteen of them.
+        const uint32_t at = first + uint32_t(span * uint64_t(i) / uint64_t(slices));
+        if (at > first && at < end && (n == 0 || at > out[n - 1])) out[n++] = at;
+    }
+    return n;
+}
+
+int prep_slice_add(KitSliceMan &man, uint32_t at) {
+    int count = man.count > kSliceManMax ? kSliceManMax : int(man.count);
+    if (count >= kSliceManMax) return -1;
+    int index = 0;
+    while (index < count && man.at[index] < at) index++;
+    if (index < count && man.at[index] == at) return -1;
+    for (int i = count; i > index; i--) man.at[i] = man.at[i - 1];
+    man.at[index] = at;
+    man.count = uint8_t(count + 1);
+    return index;
+}
+
+bool prep_slice_remove(KitSliceMan &man, int index) {
+    const int count = man.count > kSliceManMax ? kSliceManMax : int(man.count);
+    if (index < 0 || index >= count) return false;
+    for (int i = index; i + 1 < count; i++) man.at[i] = man.at[i + 1];
+    man.at[count - 1] = 0;
+    man.count = uint8_t(count - 1);
+    return true;
+}
+
+uint32_t prep_slice_clamp(const KitSliceMan &man, int index, uint32_t at, uint32_t first,
+                          uint32_t end) {
+    const int count = man.count > kSliceManMax ? kSliceManMax : int(man.count);
+    const uint32_t lo = index > 0 && index - 1 < count ? man.at[index - 1] : first;
+    const uint32_t hi = index + 1 < count ? man.at[index + 1] : end;
+    if (hi <= lo + 1) return index < count ? man.at[index] : lo;   // no room: it stays
+    if (at <= lo) return lo + 1;
+    if (at >= hi) return hi - 1;
+    return at;
+}
+
+bool prep_nearest_hit(const SlicePoints &hits, uint32_t at, uint32_t &hit) {
+    const int count = hits.count > SlicePoints::kMax ? 0 : int(hits.count);
+    bool found = false;
+    uint32_t best = 0;
+    for (int i = 0; i < count; i++) {
+        const uint32_t d = hits.at[i] > at ? hits.at[i] - at : at - hits.at[i];
+        if (!found || d < best) {
+            best = d;
+            hit = hits.at[i];
+            found = true;
+        }
+    }
+    return found;
+}
+
 }  // namespace strata
