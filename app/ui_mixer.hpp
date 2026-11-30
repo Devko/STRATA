@@ -635,6 +635,9 @@
             case kScnFirst + 0:
                 append(out, fm_wave_name(fm_wave(value)));
                 return true;
+            case kScnFirst + 1:   // ACC: a plain amount (the WAVE pair's SPD is a rate here)
+                append_number(out, value);
+                return true;
             default:
                 return false;
         }

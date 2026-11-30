@@ -3766,3 +3766,11 @@ chord pattern playing. EDIT, the ninth page: it reads OPS with WAV `SIN`.
 - PROJECTS (FUNC + HOME, OPEN PROJECT): push B says `HOLD OK: MENU` and does nothing else. Hold
   OK on a project you can lose: `PROJECT MENU` with RENAME, DELETE, COLLECT OPEN PROJECT. CLR
   closes it; a tap of OK still asks `OK AGAIN: OPEN`. `____`
+
+**W124. FM4's ACC (3 min).** Track 7 on FM4, SOUNDS: BASS, a line with accents on a few steps.
+EDIT, the ninth page, OPS: the second knob reads ACC `64`.
+- The accented notes are louder and clearly brighter than the others. ACC to 0: they are only
+  louder. ACC to 127: brighter still, never harsh or folding on the high notes. `____`
+- Notes without an accent do not change as ACC turns. `____`
+- A project saved before this build with an FM4 track and accents: opens with ACC `0` and
+  sounds as it did. `____`

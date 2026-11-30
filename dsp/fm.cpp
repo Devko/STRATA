@@ -24,6 +24,8 @@ constexpr float kIndexDecayShare = 0.35f;   // the index envelope falls in about
 constexpr float kVelocityRef = 100.0f * (1.0f / 127.0f);
 constexpr float kVelocityLevel = 0.75f / (0.25f + 0.75f * (100.0f / 127.0f));
 constexpr float kAccentGain = 1.40f;
+// ACC at 127: an accent doubles the index.
+constexpr float kAccentIndex = 1.0f;
 constexpr float kLevelMax = 0.25f;          // LVL 127: a chord sits with VA POLY's (tests/test_fm_machine.cpp)
 
 // Yamaha's eight 4-operator algorithms as link masks (m12 m13 m14 m23 m24 m34) and output
@@ -198,6 +200,7 @@ FmSettings FmSettings::make(const TrackParams &params, float rate, float inv_rat
     s.feedback = kFeedbackMaxTurns * params.unit(3);
     s.index_env = params.unit(9);
     s.velocity_index = params.unit(10);
+    s.accent_index = float(scn_byte(params.v, 1)) * (1.0f / 127.0f);
     s.keytrack = float(osc_byte(params.v, 2)) * (1.0f / 127.0f);
     const float lvl = params.unit(11);
     s.out_gain = kLevelMax * lvl * lvl;
@@ -289,6 +292,9 @@ void FmVoice::run(const FmSettings &s, float *out, int n, float *env) {
     const float ienv = index_env_.step(s.index_shape);
     float index = s.index * ((1.0f - s.index_env) + s.index_env * ienv);
     index *= (1.0f - s.velocity_index) + s.velocity_index * velocity_;
+    // ACC: an accented note's index is up to twice the plain one's, so the accent bites as well
+    // as being louder. Before the cap below, which holds an accent as it holds a turn of IDX.
+    index *= accent_ ? 1.0f + kAccentIndex * s.accent_index : 1.0f;
     // BRT: the index falls with the key above middle C, so high notes do not turn to glass.
     index *= exp2(-s.keytrack * clamp((note_ - 60.0f) * (1.0f / 12.0f), 0.0f, 6.0f));
     // An index whose sidebands would fold past Nyquist is capped, for the whole chain at once

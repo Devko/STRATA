@@ -318,6 +318,11 @@ control rate. No cost is expected. `scenario_fmwave` is `scenario_fm` with WAV o
 **Not measured yet**: cl6x and the emulator run on Roland's PC; the cl6x listing of the two
 loops should be compared with the one before (`tools/ti_loops.py`).
 
+### FM4's ACC (2026-11-30)
+
+One multiply a voice a control slice, on accented notes' index: no loop changes and no cost.
+`scenario_fmwave` turns it up with WAV on DBL.
+
 ### PERC's NOIS (2026-11-30)
 
 The noise layer is, a sounding voice, a block of `enaga_noise_add`, one envelope render, one

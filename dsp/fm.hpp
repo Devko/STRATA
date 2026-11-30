@@ -16,7 +16,7 @@
 //     AMP   DEC decay           IEN index envelope    VEL velocity>index  LVL level
 //     OSC   DET pair detune     FIN ratio fine        BRT index keytrack  CAR carrier ratio
 //     ASR   ATK attack          SUS sustain           REL release         FSU index sustain
-//     OPS   WAV modulator wave  (the SCN slots; the other three are free)
+//     OPS   WAV modulator wave  ACC accent to the index  (the SCN slots; two are free)
 //
 // WAV gives the modulator pair one of four waves, the sine and three of the TX81Z's variants of
 // it, each a table the size of the sine's (fm_wave_table):
@@ -92,6 +92,7 @@ struct FmSettings {
     enaga::dsp::EnvelopeShape index_shape{};   // stepped once per control slice
     int algorithm = 0;
     int wave = 0;                 // WAV, the modulator pair's table
+    float accent_index = 0.0f;    // ACC, 0-1: how far an accent lifts the index (x2 at 1)
     float ratio[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     float index = 0.0f;           // IDX, turns of the target's phase at the envelope's peak
     float index_env = 0.0f;       // IEN, 0-1: the part of the index the envelope moves
