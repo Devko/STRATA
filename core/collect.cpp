@@ -1,5 +1,7 @@
 #include "collect.hpp"
 
+#include "zones.hpp"
+
 namespace strata {
 
 namespace {
@@ -29,22 +31,6 @@ void copy_path(char *to, const char *from) {
 
 bool has_file(const KitTrack &track) {
     return track.zone_count > 0 ? track.zones[0].path[0] != '\0' : track.sample[0] != '\0';
-}
-
-// A plain track's one file as zone 1, so it has a record to carry the flag.
-void make_one_zone(KitTrack &track) {
-    if (track.zone_count > 0) return;
-    KitZone &zone = track.zones[0];
-    copy_path(zone.path, track.sample);
-    zone.start = 0;
-    zone.end = 0;
-    zone.level = 0;
-    zone.tune = 0;
-    zone.mode = kZoneModeOne;
-    zone.choke = 0;
-    zone.gain = 0;
-    zone.flags = 0;
-    track.zone_count = 1;
 }
 
 int zones_of(const KitTrack &track) {
@@ -146,7 +132,7 @@ int collect_mark(Kit &kit, const char *source, const char *copy) {
         KitTrack &track = kit.tracks[t];
         if (track.zone_count == 0) {
             if (track.sample[0] == '\0' || !same_path(track.sample, source)) continue;
-            make_one_zone(track);
+            zone_make_one(track);
         }
         const int zones = zones_of(track);
         for (int z = 0; z < zones; z++) {
@@ -167,7 +153,7 @@ int collect_adopt(Kit &kit, const char *own) {
         KitTrack &track = kit.tracks[t];
         if (track.zone_count == 0) {
             if (!collect_in_folder(track.sample, own)) continue;
-            make_one_zone(track);
+            zone_make_one(track);
         }
         const int zones = zones_of(track);
         for (int z = 0; z < zones; z++) {

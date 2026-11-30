@@ -160,3 +160,35 @@ TEST(prep_move_turns_a_column_a_detent_and_snaps_without_turning_back) {
     CHECK_EQ(int(prep_move(pcm, deep, 144, 1, true)), 145);
     CHECK_EQ(int(prep_move(pcm, deep, 145, -1, true)), 144);
 }
+
+TEST(prep_columns_draw_the_low_and_high_of_each_column_and_nothing_past_the_file) {
+    PrepPcm pcm = mono_pcm(4096);
+    for (uint32_t i = 0; i < 4096; i++) g_pcm[i] = int16_t(i < 2048 ? 256 * 100 : -256 * 50);
+    g_pcm[10] = -256 * 20;
+    int8_t lo[130], hi[130];
+    const PrepView whole = prep_view(4096, 0, 0, 128);       // 32 frames a column
+    prep_columns(pcm, whole, 128, lo, hi);
+    CHECK_EQ(int(lo[0]), -20);
+    CHECK_EQ(int(hi[0]), 100);
+    CHECK_EQ(int(lo[1]), 100);
+    CHECK_EQ(int(hi[127]), -50);
+    // Past the file: flat.
+    const PrepView wide{4000, 4096, 32};
+    prep_columns(pcm, wide, 130, lo, hi);
+    CHECK_EQ(int(hi[2]), -50);                               // 4064..4095, the last
+    CHECK_EQ(int(hi[3]), 0);
+    CHECK_EQ(int(lo[129]), 0);
+    // Stereo: the sum, halved, so full scale stays full scale.
+    PrepPcm st{g_pcm, 100, 2};
+    for (uint32_t i = 0; i < 200; i++) g_pcm[i] = 32767;
+    const PrepView v = prep_view(100, 0, 0, 100);
+    prep_columns(st, v, 100, lo, hi);
+    CHECK_EQ(int(hi[0]), 127);
+    // A long column reads a sample of its frames, not all.
+    PrepPcm big{g_pcm, 4096, 1};
+    for (uint32_t i = 0; i < 4096; i++) g_pcm[i] = 0;
+    g_pcm[2048 + 64] = 256 * 90;                             // on the stride of 2048 / 64 = 32
+    const PrepView two{0, 4096, 2048};
+    prep_columns(big, two, 2, lo, hi);
+    CHECK_EQ(int(hi[1]), 90);
+}

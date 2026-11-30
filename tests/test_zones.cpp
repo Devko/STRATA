@@ -323,3 +323,16 @@ TEST(zones_start_and_end_turn_inside_the_file) {
     CHECK_EQ(int(zone_end_moved(0, -100, 0)), 0);           // no length: only "to the end"
     CHECK_EQ(int(zone_end_moved(500, 100, 0)), 0);
 }
+
+TEST(zones_make_one_gives_a_plain_track_its_file_as_zone_1) {
+    fresh(g_track, "/X.WAV");
+    CHECK(zone_make_one(g_track));
+    CHECK_EQ(int(g_track.zone_count), 1);
+    CHECK(std::strcmp(g_track.zones[0].path, "/X.WAV") == 0);
+    CHECK(std::strcmp(g_track.sample, "/X.WAV") == 0);
+    CHECK(zone_plays_as_file(g_track));
+    CHECK(!zone_make_one(g_track));                  // already zones
+    fresh(g_track, "");
+    CHECK(!zone_make_one(g_track));                  // no file
+    CHECK_EQ(int(g_track.zone_count), 0);
+}
