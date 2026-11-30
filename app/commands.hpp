@@ -312,9 +312,11 @@ enum class Cmd : uint8_t {
     //
     // AUTO REC (b 1 only): `c` is the threshold, 0 off (the bar-aligned take above), 1-19 for -60
     // to -6 dB in 3 dB steps (core/autorec.hpp). The take then waits for the input, not for a
-    // bar, and `a` 0 is FREE: until OK (`resample_finish`), 2 s under the threshold or 30 s.
-    resample_arm,      // a: bars 1-8, b: 0 master, 1 the audio input, 2 track `track`, 3 freeze
+    // bar, and `a` 0 ends on OK (`resample_finish`), 2 s under the threshold or 30 s.
+    // `a` 0 without AUTO REC is a FREE take: begun at once, as long as the buffer, ended by OK.
+    resample_arm,      // a: bars 1-8, 0 FREE; b: 0 master, 1 the audio input, 2 track `track`, 3 freeze
     resample_cancel,
+    resample_finish,   // a FREE take ends here (dsp/capture.hpp, finish)
     resample_release,
 
     // Which machine a track hosts (core/project.hpp's MachineId, which is what KIT.BIN stores).
@@ -501,10 +503,6 @@ enum class Cmd : uint8_t {
     // with set_slice_mode. A kit setting, so the kit is unsaved after it.
     slice_man_point,   // track, step: index, u: frame
     slice_man_count,   // track, a: count, u: file frames
-
-    // AUTO REC FREE (dsp/capture.hpp, arm_auto): OK ends the take there, its silent tail cut.
-    // Nothing for a take of any other kind.
-    resample_finish,
 
     count
 };

@@ -10,8 +10,9 @@
 #   FUNC + OK, DOWN, FUNC + OK       -> `ZONE 1/16 ADDED`, `ZONE 2/16 ADDED`, then `zones 2`
 #   CLR, CLR                         -> the top of SAMPLES, then `ZONES T8` again
 #   RIGHT x2                         -> zone 1 MODE BAR 1 (Cmd::zone_set)
-#   DOWN, CLR, CLR                   -> `zone removed`, then `zones 1`
-#   OK                               -> `TRACK MENU`
+#   DOWN, OK held, OK held           -> `zone removed`, then `zones 1` (removal is OK held,
+#                                       asked twice: CLR is back, review 2026-11-30 proposal 5)
+#   CLR                              -> `TRACK MENU`
 #
 # The menu opens on OK held 500 ms, longer than emulate.py's --key holds, so this drives the
 # emulator through tools/emu_drive.py; the card files go in through Emulation's card_files.
@@ -79,7 +80,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, "tools")
 import emu_drive  # noqa: E402
-from emu_drive import Drive, M, PLAY, OK, UP, DOWN, RIGHT, CLR, F1, track_menu_up  # noqa: E402
+from emu_drive import Drive, M, MS, PLAY, OK, UP, DOWN, RIGHT, CLR, F1, track_menu_up  # noqa: E402
 
 PUSH_D = 3
 cycles = int(sys.argv[2])
@@ -147,16 +148,16 @@ d.tap(RIGHT)                         # BAR 1
 d.go(1400 * M)                       # two bars of the beat playing it
 
 d.tap(DOWN)                          # zone 2
-d.tap(CLR)
-d.tap(CLR)
-d.check(wait_for("zone removed", limit=60 * M) >= 0, "CLR twice removed zone 2",
+d.tap(OK, hold=700 * MS)             # held past 500 ms: HOLD AGAIN: REMOVE 2
+d.tap(OK, hold=700 * MS)
+d.check(wait_for("zone removed", limit=60 * M) >= 0, "OK held twice removed zone 2",
         f"log={d.log[-12:]}")
 end = d.cycle + 800 * M
 while last_zones() != "zones 1" and d.cycle < end:
     d.go(10 * M)
 d.check(last_zones() == "zones 1", "the track reloaded with one zone", f"last={last_zones()}")
-d.tap(OK)
-d.check(wait_for("TRACK MENU", limit=60 * M) >= 0, "OK went back to the track menu",
+d.tap(CLR)
+d.check(wait_for("TRACK MENU", limit=60 * M) >= 0, "CLR went back to the track menu",
         f"log={d.log[-12:]}")
 d.go_to(cycles)
 

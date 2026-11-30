@@ -98,6 +98,20 @@
         notice_logged(notice_buffer_);
     }
 
+    // Push STA or LEN on EDIT's SRC page (a SAMPLE track): PREP on the track's file, over the
+    // track menu on GRID, so CLR walks back through the menu to GRID.
+    void open_prep_from_edit() {
+        if (engine_.machine_id(selected_) != uint8_t(MachineId::sample)) return;
+        mode_ = Mode::grid;
+        leave_mode();
+        track_menu_ = true;
+        track_menu_mode_ = mode_;
+        track_menu_cursor_ = int(TrackRow::prep);
+        track_ok_held_ = false;
+        open_prep(0, false);
+        if (!prep_view_) track_menu_ = false;
+    }
+
     void close_prep() {
         if (!prep_view_) return;
         prep_hear_off();
@@ -106,14 +120,10 @@
         if (prep_from_zones_ && zones_view_) zone_cursor_ = prep_zone_;
     }
 
-    // OK or CLR out of PREP. A CLR that lands on ZONES starts a guard there: CLR is ZONES'
-    // remove, and the presses that follow are still the way out (review 2026-11-30, B1).
-    void prep_leave(bool by_clr) {
+    // OK (TRIM) or CLR (any page) out of PREP. CLR is back on every sample screen, so the CLRs
+    // that follow walk on out: ZONES, then the track menu (review 2026-11-30, proposal 5).
+    void prep_leave() {
         close_prep();
-        if (by_clr && zones_view_) {
-            zone_clr_guard_ = true;
-            zone_clr_guard_ms_ = last_ms_;
-        }
         notice_logged(zones_view_ ? "ZONES" : "TRACK MENU");
     }
 
@@ -355,14 +365,14 @@
         }
         prep_write_armed_ = false;
         if (prep_page_ == kPrepSlice && key != ENAGA_KEY_UP && key != ENAGA_KEY_DOWN) {
-            if (key != ENAGA_KEY_CLR) prep_clear_armed_ = false;
+            if (key != ENAGA_KEY_PUSH_B) prep_clear_armed_ = false;
             on_prep_slice_key(key);
             return true;
         }
         switch (key) {
             case ENAGA_KEY_OK:
             case ENAGA_KEY_CLR:
-                prep_leave(key == ENAGA_KEY_CLR);
+                prep_leave();
                 break;
             case ENAGA_KEY_UP:
             case ENAGA_KEY_DOWN:
@@ -682,8 +692,8 @@
             case ENAGA_KEY_PUSH_D:
                 prep_slice_mode_step();
                 return;
-            case ENAGA_KEY_PUSH_B:
-                notice("ON TRIM: B AND D");
+            case ENAGA_KEY_CLR:
+                prep_leave();
                 return;
             default:
                 break;
@@ -712,7 +722,8 @@
             notice("SNAP TO HIT");
             return;
         }
-        if (key == ENAGA_KEY_CLR) {
+        if (key == ENAGA_KEY_PUSH_B) {
+            // Push B removes the point, asked twice; CLR is back (review 2026-11-30, proposal 5).
             if (prep_point_ < 0 || prep_point_ >= count) {
                 prep_clear_armed_ = false;
                 notice("NO POINT TO REMOVE");
@@ -721,7 +732,7 @@
             if (!prep_clear_armed_) {
                 prep_clear_armed_ = true;
                 prep_armed_at_ms_ = last_ms_;
-                notice("CLR AGAIN: REMOVE");
+                notice("B AGAIN: REMOVE");
                 return;
             }
             prep_clear_armed_ = false;
@@ -921,12 +932,9 @@
             return;
         }
         if (key == ENAGA_KEY_CLR) {
-            if (prep_write_armed_) {
-                prep_write_armed_ = false;
-                notice("WRITE CANCELLED");
-                return;
-            }
-            prep_leave(true);
+            // Back, as on every sample screen; an OK waiting for its second press lapses with it.
+            prep_write_armed_ = false;
+            prep_leave();
             return;
         }
         prep_write_armed_ = false;

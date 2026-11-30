@@ -133,10 +133,6 @@ void Capture::end_free() {
     state_ = State::done;
 }
 
-void Capture::finish() {
-    if (state_ == State::recording && free_) end_free();
-}
-
 void Capture::begin() {
     if (state_ != State::armed) return;
     // `arm` has already zeroed this and `armed` is only reachable through `arm`, so the line is
@@ -145,6 +141,20 @@ void Capture::begin() {
     // starts the take: the day something else arms a capture, the invariant is still here.
     written_ = 0;
     state_ = State::recording;
+}
+
+void Capture::finish() {
+    if (state_ != State::recording) return;
+    if (auto_) {                        // AUTO REC: FREE has its silent tail cut, BARS runs
+        if (free_) end_free();          // its length
+        return;
+    }
+    if (written_ == 0) {
+        state_ = State::idle;
+        return;
+    }
+    wanted_ = written_;
+    state_ = State::done;
 }
 
 void Capture::cancel() {
