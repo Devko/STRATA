@@ -98,6 +98,7 @@ FM4 and GRAIN machines.
 | PERC, 2-operator FM (2 voices) | v0.1.0 | ✔ default beat | One-shot |
 | SAMPLE: one-shot or 1-16 equal slices by note, 4 voices, 4 play modes (fwd, loop, rev, rev loop) | v0.1.0 | ◐ default beat's loop track (placeholder sample) | Unit sample loads: 13b, 15b-15d |
 | SAMPLE **SLC AUTO**: slices at up to 15 detected hits | v0.1.0 | ○ (15c2) | Hit points are found at load, not editable |
+| SAMPLE **zones**: up to 16 files on one track, loaded into one range; the note picks the zone (C4 zone 1, wrapping), each with START..END, LVL+GAIN, TUN, MODE (ONE, LOOP, BAR 1/2/4/8 repitched to the tempo) and CHK 1-4; SLC reads `ZON` | Unreleased | ○ (W101) | Nothing builds a zone list on the unit yet (the ZONES screens are next); BAR repitches, no time-stretch; GRAIN plays zone 1; a zone never streams; a stereo zone widens the mono ones (double their RAM) |
 | A file picked on a SMP track plays whole from its start (STA 0, LEN 127, one slice, DEC 127) | #133 | ○ | Only a pick; a project or kit load keeps its saved values |
 | Switching a track's machine loads that machine's default sound (a switch to GRN loads CLOUD) | #133 | ○ | |
 | **SAMPLE holds notes**: SUS and REL on the ENV page (SUS up holds a sample, a looped one becomes a pad, for LEN or a held pad; REL 30 ms-8 s) | #173 | ○ (13k2) | ATK stays on AMP, so ENV's A and D read `---` on SAMPLE |

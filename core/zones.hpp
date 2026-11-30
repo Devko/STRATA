@@ -43,4 +43,52 @@ bool zones_same_files(const KitTrack &a, const KitTrack &b);
 // the track's files.
 void zones_copy(KitTrack &to, const KitTrack &from);
 
+// --- playing zones (zones PR 2) ---------------------------------------------------------------
+//
+// The audio side never reads KitTrack::zones. What it plays a zone with reaches it in two ways,
+// both through an inbox the main context fills just before a command (app/engine.hpp):
+// the loader's ZoneLayout with Cmd::set_sample, and the recalled kit with Cmd::kit_recall.
+
+// A zone's record without its path: what the sampler plays it with.
+struct ZoneSound {
+    uint32_t start = 0;          // frames into the zone's file
+    uint32_t end = 0;            // frames; 0 = to the end of the file
+    int8_t level = 0;            // dB
+    int8_t tune = 0;             // semitones
+    uint8_t mode = kZoneModeOne;
+    uint8_t choke = 0;
+    uint8_t gain = 0;            // x 0.5 dB
+};
+
+// The record's sound, sanitized as KIT.BIN reads it.
+ZoneSound zone_sound(const KitZone &zone);
+
+// Where the loader put each zone's file in the track's one buffer, and what each plays with.
+// `count` 0 is a track without zones: the buffer is its one file.
+struct ZoneLayout {
+    uint8_t count = 0;
+    uint32_t base[kZonesMax] = {};     // the file's first frame in the buffer
+    uint32_t frames[kZonesMax] = {};   // the file's frames, at 48 kHz
+    ZoneSound sound[kZonesMax];
+};
+
+// The zone a trig note plays: C4 (60) zone 1, C#4 zone 2, and a note past the last zone wraps
+// to the first, as the design doc has it (notes below C4 wrap down from the last). 0 for a track
+// with no zones. No integer divide: notes are 0-127, so it subtracts.
+int zone_for_note(int note, int count);
+
+// The bar count of a BAR mode, 0 for ONE and LOOP.
+constexpr uint32_t zone_bars(uint8_t mode) {
+    return mode == kZoneModeBar1   ? 1u
+           : mode == kZoneModeBar2 ? 2u
+           : mode == kZoneModeBar4 ? 4u
+           : mode == kZoneModeBar8 ? 8u
+                                   : 0u;
+}
+
+// The part of a file of `file_frames` a zone plays, as `first` (frames into the file) and
+// `length`. END 0 or past the file is the file's end; END at or under START is nothing
+// (length 0), as the design says. START past the file is nothing too.
+void zone_window(const ZoneSound &sound, uint32_t file_frames, uint32_t &first, uint32_t &length);
+
 }  // namespace strata

@@ -2396,6 +2396,13 @@ bool Engine::apply_project(const Command &command, int, int) {
                     mod_env_[t].rest();
                     // The arp's kit settings go with the ARP bytes they shape.
                     to.arp = from.arp;
+                    // The zones' sounds. Their files are the main context's: a track whose files
+                    // changed is reloaded after this (Storage::run_kit_load) and its layout brings
+                    // them again; one whose files are the same keeps its buffer and takes these.
+                    const int zones = from.zone_count < kZonesMax ? from.zone_count : kZonesMax;
+                    for (int z = 0; z < zones; z++) {
+                        pool_[t].sampler.set_zone_sound(z, zone_sound(from.zones[z]));
+                    }
                 }
                 project_.kit.duck = kit_inbox_.duck;
             }
@@ -2608,7 +2615,16 @@ bool Engine::apply_samples(const Command &command, int track, int) {
             pool_[track].sampler.set_slice_points(slice_inbox_[track]);
             status_.slice_points[track].store(uint8_t(pool_[track].sampler.point_count()),
                                               std::memory_order_relaxed);
-            pool_[track].grain.set_sample(data, frames, channels, rate_);
+            // Zones (core/zones.hpp): the sampler checks the layout against the buffer itself.
+            // GRAIN plays zone 1, the track's `sample`, so a zone track hands it that file alone.
+            pool_[track].sampler.set_zones(zone_inbox_[track]);
+            const ZoneLayout &zones = zone_inbox_[track];
+            if (pool_[track].sampler.zone_count() > 0 && zones.frames[0] >= 4u) {
+                pool_[track].grain.set_sample(data + size_t(zones.base[0]) * size_t(channels),
+                                              zones.frames[0], channels, rate_);
+            } else {
+                pool_[track].grain.set_sample(data, frames, channels, rate_);
+            }
             break;
         }
 

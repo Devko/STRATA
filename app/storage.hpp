@@ -529,6 +529,7 @@ private:
         sample_convert,    // pcm_to_s16, in slices
         sample_resample,   // pcm_resample, in slices
         sample_chunk,      // a file bigger than raw_: one chunk converted, in slices (below)
+        sample_widen,      // a zone track's mono zones widened to stereo, in slices (below)
         take_write,        // a resample's WAV, header then payload
         kit_scan,          // the kit library's sixteen slots, one file per pass
         kit_save,          // one kit into its slot: started and finished in one pass
@@ -570,6 +571,44 @@ private:
     bool flush_backlog();          // true when nothing is left waiting
     void sample_loaded(int32_t result);      // the files::load callback, main context
     void hand_sample_over();
+    void post_set_sample(int track, uint32_t offset, uint32_t frames, int channels);
+    void start_sample_file(const char *kit_path);
+    void fail_sample(const char *why);
+    bool reserve_out(int track, uint32_t bytes);
+
+    // --- zones (docs/DESIGN_NOTES.md, "Zones") ---
+    //
+    // A zone track's files go one after another into ONE pool range, so the audio side keeps
+    // one buffer a track and the swap protocol is the same as for one file:
+    //   1. begin_zones reserves the largest free range (the files' sizes are known only as each
+    //      header is read) and starts zone 1's file through the ordinary loader;
+    //   2. reserve_out hands each file the next part of that range, and zone_file_done records
+    //      where it went and starts the next;
+    //   3. finish_zones, after the last or after a failure (the zones before it are kept: a
+    //      zone that does not fit is NO ROOM and the rest play), widens mono zones to stereo in
+    //      place when any zone is stereo (Job::sample_widen), since the sampler plays one channel
+    //      count a track;
+    //   4. complete_zones trims the range to what the zones took, writes the layout into
+    //      Engine::zones_for_load and posts one Cmd::set_sample for the whole buffer.
+    // A zone never streams. A freeze take waits while a zone load holds the range (service_freeze).
+    // The screen's picture and file line are zone 1's.
+    void begin_zones();
+    void zone_file_done();
+    void finish_zones(const char *why);
+    void step_sample_widen();
+    void complete_zones();
+    void log_zones(int count, const char *why);
+    bool drawing() const;          // this file's picture is the track's (zone 1, or no zones)
+    bool zone_load_ = false;       // the sample job in flight fills a zone track
+    bool zone_stereo_ = false;     // and its zones end up stereo
+    int zone_index_ = 0;           // the zone being read; once done, how many are in
+    uint32_t zone_used_ = 0;       // bytes of the range the zones before it took
+    uint32_t zone_offset_[kZonesMax] = {};    // each zone's bytes into the range, as read
+    uint32_t zone_frames_[kZonesMax] = {};
+    uint8_t zone_channels_[kZonesMax] = {};
+    const char *zone_error_ = nullptr;   // why not every zone is in, or nullptr
+    int widen_zone_ = -1;          // the zone being widened, counting down
+    uint32_t widen_left_ = 0;      // its frames still to move
 
     // One command, the way app/app.cpp posts them. A full Command for the sample handover,
     // which carries an offset, a frame count and a channel count.

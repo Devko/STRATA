@@ -18,10 +18,16 @@ the project file format or the controls.
   once, each of its own GEN TYPE, with the track menu's DENSITY, RANGE, LEAP and WHAT. One undo
   level takes every track back; the menu stays open, so OK again is the next idea. LOAD DEMO is
   now two UPs from SAVE and CLEAR PATTERN three.
-- **Zones, the file format (first step of multi-sample tracks).** A kit can hold up to 16 files
-  on a SAMPLE track, each with START, END, LVL, TUN, MODE, CHK, GAIN and FLAGS, saved in a new
-  optional KIT.BIN section (19). Nothing builds or plays zones yet; a kit with zones plays its
-  first one, as a build without zones does. A kit without zones is the same file as before.
+- **Zones: multi-sample SAMPLE tracks.** A kit can hold up to 16 files on a SAMPLE track, each
+  with START, END, LVL, TUN, MODE, CHK, GAIN and FLAGS, saved in a new optional KIT.BIN section
+  (19); a kit without zones is the same file as before, and an older build plays a zone track's
+  first file. The files load one after another into the track's memory, and the trig note picks
+  one: C4 the first, C#4 the second, wrapping past the last. Each plays its START..END window at
+  its LVL and GAIN, pitched by TUN; MODE ONE plays once, LOOP repeats until the step's LEN or a
+  held pad ends it, BAR 1/2/4/8 repeats repitched to last that many bars at the tempo; zones
+  sharing a CHK group cut each other. SLC reads `ZON` on a zone track and does nothing. GRAIN
+  plays the first zone. A zone that cannot load (missing, NO ROOM) keeps the ones before it. The
+  screens that build a zone list come next; until then zones arrive with a kit.
 ### Changed
 
 - **ENERGY is FUNC + turn VALUE, on every screen.** The one knob from breakdown to peak no

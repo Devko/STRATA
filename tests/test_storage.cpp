@@ -3795,8 +3795,8 @@ TEST(storage_a_kit_recall_carries_the_zones_and_reloads_only_when_their_files_ch
     CHECK_EQ(zone_add(track, "/SAMPLES/ZB.WAV"), 1);
     track.zones[1].tune = -5;
     track.zones[1].mode = kZoneModeBar2;
-    CHECK(load_sample(kLoopTrack));                 // zone 1, until zones play (PR 2)
-    CHECK_EQ(slot_of(kLoopTrack).frames, 2400u);
+    CHECK(load_sample(kLoopTrack));                 // both files, one after the other
+    CHECK_EQ(slot_of(kLoopTrack).frames, 3600u);
     CHECK(storage().request_kit_save(5));
     CHECK(kit_settle());
     CHECK(storage().last_error() == nullptr);
@@ -3816,12 +3816,12 @@ TEST(storage_a_kit_recall_carries_the_zones_and_reloads_only_when_their_files_ch
     kit_sample(kLoopTrack, "/SAMPLES/ZB.WAV");
     CHECK(storage().request_kit_save(6));
     CHECK(kit_settle());
-    CHECK(storage().request_kit_load(5));           // back to the zones: a reload
-    CHECK(kit_settle());
-    CHECK_EQ(host.loads(), loads + 1);
-    CHECK(storage().request_kit_load(6));
+    CHECK(storage().request_kit_load(5));           // back to the zones: a reload, two files
     CHECK(kit_settle());
     CHECK_EQ(host.loads(), loads + 2);
+    CHECK(storage().request_kit_load(6));
+    CHECK(kit_settle());
+    CHECK_EQ(host.loads(), loads + 3);
     CHECK_EQ(int(track.zone_count), 0);
     CHECK_EQ(std::strcmp(track.sample, "/SAMPLES/ZB.WAV"), 0);
     CHECK_EQ(slot_of(kLoopTrack).frames, 1200u);
@@ -3830,6 +3830,8 @@ TEST(storage_a_kit_recall_carries_the_zones_and_reloads_only_when_their_files_ch
 TEST(storage_zones_survive_a_project_save_and_open) {
     clean();
     make_wav("/SAMPLES/ZA.WAV", 48000, 1, 16, 2400);
+    make_wav("/SAMPLES/ZB.WAV", 48000, 1, 16, 1200);
+    make_wav("/SAMPLES/ZC.WAV", 48000, 1, 16, 960);
     KitTrack &track = engine().project_for_load().kit.tracks[kLoopTrack];
     kit_sample(kLoopTrack, "");
     zone_add(track, "/SAMPLES/ZA.WAV");
@@ -5462,4 +5464,239 @@ TEST(storage_a_jam_running_at_shutdown_is_closed_with_its_header) {
     CHECK_EQ(format.data_bytes, 50u * kBlk * kJamFrameBytes);
     storage().take_jam_message();
     host.remove_file(jam_path());
+}
+
+// =============================================================================================
+// Zones, loaded and played (zones PR 2): the files one after another in one range, one
+// set_sample, the layout in the engine's inbox (app/storage.hpp, "zones").
+// =============================================================================================
+
+namespace {
+
+// A zone track of the given files on the loop track, loaded.
+void zone_track(const char *const *paths, int count) {
+    KitTrack &track = engine().project_for_load().kit.tracks[kLoopTrack];
+    kit_sample(kLoopTrack, "");
+    zones_clear(track);
+    for (int i = 0; i < count; i++) CHECK_EQ(zone_add(track, paths[i]), i);
+}
+
+}  // namespace
+
+TEST(storage_a_zone_track_loads_every_file_into_one_range) {
+    clean();
+    g_ramp = true;
+    make_wav("/SAMPLES/Z1.WAV", 48000, 1, 16, 2400);
+    make_wav("/SAMPLES/Z2.WAV", 48000, 1, 16, 1200);
+    make_wav("/SAMPLES/Z3.WAV", 44100, 1, 16, 4410);     // resampled into its place: 4,800
+    g_ramp = false;
+    const char *paths[] = {"/SAMPLES/Z1.WAV", "/SAMPLES/Z2.WAV", "/SAMPLES/Z3.WAV"};
+    zone_track(paths, 3);
+    const uint32_t free_before = storage().samples().free_bytes();
+    CHECK(load_sample(kLoopTrack));
+    CHECK(storage().last_error() == nullptr);
+    pump(2);
+    const SampleSlot &slot = slot_of(kLoopTrack);
+    CHECK_EQ(int(slot.state), int(SampleState::ready));
+    CHECK_EQ(int(slot.channels), 1);
+    const uint32_t frames = 2400u + 1200u + slot.frames - 3600u;
+    CHECK_EQ(slot.frames, frames);
+    CHECK(slot.frames >= 4799u + 3600u && slot.frames <= 4801u + 3600u);
+    // Trimmed: the range is what the zones took, and the rest of the pool is free again.
+    CHECK_EQ(slot.bytes, slot.frames * 2u);
+    CHECK_EQ(storage().samples().free_bytes(), free_before - slot.bytes);
+
+    const Sampler &loop = loop_sampler();
+    CHECK_EQ(loop.zone_count(), 3);
+    CHECK_EQ(loop.sample_frames(), int(slot.frames));
+    const int16_t *pcm = loop.sample_data();
+    CHECK_EQ(int(pcm[0]), 1);
+    CHECK_EQ(int(pcm[2399]), 2400);
+    CHECK_EQ(int(pcm[2400]), 1);              // zone 2 starts where zone 1 ends
+    CHECK_EQ(int(pcm[3599]), 1200);
+    const ZoneLayout &layout = engine().zones_for_load(kLoopTrack);
+    CHECK_EQ(int(layout.count), 3);
+    CHECK_EQ(layout.base[1], 2400u);
+    CHECK_EQ(layout.base[2], 3600u);
+    CHECK_EQ(layout.frames[1], 1200u);
+    // The screen's picture and file line are zone 1's.
+    CHECK(storage().has_overview(kLoopTrack));
+    CHECK_EQ(storage().file_ms(kLoopTrack), 50u);
+
+    // And one file put on the track afterwards plays without zones.
+    make_wav("/SAMPLES/ONE.WAV", 48000, 1, 16, 600);
+    CHECK(storage().request_sample_file(kLoopTrack, "/SAMPLES/ONE.WAV"));
+    CHECK(settle());
+    pump(2);
+    CHECK_EQ(loop.zone_count(), 0);
+    CHECK_EQ(loop.sample_frames(), 600);
+}
+
+TEST(storage_a_stereo_zone_widens_the_mono_ones_in_place) {
+    clean();
+    g_ramp = true;
+    make_wav("/SAMPLES/ZM1.WAV", 48000, 1, 16, 1000);
+    make_wav("/SAMPLES/ZS.WAV", 48000, 2, 16, 500);
+    make_wav("/SAMPLES/ZM2.WAV", 48000, 1, 16, 300);
+    g_ramp = false;
+    const char *paths[] = {"/SAMPLES/ZM1.WAV", "/SAMPLES/ZS.WAV", "/SAMPLES/ZM2.WAV"};
+    zone_track(paths, 3);
+    CHECK(load_sample(kLoopTrack));
+    CHECK(storage().last_error() == nullptr);
+    pump(2);
+    const SampleSlot &slot = slot_of(kLoopTrack);
+    CHECK_EQ(int(slot.channels), 2);
+    CHECK_EQ(slot.frames, 1800u);
+    CHECK_EQ(slot.bytes, 1800u * 4u);
+    const Sampler &loop = loop_sampler();
+    CHECK_EQ(loop.sample_channels(), 2);
+    CHECK_EQ(loop.zone_count(), 3);
+    const int16_t *pcm = loop.sample_data();
+    bool right = true;
+    for (int f = 0; f < 1000; f++) {                 // zone 1: mono, now L = R
+        right = right && pcm[2 * f] == f + 1 && pcm[2 * f + 1] == f + 1;
+    }
+    for (int f = 0; f < 500; f++) {                  // zone 2: stereo as it was
+        const int at = 2 * (1000 + f);
+        right = right && pcm[at] == f + 1 && pcm[at + 1] == -(f + 1);
+    }
+    for (int f = 0; f < 300; f++) {                  // zone 3: mono, moved up and widened
+        const int at = 2 * (1500 + f);
+        right = right && pcm[at] == f + 1 && pcm[at + 1] == f + 1;
+    }
+    CHECK(right);
+}
+
+TEST(storage_a_zone_that_fails_keeps_the_zones_before_it) {
+    clean();
+    make_wav("/SAMPLES/ZOK.WAV", 48000, 1, 16, 2400);
+    make_wav("/SAMPLES/ZOK2.WAV", 48000, 1, 16, 1200);
+    const char *paths[] = {"/SAMPLES/ZOK.WAV", "/SAMPLES/ZGONE.WAV", "/SAMPLES/ZOK2.WAV"};
+    zone_track(paths, 3);
+    CHECK(load_sample(kLoopTrack));
+    CHECK(storage().last_error() != nullptr);        // why zone 2 is missing, on screen
+    pump(2);
+    CHECK_EQ(int(slot_of(kLoopTrack).state), int(SampleState::ready));
+    CHECK_EQ(slot_of(kLoopTrack).frames, 2400u);
+    CHECK_EQ(loop_sampler().zone_count(), 1);
+    // The kit keeps all three: the file may come back.
+    CHECK_EQ(int(engine().project().kit.tracks[kLoopTrack].zone_count), 3);
+
+    // Zone 1 missing: nothing plays, as for a missing single file.
+    const char *gone[] = {"/SAMPLES/ZGONE.WAV", "/SAMPLES/ZOK.WAV"};
+    zone_track(gone, 2);
+    CHECK(load_sample(kLoopTrack));
+    CHECK(storage().last_error() != nullptr);
+    CHECK_EQ(int(slot_of(kLoopTrack).state), int(SampleState::failed));
+    // And the pool has every byte back.
+    CHECK_EQ(storage().samples().used(), 0u);
+}
+
+TEST(storage_a_freeze_take_waits_for_a_zone_load) {
+    // The zone load holds the largest free range until its last file; a take arriving meanwhile
+    // must not find NO ROOM. Checked at the seam: service_freeze returns without a reserve while
+    // a zone load is in flight, and the zones end with the pool whole but for their range.
+    clean();
+    make_wav("/SAMPLES/ZF1.WAV", 48000, 1, 16, 2400);
+    make_wav("/SAMPLES/ZF2.WAV", 48000, 1, 16, 2400);
+    const char *paths[] = {"/SAMPLES/ZF1.WAV", "/SAMPLES/ZF2.WAV"};
+    zone_track(paths, 2);
+    CHECK(storage().request_sample(kLoopTrack));
+    bool held = false;
+    for (int i = 0; i < 4000; i++) {
+        pump();
+        if (slot_of(kLoopTrack).state == SampleState::loading &&
+            storage().samples().free_bytes() == 0u) {
+            held = true;
+        }
+    }
+    CHECK(held);
+    CHECK(settle());
+    CHECK_EQ(storage().samples().used(), 4800u * 2u);
+}
+
+TEST(storage_a_kit_recall_of_zone_sounds_reaches_the_sampler) {
+    clean();
+    make_wav("/SAMPLES/ZR1.WAV", 48000, 1, 16, 2400);
+    make_wav("/SAMPLES/ZR2.WAV", 48000, 1, 16, 2400);
+    const char *paths[] = {"/SAMPLES/ZR1.WAV", "/SAMPLES/ZR2.WAV"};
+    zone_track(paths, 2);
+    KitTrack &track = engine().project_for_load().kit.tracks[kLoopTrack];
+    track.zones[1].start = 2000;
+    CHECK(load_sample(kLoopTrack));
+    CHECK(storage().request_kit_save(3));
+    CHECK(settle());
+    // The zone's START goes back to 0 (reloaded, so the sampler has it) and comes back with the
+    // recall, through Cmd::kit_recall and no file: zone 2's window is its last 400 frames again.
+    track.zones[1].start = 0;
+    CHECK(load_sample(kLoopTrack));                   // the sampler now has START 0
+    const int loads = FakeHost::the().loads();
+    CHECK(storage().request_kit_load(3));
+    CHECK(settle());
+    pump(2);
+    CHECK_EQ(FakeHost::the().loads(), loads);
+    post(Cmd::set_param, kLoopTrack, 0, 2, 127);      // LEN to the end
+    post(Cmd::set_param, kLoopTrack, 0, 1, 0);        // STA at the start
+    pump(2);
+    // A note on zone 2 shows its window on the sampler (wave_view's).
+    Trig t;
+    t.note = 61;
+    const_cast<Sampler &>(loop_sampler()).trigger(t);
+    pump(2);
+    CHECK_EQ(loop_sampler().zone_view(), 1);
+    CHECK_EQ(loop_sampler().window_start(), 2400 + 2000);
+    CHECK_EQ(loop_sampler().window_length(), 400);
+}
+
+// tests/scenario_zones_kit.bin, the kit tests/scenario_zones.sh recalls on the emulator: the
+// default kit with three zones on the loop track (a mono 48 kHz hit, a stereo 44.1 kHz one, a
+// mono loop), so the device load takes every path: a whole file, a resample, the widening. Made
+// here, through the real kit_write, with STRATA_ZONES_KIT=<file> (it writes there and passes);
+// otherwise this checks the committed file still reads as that kit.
+TEST(storage_the_zone_scenario_kit_reads_back) {
+    clean();
+    Kit &kit = engine().project_for_load().kit;
+    KitTrack &track = kit.tracks[kLoopTrack];
+    kit_sample(kLoopTrack, "");
+    zones_clear(track);
+    CHECK_EQ(zone_add(track, "/SAMPLES/ZONES/ZK1.WAV"), 0);
+    CHECK_EQ(zone_add(track, "/SAMPLES/ZONES/ZK2.WAV"), 1);
+    CHECK_EQ(zone_add(track, "/SAMPLES/ZONES/ZK3.WAV"), 2);
+    track.zones[1].level = -3;
+    track.zones[2].mode = kZoneModeLoop;
+    track.zones[2].choke = 1;
+
+    static uint8_t bytes[kKitMaxBytes];
+    const char *out = std::getenv("STRATA_ZONES_KIT");
+    if (out != nullptr && out[0] != '\0') {
+        uint32_t written = 0;
+        CHECK(kit_write(kit, bytes, sizeof bytes, &written) == SerializeResult::ok);
+        FILE *f = std::fopen(out, "wb");
+        CHECK(f != nullptr);
+        if (f == nullptr) return;
+        CHECK(std::fwrite(bytes, 1, written, f) == size_t(written));
+        std::fclose(f);
+        return;
+    }
+
+    // __FILE__ is tests/test_storage.cpp, absolute as host/Makefile compiles it.
+    char path[512];
+    std::strcpy(path, __FILE__);
+    char *slash = std::strrchr(path, '/');
+    CHECK(slash != nullptr);
+    if (slash == nullptr) return;
+    std::strcpy(slash + 1, "scenario_zones_kit.bin");
+    FILE *f = std::fopen(path, "rb");
+    CHECK(f != nullptr);
+    if (f == nullptr) return;
+    const size_t got = std::fread(bytes, 1, sizeof bytes, f);
+    std::fclose(f);
+    static Kit back;
+    CHECK(kit_read(back, bytes, uint32_t(got)) == SerializeResult::ok);
+    const KitTrack &zoned = back.tracks[kLoopTrack];
+    CHECK_EQ(int(zoned.zone_count), 3);
+    CHECK_EQ(std::strcmp(zoned.zones[1].path, "/SAMPLES/ZONES/ZK2.WAV"), 0);
+    CHECK_EQ(int(zoned.zones[1].level), -3);
+    CHECK_EQ(int(zoned.zones[2].mode), int(kZoneModeLoop));
+    CHECK_EQ(int(back.tracks[kLoopTrack].machine), int(track.machine));
 }
