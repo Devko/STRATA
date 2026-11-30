@@ -80,7 +80,7 @@ also walk the tracks in GRID, EDIT and KEYS.
 
 A machine is one of eleven sound engines, plus **MID**, which plays an outboard synth over MIDI
 instead (section 3). Any track can host any machine (MACHINE mode, `FUNC+EDIT`). The default kit
-uses eight of them, one per track (WAVE MONO and WAVE POLY are there to switch to).
+uses seven of them, VA MONO on two tracks (WAVE MONO and WAVE POLY are there to switch to).
 **Switching a track to another machine loads that machine's default sound**: its SRC, FLTR and
 AMP pages (and ENV and OSC where it has them) become the first entry of its SOUNDS list, and a
 SMP track plays a sample whole from its start. The FX page (lo-fi, pan, sends), the LFO and the
@@ -90,9 +90,9 @@ arpeggiator stay as they were, and so does a MID track's page.
 | :---: | --- | --- |
 | 1 | KCK (KICK) | Kick |
 | 2 | SNR (SNARE) | Clap (the snare in clap mode) |
-| 3 | HAT | Closed hat; it chokes track 4 |
-| 4 | HAT | Open hat |
-| 5 | PRC (PERC) | Rimshot |
+| 3 | HAT | Closed and open hats: an open hat is a step with a longer DEC, closed by the next hit |
+| 4 | PRC (PERC) | Rimshot |
+| 5 | MNO (VA MONO) | Acid line (SOUNDS: ACID) |
 | 6 | MNO (VA MONO) | Bass |
 | 7 | PLY (VA POLY) | Chord stabs |
 | 8 | SMP (SAMPLE) | Loop, cut into slices |
@@ -522,17 +522,18 @@ FUNC menu's LOAD DEMO brings back (a NEW PROJECT starts empty). It takes about f
 
 | Slot | Name | What it is |
 | --- | --- | --- |
-| A01 | GROOVE | Four on the floor, backbeat clap, 16th hats with offbeat opens, a rolling bass, a dub chord stab, a rim and a few loop slices |
+| A01 | GROOVE | Four on the floor, backbeat clap, 16th hats with offbeat opens, a rolling bass, a murmur of acid with its filter locked nearly shut, a dub chord stab, a rim and a few loop slices |
 | A02 | GROOVE+ | The same beat developing: a kick pickup every fourth bar, a hat roll, a clap on FILL, a 12-step perc line and a 7-step loop against the 16 |
 | A03 | BREAK | Kick and bass out; long dub chords, a perc ticking at 35% probability |
-| A04 | PEAK | Everything up: ratcheted hats, an acid bass line, a rave stab, kick and clap rolls on FILL |
+| A04 | PEAK | Everything up: ratcheted hats, an offbeat bass under the acid line, a rave stab, kick and clap rolls on FILL |
 | A05 | PAD | Held chords over a quiet beat: Cm9, Abmaj7, Ebmaj7 and Gm7, a bar each, swelling in and ringing into the next. The sound of the [ENV page](#held-notes-the-env-page) |
 
 It also ships a chain (GROOVE x2, GROOVE+ x2, BREAK, PEAK x2, GROOVE+, about two minutes) that
-starts **off**, eight mute states, and scenes 2-4: **DUB** (chord, rim, loop and clap pushed into
-the sends), **DARK** (filters closed) and **TENSION** (the bass opens and screams). Scene 1 is
-empty, so the morph starts from the kit as it is. Three macros are set up: **B ACID** (the bass
-filter), **C DUB** (the chord and rim into the sends) and **D DRIVE** (the kick and hats). Track 8 plays a built-in placeholder of eight
+starts **off**, eight mute states, and scenes 2-4: **DUB** (chord, rim, loop, clap and acid pushed
+into the sends), **DARK** (filters closed) and **TENSION** (the bass and the acid open and scream).
+Scene 1 is empty, so the morph starts from the kit as it is. Three macros are set up: **B ACID**
+(the bass filter and the acid's), **C DUB** (the chord and rim into the sends) and **D DRIVE** (the
+kick, hats and acid). Track 8 plays a built-in placeholder of eight
 short blips until you give it a sample (section 6).
 
 ### 1. Play it
@@ -631,15 +632,15 @@ the **SCENE B** pad (upper pad 5) and press **STEP 3** to put DARK on the B side
 STEP 4 for TENSION.
 
 Still in PERFORM, turn **B** up slowly: ACID opens the bass filter, adds resonance and filter
-envelope. **C** pushes the chord and the rim into the delay and reverb, **D** lengthens and drives
-the kick and lets the hats ring. Turn a macro back to 0 and the sound is exactly where it was.
+envelope, and opens the acid line on track 5. **C** pushes the chord and the rim into the delay
+and reverb, **D** lengthens and drives the kick, lets the hats ring and drives the acid. Turn a macro back to 0 and the sound is exactly where it was.
 
 Then try the rest of the upper row, in any mode:
 
 - **FUNC + lower pad 1** mutes the kick on the next bar; again unmutes it.
 - **MUTE** pad (upper 3), then **STEP 2**: recalls mute state 2, the kick-less breakdown.
   STEP 1 brings everything back. MUTE again returns the pads to playing.
-- Select the rim (pad 5) and hold **THROW** (upper 6): the rim goes fully into the delay while
+- Select the rim (pad 4) and hold **THROW** (upper 6): the rim goes fully into the delay while
   held. FUNC + THROW throws into the reverb.
 - Hold **REPEAT** (upper 2) for a beat repeat of the master; turn VALUE while holding it to pick
   1/4 to 1/16T.
@@ -737,8 +738,12 @@ quieter and darker at once. BRS and HUM act only in clap mode (CLP 43 and up); V
 ### HAT
 
 The 808 recipe: six square oscillators through a band-pass, plus optional noise. Two voices.
-**Track 3 chokes track 4**: a hit on track 3 cuts track 4's ring short, which is how a closed hat
-closes an open one.
+**Closed and open hats on one track.** A HAT track's decay is one setting for both its voices, so
+an open hat is a step with **DEC** locked longer, and the next hit, which plays the kit's short
+DEC, takes the ringing open hat down with it: the closed hat closes the open one, as on a 909.
+The demo's track 3 works this way: its open steps lock SOUNDS' OPEN (DEC, NOI and LVL) over the
+kit's CLOSED, and a little reverb. **Two hat tracks:** with HAT on tracks 3 and 4, a hit on
+track 3 cuts track 4's ring short at **CHO**'s speed.
 
 | Page | A | B | C | D |
 | --- | --- | --- | --- | --- |
@@ -1485,9 +1490,9 @@ filter while it closes a send.
 | Macro | Name | What it drives |
 | --- | --- | --- |
 | A | (free) | Nothing: yours to learn, and the one pad pressure bends |
-| B | ACID | Bass (track 6) CUT, RES and ENV up: the 303 move |
-| C | DUB | Chord (track 7) SNA and SNB, rim (track 5) SNA: into the delay and reverb |
-| D | DRIVE | Kick (track 1) DEC and DRV up, closed and open hat DEC longer |
+| B | ACID | Bass (track 6) CUT, RES and ENV up, and the acid line's (track 5) CUT: the 303 move |
+| C | DUB | Chord (track 7) SNA and SNB, rim (track 4) SNA: into the delay and reverb |
+| D | DRIVE | Kick (track 1) DEC and DRV up, hats (track 3) DEC longer, acid (track 5) DRV up |
 
 **Setting one up: learn by turning.** In PERFORM, **push** the macro's knob (A-D). EDIT opens
 with `LEARN B 0/4 TURN KNOBS` in a toast. Now **turn** any knob on any EDIT page (the
@@ -1928,8 +1933,9 @@ the same 16th both sound. Only the track's own sound is cut: the echoes and reve
 sent ring on.
 
 The groups are part of the **kit**: saved with the project and in the kit library. A project or
-kit from before them opens with no track in a group. The HAT machine's own closed-to-open cut on
-tracks 3 and 4 is separate and still works without a group.
+kit from before them opens with no track in a group. The HAT machine's own cut, track 3 onto
+track 4 when both are HAT, is separate and needs no group; so is the cut of an open hat by the
+next hit on its own track (section 3, HAT).
 
 ### Ambient delay and reverb: LONG and HALL
 

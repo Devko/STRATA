@@ -156,8 +156,34 @@ whole output from that frame over 64 frames (`strata_choke_fade` in dsp/chainloo
 carrying into the next block) and then `kill_all`. It is a fade on the TRACK, not a voice, so
 every machine chokes alike, and a block renders whole: a note on the cut track at or after the
 choke's frame in the same block cancels the choke, and two tracks of a group on one frame both
-sound. The HAT machine's own track 3 to 4 pair (`rewire_machines`) is untouched. Host tests in
+sound. The HAT machine's own track 3 to 4 pair (`rewire_machines`) is untouched (the factory kit no
+longer has it: "Both hats on one track"). Host tests in
 tests/test_choke.cpp; UNIT_CHECKLIST W46.
+
+## Both hats on one track (the factory kit)
+
+The review of 2026-11-29 (proposal 4): five of eight factory tracks were drums. The factory kit
+plays both hats on track 3: an open hat is a step with SOUNDS' OPEN locked over the kit's CLOSED
+(`open_hat` in core/factory.cpp: DEC 60, NOI 70, LVL 73, SNB 16). No new mechanism: HAT's
+`amp_shape_` is one shape for both voices, set in `prepare`, and a lock lasts until the track's
+next step that fires, so the next closed hit re-prepares at DEC 22 and the ringing open voice
+falls at the closed hat's 16 ms time constant (the 909's shared VCA envelope). The two-track
+wiring cut at CHO's speed (64: about 15 ms), so the cut is the same to the ear;
+`boot_the_closed_hat_cuts_the_open_one_on_its_own_track` measures it. A self-choke in the machine
+was not added: an old project's own hat track would then cut its overlapping hits, and older
+files must sound as before. `rewire_machines` still joins tracks 3 and 4 when both are HAT, for
+projects that have two hat tracks.
+
+The freed track became the **acid line**, a second VA MONO with SOUNDS' ACID: PEAK's line had to
+be played by the bass track, so PEAK had no bass under it, and the acid line is one of the three
+sounds the review names as STRATA's. The rim moved to track 4 so the drums are 1-4 and the music
+5-8. A01 plays a murmur of it (CUT locked to 28) so the fresh beat uses all eight tracks; A04
+plays the full line with an offbeat bass under it. The macros and scenes that named the open hat
+now name the acid track. Cost: one VA MONO voice where A04 had none extra, about 2 points cl6x
+by docs/BUDGET.md's per-voice figure; the scenarios measure it.
+
+GEN HATS still writes closed hats only; opening some of its off-beats with a DEC lock is the
+proposal's other half, not built.
 
 ## Sample audition
 

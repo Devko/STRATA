@@ -16,6 +16,7 @@
 #include "perform.hpp"
 #include "project.hpp"
 #include "scale.hpp"
+#include "sounds.hpp"
 #include "vapoly.hpp"
 
 #include <cmath>
@@ -55,10 +56,12 @@ int trigs_on(const Pattern &p, int track) {
 
 }  // namespace
 
-TEST(factory_the_kit_is_the_spec_kit_and_every_track_can_be_heard) {
+TEST(factory_the_kit_has_drums_on_1_to_4_and_music_on_5_to_8_and_every_track_can_be_heard) {
+    // Both hats on track 3 (2026-11-30): the rim on 4, the acid line on 5, then docs/SPEC.md's
+    // bass, chord and loop.
     make();
-    const MachineId spec[kTracks] = {MachineId::kick,  MachineId::snare,   MachineId::hat,
-                                     MachineId::hat,   MachineId::perc,    MachineId::va_mono,
+    const MachineId spec[kTracks] = {MachineId::kick,    MachineId::snare,   MachineId::hat,
+                                     MachineId::perc,    MachineId::va_mono, MachineId::va_mono,
                                      MachineId::va_poly, MachineId::sample};
     for (int t = 0; t < kTracks; t++) {
         const KitTrack &k = g_made.kit.tracks[t];
@@ -318,11 +321,11 @@ TEST(factory_master_has_the_clip_mono_lows_and_drum_bus_and_the_hats_are_wide) {
     for (int f = 0; f < kFactoryPush; f++) CHECK_EQ(int(m[f]), int(defaults.master[f]));
 
     // WID on the hats and the rim, under the first push's 48; the low end stays centred.
-    for (int t : {2, 3, 4}) {
+    for (int t : {2, 3}) {
         CHECK(g_made.kit.tracks[t].width > 0);
         CHECK(g_made.kit.tracks[t].width < kWidthSpreadStep);
     }
-    for (int t : {0, 5, 6, 7}) CHECK_EQ(int(g_made.kit.tracks[t].width), 0);
+    for (int t : {0, 4, 5, 6, 7}) CHECK_EQ(int(g_made.kit.tracks[t].width), 0);
 
     // The widths survive KIT.BIN.
     uint32_t n = 0;
@@ -571,5 +574,83 @@ TEST(factory_a05_holds_each_chord_through_its_bar_and_a01_still_stabs) {
         }
         CHECK(most <= VaPoly::kVoices);
         FakeHost::the().set_running(false);
+    }
+}
+
+// Both hats on one track (2026-11-30): an open hat is a step on track 3 with SOUNDS' OPEN hat
+// locked over the kit's CLOSED one, and the next hit on the track closes it. The cut itself is
+// tests/test_boot.cpp's (boot_the_closed_hat_cuts_the_open_one_on_its_own_track).
+TEST(factory_open_hats_are_open_locks_on_the_hats_track_and_the_next_hit_closes_them) {
+    make();
+    constexpr int kHats = 2;
+    constexpr int kDec = kFactoryAmp + 0, kNoi = kFactorySrc + 2, kLvl11 = kFactoryAmp + 3;
+    const uint8_t *kit = g_made.kit.tracks[kHats].params;
+    const SoundPreset *closed = sound_preset(uint8_t(MachineId::hat), 0);
+    const SoundPreset *open = sound_preset(uint8_t(MachineId::hat), 1);
+    CHECK(closed != nullptr && open != nullptr);
+    CHECK(std::strcmp(open->name, "OPEN") == 0);
+    CHECK(sound_preset_matches(uint8_t(MachineId::hat), 0, kit));
+
+    int opens = 0;
+    for (int slot = 0; slot < kFactoryPatterns; slot++) {
+        const Pattern &p = g_made.patterns[0][slot];
+        const TrackPattern &hats = p.tracks[kHats];
+        const int length = hats.length;
+        for (int s = 0; s < length; s++) {
+            if ((hats.steps[s].flags & kStepTrig) == 0) continue;
+            uint8_t dec = 0;
+            if (!pattern_get_lock(p, kHats, s, uint8_t(kDec), dec)) continue;
+            opens++;
+            // The OPEN preset's sound, and longer than the kit's closed hat.
+            CHECK(dec > kit[kDec]);
+            uint8_t noi = 0, lvl = 0;
+            CHECK(pattern_get_lock(p, kHats, s, uint8_t(kNoi), noi));
+            CHECK(pattern_get_lock(p, kHats, s, uint8_t(kLvl11), lvl));
+            CHECK_EQ(int(noi), int(open->src[2]));
+            CHECK_EQ(int(lvl), int(open->amp[3]));
+            if (dec != open->amp[0]) {
+                // A05's: a random range from about the closed hat to the open one.
+                CHECK_EQ(slot, kFactoryPadSlot);
+                CHECK(pattern_get_range(p, kHats, s, uint8_t(kDec)) > 0);
+            }
+            // The next hit on the track (round the loop) is a closed hat: no DEC lock, so it
+            // plays the kit's short decay and takes the open one down with it.
+            for (int k = 1; k <= length; k++) {
+                const int n = (s + k) % length;
+                if ((hats.steps[n].flags & kStepTrig) == 0) continue;
+                uint8_t next = 0;
+                if (n != s) CHECK(!pattern_get_lock(p, kHats, n, uint8_t(kDec), next));
+                break;
+            }
+        }
+    }
+    // A01, A02 and A04 open every offbeat 8th; A03 and A05 the last one.
+    CHECK_EQ(opens, 4 + 4 + 1 + 4 + 1);
+}
+
+// The freed track: ACID, and PEAK's line on it with a bass of its own under it.
+TEST(factory_track_5_is_the_acid_line_and_peak_keeps_a_bass) {
+    make();
+    constexpr int kAcid = 4, kBass = 5;
+    CHECK(sound_preset_matches(uint8_t(MachineId::va_mono), 1, g_made.kit.tracks[kAcid].params));
+    const Pattern &peak = g_made.patterns[0][3];
+    CHECK(trigs_on(peak, kAcid) >= 12);
+    CHECK(trigs_on(peak, kBass) >= 4);
+    // The acid line keeps its accents and slides.
+    int accents = 0, slides = 0;
+    for (int s = 0; s < 16; s++) {
+        accents += (peak.tracks[kAcid].steps[s].flags & kStepAccent) != 0;
+        slides += (peak.tracks[kAcid].steps[s].flags & kStepSlide) != 0;
+    }
+    CHECK(accents >= 3);
+    CHECK(slides >= 3);
+    // A01 has it too, held nearly shut by a CUT lock, so the fresh beat uses all eight tracks.
+    const Pattern &groove = g_made.patterns[0][0];
+    CHECK(trigs_on(groove, kAcid) > 0);
+    for (int s = 0; s < 16; s++) {
+        if ((groove.tracks[kAcid].steps[s].flags & kStepTrig) == 0) continue;
+        uint8_t cut = 0;
+        CHECK(pattern_get_lock(groove, kAcid, s, uint8_t(kFactorySrc + 2), cut));
+        CHECK(cut < g_made.kit.tracks[kAcid].params[kFactorySrc + 2]);
     }
 }

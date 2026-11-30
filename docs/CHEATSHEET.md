@@ -278,8 +278,8 @@ Not saved; in a LOCK and in a section's TRN.
 FUNC+STEP a trigless step, as in GRID. OK's whole capture also stores the
 kill EQ's three knobs, so the morph can sweep them. A macro
 at 0 lets go: its parameters follow their EDIT knobs and the morph, and turning it up sweeps from
-wherever they are. The demo project has B ACID (bass filter), C DUB (chord and rim sends) and D DRIVE
-(kick and hats), a NEW PROJECT none; A is left for you, and pad pressure bends it. VALUE is the A/B morph (at rest it lets go, like a macro at 0, so EDIT knobs always work); OK captures into scene A's slot (with a scene pad held: that scene, selected
+wherever they are. The demo project has B ACID (bass and acid filters), C DUB (chord and rim sends) and D DRIVE
+(kick, hats and acid), a NEW PROJECT none; A is left for you, and pad pressure bends it. VALUE is the A/B morph (at rest it lets go, like a macro at 0, so EDIT knobs always work); OK captures into scene A's slot (with a scene pad held: that scene, selected
 track only); scene pad + CLR erases it. Mutes, mute states and the A/B scene choice are saved with
 the project.
 **KIT:** a kit is everything KIT.BIN holds: the eight machines, their parameters, the faders,
