@@ -34,6 +34,7 @@
 
 #include "apprig.hpp"
 #include "check.hpp"
+#include "zones.hpp"
 #include "fakehost.hpp"
 #include "stepnotes.hpp"
 
@@ -7596,6 +7597,27 @@ TEST(ui_layout_slc_auto_line) {
     const_cast<Status &>(app_engine().status()).slice_points[0].store(0);
     key(ENAGA_KEY_PUSH_D);
     pump(2);
+    key(ENAGA_KEY_F4);
+}
+
+// SLC on a SAMPLE track of two or more zones reads ZON: the note picks the zone, SLC does
+// nothing (docs/DESIGN_NOTES.md, "Zones"). One zone is a plain file and keeps its number.
+TEST(ui_slc_reads_zon_on_a_zone_track) {
+    Strata &app = fresh();
+    sample_track_in_edit();
+    goto_edit_page(app, Page::src);
+    KitTrack &kit = app_engine().project_for_load().kit.tracks[0];
+    zones_clear(kit);
+    CHECK_EQ(zone_add(kit, "/SAMPLES/A.WAV"), 0);
+    pump(2);
+    CHECK(!screen_has(app, "ZON"));
+    CHECK_EQ(zone_add(kit, "/SAMPLES/B.WAV"), 1);
+    pump(2);
+    CHECK(screen_has(app, "ZON"));
+    check_layout(app, "EDIT SRC, SAMPLE, a zone track");
+    zones_clear(kit);
+    pump(2);
+    CHECK(!screen_has(app, "ZON"));
     key(ENAGA_KEY_F4);
 }
 

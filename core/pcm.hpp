@@ -146,4 +146,11 @@ struct Antialias {
 // to int16, because a Butterworth rings past a full-scale edge.
 void pcm_antialias(int16_t *samples, uint32_t frames, int channels, Antialias &filter);
 
+// Widens mono to stereo in place, frames [first, first + n) of `mono` going to the same frames
+// of `stereo` as L = R. Walks backwards, so `stereo` may overlap `mono` as long as it starts at
+// or after it (stereo >= mono): every frame is read before anything is written over it. A zone
+// track whose zones mix mono and stereo is widened this way after loading (app/storage.cpp),
+// from its last frame down, in slices.
+void pcm_widen_backward(const int16_t *mono, int16_t *stereo, uint32_t first, uint32_t n);
+
 }  // namespace strata

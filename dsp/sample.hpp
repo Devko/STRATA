@@ -59,6 +59,7 @@
 #include "overview.hpp"
 #include "streamfifo.hpp"
 #include "track.hpp"
+#include "zones.hpp"
 
 namespace strata {
 
@@ -109,9 +110,33 @@ public:
     // worked out here and in prepare(), never per sample.
     void set_slice_points(const SlicePoints &points);
     void set_auto_slices(bool on);
+
+    // ZONES (docs/DESIGN_NOTES.md, "Zones"): the buffer set_sample handed over holds up to 16
+    // files one after another, and `layout` says where each is and how it plays. Called right
+    // after set_sample, in the same command (Cmd::set_sample); set_sample forgets the zones, so a
+    // plain file has none. A zone that would reach past the buffer ends the list there.
+    //
+    // With two or more zones, the trig note picks one (zone_for_note: C4 zone 1, wrapping), and
+    // STA and LEN shape that zone's START..END window. SLC does nothing (the screen shows ZON).
+    // The zone's TUN is its pitch (the note no longer transposes), LVL and GAIN its level, MODE:
+    //   ONE   the window once, or looped by PLY as any sample is;
+    //   LOOP  the window repeated; the step's LEN or a held key ends it, whatever SUS says;
+    //   BAR   the window repeated, repitched so it lasts 1, 2, 4 or 8 bars at the tempo now
+    //         (set_tick_frames), PIT and TUN on top; no gate ends it, a retrigger of the same
+    //         zone cuts it, so a loop never stacks on itself.
+    // CHK 1-4: a zone cuts the sounding voices of every zone in its group (the 0.5 ms steal fade).
+    // One zone is the plain file as it has always played (slices, AUTO, the note transposing),
+    // inside its START..END window and with its LVL, GAIN, TUN, MODE and CHK.
+    void set_zones(const ZoneLayout &layout);
+    // One zone's sound changed, its file did not (a kit recall). Ignored past the zones loaded.
+    void set_zone_sound(int index, const ZoneSound &sound);
+    int zone_count() const { return zone_count_; }
+    // The zone the last trigger played, whose window wave_view shows.
+    int zone_view() const { return zone_view_; }
+    void set_tick_frames(float frames) override;
     bool auto_slices() const { return auto_; }
     // How many slices the next trigger chooses among, and whether they are the detected ones.
-    int slice_count() const { return cuts_ > 0 ? cuts_ : slices_; }
+    int slice_count() const { return zone_count_ >= 2 ? 1 : (cuts_ > 0 ? cuts_ : slices_); }
     bool slicing_by_points() const { return cuts_ > 0; }
     int point_count() const { return points_.count; }
     // The i-th slice's first frame, for tests and a later waveform display.
@@ -200,6 +225,13 @@ private:
         bool release_on_start = false;   // released before its frame: let go once it starts
         int32_t gate = -1;      // frames of the step's LEN left with SUS up, -1 for none
         bool one_shot = false;  // no LEN and no key-up to come: with SUS up it lets go at once
+        // Zones: the zone played (-1 without), its level, its CHK group and BAR's bar count (0
+        // for ONE and LOOP), and whether the step's LEN ends it whatever SUS says (LOOP).
+        int8_t zone = -1;
+        uint8_t zone_choke = 0;
+        uint8_t bars = 0;
+        bool zone_gated = false;
+        float zone_gain = 1.0f;
         Trig next{};
 
         // An Envelope with sustain 0 parks in the `sustain` stage rather than reaching `idle`
@@ -214,6 +246,8 @@ private:
     };
 
     void recompute_window();
+    void zone_play_window(int zone, int32_t &base, int32_t &len) const;
+    void cut_zone_voices(const Voice &starting);
     void start(Voice &voice);
     void open_gate(Voice &voice, const Trig &trig);
     void silence(Voice &voice);
@@ -268,6 +302,24 @@ private:
     float out_gain_ = 0.25f;       // LVL
     int steal_cursor_ = 0;         // rotates, so equally loud voices are stolen in turn
     bool active_ = false;
+
+    // Zones (set_zones). `first` and `length` are the zone's START..END window in the buffer,
+    // `gain` its LVL and GAIN as a factor and `ratio` its TUN, worked out once when they arrive.
+    struct ZonePlay {
+        int32_t first = 0;
+        int32_t length = 0;
+        int32_t file_base = 0;    // where the zone's file starts, for set_zone_sound
+        int32_t file_frames = 0;
+        float gain = 1.0f;
+        float ratio = 1.0f;
+        uint8_t mode = kZoneModeOne;
+        uint8_t choke = 0;
+    };
+    void apply_zone_sound(ZonePlay &zone, const ZoneSound &sound);
+    ZonePlay zones_[kZonesMax];
+    int zone_count_ = 0;
+    int zone_view_ = 0;
+    float bar_frames_ = 0.0f;      // one 4/4 bar at the tempo now, for BAR; 0 before the first
 
     // Stream mode (set_stream). data_ and frames_ are the head.
     StreamFifo *fifo_ = nullptr;

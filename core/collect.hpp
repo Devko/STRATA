@@ -61,6 +61,10 @@ bool collect_any_local(const Kit &kit);
 // Whether the track's file (zone 1, or its plain sample) is local.
 bool collect_track_local(const KitTrack &track);
 
+// The path to open for one stored path: `own` + its file name when `local`, otherwise `path`
+// itself. False when it would not fit, or `path` is empty.
+bool collect_resolve_path(const char *path, bool local, const char *own, char *out);
+
 // The path to open for the track's file: `own` + its name when it is local, otherwise the
 // stored path. False when it would not fit, or there is no file.
 bool collect_resolve(const KitTrack &track, const char *own, char *out);

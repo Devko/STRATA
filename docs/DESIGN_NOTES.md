@@ -460,6 +460,41 @@ Roland's amendment for the samples step, so that step needs no second format cha
   `tests/test_memory.cpp`'s image allowance (4 MiB) has room, the measured figure in HANDOFF
   moves at the next device build.
 
+**Loading (PR 2).** app/storage.hpp, "zones", has the steps. The files' sizes are known only as
+each header is read, so the loader reserves the pool's largest free range for the track, puts
+each file after the last (the ordinary read, chunk and resample paths, at an offset), and trims
+the range to what they took (`SamplePool::trim`). One `Cmd::set_sample` hands over the whole
+buffer, with the layout (each file's first frame and length, and its sound) in
+`Engine::zones_for_load`, the slice points' inbox rule.
+
+- **One channel count a track.** A stereo zone among mono ones widens the mono ones in place
+  after the last file, from the end down, a second of audio a pass (`Job::sample_widen`,
+  `pcm_widen_backward`); zones that would not fit as stereo are dropped as NO ROOM.
+- **A failed zone keeps the ones before it** and says why (`zones 2 NOT FOUND` in the log, the
+  reason on screen); a failed zone 1 fails the track. The kit keeps the whole list.
+- **No streaming:** a zone that will not fit is NO ROOM. A freeze take waits while a zone load
+  holds the range (seconds at most).
+- The screen's picture and file line are zone 1's until the SRC page learns zones (PR 3).
+- **Kit recall** with the same files sends the recalled zones' sounds through `Cmd::kit_recall`'s
+  inbox (`Sampler::set_zone_sound`), so a changed START, LVL or MODE is heard without a reload.
+
+**Playing (PR 2),** dsp/sample.hpp, `set_zones`:
+
+- With two or more zones the note picks one (`zone_for_note`: C4 zone 1, wrapping both ways, as
+  the design has it; SLC's slice notes clamp instead). STA and LEN shape the zone's START..END
+  window as they shape a file; the zone's TUN is the pitch, since the note is taken.
+- **One zone is the file as it always played** (slices, AUTO, the note transposing), inside its
+  window and with its sound: bit for bit the plain file when the zone is left as added
+  (tests/test_zoneplay.cpp).
+- **MODE:** ONE plays once (PLY's loop and reverse still apply), LOOP repeats and is ended by the
+  step's LEN or a key-up whatever SUS says, BAR repeats with the window stretched over its bars
+  at the tempo now (`set_tick_frames`; a tempo change is followed from the next block), ignores
+  gates and SUS, and a retrigger of the same zone cuts it, so loops never stack. Not bar-synced
+  beyond that: a BAR loop started off the bar stays off it (no `loopsync` resync yet).
+- **CHK 1-4:** a starting zone cuts the sounding voices of every zone in its group, with the
+  voice steal's 0.5 ms fade.
+- Per-voice cost: one multiply more (the zone's gain) and, for BAR, a reciprocal a block.
+
 **Open questions, answered for now** (each is code only, no format change, so easy to revisit):
 
 1. SLC on a zone track shows `ZON` and does nothing (no slicing inside zones).

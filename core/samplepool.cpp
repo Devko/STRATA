@@ -179,6 +179,18 @@ bool SamplePool::finish(int slot, uint32_t frames, int channels, uint32_t rate) 
     return true;
 }
 
+bool SamplePool::trim(int slot, uint32_t bytes) {
+    if (!slot_ok(slot)) return false;
+    SampleSlot &s = slots_[slot];
+    if (s.state != SampleState::loading || bytes == 0 || (bytes & 1u) != 0 || bytes > s.bytes) {
+        return false;
+    }
+    const uint32_t tail = s.bytes - bytes;
+    s.bytes = bytes;
+    add_hole(s.offset + bytes, tail);     // merges with the hole above, if there is one
+    return true;
+}
+
 void SamplePool::fail(int slot) {
     if (!slot_ok(slot)) return;
     release(slot);                        // the bytes come back; only the state is kept

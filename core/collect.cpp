@@ -214,13 +214,19 @@ bool collect_track_local(const KitTrack &track) {
     return track.zone_count > 0 && (track.zones[0].flags & kZoneFlagLocal) != 0;
 }
 
+bool collect_resolve_path(const char *path, bool local, const char *own, char *out) {
+    if (path[0] == '\0') return false;
+    if (local && own != nullptr && own[0] != '\0') {
+        return collect_join(own, collect_leaf_of(path), out);
+    }
+    copy_path(out, path);
+    return true;
+}
+
 bool collect_resolve(const KitTrack &track, const char *own, char *out) {
     if (!has_file(track)) return false;
-    if (collect_track_local(track) && own != nullptr && own[0] != '\0') {
-        return collect_join(own, collect_leaf_of(track.zones[0].path), out);
-    }
-    copy_path(out, track.zone_count > 0 ? track.zones[0].path : track.sample);
-    return true;
+    return collect_resolve_path(track.zone_count > 0 ? track.zones[0].path : track.sample,
+                                collect_track_local(track), own, out);
 }
 
 }  // namespace strata
