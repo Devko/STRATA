@@ -79,3 +79,59 @@ TEST(drumloops_the_rng_skip_leaves_the_state_noise_would) {
         }
     }
 }
+
+// PERC's FM pair moved from perc.cpp into strata_perc_fm for cl6x. The C++ loop it replaced, kept
+// here as it was, against the kernel: sweeps, indices and ratios from gentle to the caps, phases
+// that wrap, odd lengths, state carried from one call into the next. Compared with `==`.
+namespace {
+
+void perc_fm_reference(float *out, int n, float &carrier_phase, float &mod_phase, float &index,
+                       float &sweep, float dt_carrier, float dt_mod, float sweep_amount,
+                       float sweep_decay, float index_decay, float cap) {
+    for (int i = 0; i < n; i++) {
+        const float bend = 1.0f + sweep_amount * sweep;
+        sweep *= sweep_decay;
+        float dp_mod = dt_mod * bend;
+        dp_mod = dp_mod > cap ? cap : dp_mod;
+        float dp_carrier = dt_carrier * bend;
+        dp_carrier = dp_carrier > cap ? cap : dp_carrier;
+        mod_phase += dp_mod;
+        mod_phase -= mod_phase >= 1.0f ? 1.0f : 0.0f;
+        carrier_phase += dp_carrier;
+        carrier_phase -= carrier_phase >= 1.0f ? 1.0f : 0.0f;
+        out[i] = enaga_sin_turns(carrier_phase + index * enaga_sin_turns(mod_phase));
+        index *= index_decay;
+    }
+}
+
+}  // namespace
+
+TEST(drumloops_the_perc_fm_pair_is_bit_exact_against_the_loop_it_replaced) {
+    struct Case { float dt_c, ratio, sweep_amount, sweep_decay, index, index_decay; };
+    const Case cases[] = {
+        {300.0f / 48000.0f, 1.0f, 0.0f, 0.999f, 0.0f, 0.999f},
+        {60.0f / 48000.0f, 1.41f, 4.0f, 0.995f, 3.0f, 0.9995f},
+        {1800.0f / 48000.0f, 3.5f, 8.0f, 0.98f, 12.0f, 0.99f},
+        {0.2f, 2.7f, 6.0f, 0.9999f, 1.5f, 0.9f},   // the bend pushes both increments to the cap
+    };
+    const int lengths[] = {64, 1, 7, 33, 64, 2, 64};
+    for (const Case &c : cases) {
+        float a_cp = 0.0f, a_mp = 0.25f, a_ix = c.index, a_sw = 1.0f;
+        float b_cp = a_cp, b_mp = a_mp, b_ix = a_ix, b_sw = a_sw;
+        float a[64], b[64];
+        for (int round = 0; round < 40; round++) {
+            for (int n : lengths) {
+                const float dt_mod = c.dt_c * c.ratio;
+                strata_perc_fm(a, n, &a_cp, &a_mp, &a_ix, &a_sw, c.dt_c, dt_mod, c.sweep_amount,
+                               c.sweep_decay, c.index_decay, 0.49f);
+                perc_fm_reference(b, n, b_cp, b_mp, b_ix, b_sw, c.dt_c, dt_mod, c.sweep_amount,
+                                  c.sweep_decay, c.index_decay, 0.49f);
+                CHECK(std::memcmp(a, b, sizeof(float) * size_t(n)) == 0);
+            }
+        }
+        CHECK(a_cp == b_cp);
+        CHECK(a_mp == b_mp);
+        CHECK(a_ix == b_ix);
+        CHECK(a_sw == b_sw);
+    }
+}

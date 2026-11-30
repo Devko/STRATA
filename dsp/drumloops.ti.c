@@ -288,3 +288,39 @@ void strata_kick_taps(float *restrict out, int n, float *phase, float inc, float
     *level = l;
     *count = c;
 }
+
+/* ---- PERC ---- */
+
+void strata_perc_fm(float *restrict out, int n, float *carrier_phase, float *mod_phase,
+                    float *index, float *sweep, float dt_carrier, float dt_mod, float sweep_amount,
+                    float sweep_decay, float index_decay, float dp_cap) {
+    float cp = *carrier_phase;
+    float mp = *mod_phase;
+    float ix = *index;
+    float sw = *sweep;
+    int i;
+    for (i = 0; i < n; i++) {
+        /* One bend for both operators, so the ratio -- the timbre -- holds through the sweep. */
+        const float bend = 1.0f + sweep_amount * sw;
+        float dp_mod;
+        float dp_carrier;
+        sw *= sweep_decay;
+
+        dp_mod = dt_mod * bend;
+        dp_mod = dp_mod > dp_cap ? dp_cap : dp_mod;
+        dp_carrier = dt_carrier * bend;
+        dp_carrier = dp_carrier > dp_cap ? dp_cap : dp_carrier;
+
+        mp += dp_mod;
+        mp -= mp >= 1.0f ? 1.0f : 0.0f;
+        cp += dp_carrier;
+        cp -= cp >= 1.0f ? 1.0f : 0.0f;
+
+        out[i] = enaga_sin_turns(cp + ix * enaga_sin_turns(mp));
+        ix *= index_decay;
+    }
+    *carrier_phase = cp;
+    *mod_phase = mp;
+    *index = ix;
+    *sweep = sw;
+}

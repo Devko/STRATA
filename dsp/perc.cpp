@@ -37,13 +37,13 @@
 // The output is also bounded by construction: sin_turns of anything is within +-1 whatever the
 // index is, so there is no soft clip here and no makeup gain to trim.
 //
-// *.ti.c candidates, as CLAUDE.md asks: `fm_block` below is the one and only hot loop, it is
-// already branch-free (both wraps and both caps are selects), and it would be a near-ideal
-// cl6x kernel -- two independent sine evaluations per iteration with no loop-carried dependency
-// beyond four accumulators. If the measurement disappoints, that loop plus a shared
-// sin_turns-of-two-values helper is where to start; `mix_ramp` is on the steal path only and is
-// not worth moving. This agent's file list did not allow adding the .ti.c file itself.
+// The one hot loop, the FM pair, is strata_perc_fm in dsp/drumloops.ti.c: branch-free (both wraps
+// and both caps are selects), two sine evaluations a sample and four short recurrences, which
+// cl6x pipelines and GCC did not. It was 8% of the guest's samples on scenario_stack while it
+// was C++ here (2026-11-30). `mix_ramp` is on the steal path only and stays.
 #include "perc.hpp"
+
+#include "drumloops.h"
 
 namespace strata {
 namespace {
@@ -160,35 +160,11 @@ struct FmState {
     float sweep;
 };
 
+// The loop itself is strata_perc_fm (dsp/drumloops.ti.c), so cl6x pipelines it on the device.
 void fm_block(float *out, int n, FmState &s, float dt_carrier, float dt_mod, float sweep_amount,
               float sweep_decay, float index_decay) {
-    float carrier_phase = s.carrier_phase;
-    float mod_phase = s.mod_phase;
-    float index = s.index;
-    float sweep = s.sweep;
-    for (int i = 0; i < n; i++) {
-        // One bend for both operators, so the ratio -- and so the timbre -- holds through the
-        // sweep. Bending only the carrier would make the pitch envelope a timbre envelope too.
-        const float bend = 1.0f + sweep_amount * sweep;
-        sweep *= sweep_decay;
-
-        float dp_mod = dt_mod * bend;
-        dp_mod = dp_mod > kMaxDt ? kMaxDt : dp_mod;
-        float dp_carrier = dt_carrier * bend;
-        dp_carrier = dp_carrier > kMaxDt ? kMaxDt : dp_carrier;
-
-        mod_phase += dp_mod;
-        mod_phase -= mod_phase >= 1.0f ? 1.0f : 0.0f;
-        carrier_phase += dp_carrier;
-        carrier_phase -= carrier_phase >= 1.0f ? 1.0f : 0.0f;
-
-        out[i] = sin_turns(carrier_phase + index * sin_turns(mod_phase));
-        index *= index_decay;
-    }
-    s.carrier_phase = carrier_phase;
-    s.mod_phase = mod_phase;
-    s.index = index;
-    s.sweep = sweep;
+    strata_perc_fm(out, n, &s.carrier_phase, &s.mod_phase, &s.index, &s.sweep, dt_carrier, dt_mod,
+                   sweep_amount, sweep_decay, index_decay, kMaxDt);
 }
 
 // out += gain * in, with gain walking by step each sample: the ramp a stolen voice fades out
