@@ -129,6 +129,8 @@ struct UiProbe {
 
     static int pressure_pad(const Strata &app) { return app.pressure_pad_; }
     static int take_bars_index(const Strata &app) { return app.take_bars_index_; }
+    static int take_threshold(const Strata &app) { return app.take_threshold_; }
+    static int take_source(const Strata &app) { return app.take_source_; }
     static int resample_track(const Strata &app) { return app.resample_track_; }
     static int take_offer(const Strata &app) { return app.take_offer_; }
     static void set_take_source(Strata &app, int index) { app.take_source_ = index; }
@@ -3014,6 +3016,56 @@ TEST(ui_f1_f2_opens_resample_setup_and_ok_arms_a_take) {
     pump();
     CHECK_EQ(int(app_engine().status().resample_state.load(std::memory_order_relaxed)), 0);
     CHECK_EQ(UiProbe::notice(app), "CANCELLED");
+}
+
+// AUTO REC (core/autorec.hpp): D is the threshold of an input source, A gains FREE with it, and
+// OK arms a take that waits for the input with the transport stopped.
+TEST(ui_resample_auto_rec_threshold_free_and_waiting) {
+    Strata &app = fresh();
+    shift_key(ENAGA_KEY_F2);
+    CHECK_EQ(UiProbe::mode(app), int(Mode::resample));
+
+    // From the master D sets nothing, and says why.
+    app.on_encoder(3, +1);
+    CHECK_EQ(UiProbe::take_threshold(app), 0);
+    CHECK_EQ(UiProbe::notice(app), "AUTO REC: INPUT ONLY");
+    app.on_encoder(0, -1);
+    CHECK_EQ(UiProbe::take_bars_index(app), 3);          // no FREE without AUTO REC
+
+    app.on_encoder(1, +1);                               // LINE
+    CHECK_EQ(UiProbe::take_source(app), 1);
+    for (int i = 0; i < kAutoRecDefault; i++) app.on_encoder(3, +1);
+    CHECK_EQ(UiProbe::take_threshold(app), kAutoRecDefault);
+    CHECK_EQ(UiProbe::notice(app), "AUTO REC -36DB");
+    app.on_encoder(0, +1);
+    CHECK_EQ(UiProbe::take_bars_index(app), kTakeBarChoices);   // FREE, the fifth
+    CHECK(screen_has(app, "FREE"));
+    CHECK(screen_has(app, "D AUTO -36DB"));
+    CHECK(screen_has(app, "FLOOR"));
+
+    key(ENAGA_KEY_OK);
+    pump();
+    CHECK_EQ(int(app_engine().status().resample_state.load(std::memory_order_relaxed)), 4);
+    CHECK_EQ(UiProbe::notice(app), "WAITING FOR INPUT");
+    CHECK(screen_has(app, "WAITING"));
+    // D keeps the take's threshold while it waits.
+    app.on_encoder(3, +1);
+    CHECK_EQ(UiProbe::take_threshold(app), kAutoRecDefault);
+    key(ENAGA_KEY_OK);
+    CHECK_EQ(UiProbe::notice(app), "WAITING FOR INPUT");
+    key(ENAGA_KEY_CLR);
+    pump();
+    CHECK_EQ(int(app_engine().status().resample_state.load(std::memory_order_relaxed)), 0);
+
+    // Back to the master: FREE goes back to 8 bars, and D shows ---.
+    app.on_encoder(1, -1);
+    CHECK_EQ(UiProbe::take_bars_index(app), kTakeBarChoices - 1);
+    CHECK(screen_has(app, "D AUTO ---"));
+    // Off again on the input: OFF.
+    app.on_encoder(1, +1);
+    for (int i = 0; i < kAutoRecSteps; i++) app.on_encoder(3, -1);
+    CHECK(screen_has(app, "D AUTO OFF"));
+    app.on_encoder(1, -1);
 }
 
 TEST(ui_the_resample_gesture_records_and_writes_through_the_panel_alone) {
@@ -9129,7 +9181,6 @@ const char *quiet_reason(int s, const Probe &p, bool func) {
         {s_project, false, "D+", "PROJECT uses A to C"}, {s_project, true, "D+", "ditto"},
         {s_chain, false, "C+", "CHAIN uses A and B"}, {s_chain, false, "D+", "ditto"},
         {s_chain, true, "C+", "ditto"}, {s_chain, true, "D+", "ditto"},
-        {s_resample, false, "D+", "RESAMPLE uses A to C"}, {s_resample, true, "D+", "ditto"},
         {s_kit, false, "B+", "KIT uses A"}, {s_kit, false, "C+", "ditto"},
         {s_kit, false, "D+", "ditto"}, {s_kit, true, "B+", "ditto"},
         {s_kit, true, "C+", "ditto"}, {s_kit, true, "D+", "ditto"},
@@ -9951,6 +10002,12 @@ TEST(ui_screenshots) {
     shift_key(ENAGA_KEY_F2);                    // FUNC + REC: RESAMPLE
     write_shot(folder, "resample");
     CHECK_EQ(UiProbe::mode(app), int(Mode::resample));
+    // AUTO REC: from LINE, D at -36 dB, A on FREE.
+    app.on_encoder(1, +1);
+    for (int i = 0; i < kAutoRecDefault; i++) app.on_encoder(3, +1);
+    app.on_encoder(0, -1);
+    write_shot(folder, "resample_auto");
+    app.on_encoder(1, -1);
 
     key(ENAGA_KEY_F3);
     write_shot(folder, "project");

@@ -49,6 +49,7 @@
 #include "storage.hpp"      // projects, autosave and the sample loader: the card side
 #include "tuning.hpp"       // TUN and PIT as notes: the NOTE view
 #include "taptempo.hpp"     // tap tempo on VALUE, the nudge on FUNC + push VALUE + turn
+#include "autorec.hpp"      // AUTO REC's threshold, and the input meters' hold and floor
 
 #include <enaga/app.hpp>
 #include <enaga/clock.hpp>
@@ -1028,6 +1029,15 @@ private:
     // Resampling's two settings: how many bars, and where the take lands (-1 = the file only).
     int take_bars_index_ = 0;
     int resample_track_ = -1;
+    // AUTO REC (core/autorec.hpp): knob D's threshold, 0 OFF, kept while the source is not an
+    // input but used only for one. take_bars_index_ kTakeBarChoices is FREE, offered only then.
+    // What the take on its way was armed as, for the screen: AUTO REC, and FREE.
+    int take_threshold_ = 0;
+    bool take_auto_ = false;
+    bool take_free_ = false;
+    // The meters' memory: RESAMPLE's (its source), and MIXER IN's (the input).
+    MeterHold take_meter_;
+    MeterHold input_meter_;
     // Bounce to track: once a take asked for TO FILE is whole on the card, the screen offers to
     // put it on a track with one OK (take_offer_, -1 when nothing is offered). The track the take
     // came from (-1: the master or the input), so the offer can prefer another track.

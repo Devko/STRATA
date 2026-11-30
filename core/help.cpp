@@ -452,6 +452,19 @@ constexpr Text kResample = {"RESAMPLE:", {
     "DONE: CLR KEEPS FILE",
 }};
 
+constexpr Text kAutoRec = {"AUTO REC:", {
+    "D  THRESHOLD  INPUTS",
+    " OFF -60 TO -6 DB",
+    "OK  WAITS FOR INPUT",
+    " NO BAR NO PLAY",
+    "20 MS BEFORE KEPT",
+    "A  BARS OR FREE",
+    "FREE ENDS ON OK",
+    " 2 S QUIET  OR 30 S",
+    "FLOOR  INPUT NOISE",
+    "CLR  CANCEL",
+}};
+
 constexpr Text kMenu = {"FUNC MENU:", {
     "UP/DOWN/A  ROW",
     "OK         RUN",
@@ -932,7 +945,10 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
             list[listed++] = &kSamplesZones;
             break;
         case HelpScreen::sounds:    list[listed++] = &kSounds; break;
-        case HelpScreen::resample:  list[listed++] = &kResample; break;
+        case HelpScreen::resample:
+            list[listed++] = &kResample;
+            list[listed++] = &kAutoRec;
+            break;
         case HelpScreen::menu:
             list[listed++] = &kMenu;
             list[listed++] = &kGenAll;
