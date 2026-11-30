@@ -165,7 +165,8 @@ constexpr SoundPreset kSnarePresets[] = {
 constexpr SoundPreset kHatPresets[] = {
     // The factory closed hat: the band at about 2.8 kHz, noise filling under it, short.
     {"CLOSED", {64, 86, 90, 64}, FLAT, {22, 64, 64, 77}, NO_ASR, NO_OSC},
-    // The factory open hat: a little less noise, longer, choked by the closed one.
+    // The factory open hat: a little less noise, longer. The demo's track 3 locks these three
+    // bytes (DEC NOI LVL) on its open steps (core/factory.cpp, open_hat).
     {"OPEN", {64, 86, 70, 64}, FLAT, {60, 50, 64, 73}, NO_ASR, NO_OSC},
     // Tight: short, a fast choke, for busy 16ths. More noise and the band lower than it was (TON
     // 80, NOI 110): it scored 39 against the library's closed hats, a whistle more than a hat; 17 now.

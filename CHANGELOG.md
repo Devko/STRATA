@@ -12,6 +12,14 @@ the project file format or the controls.
   on a SAMPLE track, each with START, END, LVL, TUN, MODE, CHK, GAIN and FLAGS, saved in a new
   optional KIT.BIN section (19). Nothing builds or plays zones yet; a kit with zones plays its
   first one, as a build without zones does. A kit without zones is the same file as before.
+### Changed
+
+- **The demo kit plays both hats on track 3, and track 5 is an acid line.** An open hat is a
+  step with SOUNDS' OPEN locked over CLOSED; the next hit closes it, as track 3 closed track 4.
+  The rim moved to track 4, so the drums are tracks 1-4 and the music 5-8. Track 5 is a second
+  VA MONO with SOUNDS' ACID: A04 PEAK plays its acid line there with an offbeat bass under it,
+  and A01 a quiet murmur of it. Macros B and D and the DUB, DARK and TENSION scenes take the
+  acid track in. The demo sounds different; saved projects open and sound as they did.
 
 ## [0.7.0] - {{RELEASE_DATE}}
 
