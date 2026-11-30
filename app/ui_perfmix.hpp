@@ -12,15 +12,18 @@
     // change a setting row, CLR or FUNC + HOME closes it and returns to the screen it opened
     // over. The cursor always starts on SAVE, so FUNC + HOME, OK saves.
 
-    // Project-wide rows only, ordered by how often a jam reaches for them: the live toggles
-    // first, the file actions at the bottom, and GEN ALL last of all, which the wrap makes one
-    // UP from SAVE (FUNC + HOME, UP, OK) without moving JAM REC and ARR REC off their DOWNs. The selected track's rows (SPEED, PLAY, FREEZE,
-    // RELOAD SAMPLE) are in GRID's track menu (app/ui_trackmenu.hpp).
-    enum class MenuItem : uint8_t { save, jam, arr, click, count_in, rec_mode, quantize,
-                                    autofill, glide, transpose, loop_len, chain, song, arr_undo,
-                                    prog_out, tempo_guard, save_as, open, kits, fresh, reload, clear, demo, gen_all,
+    // Project-wide rows only, in two parts (the second review, 2026-11-30, proposal 8): DO, the
+    // actions, the most used first (SAVE, then GEN ALL, so FUNC + HOME, DOWN, OK is GEN ALL),
+    // the file actions after them; then SET, the settings. The screen keys jump between the two
+    // (LEFT: SAVE, RIGHT: CLICK), so no row is more than a few presses from where the list
+    // opens. The selected track's rows are in GRID's track menu (app/ui_trackmenu.hpp).
+    enum class MenuItem : uint8_t { save, gen_all, jam, arr, arr_undo, save_as, open, kits, fresh,
+                                    reload, clear, demo,
+                                    click, count_in, rec_mode, quantize, autofill, glide,
+                                    transpose, loop_len, chain, song, prog_out, tempo_guard,
                                     count };
     static constexpr int kMenuItems = int(MenuItem::count);
+    static constexpr int kMenuSetFirst = int(MenuItem::click);   // where SET begins
     static constexpr int kMenuRows = 9;
 
     static const char *menu_item_name(MenuItem item) {
@@ -1005,9 +1008,15 @@
                 return true;
             case ENAGA_KEY_SELECT_LEFT:
             case ENAGA_KEY_SELECT_RIGHT:
+                if (shift_) return false;               // FUNC + a screen key is TRANSPOSE
+                // DO and SET: the screen keys jump to the first row of each.
+                menu_cursor_ = key == ENAGA_KEY_SELECT_LEFT ? 0 : kMenuSetFirst;
+                card_armed_ = CardAction::none;
+                notice(key == ENAGA_KEY_SELECT_LEFT ? "DO" : "SET");
+                return true;
             case ENAGA_KEY_OCTAVE_LEFT:
             case ENAGA_KEY_OCTAVE_RIGHT:
-                return true;                            // one page; no steps behind it
+                return true;                            // no steps behind it
             default:
                 return false;
         }
@@ -1034,8 +1043,9 @@
             while (value[length] != '\0') length++;
             if (length > 0) canvas.text(kFrameMeterX - length * 6, y, value, here ? 0 : 9);   // on the row's bar
         }
-        paint::small_text(canvas.data(), 0, 105, "OK: RUN   CLR: BACK", 10);
-        paint::small_text(canvas.data(), 0, 113, "LEFT/RIGHT: CHANGE", 10);
+        const bool set = menu_cursor_ >= kMenuSetFirst;
+        paint::small_text(canvas.data(), 0, 105, set ? "SET  LEFT/RIGHT: CHANGE" : "DO   OK: RUN", 10);
+        paint::small_text(canvas.data(), 0, 113, set ? "SCREEN KEY LEFT: DO" : "SCREEN KEY RIGHT: SET", 10);
     }
 
     void open_kits() {

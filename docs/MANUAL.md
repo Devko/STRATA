@@ -36,7 +36,9 @@ key, FUNC + a knob or pad, the upper pads, and two pages on the performance mixe
 
 <sub>Left: FUNC held alone on GRID: A-D and their words, then GRID's keys; LEFT/RIGHT turn to
 the steps, the STEP lights and FUNC + each key.
-Right: the FUNC menu (FUNC+HOME), which always opens on SAVE.</sub>
+Right: the FUNC menu (FUNC+HOME), which always opens on SAVE. Its DO part, the rows OK runs
+(SAVE, GEN ALL, JAM REC, ARR REC, ARR UNDO, the file rows), comes first, then its SET part, the
+rows LEFT/RIGHT change; the right screen key jumps to SET, the left one back to SAVE.</sub>
 
 **Contents**
 
@@ -444,7 +446,9 @@ level: OK keeps it, CLR takes it back.
 pad picks another track with the menu open. Its last four rows are the track's **SPEED** and
 **PLAY** (see "Length, speed and swing"), **FREEZE** (see "Freeze") and **RELOAD SAMPLE**, which
 loads the track's sample again after a `FAIL` or a card that was out; the list wraps, so UP from
-GENERATE reaches them. **GENERATE** writes a new part on the selected track, of the kind its
+GENERATE reaches them. The rows come in groups, GEN, EVOLVE, PLAY, SAMPLE and CAPTURE, and the
+**screen keys** jump from group to group (right to the next, left to the one before); the
+bottom line names the group the cursor is in. **GENERATE** writes a new part on the selected track, of the kind its
 **TYPE** row names:
 
 | TYPE | The part |
@@ -464,7 +468,7 @@ four-note ones), LEAP how often the line jumps or the chords move, and WHAT whet
 the rhythm, the notes or both. On a drum type LEAP reads **FILL**: how often SNARE fills and HATS
 ratchet. Every press is a new part and one undo level.
 
-**GEN ALL** does this for every track at once: the FUNC menu's last row, **FUNC+HOME, UP, OK**.
+**GEN ALL** does this for every track at once: the FUNC menu's second row, **FUNC+HOME, DOWN, OK**.
 Each unmuted track gets a new part of its own TYPE, with the DENSITY, RANGE, LEAP and WHAT the
 track menu is set to, so an empty pattern becomes a whole idea in one press: a kick, a clap, hats,
 perc, a bass line and chords, all in the key. Mute a track first to keep what it has. The menu
@@ -1426,7 +1430,7 @@ an entry with its fields. A project from before sections opens with every field 
 
 **ARR REC** writes the jam into the chain while you play, so a set comes out as a song you can
 replay and edit. It records the structure, not the sound: JAM REC records the audio, and the two
-can run together. ARR REC is the FUNC menu's third row: **FUNC+HOME, DOWN, DOWN, OK**. The menu
+can run together. ARR REC is the FUNC menu's fourth row: **FUNC+HOME, DOWN** three times, **OK**. The menu
 closes and STRATA says `ARR: PRESS PLAY` (or `ARR REC ON` with the transport running). The chain
 you had is kept for undo, the chain is emptied, and the chain is not followed while you record.
 
@@ -1458,7 +1462,7 @@ To hear it, set CHAIN END to SONG, turn CHAIN on and press PLAY from stop: the j
 its patterns, mutes, scenes, breakdowns, key changes and tempo changes, quantized to whole passes. Edit any
 entry on the CHAIN page or in its SECTION view. A morph swept by hand is written as the side it
 ended a pass nearer to; set RIDE or BACK on the entry for a sweep. **ARR UNDO** (the FUNC menu,
-under CHAIN END) swaps the chain from before the take back in (`ARR UNDONE`), and OK again brings
+under ARR REC) swaps the chain from before the take back in (`ARR UNDONE`), and OK again brings
 the take back (`ARR REDONE`). It keeps one chain until the next take or until a project is
 opened. After a take that wrote launched tracks into slots, ARR UNDO also empties those slots, so
 the jam leaves nothing behind in the bank; a slot you have edited since, or one playing at that
@@ -1518,9 +1522,9 @@ can be built up one pass at a time. The edit line says `REC+` under ADD. Transpo
 MUTATE's note moves and turning NOTE move the whole chord. VA MONO, WAVE MONO, SAMPLE, GRAIN and
 the drums keep one note a step: the last one played.
 
-<p><img src="screens/menu_click.png" width="256" alt="The FUNC menu on CLICK, with ARR REC above and COUNT-IN below"></p>
+<p><img src="screens/menu_click.png" width="256" alt="The FUNC menu on CLICK, the first row of its SET part, with COUNT-IN below"></p>
 
-**CLICK and COUNT-IN** (FUNC menu, the two rows under ARR REC). CLICK `ON` clicks every beat while the transport runs, a
+**CLICK and COUNT-IN** (FUNC menu, the first two rows of its SET part). CLICK `ON` clicks every beat while the transport runs, a
 higher click on each bar's first beat. COUNT-IN `1 BAR` or `2 BAR` makes a PLAY from stop with REC
 on click that many bars first (the notice counts `COUNT-IN 4` .. `1`), whether CLICK is on or not;
 the pattern then starts on step 1 on the next beat, and nothing is recorded during the clicks
@@ -2334,7 +2338,7 @@ for RESAMPLE and again to start it (`JAM REC JAM 3`). A dot blinks in the top ba
 the REC key blinks a dim red, and everything that comes out of STRATA goes to
 `/RECORD/JAM_<n>.WAV` until you stop it with FUNC+REC on RESAMPLE again (`JAM STOPPING`, then
 `SAVED JAM 3`). RESAMPLE's last line shows how long it has run, `4:07` or `1:02:33`, and the key
-that stops it. The FUNC menu's JAM REC row, its second (FUNC+HOME, DOWN, OK), does the same, with the time on the row.
+that stops it. The FUNC menu's JAM REC row, its third (FUNC+HOME, DOWN, DOWN, OK), does the same, with the time on the row.
 
 It records what RESAMPLE's MASTER take hears: every track, the sends, the master effects,
 REPEAT and the tape stop. The metronome and the sample browser's audition are for you and are
@@ -2427,16 +2431,19 @@ of eight at a time.
   room). Two different files with one name become `KICK.WAV` and `KICK-2.WAV`, and a name too
   long is shortened. SAVE on a collected project copies only the files added since; the autosave
   never copies. A kit stored in the kit library keeps the full paths of the copies, so deleting
-  the project leaves that kit's tracks without their files. **Push D** collects the open project
-  without a new name (`COLLECTING`, then the count, or `NOTHING TO COLLECT`): for a project saved
+  the project leaves that kit's tracks without their files. **COLLECT OPEN PROJECT** in the
+  file menu (below) collects the open project without a new name (`COLLECTING`, then the count, or `NOTHING TO COLLECT`): for a project saved
   before it had a SAMPLES folder. The copies are under `PROJECT/` at the top of the sample
   browser.
-- **Rename:** push B on a project opens the same name entry, titled RENAME and starting from
+- **File menu:** hold OK on a project for its menu: RENAME, DELETE and COLLECT OPEN PROJECT.
+  UP/DOWN pick, OK runs, CLR closes it (`PROJECTS`). A tap of OK still opens, as above, and
+  pushes B, C and D say `HOLD OK: MENU`.
+- **Rename:** RENAME in the file menu opens the same name entry, titled RENAME and starting from
   that project's name. OK renames it (`RENAMING`), CLR leaves it (`NAME KEPT`); a name another
   project has is refused (`NAME TAKEN`). The open project can be renamed too: it carries on under
   the new name, and STRATA starts with it. Unsaved work stays unsaved; the rename moves what is
   on the card, the collected samples included.
-- **Delete:** push C on a project asks `OK TWICE: DELETE`; OK, then OK again within 2 s
+- **Delete:** DELETE in the file menu asks `OK TWICE: DELETE`; OK, then OK again within 2 s
   (`OK AGAIN: DELETE`), deletes its folder and everything in it (`DELETING`). CLR, or any other
   key, keeps it. The open project cannot be deleted (`PROJECT IS OPEN`): open another one first.
   A delete cannot be undone.

@@ -1483,6 +1483,15 @@ track 8, in a project saved at least once. PLAY.
   then the take is offered; OK on the SAMPLE track opens PREP on it. Push A cuts the silence
   before the sound. Length of the take as the screen said it: `____`
 
+**W114. The menus by group (3 min).** Any project, PLAY.
+- FUNC + HOME, DOWN, OK: `GEN ALL 7 TRACKS` (or how many play). FUNC + HOME, right screen key:
+  `SET`, the cursor on CLICK; left screen key: `DO`, back on SAVE. `____`
+- GRID, hold OK: the track menu, its last line `GEN  SCREEN KEYS: GROUP`. The right screen key
+  walks EVOLVE, PLAY, SAMPLE, CAPTURE and round to GEN. `____`
+- PROJECTS (FUNC + HOME, OPEN PROJECT): push B says `HOLD OK: MENU` and does nothing else. Hold
+  OK on a project you can lose: `PROJECT MENU` with RENAME, DELETE, COLLECT OPEN PROJECT. CLR
+  closes it; a tap of OK still asks `OK AGAIN: OPEN`. `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

@@ -978,6 +978,133 @@
         project_cursor_ = at < 0 ? 0 : at;
     }
 
+    // --- PROJECTS' file menu: hold OK on a project ----------------------------------------
+    //
+    // RENAME, DELETE and COLLECT, off the pushes they sat on (the second review, 2026-11-30,
+    // proposal 8): delete was one knob from rename and from NEXT, the live action. Push A stays
+    // NEXT. A tap of OK opens the project (twice, as ever): the list waits for a hold of
+    // kSlotMenuHoldMs, as the pattern menu does, and a tap acts on its release.
+    static constexpr int kFileMenuRows = 3;
+    static const char *file_menu_name(int row) {
+        return row == 0 ? "RENAME" : row == 1 ? "DELETE" : "COLLECT OPEN PROJECT";
+    }
+
+    bool file_ok_target() const {
+        return mode_ == Mode::project && project_page_ == ProjectPage::files && !shift_ &&
+               !name_entry_.active() && held_step_ < 0;
+    }
+
+    bool on_file_menu_key(int key, bool down) {
+        if (file_menu_) {
+            const bool mine = key == ENAGA_KEY_OK || key == ENAGA_KEY_UP ||
+                              key == ENAGA_KEY_DOWN || key == ENAGA_KEY_CLR;
+            if (!down || !mine) return mine;
+            if (key == ENAGA_KEY_CLR) {
+                file_menu_ = false;
+                notice("PROJECTS");
+                return true;
+            }
+            if (key != ENAGA_KEY_OK) {
+                file_menu_cursor_ = (file_menu_cursor_ + (key == ENAGA_KEY_UP ? -1 : 1) +
+                                     kFileMenuRows) % kFileMenuRows;
+                return true;
+            }
+            file_menu_ = false;
+            if (file_menu_cursor_ == 2) project_collect();
+            else project_rename_or_delete(file_menu_cursor_ == 0);
+            return true;
+        }
+        if (key != ENAGA_KEY_OK || !file_ok_target() || delete_armed_ >= 0) return false;
+        if (down) {
+            file_ok_held_ = true;
+            file_ok_down_ms_ = last_ms_;
+        } else if (file_ok_held_) {
+            file_ok_held_ = false;
+            (void)on_projects_key(ENAGA_KEY_OK);   // a tap: what OK always did here
+        }
+        return true;
+    }
+
+    // update(): a held OK opens the file menu.
+    void service_file_menu() {
+        if (file_menu_ && (mode_ != Mode::project || project_page_ != ProjectPage::files)) {
+            file_menu_ = false;
+        }
+        if (!file_ok_held_) return;
+        if (!file_ok_target()) {
+            file_ok_held_ = false;
+            return;
+        }
+        if (uint32_t(last_ms_ - file_ok_down_ms_) < kSlotMenuHoldMs) return;
+        file_ok_held_ = false;
+        const SampleList &list = storage_.browse_list();
+        if (storage_.browsing() || list.count() == 0) return;
+        file_menu_ = true;
+        file_menu_cursor_ = 0;
+        open_armed_ = -1;
+        notice("PROJECT MENU");
+    }
+
+    void draw_file_menu(enaga::Canvas &canvas) {
+        const SampleList &list = storage_.browse_list();
+        char line[24];
+        char *out = line;
+        const char *name = list.count() > 0 ? list.name(project_cursor_) : "";
+        for (int i = 0; name[i] != '\0' && i < 20; i++) *out++ = name[i];
+        *out = 0;
+        paint::small_text(canvas.data(), 0, 19, line, 15);
+        for (int row = 0; row < kFileMenuRows; row++) {
+            const bool here = row == file_menu_cursor_;
+            out = line;
+            *out++ = here ? '>' : ' ';
+            append(out, file_menu_name(row));
+            *out = 0;
+            list_row(canvas, 0, 29 + row * 9, line, here, 9);
+        }
+        paint::small_text(canvas.data(), 0, 105, "OK: RUN   CLR: BACK", 10);
+    }
+
+    void project_collect() {
+        if (!storage_.card_usable()) {
+            notice("NO CARD");
+            return;
+        }
+        storage_.request_collect();
+        projects_reread_ = true;
+        notice("COLLECTING");
+    }
+
+    // RENAME or DELETE on the project under the cursor; DELETE asks OK twice (on_projects_key).
+    void project_rename_or_delete(bool rename) {
+        const SampleList &list = storage_.browse_list();
+        if (storage_.browsing() || list.count() == 0) return;
+        const char *name = list.name(project_cursor_);
+        if (!storage_.card_usable()) {
+            notice("NO CARD");
+        } else if (!list.is_folder(project_cursor_)) {
+            notice("NOT A PROJECT");
+        } else if (!Storage::valid_name(name)) {
+            notice("NAME NOT USABLE");
+        } else if (storage_.project_op_pending()) {
+            notice("CARD BUSY");
+        } else if (rename) {
+            int n = 0;
+            for (; name[n] != '\0' && n < Storage::kNameBytes - 1; n++) rename_from_[n] = name[n];
+            rename_from_[n] = '\0';
+            entry_for_ = EntryFor::rename;
+            name_entry_.open("RENAME", name);
+        } else if (SampleList::same_name(name, storage_.project_name())) {
+            // Deleting what is in RAM would leave a project whose files are gone, and the next
+            // save would bring them back.
+            notice("PROJECT IS OPEN");
+        } else {
+            delete_armed_ = project_cursor_;
+            delete_oks_ = 0;
+            open_armed_ = -1;
+            notice("OK TWICE: DELETE");
+        }
+    }
+
     bool on_projects_key(int key) {
         if (held_step_ >= 0) return false;
         const SampleList &list = storage_.browse_list();
@@ -1015,53 +1142,13 @@
                 if (shift_) return false;
                 queue_next_song();
                 return true;
-            case ENAGA_KEY_PUSH_D:
-                // Push D collects the OPEN project's samples into its folder and saves it, for a
-                // project from before collecting existed (SAVE AS collects on its own).
-                if (shift_) return false;               // FUNC + push D: kill all bands
-                if (!storage_.card_usable()) {
-                    notice("NO CARD");
-                    return true;
-                }
-                storage_.request_collect();
-                projects_reread_ = true;
-                notice("COLLECTING");
-                return true;
             case ENAGA_KEY_PUSH_B:
-            case ENAGA_KEY_PUSH_C: {
-                // Push B renames and push C deletes the project under the cursor: the two card
-                // actions a list of projects needs, on the knobs the page leaves free.
-                if (storage_.browsing() || list.count() == 0) return true;
-                const char *name = list.name(project_cursor_);
-                const bool rename = key == ENAGA_KEY_PUSH_B;
-                if (!storage_.card_usable()) {
-                    notice("NO CARD");
-                } else if (!list.is_folder(project_cursor_)) {
-                    notice("NOT A PROJECT");
-                } else if (!Storage::valid_name(name)) {
-                    notice("NAME NOT USABLE");
-                } else if (storage_.project_op_pending()) {
-                    notice("CARD BUSY");
-                } else if (rename) {
-                    int n = 0;
-                    for (; name[n] != '\0' && n < Storage::kNameBytes - 1; n++) {
-                        rename_from_[n] = name[n];
-                    }
-                    rename_from_[n] = '\0';
-                    entry_for_ = EntryFor::rename;
-                    name_entry_.open("RENAME", name);
-                } else if (SampleList::same_name(name, storage_.project_name())) {
-                    // Deleting what is in RAM would leave a project whose files are gone, and
-                    // the next save would bring them back.
-                    notice("PROJECT IS OPEN");
-                } else {
-                    delete_armed_ = project_cursor_;
-                    delete_oks_ = 0;
-                    open_armed_ = -1;
-                    notice("OK TWICE: DELETE");
-                }
+            case ENAGA_KEY_PUSH_C:
+            case ENAGA_KEY_PUSH_D:
+                // RENAME, DELETE and COLLECT are in the file menu, on a held OK (above).
+                if (shift_) return false;               // FUNC + a push: the kill switches
+                notice("HOLD OK: MENU");
                 return true;
-            }
             case ENAGA_KEY_OK: {
                 if (shift_) return false;               // F1 + OK is redo
                 if (storage_.browsing() || list.count() == 0) return true;
