@@ -15097,6 +15097,8 @@ TEST(ui_zones_the_sampler_takes_a_sound_edit_on_a_loaded_zone) {
     CHECK_EQ(sampler.window_start(), 38);              // the sampler moved its window
     key(ENAGA_KEY_OK);
     key(ENAGA_KEY_CLR);
+    layout.count = 0;                                    // the inbox outlives fresh()
+    sampler.set_sample(nullptr, 0, 1, 48000.0f);
 }
 
 TEST(ui_zones_clr_twice_removes_and_func_up_down_moves) {
@@ -15171,8 +15173,23 @@ TEST(ui_samples_func_ok_adds_zones_and_ok_on_a_zone_track_asks_before_replacing)
     CHECK(std::strcmp(zone_in_kit(1).path, "/SAMPLES/b loop.wav") == 0);
     check_layout(app, "SAMPLES, a zone added");
     // Loaded as one track of two zones.
-    for (int i = 0; i < 6000 && app_engine().zones_for_load(0).count != 2; i++) pump();
+    // (The inbox may hold an older test's layout: the load is over when nothing loads.)
+    for (int i = 0; i < 6000 && (app_engine().zones_for_load(0).count != 2 ||
+                                 app_storage().loading_track() >= 0 ||
+                                 app_storage().samples().slot(0).state != SampleState::ready);
+         i++) {
+        pump();
+    }
     CHECK_EQ(int(app_engine().zones_for_load(0).count), 2);
+    // EDIT's SRC page says the picture is zone 1's, of two.
+    key(ENAGA_KEY_F8);
+    goto_edit_page(app, Page::src);
+    pump(2);
+    CHECK(screen_has(app, "Z1/2 A-HIT.WAV ONE"));
+    check_layout(app, "EDIT SRC, a zone track's file line");
+    key(ENAGA_KEY_OK);                                   // back to SAMPLES
+    pump(4);
+    CHECK_EQ(UiProbe::mode(app), int(Mode::samples));
     // OK on a zone track: asked first, then one file in place of both.
     // To A_HIT.WAV by its row (the first frame drawn put the cursor on the track's file).
     key(ENAGA_KEY_UP);
