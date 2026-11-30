@@ -303,13 +303,19 @@ void Hat::run(Voice &v, float *out, int n) {
     // Control rate, once per voice per block: the note moves f0 and everything here follows it.
     const float f0 = base_hz_ * v.note_ratio * pitch_mod_ratio_;
     uint32_t step[kOscillators];
-    for (int j = 0; j < kOscillators; j++) step[j] = increment(f0 * ratio_[j] * inv_rate_);
+    float scale[kOscillators];
+    for (int j = 0; j < kOscillators; j++) {
+        step[j] = increment(f0 * ratio_[j] * inv_rate_);
+        // What turns a band-limited square's integer edge into its share of the mix
+        // (drumloops.h): six reciprocals a block, so the loop has none.
+        scale[j] = -0.165f * reciprocal(float(step[j] > 0u ? step[j] : 1u));
+    }
     const uint32_t sample_hold_step = increment(f0 * sample_hold_ratio_ * inv_rate_);
 
-    // The metallic source: six squares read off the top bit of a 32-bit accumulator, mixed as
+    // The metallic source: six band-limited squares off 32-bit accumulators, mixed as
     // 0.33 * (how many are high) - 1, then crossfaded towards clocked noise -- one cl6x-built
     // pass over the block, and the RNG stream is this machine's own (drumloops.ti.c).
-    strata_hat_squares(mix_, n, v.phase, step, sample_hold_step, &v.sample_hold_phase,
+    strata_hat_squares(mix_, n, v.phase, step, scale, sample_hold_step, &v.sample_hold_phase,
                        &v.sample_hold, rng_.state(), noisiness_);
 
     // The band-pass, then the VCA -- the envelope times the trigger level, then asymmetric and

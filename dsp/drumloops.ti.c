@@ -174,29 +174,43 @@ static inline uint32_t xorshift_step(uint32_t x) {
     return x;
 }
 
+/* One square, band-limited: the difference of a triangle (fold the 32-bit phase about its
+ * middle) between the last sample and this one, as an integer. Away from an edge that is exactly
+ * +-step, the naive square; across an edge it is the fraction of the sample each side has, which
+ * is the square low-passed by one sample's average. `u` is the fold: rising in the first half
+ * of the cycle, falling in the second. */
+#define HAT_FOLD(p) ((p) ^ (0u - ((p) >> 31)))
+#define HAT_EDGE(p, s) ((float)(int32_t)(HAT_FOLD((p) + (s)) - HAT_FOLD(p)))
+
 void strata_hat_squares(float *restrict out, int n, uint32_t *restrict phase,
-                        const uint32_t *restrict step, uint32_t sample_hold_step,
-                        uint32_t *hold_phase, float *hold, uint32_t *rng, float noisiness) {
+                        const uint32_t *restrict step, const float *restrict scale,
+                        uint32_t sample_hold_step, uint32_t *hold_phase, float *hold,
+                        uint32_t *rng, float noisiness) {
     /* The six accumulators and their increments in locals: the whole oscillator bank is then
      * registers and integer adds, with no load in the loop at all. */
     uint32_t p0 = phase[0], p1 = phase[1], p2 = phase[2];
     uint32_t p3 = phase[3], p4 = phase[4], p5 = phase[5];
     const uint32_t s0 = step[0], s1 = step[1], s2 = step[2];
     const uint32_t s3 = step[3], s4 = step[4], s5 = step[5];
+    const float k0 = scale[0], k1 = scale[1], k2 = scale[2];
+    const float k3 = scale[3], k4 = scale[4], k5 = scale[5];
     uint32_t clock = *hold_phase;
     uint32_t state = *rng;
     float held = *hold;
     int i;
     for (i = 0; i < n; i++) {
+        /* Each scale is -0.165 / step (hat.cpp): the fold falls while the square is high, and
+         * 0.165 is half of the 0.33 a square used to add to the mix when it was high. The -0.01
+         * is what 0.33, not 1/3, left on the old sum (hat.hpp). */
+        const float squares = (k0 * HAT_EDGE(p0, s0) + k1 * HAT_EDGE(p1, s1)) +
+                              (k2 * HAT_EDGE(p2, s2) + k3 * HAT_EDGE(p3, s3)) +
+                              (k4 * HAT_EDGE(p4, s4) + k5 * HAT_EDGE(p5, s5)) - 0.01f;
         p0 += s0;
         p1 += s1;
         p2 += s2;
         p3 += s3;
         p4 += s4;
         p5 += s5;
-        const uint32_t high = (p0 >> 31) + (p1 >> 31) + (p2 >> 31) + (p3 >> 31) + (p4 >> 31) +
-                              (p5 >> 31);
-        const float squares = 0.33f * (float)high - 1.0f;   /* 0.33, not 1/3: see hat.hpp */
         const uint32_t before = clock;
         clock += sample_hold_step;
         const uint32_t next = xorshift_step(state);

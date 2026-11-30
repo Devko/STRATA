@@ -78,14 +78,18 @@ void strata_snare_pair(float *out, int n, float dp_a, float dp_b, float *phase_a
 
 #define STRATA_HAT_OSCILLATORS 6
 
-/* The metallic source: six squares read off the top bit of a 32-bit accumulator, mixed as
+/* The metallic source: six band-limited squares off 32-bit accumulators, mixed as
  * 0.33 * (how many are high) - 1, crossfaded towards clocked sample-and-hold noise by
- * `noisiness`. phase[] (STRATA_HAT_OSCILLATORS of them), *hold_phase, *hold and *rng all carry
- * on from the last block; the RNG advances only on a sample-and-hold clock edge, as the
- * machine's own loop did, so the noise stream is unchanged. *rng must be non-zero. */
+ * `noisiness`. Each square is the per-sample difference of a triangle folded out of its phase,
+ * times scale[j] = -0.165 / step[j] (the caller's, at control rate, so the loop does not
+ * divide): the naive square everywhere but across an edge, where it is the edge averaged over
+ * the sample. Six naive squares between 2 and 9 kHz folded back at -6.7 dB against the signal
+ * in the 8-16 kHz band; these fold at about -18 dB. phase[] (STRATA_HAT_OSCILLATORS of them),
+ * *hold_phase, *hold and *rng all carry on from the last block; the RNG advances only on a
+ * sample-and-hold clock edge, so the noise stream is unchanged. *rng must be non-zero. */
 void strata_hat_squares(float *out, int n, uint32_t *phase, const uint32_t *step,
-                        uint32_t sample_hold_step, uint32_t *hold_phase, float *hold,
-                        uint32_t *rng, float noisiness);
+                        const float *scale, uint32_t sample_hold_step, uint32_t *hold_phase,
+                        float *hold, uint32_t *rng, float noisiness);
 
 /* The VCA, in place: the envelope times the trigger level, then asymmetric (x4 positive, x0.1
  * negative) through the soft clip. */

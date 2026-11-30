@@ -79,3 +79,68 @@ TEST(drumloops_the_rng_skip_leaves_the_state_noise_would) {
         }
     }
 }
+
+namespace {
+
+// The hat's six squares, all at `hz`, with no noise: `n` samples into out.
+void hat_squares_at(float hz, float *out, int n, bool spread) {
+    uint32_t phase[STRATA_HAT_OSCILLATORS] = {};
+    uint32_t step[STRATA_HAT_OSCILLATORS];
+    float scale[STRATA_HAT_OSCILLATORS];
+    for (int j = 0; j < STRATA_HAT_OSCILLATORS; j++) {
+        const double f = spread ? double(hz) * (1.0 + 0.37 * j) : double(hz);
+        step[j] = uint32_t(f / 48000.0 * 4294967296.0);
+        scale[j] = -0.165f / float(step[j]);
+    }
+    uint32_t hold_phase = 0, rng = 0x1234567u;
+    float hold = 0.0f;
+    strata_hat_squares(out, n, phase, step, scale, 0u, &hold_phase, &hold, &rng, 0.0f);
+}
+
+double tone(const float *x, int n, double hz) {
+    double re = 0.0, im = 0.0;
+    for (int i = 0; i < n; i++) {
+        const double w = 2.0 * 3.14159265358979323846 * hz * i / 48000.0;
+        re += x[i] * __builtin_cos(w);
+        im += x[i] * __builtin_sin(w);
+    }
+    return 2.0 * __builtin_sqrt(re * re + im * im) / n;
+}
+
+}  // namespace
+
+TEST(drumloops_the_hat_squares_are_the_old_squares_between_their_edges) {
+    // Six oscillators at spread frequencies. Wherever no oscillator crossed an edge in the last
+    // sample, the output is the old mix exactly: 0.33 x (how many are high) - 1, to rounding.
+    static float out[4800];
+    hat_squares_at(410.0f, out, 4800, true);
+    uint32_t phase[STRATA_HAT_OSCILLATORS] = {};
+    int flat = 0;
+    for (int i = 0; i < 4800; i++) {
+        int high = 0;
+        bool edge = false;
+        for (int j = 0; j < STRATA_HAT_OSCILLATORS; j++) {
+            const uint32_t step = uint32_t(410.0 * (1.0 + 0.37 * j) / 48000.0 * 4294967296.0);
+            const uint32_t before = phase[j];
+            phase[j] += step;
+            high += int(phase[j] >> 31);
+            edge = edge || (before >> 31) != (phase[j] >> 31);
+        }
+        if (edge) continue;
+        flat++;
+        CHECK_NEAR(out[i], 0.33f * float(high) - 1.0f, 2e-4f);
+    }
+    CHECK(flat > 3000);
+}
+
+TEST(drumloops_the_hat_squares_fold_back_less_than_naive_ones) {
+    // A square at 7 kHz has its fifth harmonic at 35 kHz, which a naive square folds to 13 kHz
+    // at a fifth of the fundamental. Averaging each edge over its sample takes that to under a
+    // twelfth, and leaves the fundamental within half a dB.
+    static float out[48000];
+    hat_squares_at(7000.0f, out, 48000, false);
+    const double fundamental = tone(out, 48000, 7000.0), folded = tone(out, 48000, 13000.0);
+    CHECK(fundamental > 0.95 * (4.0 / 3.14159265) * 0.99);      // six squares sum to 0.99
+    CHECK(folded < fundamental / 12.0);
+    CHECK(folded > fundamental / 30.0);                         // band-limited, not band-free
+}
