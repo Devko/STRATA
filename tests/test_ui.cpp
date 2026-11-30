@@ -267,6 +267,14 @@ struct UiProbe {
         app.track_menu_cursor_ = 0;
         app.track_ok_held_ = false;
         app.help_page_ = 0;
+        app.zones_view_ = false;
+        app.zone_cursor_ = 0;
+        app.zone_remove_armed_ = -1;
+        app.zone_preview_note_ = -1;
+        app.zones_return_ = false;
+        app.zone_target_ = -1;
+        app.zone_target_track_ = -1;
+        app.replace_armed_ = -1;
         app.chain_remove_armed_ = -1;
         app.card_armed_ = Strata::CardAction::none;
         app.kit_cursor_ = 0;
@@ -9773,6 +9781,39 @@ TEST(ui_screenshots) {
     edit_page_to(Page::scn);
     write_shot(folder, "edit_scan");
     back_to_a_kick();
+
+    // Last, so the shots before it keep their timing. ZONES over the track menu, on a SAMPLE track of four zones (docs/MANUAL.md, "Zones").
+    {
+        key(ENAGA_KEY_F4);
+        const int track = UiProbe::selected(app);
+        KitTrack &kit = app_engine().project_for_load().kit.tracks[track];
+        static KitTrack was;
+        was = kit;
+        post_track(Cmd::set_machine, track, uint8_t(MachineId::sample));
+        pump(4);
+        zones_clear(kit);
+        for (int i = 0; i < kSamplePathBytes; i++) kit.sample[i] = '\0';
+        const char *const files[4] = {"/SAMPLES/KITS/KICK.WAV", "/SAMPLES/KITS/CLAP.WAV",
+                                      "/SAMPLES/KITS/HAT.WAV", "/SAMPLES/LOOPS/RUMBLE.WAV"};
+        for (const char *f : files) zone_add(kit, f);
+        kit.zones[1].choke = 1;
+        kit.zones[2].level = -3;
+        kit.zones[3].mode = kZoneModeBar4;
+        kit.zones[3].choke = 1;
+        app.on_key(ENAGA_KEY_OK, true);
+        pump(600);
+        app.on_key(ENAGA_KEY_OK, false);
+        while (UiProbe::track_menu_cursor(app) != kTrackZones) key(ENAGA_KEY_DOWN);
+        key(ENAGA_KEY_OK);
+        key(ENAGA_KEY_DOWN);
+        key(ENAGA_KEY_DOWN);
+        key(ENAGA_KEY_DOWN);
+        CHECK(UiProbe::zones_view(app));
+        write_shot(folder, "zones", 2000);
+        key(ENAGA_KEY_OK);
+        key(ENAGA_KEY_CLR);
+        kit = was;
+    }
 
     key(ENAGA_KEY_F6);
     key(ENAGA_KEY_F4);
