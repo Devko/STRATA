@@ -19,6 +19,16 @@ int16_t to_s16(float x) {
     return int16_t(high);
 }
 
+// The block's peak, |x| over both channels, branch-free.
+float block_peak(const float *x, uint32_t samples) {
+    float m = 0.0f;
+    for (uint32_t i = 0; i < samples; i++) {
+        const float a = x[i] < 0.0f ? -x[i] : x[i];
+        m = a > m ? a : m;
+    }
+    return m;
+}
+
 }  // namespace
 
 bool Capture::init(float sample_rate) {
@@ -42,10 +52,18 @@ bool Capture::init(float sample_rate) {
     buffer_ = allocation + reserved;
     for (std::size_t i = 0; i < reserved + 2u * std::size_t(capacity_); i++) allocation[i] = 0;
 
+    preroll_ = new int16_t[2u * kCapturePrerollFrames];
+    if (preroll_ == nullptr) return false;
+    for (uint32_t i = 0; i < 2u * kCapturePrerollFrames; i++) preroll_[i] = 0;
+    silence_frames_ = uint32_t(rate * 2.0f);
+    tail_frames_ = uint32_t(rate * 0.5f);
+
     wanted_ = 0;
     written_ = 0;
     state_ = State::idle;
     clamped_ = false;
+    auto_ = false;
+    free_ = false;
     return true;
 }
 
@@ -66,8 +84,57 @@ bool Capture::arm(uint32_t frames, int channels) {
     clamped_ = frames > capacity_;
     wanted_ = clamped_ ? capacity_ : frames;
     written_ = 0;
+    auto_ = false;
+    free_ = false;
     state_ = State::armed;
     return true;
+}
+
+bool Capture::arm_auto(uint32_t frames, float threshold, bool free) {
+    if (state_ == State::recording || state_ == State::done) return false;
+    if (buffer_ == nullptr || preroll_ == nullptr) return false;
+    if (!(threshold > 0.0f) || threshold > 1.0f) return false;
+    if (!free && frames == 0u) return false;
+    channels_ = 2;
+    clamped_ = !free && frames > capacity_;
+    wanted_ = free || frames > capacity_ ? capacity_ : frames;
+    written_ = 0;
+    threshold_ = threshold;
+    quiet_ = threshold * 0.5f;
+    last_loud_ = 0;
+    ring_pos_ = 0;
+    ring_fill_ = 0;
+    auto_ = true;
+    free_ = free;
+    state_ = State::waiting;
+    return true;
+}
+
+// The crossing: the ring into the take, oldest frame first. Never more than half a BARS take, so
+// a take shorter than the pre-roll (a tempo near nothing) still has the crossing in it.
+void Capture::start_from_preroll() {
+    uint32_t n = ring_fill_;
+    if (n > wanted_ / 2u) n = wanted_ / 2u;
+    uint32_t from = (ring_pos_ + kCapturePrerollFrames - n) % kCapturePrerollFrames;
+    for (uint32_t i = 0; i < n; i++) {
+        buffer_[2u * i] = preroll_[2u * from];
+        buffer_[2u * i + 1u] = preroll_[2u * from + 1u];
+        from = from + 1u == kCapturePrerollFrames ? 0u : from + 1u;
+    }
+    written_ = n;
+    last_loud_ = n;
+    state_ = State::recording;
+}
+
+// A FREE take's end: everything after the last loud block past half a second goes.
+void Capture::end_free() {
+    const uint32_t keep = last_loud_ + tail_frames_;
+    if (written_ > keep) written_ = keep;
+    state_ = State::done;
+}
+
+void Capture::finish() {
+    if (state_ == State::recording && free_) end_free();
 }
 
 void Capture::begin() {
@@ -83,15 +150,41 @@ void Capture::begin() {
 void Capture::cancel() {
     // Not `done`: a finished take belongs to the main context until it releases it, and a stop
     // or a pattern change must not pull a buffer out from under a save in progress.
-    if (state_ == State::armed || state_ == State::recording) {
+    if (state_ == State::armed || state_ == State::waiting || state_ == State::recording) {
         state_ = State::idle;
         wanted_ = 0;
         written_ = 0;
+        auto_ = false;
+        free_ = false;
     }
 }
 
 void Capture::process(const float *master, int frames) {
-    if (state_ != State::recording || master == nullptr || frames <= 0 || channels_ != 2) return;
+    if (master == nullptr || frames <= 0 || channels_ != 2) return;
+
+    // AUTO REC: under the threshold the block goes to the pre-roll ring; the first block that
+    // reaches it starts the take, and is recorded whole below.
+    float peak = 0.0f;
+    if (state_ == State::waiting || (state_ == State::recording && free_)) {
+        peak = block_peak(master, 2u * uint32_t(frames));
+    }
+    if (state_ == State::waiting) {
+        if (peak >= threshold_) {
+            start_from_preroll();
+        } else {
+            uint32_t pos = ring_pos_;
+            for (int i = 0; i < frames; i++) {
+                preroll_[2u * pos] = to_s16(master[2 * i]);
+                preroll_[2u * pos + 1u] = to_s16(master[2 * i + 1]);
+                pos = pos + 1u == kCapturePrerollFrames ? 0u : pos + 1u;
+            }
+            ring_pos_ = pos;
+            const uint32_t fill = ring_fill_ + uint32_t(frames);
+            ring_fill_ = fill > kCapturePrerollFrames ? kCapturePrerollFrames : fill;
+            return;
+        }
+    }
+    if (state_ != State::recording) return;
 
     uint32_t room = wanted_ - written_;
     uint32_t take = uint32_t(frames);
@@ -104,6 +197,18 @@ void Capture::process(const float *master, int frames) {
     }
     written_ += take;
 
+    if (free_) {
+        // FREE: a loud block moves the end of the music; 2 s under it, or the full buffer, ends
+        // the take with its tail cut. Running into the buffer's end is the 30 s clamp.
+        if (peak >= quiet_) last_loud_ = written_;
+        if (written_ >= wanted_) {
+            clamped_ = true;
+            end_free();
+        } else if (written_ - last_loud_ >= silence_frames_) {
+            end_free();
+        }
+        return;
+    }
     if (written_ >= wanted_) state_ = State::done;
 }
 
@@ -124,6 +229,8 @@ void Capture::process_mono(const float *mono, int frames) {
 void Capture::release() {
     if (state_ != State::done) return;
     state_ = State::idle;
+    auto_ = false;
+    free_ = false;
     wanted_ = 0;
     written_ = 0;
 }
