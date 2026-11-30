@@ -994,6 +994,10 @@ each with inversions `/n`).
 | ENV | **ATK** attack | **SUS** sustain: 0 = one-shot | **REL** release | **FSU** filter sustain |
 | OSC | **WAV** | **OS2** as MNO | **SUB** | **DRV** |
 
+Above middle C the filter follows the keys: the cutoff rises three quarters of an octave for
+each octave played, so the top notes of a chord keep their harmonics. CUT is the cutoff at
+middle C and below. WAVE POLY does the same; the two monos keep a fixed filter.
+
 For pads, turn SUS up on the ENV page: a chord then holds for its step's LEN, or for as long as you
 hold the keys ([Held notes: the ENV page](#held-notes-the-env-page)).
 
@@ -1083,7 +1087,7 @@ and mellows as it rings (**IEN** says how much).
 | Page | A | B | C | D |
 | --- | --- | --- | --- | --- |
 | SRC | **ALG** algorithm `A1`-`A8` | **RAT** modulator ratio: 0.5 1 2 3 3.5 4 7 14 | **IDX** FM index (brightness) | **FBK** operator 4 feeding back on itself: a saw-like buzz, to noise |
-| AMP | **DEC** decay, 15 ms to 8 s | **IEN** how much of IDX the index envelope moves (0 = a fixed timbre) | **VEL** velocity to index: harder is brighter | **LVL** |
+| AMP | **DEC** decay, 15 ms to 8 s | **IEN** how much of IDX the index envelope moves (0 = a fixed timbre) | **VEL** velocity to index: harder is brighter (velocity always reaches the level) | **LVL** |
 | ENV | **ATK** | **SUS** (0 = one-shot) | **REL** | **ISU** index sustain: where the brightness settles while held |
 | OSC | **DET** second pair sharp: `OFF`, up to `D25` cents | **FIN** fine ratio, ±0.5 around RAT (`0` at 64) | **BRT** keytrack: high notes get less index, so they stay sweet | **CAR** carrier ratio: 1, 0.5, 2, 3, 4 |
 

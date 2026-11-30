@@ -423,3 +423,93 @@ TEST(fm_stack_at_high_index_does_not_fold_tones_under_5k) {
     CHECK(harm > 0.0);
     CHECK(10.0 * std::log10(fold / harm) < -40.0);
 }
+
+namespace {
+
+// The share of a signal's power at exactly half the sample rate: the +1 -1 +1 -1 component.
+double nyquist_share(const float *x, int n) {
+    double alt = 0.0, power = 0.0;
+    for (int i = 0; i < n; i++) {
+        alt += (i & 1) ? -double(x[i]) : double(x[i]);
+        power += double(x[i]) * double(x[i]);
+    }
+    return power > 0.0 ? alt * alt / (double(n) * power) : 0.0;
+}
+
+double rms(const float *x, int n) {
+    double sum = 0.0;
+    for (int i = 0; i < n; i++) sum += double(x[i]) * double(x[i]);
+    return std::sqrt(sum / n);
+}
+
+}  // namespace
+
+TEST(fm_full_feedback_does_not_ring_at_half_the_sample_rate) {
+    // With one sample of feedback, operator 4 above FBK 108 settled into a tone at 24 kHz: a
+    // quarter to a third of its power at FBK 127, at every pitch. The mean of its last two
+    // samples has a zero there (fmloops.h). ALG 8 is the additive one, so operator 4 is heard
+    // as it is, and at IDX 0 nothing else adds harmonics.
+    for (int note : {36, 60, 84}) {
+        TrackParams p = fm_params();
+        p.set(0, 127);    // ALG 8: four carriers
+        p.set(3, 127);    // FBK
+        p.set(8, 127);    // DEC: it rings through the window
+        const FmSettings s = FmSettings::make(p, kRate, 1.0f / kRate);
+        FmVoice v;
+        v.reset();
+        v.set_note(float(note), 1.0f);
+        v.gate_on();
+        static float out[9600];
+        for (float &x : out) x = 0.0f;
+        render(v, s, out, 9600);
+        CHECK(rms(out + 4800, 4800) > 0.01);
+        CHECK(nyquist_share(out + 4800, 4800) < 1e-4);
+    }
+}
+
+TEST(fm_feedback_still_bends_the_sine_towards_a_saw) {
+    // What FBK is for is untouched under the top of its range: harmonics on operator 4.
+    TrackParams p = fm_params();
+    p.set(0, 127);
+    p.set(1, 16);         // RAT 1, so operator 4 is at the note
+    p.set(3, 60);
+    p.set(8, 127);
+    const FmSettings s = FmSettings::make(p, kRate, 1.0f / kRate);
+    FmVoice v;
+    v.reset();
+    v.set_note(57.0f, 1.0f);
+    v.gate_on();
+    static float out[9600];
+    for (float &x : out) x = 0.0f;
+    render(v, s, out, 9600);
+    const float *tail = out + 4800;
+    CHECK(harmonic(tail, 4800, 440.0) > 0.02 * harmonic(tail, 4800, 220.0));   // of four carriers
+    CHECK(harmonic(tail, 4800, 660.0) > 0.005 * harmonic(tail, 4800, 220.0));
+}
+
+TEST(fm_velocity_and_accent_reach_the_level) {
+    // VEL at 0, so the timbre is the same at every velocity and only the level can differ. It
+    // used to differ by nothing: velocity went to the index alone.
+    const TrackParams p = fm_params();
+    const FmSettings s = FmSettings::make(p, kRate, 1.0f / kRate);
+    static float out[4][4800];
+    const float velocity[4] = {40.0f / 127.0f, 100.0f / 127.0f, 1.0f, 100.0f / 127.0f};
+    for (int k = 0; k < 4; k++) {
+        FmVoice v;
+        v.reset();
+        v.set_note(60.0f, velocity[k], k == 3);
+        v.gate_on();
+        for (float &x : out[k]) x = 0.0f;
+        render(v, s, out[k], 4800);
+    }
+    const double soft = rms(out[0], 4800), ref = rms(out[1], 4800), hard = rms(out[2], 4800);
+    CHECK_NEAR(float(soft / ref), 0.578f, 0.01f);      // 4.8 dB down
+    CHECK_NEAR(float(hard / ref), 1.190f, 0.01f);      // 1.5 dB up
+    CHECK_NEAR(float(rms(out[3], 4800) / ref), 1.40f, 0.01f);   // the accent, as on the VA
+
+    // Velocity 100 is the level it always was: LVL 127 is a sine of amplitude 0.25.
+    float peak = 0.0f;
+    for (int i = 0; i < 480; i++) peak = std::fabs(out[1][i]) > peak ? std::fabs(out[1][i]) : peak;
+    CHECK(peak <= 0.25f);
+    CHECK(peak > 0.2f);
+}

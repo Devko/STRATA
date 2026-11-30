@@ -2,7 +2,7 @@
  *
  * Four sine operators in one fixed network, the algorithm chosen by which links are open:
  *
- *     o4 = sin(p4 + fb * o4')                        o4' is o4's previous sample
+ *     o4 = sin(p4 + fb * (o4' + o4'') / 2)           o4's last two samples, averaged
  *     o3 = sin(p3 + m34 * o4)
  *     o2 = sin(p2 + m23 * o3 + m24 * o4)
  *     o1 = sin(p1 + m12 * o2 + m13 * o3 + m14 * o4)
@@ -32,6 +32,7 @@ extern "C" {
 typedef struct {
     uint32_t phase[4];   /* operators 1-4, 32-bit fractions of a turn */
     float last4;         /* operator 4's previous output, for its feedback */
+    float prev4;         /* and the one before it */
 } strata_fm_state;
 
 /* The sine table: STRATA_FM_SINE_SIZE points over one turn plus a guard point equal to the
@@ -50,7 +51,13 @@ typedef struct {
     float di2, di3, di4, dfb;
 } strata_fm_block;
 
-/* out[i] += env[i] * the network's output. env carries the level. n > 0. */
+/* out[i] += env[i] * the network's output. env carries the level. n > 0.
+ *
+ * The feedback reads the mean of operator 4's last two samples, as Yamaha's operators do. With
+ * one sample the loop has gain at half the sample rate, and above FBK 108 it settles into a
+ * tone there: up to a third of operator 4's power at 24 kHz, which the links then fold down
+ * into the note. The mean has a zero at exactly that frequency, so the tone cannot start, and
+ * under it the feedback is the same saw-wards bend. */
 void strata_fm_add(float *out, int n, const float *env, strata_fm_state *s, const strata_fm_block *b);
 
 /* The same with FBK at 0 for the whole slice (b->fb and b->dfb both 0): bit-identical output,

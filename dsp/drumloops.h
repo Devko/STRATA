@@ -55,8 +55,8 @@ void strata_kick_rumble(float *out, const float *noise, int n, float lp_coef, fl
 
 /* KICK's TAPS (kick.hpp): ghost hits at a tempo division after each hit, a sine at the kick's
  * note under a short envelope, each one `feedback` times the one before. `count` is the frames
- * to the next ghost, `period` the division in frames; at a ghost the envelope jumps to `level`
- * and `level` falls by `feedback`. `env` decays by `decay` a sample. Branch-free. */
+ * to the next ghost, `period` the division in frames; at a ghost the envelope jumps to `level`,
+ * the sine starts again from zero and `level` falls by `feedback`. `env` decays by `decay` a sample. Branch-free. */
 void strata_kick_taps(float *out, int n, float *phase, float inc, float *env, float decay,
                       float *level, float feedback, int *count, int period, float gain);
 
