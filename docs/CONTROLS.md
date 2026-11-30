@@ -448,11 +448,12 @@ the pads. There the pads stay the piano, and the arrows are the menu's until CLR
 | FREEZE | OK: freeze the track (its loop from the next bar line), or unfreeze it; the menu stays open. LEFT/RIGHT: the loop's length. The row reads `1 BAR` (1 2 4 8), `WAIT` / `REC` while recording, `ON` frozen | `FREEZE ARMED`, `UNFROZEN` |
 | RELOAD SAMPLE | OK: load the track's sample again, the way back from a `FAIL` or a card that was out | `LOADING`, `NO SAMPLE` |
 | ZONES | OK: the track's zone list (below, "ZONES"). SAMPLE tracks only; the row reads how many zones the track has, `-` on another machine | `ZONES T8`, `ZONES: SAMPLE ONLY` |
+| PREP | OK: trim and normalize the track's file (below, "PREP"). SAMPLE tracks only; the row reads `-` on another machine | `PREP T8 Z1`, `PREP: SAMPLE ONLY`, `PREP: NO SAMPLE`, `PREP: FILE STREAMS` |
 | CAPTURE | OK: Track Launch's CAPTURE (LAUNCH, below) into the playing bank: what plays, launched lanes and all, becomes a pattern of its own in the first free slot, so a READ ONLY lane edits again. The row reads `TO A`, the bank; the menu stays open | `CAPTURING`, `CAPTURED A05` |
 
 UP/DOWN or A pick the row, LEFT/RIGHT or B change it, OK runs (and steps a setting forward), CLR
 closes. A lower pad still selects the track, so one menu walks GEN over a kit; the menu keeps its
-row between openings. The list wraps: from GENERATE, UP reaches CAPTURE, ZONES, RELOAD SAMPLE,
+row between openings. The list wraps: from GENERATE, UP reaches CAPTURE, PREP, ZONES, RELOAD SAMPLE,
 FREEZE, PLAY and SPEED. While the menu is open in GRID, notices show as a toast over the page tabs' line.
 
 - **TYPE** (Roland, 2026-11-29), each a part of its own kind: **KICK** four on the floor from
@@ -494,12 +495,13 @@ move) loads the track again.
 | Turn D | TUN, -24 to +24 semitones | `Z3 TUN +2` |
 | Push A, LEFT / RIGHT | MODE: ONE, LOOP, BAR1, BAR2, BAR4, BAR8 (LEFT goes back) | `Z3 BAR2` |
 | Push B | CHK: OFF, 1, 2, 3, 4 | `Z3 CHK 1` |
+| Push C | PREP for this zone (below, "PREP"); OK or CLR there comes back here | `PREP T8 Z3` |
 | Push D | SAMPLES for this zone: OK there puts the file on it, its settings kept (`ZONE 3 LOADING`); CLR at the top comes back here | |
 | CLR twice | Removes the zone (within 2 s); the ones after it move a note down | `CLR AGAIN: REMOVE 3`, `Z3 REMOVED` |
 | OK | Back to the track menu's rows | `TRACK MENU` |
 
-FUNC + OK / CLR stay redo and undo, FUNC + push A / B / D the kill switches, FUNC + LEFT / RIGHT
-free. A turn or push with no zones says `ADD ZONES IN SAMPLES`.
+FUNC + OK / CLR stay redo and undo, FUNC + push A / B / C / D the kill switches, FUNC + LEFT /
+RIGHT free. A turn or push with no zones says `ADD ZONES IN SAMPLES`.
 
 **Adding a zone is FUNC + OK in SAMPLES** (zones design, 2026-11-29): the file under the cursor
 becomes the selected track's next zone (`ZONE 3/16 ADDED`, `ZONES FULL` at 16), with the beat
@@ -507,6 +509,33 @@ playing; on a one-file track that file becomes zone 1 and the new one zone 2. SA
 (`ZONES: SAMPLE ONLY`); on a folder it says `FUNC+OK ADDS FILES`. Redo has nothing of SAMPLES' to
 redo, so FUNC + OK is free there. A plain OK on a track of two or more zones asks first
 (`OK AGAIN: REPLACE ALL`): one file replaces every zone.
+
+## PREP (the track menu's PREP row, or push C on ZONES)
+
+Samples step, PREP PR 1 (Roland, 2026-11-30), `app/ui_prep.hpp`, docs/DESIGN_NOTES.md "Prep".
+Trims and normalizes one file of a SAMPLE track: the track's file (zone 1) from the track menu,
+or the zone under the cursor from ZONES. The waveform fills the screen, bright between START and
+END, with START and END in seconds above it and GAIN and ZOOM under it. Nothing is written to the
+card: START, END and GAIN go in the zone record and play at the next hit. A plain track becomes
+one zone, which plays exactly as the file did. A file that streams (too long for RAM) is refused
+(`PREP: FILE STREAMS`).
+
+| Key | Does | Says |
+| --- | --- | --- |
+| Turn A / B | START / END, a column of the view a click, onto the nearest zero crossing within 1 ms (never back past where it was); FUNC: no snap. START stays before END | `STA 0.120S`, `END 1.860S` |
+| Turn C, LEFT / RIGHT | ZOOM: the whole file, x4, x16, x64, x256, around the marker moved last | `ZOOM X16` |
+| Turn D | GAIN, half a dB a click, 0 to +48 dB | `GAIN +6.0DB` |
+| Push A | START to the first sound above -50 dBFS: the silence before a take | `TRIMMED TO 0.310S`, `ALL SILENT` |
+| Push B | END just past the last sound above -50 dBFS | `END AT 1.860S` |
+| Push C | Hear the zone on its own note, held; again stops | `HEARING`, `HEAR OFF` |
+| Push D | NORM: GAIN so START..END peaks at -1 dBFS (read exactly, a second of audio a pass); again sets GAIN back to 0 | `NORM: READING`, `NORM +14.5DB`, `GAIN 0DB`, `NORM: SILENT` |
+| UP / DOWN | The zone before or after, on a track with zones | `PREP Z2`, `ONE ZONE ONLY` |
+| OK / CLR | Back to the track menu, or to ZONES on the zone PREP was on | `TRACK MENU`, `ZONES` |
+
+FUNC + OK / CLR stay redo and undo, FUNC + a push the kill switches, FUNC + the arrows free.
+While the file is loading the markers wait (`PREP: NOT LOADED`); GAIN still turns. NORM never
+cuts: a window already at or over -1 dBFS keeps GAIN 0. FUNC held shows PREP's own help page.
+
 ## FEEL (the PATTERN page)
 
 CyDrums' P8, `core/timing.hpp`. A pattern setting like swing, so its home is the PATTERN page

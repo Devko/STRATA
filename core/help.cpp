@@ -824,10 +824,24 @@ constexpr Text kZones = {"TRACK MENU ZONES:", {
     "D TUN  FUNC+A/B FINE",
     "FUNC+C  GAIN",
     "PUSH A MODE  LR TOO",
-    "PUSH B CHK  0-4",
+    "PUSH B CHK C PREP",
     "PUSH D  FILE: SAMPLES",
     "CLR TWICE  REMOVE",
     "OK  BACK TO THE ROWS",
+}};
+
+// PREP, the track menu's row on a SAMPLE track, or push C on ZONES (app/ui_prep.hpp).
+constexpr Text kPrep = {"TRACK MENU PREP:", {
+    "A STA  B END  SNAPPED",
+    "FUNC+A/B  NO SNAP",
+    "C ZOOM  LR TOO",
+    "D GAIN  HALF DB",
+    "PUSH A  CUT SILENCE",
+    "PUSH B  CUT THE TAIL",
+    "PUSH C  HEAR ON/OFF",
+    "PUSH D  NORM -1DB",
+    "UP/DOWN  OTHER ZONE",
+    "OK/CLR  BACK",
 }};
 
 bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
@@ -897,6 +911,7 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
             list[listed++] = &kArrRec;
             list[listed++] = &kTempoGuard;
             break;
+        case HelpScreen::prep:      list[listed++] = &kPrep; break;
         case HelpScreen::count:     break;
     }
 

@@ -79,6 +79,13 @@ struct PrepView {
 };
 PrepView prep_view(uint32_t file_frames, int zoom, uint32_t focus, int columns);
 
+// The waveform of `view` as `columns` columns of the mono sum's lowest and highest value, scaled
+// to int8 (a sample >> 8, the sum halved): what the screen draws. A column reads at most
+// kPrepColumnReads frames, evenly spaced, so a whole 30 s take costs a few thousand reads, not a
+// million; a column past the file is 0, 0.
+constexpr uint32_t kPrepColumnReads = 64;
+void prep_columns(const PrepPcm &pcm, const PrepView &view, int columns, int8_t *lo, int8_t *hi);
+
 // A marker turned `detents` (negative: earlier) by one column of `view` each, kept in
 // [0, file_frames]. `snap` moves it on to the nearest zero crossing; FUNC turns without.
 uint32_t prep_move(const PrepPcm &pcm, const PrepView &view, uint32_t at, int detents, bool snap);

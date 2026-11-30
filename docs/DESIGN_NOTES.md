@@ -602,4 +602,35 @@ CLEAN UP for unused copies yet.
   not up into the data folder, and a track playing a collected file opens the browser there. A
   file picked there is stored by its full path and marked at the next deliberate save
   (`collect_adopt`, before the save decides whether to collect).
-- Still to build in the samples step: PREP (TRIM and NORM, SLICE, WRITE) and AUTO REC.
+- **A collected file too long for RAM still streams.** A zone never streams, so one zone that
+  plays its whole file as is (`zone_plays_as_file`: START 0, END 0, no LVL, TUN, MODE, CHK or
+  GAIN of its own) loads as that plain file, local mark and all. The first ZONES or PREP edit that
+  gives it a sound of its own loads it as a zone; while the file streams, that edit is refused.
+- Still to build in the samples step: PREP's SLICE and WRITE, and AUTO REC.
+
+## Prep
+
+Samples step, PREP PR 1: TRIM and NORM (Roland, 2026-11-30; same design doc; NORM target
+-1 dBFS by Roland's answer to question 9). `app/ui_prep.hpp` draws and drives it, `core/prep.hpp`
+holds the arithmetic, and it writes only the zone record's START, END and GAIN, which zones PR 2
+already plays (`zone_window`, GAIN in the zone's level factor): no new DSP, nothing on the card.
+
+- **Where it opens.** The track menu's PREP row (zone 1, the track's file) and push C on ZONES
+  (the zone under the cursor; push C was ZONES' free push). A plain track becomes one zone
+  (`zone_make_one`), which loads exactly as before (see Collect, above), so opening PREP changes
+  nothing until an edit. RESAMPLE's "OK PREPS" from the design is left for later.
+- **Its PCM** is the pool's (`Storage::zone_pcm`): the zone's frames in the track's range, by the
+  loaded `ZoneLayout`, or the whole slot for a track loaded as one file. Nothing while the track
+  loads, fails or streams; the markers say `PREP: NOT LOADED`, GAIN still turns.
+- **The markers** move a column of the current view a click (120 columns), then onto the nearest
+  zero crossing of the mono sum within 1 ms, never back past where they were, so a slow turn at
+  x256 still moves. FUNC turns without the snap. START stays a frame short of END.
+- **Silence** is -50 dBFS (|sample| over 104), on the louder channel: push A puts START on the
+  first louder frame, push B END one past the last, both inside START..END.
+- **NORM** reads the exact peak of START..END, a second of audio a main-loop pass (the overview's
+  8-bit columns are too coarse for a quiet take), and sets the largest GAIN in half-dB steps that
+  keeps the peak at or under -1 dBFS. It never cuts. Push D again after a NORM sets GAIN to 0.
+- **The waveform** is drawn from the PCM each frame, at most 64 reads a column, so a 30 s take
+  costs about 7,700 reads a redraw at any zoom.
+- **FUNC's help** has its own screen while PREP is up (`HelpScreen::prep`): GRID's and KEYS' help
+  lists were full.

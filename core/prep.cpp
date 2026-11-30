@@ -117,6 +117,29 @@ PrepView prep_view(uint32_t file_frames, int zoom, uint32_t focus, int columns) 
     return view;
 }
 
+void prep_columns(const PrepPcm &pcm, const PrepView &view, int columns, int8_t *lo, int8_t *hi) {
+    for (int x = 0; x < columns; x++) {
+        lo[x] = 0;
+        hi[x] = 0;
+    }
+    if (!usable(pcm)) return;
+    const uint32_t per = view.per_column;
+    const uint32_t stride = per > kPrepColumnReads ? per / kPrepColumnReads : 1u;
+    uint32_t first = view.first;
+    for (int x = 0; x < columns; x++, first += per) {
+        if (first >= pcm.frames) break;
+        const uint32_t end = first + per < pcm.frames ? first + per : pcm.frames;
+        int low = 32767, high = -32768;
+        for (uint32_t i = first; i < end; i += stride) {
+            const int v = pcm.channels == 2 ? mono(pcm, i) >> 1 : mono(pcm, i);
+            low = v < low ? v : low;
+            high = v > high ? v : high;
+        }
+        lo[x] = int8_t(low >> 8);
+        hi[x] = int8_t(high >> 8);
+    }
+}
+
 uint32_t prep_move(const PrepPcm &pcm, const PrepView &view, uint32_t at, int detents, bool snap) {
     const uint32_t step = view.per_column;
     const uint32_t limit = pcm.frames;

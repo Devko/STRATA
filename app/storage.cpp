@@ -2785,6 +2785,30 @@ bool Storage::request_zone_remove(int track, int zone) {
     return true;
 }
 
+bool Storage::zone_pcm(int track, int zone, PrepPcm &out) const {
+    out = PrepPcm{};
+    if (track < 0 || track >= kTracks || zone < 0 || streaming(track)) return false;
+    if (sample_track_ == track) return false;                  // loading
+    const SampleSlot &slot = pool_.slot(track);
+    if (slot.state != SampleState::ready || slot.frames == 0) return false;
+    if (slot.channels != 1 && slot.channels != 2) return false;
+    const int16_t *data = region_ + slot.offset / sizeof(int16_t);
+    const ZoneLayout &layout = engine_->zones_for_load(track);
+    uint32_t first = 0, frames = slot.frames;
+    if (layout.count > 0) {
+        if (zone >= int(layout.count)) return false;
+        first = layout.base[zone];
+        frames = layout.frames[zone];
+        if (first >= slot.frames || frames > slot.frames - first) return false;
+    } else if (zone != 0) {
+        return false;
+    }
+    out.data = data + size_t(first) * slot.channels;
+    out.frames = frames;
+    out.channels = slot.channels;
+    return true;
+}
+
 bool Storage::request_zone_move(int track, int zone, int step) {
     if (track < 0 || track >= kTracks) return false;
     KitTrack &kit = engine_->project_for_load().kit.tracks[track];

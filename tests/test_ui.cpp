@@ -154,6 +154,10 @@ struct UiProbe {
     static bool track_menu(const Strata &app) { return app.track_menu_; }
     static int track_menu_cursor(const Strata &app) { return app.track_menu_cursor_; }
     static bool zones_view(const Strata &app) { return app.zones_view_; }
+    static bool prep_view(const Strata &app) { return app.prep_view_; }
+    static int help_screen(const Strata &app) { return int(app.help_place().screen); }
+    static int prep_zone(const Strata &app) { return app.prep_zone_; }
+    static int prep_zoom(const Strata &app) { return app.prep_zoom_; }
     static int zone_cursor(const Strata &app) { return app.zone_cursor_; }
     static PerfFx perf_picked(const Strata &app) { return app.perf_picked_; }
     static uint8_t perf_amount(const Strata &app) { return app.perf_amount_; }
@@ -268,6 +272,9 @@ struct UiProbe {
         app.track_ok_held_ = false;
         app.help_page_ = 0;
         app.zones_view_ = false;
+        app.prep_view_ = false;
+        app.prep_hear_note_ = -1;
+        app.prep_norm_scan_ = false;
         app.zone_cursor_ = 0;
         app.zone_remove_armed_ = -1;
         app.zone_preview_note_ = -1;
@@ -448,7 +455,7 @@ enum MenuRow : int { kMenuSave, kMenuJam, kMenuArr, kMenuClick, kMenuCountIn, kM
 enum TrackMenuRow : int { kTrackGenerate, kTrackType, kTrackDensity, kTrackRange, kTrackLeap, kTrackWhat,
                           kTrackEvolve, kTrackMode, kTrackMutation, kTrackAmount, kTrackKeep,
                           kTrackHome, kTrackSpeed, kTrackPlay, kTrackFreeze, kTrackSample,
-                          kTrackZones, kTrackCapture, kTrackRowCount };
+                          kTrackZones, kTrackPrep, kTrackCapture, kTrackRowCount };
 
 // FUNC + HOME, then DOWN to `row`: the cursor starts on SAVE each time the menu opens.
 void menu_to(int row) {
@@ -10058,6 +10065,52 @@ TEST(ui_screenshots) {
         kit = was;
     }
 
+    // PREP on a take: a decaying hit after a little silence, trimmed and normalized
+    // (docs/MANUAL.md, "Prepping a sample").
+    {
+        const int track = UiProbe::selected(app);
+        KitTrack &kit = app_engine().project_for_load().kit.tracks[track];
+        static KitTrack was;
+        was = kit;
+        static uint8_t bytes[44 + 2 * 8000];
+        enaga::wav::Format format;
+        format.channels = 1;
+        format.rate = 48000;
+        format.bits = 16;
+        enaga::wav::header(bytes, format, 8000u * 2u);
+        for (int f = 0; f < 8000; f++) {
+            const int t = f - 600;
+            const int phase = t % 96;
+            const int tri = phase < 48 ? phase * 2 - 48 : 144 - phase * 2;     // -48..48
+            const int amp = t < 0 ? 0 : (t > 6000 ? 0 : 6000 - t);
+            const int16_t v = int16_t(tri * amp / 24);                         // up to 12,000
+            bytes[44 + 2 * f] = uint8_t(uint16_t(v) & 0xFFu);
+            bytes[45 + 2 * f] = uint8_t(uint16_t(v) >> 8);
+        }
+        enaga::files::make_folder("/RECORD");
+        host.write_file("/RECORD/STRATA_9.WAV", bytes, sizeof bytes);
+        post_track(Cmd::set_machine, track, uint8_t(MachineId::sample));
+        pump(4);
+        zones_clear(kit);
+        CHECK(app_storage().request_sample_file(track, "/RECORD/STRATA_9.WAV"));
+        CHECK(pump_until_idle());
+        app.on_key(ENAGA_KEY_OK, true);
+        pump(600);
+        app.on_key(ENAGA_KEY_OK, false);
+        while (UiProbe::track_menu_cursor(app) != kTrackPrep) key(ENAGA_KEY_DOWN);
+        key(ENAGA_KEY_OK);
+        key(ENAGA_KEY_PUSH_A);
+        CHECK(pump_until_idle());
+        app.on_encoder(1, -40);
+        key(ENAGA_KEY_PUSH_D);
+        pump(4);
+        CHECK(UiProbe::prep_view(app));
+        write_shot(folder, "prep", 2000);
+        key(ENAGA_KEY_OK);
+        key(ENAGA_KEY_CLR);
+        kit = was;
+    }
+
     key(ENAGA_KEY_F6);
     key(ENAGA_KEY_F4);
     host.set_device(0);
@@ -15607,4 +15660,173 @@ TEST(ui_projects_push_d_collects_the_open_project) {
     CHECK(std::strcmp(UiProbe::notice(app), "NOTHING TO COLLECT") == 0);
     key(ENAGA_KEY_CLR);
     key(ENAGA_KEY_F4);
+}
+
+namespace {
+
+// A take for PREP: 1,000 frames of silence, a square wave of +-9000 (crossing zero every 16
+// frames) to frame 3,000, silence to 4,000. Loaded on track 1 as a SAMPLE track.
+void prep_take() {
+    static uint8_t bytes[44 + 2 * 4000];
+    enaga::wav::Format format;
+    format.channels = 1;
+    format.rate = 48000;
+    format.bits = 16;
+    enaga::wav::header(bytes, format, 4000u * 2u);
+    for (uint32_t f = 0; f < 4000; f++) {
+        const int16_t v = f < 1000 || f >= 3000 ? 0 : ((f / 16u) % 2u == 0u ? 9000 : -9000);
+        bytes[44 + 2 * f] = uint8_t(uint16_t(v) & 0xFFu);
+        bytes[45 + 2 * f] = uint8_t(uint16_t(v) >> 8);
+    }
+    enaga::files::make_folder("/SAMPLES");
+    FakeHost::the().write_file("/SAMPLES/TAKE.WAV", bytes, sizeof bytes);
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::sample));
+    pump(4);
+    KitTrack &kit = app_engine().project_for_load().kit.tracks[0];
+    zones_clear(kit);
+    CHECK(app_storage().request_sample_file(0, "/SAMPLES/TAKE.WAV"));
+    CHECK(pump_until_idle());
+}
+
+const KitTrack &prep_kit() { return app_engine().project().kit.tracks[0]; }
+
+}  // namespace
+
+TEST(ui_prep_trims_and_normalizes_a_plain_tracks_file) {
+    Strata &app = fresh();
+    prep_take();
+    CHECK_EQ(int(prep_kit().zone_count), 0);
+    track_menu_to(kTrackPrep);
+    key(ENAGA_KEY_OK);
+    pump(2);
+    CHECK(UiProbe::prep_view(app));
+    CHECK(notice_is(app, "PREP T1 Z1"));
+    // The plain track is one zone now, playing exactly as before: nothing reloads.
+    CHECK_EQ(int(prep_kit().zone_count), 1);
+    CHECK(zone_plays_as_file(prep_kit()));
+    CHECK_EQ(UiProbe::help_screen(app), int(HelpScreen::prep));     // FUNC's help is PREP's
+    check_layout(app, "PREP on a plain file");
+
+    // push A: START to the first sound, 1,000 frames in.
+    key(ENAGA_KEY_PUSH_A);
+    CHECK_EQ(int(prep_kit().zones[0].start), 1000);
+    CHECK(notice_is(app, "TRIMMED TO 0.020S"));
+    // The first edit makes it a zone: it loads again, as one.
+    CHECK(pump_until_idle());
+    CHECK_EQ(int(app_engine().zones_for_load(0).count), 1);
+    // push B: END past the last sound.
+    key(ENAGA_KEY_PUSH_B);
+    CHECK_EQ(int(prep_kit().zones[0].end), 3000);
+    CHECK(notice_is(app, "END AT 0.062S"));
+
+    // A turn of A at the whole file's view: 4,000 / 120 = 33 frames, then onto a crossing.
+    app.on_encoder(0, 1);
+    pump(1);
+    const uint32_t start = prep_kit().zones[0].start;
+    CHECK(start > 1000u && start <= 1033u + 48u);
+    CHECK(start == 1033u || ((start + 1u) % 16u) == 0u);      // the last frame before a flip
+    // FUNC: no snap.
+    app.on_key(ENAGA_KEY_F1, true);
+    app.on_encoder(0, -1);
+    app.on_key(ENAGA_KEY_F1, false);
+    pump(1);
+    CHECK_EQ(int(prep_kit().zones[0].start), int(start) - 33);
+    // START never reaches END.
+    app.on_encoder(0, 200);
+    pump(1);
+    CHECK(prep_kit().zones[0].start < prep_kit().zones[0].end);
+
+    // ZOOM, on C and the arrows.
+    app.on_encoder(2, 1);
+    CHECK_EQ(UiProbe::prep_zoom(app), 1);
+    key(ENAGA_KEY_RIGHT);
+    CHECK_EQ(UiProbe::prep_zoom(app), 2);
+    CHECK(notice_is(app, "ZOOM X16"));
+    key(ENAGA_KEY_LEFT);
+    key(ENAGA_KEY_LEFT);
+    key(ENAGA_KEY_LEFT);
+    CHECK_EQ(UiProbe::prep_zoom(app), 0);
+
+    // push D: NORM. The peak of 9,000 is 11.2 dB under full scale: +10.0 dB to -1 dBFS.
+    app.on_encoder(0, -200);
+    pump(1);
+    key(ENAGA_KEY_PUSH_D);
+    CHECK(notice_is(app, "NORM: READING"));
+    pump(4);
+    CHECK_EQ(int(prep_kit().zones[0].gain), 20);
+    CHECK(notice_is(app, "NORM +10.0DB"));
+    CHECK_EQ(int(app_engine().zones_for_load(0).count), 1);
+    // Again: back to 0.
+    key(ENAGA_KEY_PUSH_D);
+    CHECK_EQ(int(prep_kit().zones[0].gain), 0);
+    CHECK(notice_is(app, "GAIN 0DB"));
+    // D turns GAIN by hand.
+    app.on_encoder(3, 3);
+    pump(1);
+    CHECK_EQ(int(prep_kit().zones[0].gain), 3);
+    CHECK(notice_is(app, "GAIN +1.5DB"));
+    check_layout(app, "PREP after a trim");
+
+    // push C hears it, held; again stops.
+    key(ENAGA_KEY_PUSH_C);
+    CHECK(notice_is(app, "HEARING"));
+    key(ENAGA_KEY_PUSH_C);
+    CHECK(notice_is(app, "HEAR OFF"));
+    // UP / DOWN: one zone only.
+    key(ENAGA_KEY_DOWN);
+    CHECK(notice_is(app, "ONE ZONE ONLY"));
+
+    // OK: back to the menu, the trim kept.
+    key(ENAGA_KEY_OK);
+    CHECK(!UiProbe::prep_view(app));
+    CHECK(UiProbe::track_menu(app));
+    CHECK(notice_is(app, "TRACK MENU"));
+    CHECK_EQ(int(prep_kit().zones[0].end), 3000);
+    key(ENAGA_KEY_CLR);
+}
+
+TEST(ui_prep_opens_on_the_zone_under_zones_cursor_and_clr_goes_back) {
+    Strata &app = fresh();
+    zone_track(3);
+    zones_open();
+    key(ENAGA_KEY_DOWN);
+    CHECK_EQ(UiProbe::zone_cursor(app), 1);
+    key(ENAGA_KEY_PUSH_C);
+    CHECK(UiProbe::prep_view(app));
+    CHECK_EQ(UiProbe::prep_zone(app), 1);
+    CHECK(notice_is(app, "PREP T1 Z2"));
+    check_layout(app, "PREP on a zone not loaded");
+    // Not loaded (these files are not on the card): the markers wait, GAIN does not.
+    app.on_encoder(0, 1);
+    CHECK(notice_is(app, "PREP: NOT LOADED"));
+    app.on_encoder(3, 2);
+    CHECK_EQ(int(zone_in_kit(1).gain), 2);
+    // UP / DOWN walk the zones.
+    key(ENAGA_KEY_DOWN);
+    CHECK_EQ(UiProbe::prep_zone(app), 2);
+    key(ENAGA_KEY_DOWN);
+    CHECK_EQ(UiProbe::prep_zone(app), 0);
+    CHECK(notice_is(app, "PREP Z1"));
+    key(ENAGA_KEY_CLR);
+    CHECK(!UiProbe::prep_view(app));
+    CHECK(UiProbe::zones_view(app));
+    CHECK_EQ(UiProbe::zone_cursor(app), 0);           // where PREP was last
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_CLR);
+}
+
+TEST(ui_prep_says_sample_only_and_no_sample) {
+    Strata &app = fresh();
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::kick));
+    pump(4);
+    track_menu_to(kTrackPrep);
+    key(ENAGA_KEY_OK);
+    CHECK(!UiProbe::prep_view(app));
+    CHECK(notice_is(app, "PREP: SAMPLE ONLY"));
+    zone_track(0);
+    track_menu_to(kTrackPrep);
+    key(ENAGA_KEY_OK);
+    CHECK(!UiProbe::prep_view(app));
+    CHECK(notice_is(app, "PREP: NO SAMPLE"));
+    key(ENAGA_KEY_CLR);
 }

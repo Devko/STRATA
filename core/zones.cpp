@@ -91,6 +91,14 @@ void zones_clear(KitTrack &track) {
     track.zone_count = 0;
 }
 
+bool zone_make_one(KitTrack &track) {
+    if (track.zone_count > 0 || track.sample[0] == '\0') return false;
+    zone_reset(track.zones[0]);
+    copy_path(track.zones[0].path, track.sample);
+    track.zone_count = 1;
+    return true;
+}
+
 bool zone_plays_as_file(const KitTrack &track) {
     if (track.zone_count != 1) return false;
     const ZoneSound sound = zone_sound(track.zones[0]);

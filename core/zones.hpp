@@ -39,6 +39,11 @@ bool zone_set_path(KitTrack &track, int index, const char *path);
 // (SAMPLES' OK, a resample into the track).
 void zones_clear(KitTrack &track);
 
+// A plain track's one file as zone 1, with the whole file's sound (zone_reset), so it has a
+// record to carry a mark or a trim; it plays exactly as before (zone_plays_as_file). False, and
+// nothing changes, for a track that already has zones or names no file.
+bool zone_make_one(KitTrack &track);
+
 // True when the track is one zone that plays its whole file as is: START 0, END 0, no level,
 // tune, choke or gain, ONE. A collected plain track is such a zone (core/collect.hpp), and the
 // loader reads it as the plain file it plays as, so a file too long for RAM still streams (a

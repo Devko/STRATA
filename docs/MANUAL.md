@@ -841,6 +841,7 @@ zones and edits the one under the cursor:
 | D | TUN |
 | push A, LEFT / RIGHT | MODE |
 | push B | CHK |
+| push C | PREP for this zone (below) |
 | push D | SAMPLES, to put another file on this zone (its settings stay) |
 | FUNC + UP / DOWN | moves the zone, and so its note |
 | CLR twice | removes the zone |
@@ -853,6 +854,30 @@ The zones load one after another into the track's memory. If one is stereo, the 
 made stereo too, which doubles their memory. A zone that cannot load (the file is gone, or
 `NO ROOM`) is skipped with the ones after it, and the zones before it play. GRAIN on a zone track
 plays zone 1. A track with one zone is that file, with the zone's settings.
+
+**Prepping a sample.** The track menu's **PREP** row trims and normalizes the track's file
+without a PC, and push C on ZONES does the same for the zone under the cursor. The file on the
+card is never changed: START, END and GAIN are kept in the kit, so a take recorded with silence
+in front of it, or too quiet, plays right with the beat running.
+
+| Key | Does |
+| --- | --- |
+| A / B | START / END, a column of the waveform a click, onto the nearest zero crossing so the cut does not click; with FUNC, exactly where turned |
+| C, LEFT / RIGHT | ZOOM: the whole file, x4, x16, x64, x256 around the marker moved last |
+| D | GAIN, half a dB a click, up to +48 dB |
+| push A | START to the first sound: the silence before a take goes |
+| push B | END just past the last sound |
+| push C | hear it; again stops |
+| push D | NORM: the GAIN that brings the loudest point between START and END to -1 dBFS; again sets GAIN back to 0 |
+| UP / DOWN | the zone before or after |
+| OK or CLR | back to the track menu, or to ZONES |
+
+"The first sound" is the first point above -50 dBFS, so a little hiss before a take counts as
+silence. NORM never turns a sample down. A track with one file becomes a track of one zone, which
+plays exactly as before. A file too long for RAM, which streams, cannot be prepped
+(`PREP: FILE STREAMS`).
+
+<p><img src="screens/prep.png" width="256" alt="PREP: a take trimmed and normalized"></p>
 
 **The waveform.** The SRC page draws the sample across the screen: the STA..LEN window bright with
 a line at each end, the rest dim, a dotted line at each slice (even or AUTO), and a column

@@ -688,6 +688,7 @@ public:
 #include "ui_section.hpp"
 #include "ui_trackmenu.hpp"
 #include "ui_zones.hpp"
+#include "ui_prep.hpp"
 #include "ui_pickview.hpp"
 #include "ui_listview.hpp"
 
@@ -1185,6 +1186,20 @@ private:
     bool zones_return_ = false;
     int zone_target_ = -1;
     int zone_target_track_ = -1;
+    // PREP over the track menu or ZONES (app/ui_prep.hpp): one zone's START, END and GAIN.
+    bool prep_view_ = false;
+    int prep_track_ = 0;
+    int prep_zone_ = 0;
+    bool prep_from_zones_ = false;     // OK and CLR go back to ZONES
+    int prep_zoom_ = 0;                // 0-4: x1 to x256
+    uint32_t prep_focus_ = 0;          // the frame the zoom centres on: the marker moved last
+    bool prep_norm_scan_ = false;      // NORM is reading the window's peak
+    bool prep_normed_ = false;         // GAIN is NORM's: push D again sets it back to 0
+    PrepPeak prep_peak_;
+    int prep_hear_note_ = -1;          // push C's held note, or -1
+    int prep_hear_track_ = 0;
+    int8_t prep_lo_[120] = {};
+    int8_t prep_hi_[120] = {};
     // SAMPLES' OK on a zone track asks again before one file replaces every zone.
     int replace_armed_ = -1;
     uint32_t replace_armed_at_ms_ = 0;

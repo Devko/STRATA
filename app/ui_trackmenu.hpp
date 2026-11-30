@@ -36,13 +36,14 @@
     //   RELOAD SAMPLE OK: load its sample again, the way back from a FAIL or a pulled card
     //   ZONES         OK: a SAMPLE track's zone list, to edit (app/ui_zones.hpp); the value is
     //                 how many zones it has
+    //   PREP          OK: trim and normalize the track's file, zone 1 (app/ui_prep.hpp)
     //   CAPTURE       OK: what plays, launched lanes and all, into the first free slot of the
     //                 playing bank (Track Launch's CAPTURE, core/launch.hpp; U2, D4). Last, so
     //                 UP from GENERATE reaches it: it is the answer to READ ONLY
     static constexpr uint32_t kTrackMenuHoldMs = 500;
     enum class TrackRow : uint8_t { generate, type, density, range, leap, what, evolve, mode, kind,
                                     amount, keep, home, speed, play, freeze, sample, zones,
-                                    capture, count };
+                                    prep, capture, count };
     static constexpr int kTrackRows = int(TrackRow::count);
     static constexpr int kTrackRowsShown = 9;
 
@@ -65,6 +66,7 @@
             case TrackRow::freeze:   return "FREEZE";
             case TrackRow::capture:  return "CAPTURE";
             case TrackRow::zones:    return "ZONES";
+            case TrackRow::prep:     return "PREP";
             default:                 return "RELOAD SAMPLE";
         }
     }
@@ -119,6 +121,9 @@
                     append_number(out, uint32_t(kTakeBars[freeze_bars_index_]));
                     append(out, " BAR");
                 }
+                break;
+            case TrackRow::prep:
+                if (!zone_track()) *out++ = '-';
                 break;
             case TrackRow::zones:
                 if (!zone_track()) {
@@ -299,6 +304,9 @@
             case TrackRow::zones:
                 open_zones();
                 break;
+            case TrackRow::prep:
+                open_prep(0, false);
+                break;
             case TrackRow::capture:
                 // As a held OK on LAUNCH, into the playing bank: the audio side answers
                 // CAPTURED or NO FREE SLOT IN BANK (service_launch). The menu stays.
@@ -313,6 +321,7 @@
 
     // True when the key was the menu's, or the OK hold's.
     bool on_track_menu_key(int key, bool down) {
+        if (track_menu_ && prep_view_) return on_prep_key(key, down);
         if (track_menu_ && zones_view_) return on_zones_key(key, down);
         if (track_menu_) {
             const bool mine = key == ENAGA_KEY_OK || key == ENAGA_KEY_UP ||
@@ -323,6 +332,7 @@
             switch (key) {
                 case ENAGA_KEY_CLR:
                     track_menu_ = false;
+                    close_prep();
                     close_zones();
                     notice_logged(mode_ == Mode::keys ? "KEYS" : "GRID");
                     break;
@@ -362,7 +372,9 @@
     // to KEYS too: HOME twice is a screen change).
     void service_track_menu() {
         if (track_menu_ && (!track_menu_screen() || mode_ != track_menu_mode_)) track_menu_ = false;
+        if (!track_menu_ && prep_view_) close_prep();
         if (!track_menu_ && zones_view_) close_zones();
+        service_prep();
         if (!track_ok_held_) return;
         if (!track_ok_target()) {
             track_ok_held_ = false;
@@ -372,6 +384,7 @@
         track_ok_held_ = false;
         track_menu_ = true;
         track_menu_mode_ = mode_;
+        close_prep();
         close_zones();
         post_evolve_config();
         char *out = notice_buffer_;
@@ -382,6 +395,10 @@
     }
 
     void draw_track_menu(enaga::Canvas &canvas) {
+        if (prep_view_) {
+            draw_prep(canvas);
+            return;
+        }
         if (zones_view_) {
             draw_zones(canvas);
             return;
