@@ -85,6 +85,9 @@ struct UiProbe {
         app.post(Cmd::set_varispeed, 0, 0, 0);
     }
     static int vari(const Strata &app) { return app.vari_; }
+    // VariSpeed's turn as PERFORM's FUNC + C makes it, from any screen: the tests of what it does
+    // to the clock run on GRID, where VALUE is the tempo.
+    static void vari_turn(Strata &app, int delta) { app.vari_turn_by(delta); }
     static int rel_all_knob(const Strata &app) { return app.rel_all_; }
     static int len_all_knob(const Strata &app) { return app.len_all_; }
     static int rnd_unit(const Strata &app) { return app.rnd_unit_; }
@@ -188,6 +191,10 @@ struct UiProbe {
         app.loop_mix_ = 0;
         app.perf_step_keys_ = 0;
         app.value_alone_ = false;
+        for (int k = 0; k <= Strata::kValueKnob; k++) {   // no layer held from the last test's turn
+            app.knob_turned_[k] = false;
+            app.knob_moves_[k] = false;
+        }
         app.tap_ = TapTempo{};            // a tap count the last test left half done
         app.nudge_ = Nudge{};
         app.len_repeat_key_ = -1;
@@ -1176,9 +1183,9 @@ TEST(ui_the_retired_chords_say_where_their_moves_went_and_do_nothing_else) {
     // Backlog D1 and D5 (2026-11-25): FUNC + VALUE (the DJ filter), FUNC + push D (the tape
     // stop) and FUNC + MUTATE (the delay freeze) retired for the mixer's slots 1-2, 8 and 5.
     // FUNC + push D is the kill for all bands since (D2, 2026-11-28).
-    // FUNC + VALUE is VariSpeed since (core/varispeed.hpp): it moves no DJ filter and not the
-    // project's tempo. The other two name their slot, and fall through to no page's push or
-    // mutation.
+    // FUNC + VALUE is ENERGY since 2026-11-30 (VariSpeed before it): it moves no DJ filter, not
+    // the project's tempo and not VariSpeed. The other two name their slot, and fall through to
+    // no page's push or mutation.
     Strata &app = fresh();
     pump(2);
     const uint8_t undo_before = undo_depth();
@@ -1189,7 +1196,8 @@ TEST(ui_the_retired_chords_say_where_their_moves_went_and_do_nothing_else) {
     pump(2);
     CHECK_EQ(int(app_engine().project().settings.master[int(MasterField::dj)]), 64);
     CHECK_EQ(UiProbe::tempo_tenths(app), tempo);
-    CHECK_EQ(UiProbe::vari(app), 10);
+    CHECK_EQ(UiProbe::vari(app), 0);
+    CHECK_EQ(int(app_engine().energy()), 20);
     UiProbe::moves_to_rest(app);
 
     // FUNC + push D is the kill EQ's fourth switch since 2026-11-28 (D2): every band out, and
@@ -1445,10 +1453,11 @@ TEST(ui_the_value_encoder_is_the_tempo_and_a_refused_transport_is_recorded) {
     CHECK(!host.running());
 }
 
-TEST(ui_func_value_is_varispeed_the_clock_and_every_pitch_together) {
-    // core/varispeed.hpp: FUNC + turn VALUE moves the clock and every machine's pitch by one
-    // ratio, the project keeps its tempo, FUNC + tap VALUE snaps back, and an outside clock
-    // refuses it and takes it back to rest.
+TEST(ui_varispeed_moves_the_clock_and_every_pitch_together) {
+    // core/varispeed.hpp: VariSpeed (PERFORM's FUNC + turn C, the gesture's own test below) moves
+    // the clock and every machine's pitch by one ratio, the project keeps its tempo, the detent
+    // stops on rest, and an outside clock refuses it and takes it back to rest. On GRID, where
+    // VALUE alone is the tempo.
     Strata &app = fresh();
     FakeHost &host = FakeHost::the();
     pump(2);
@@ -1457,8 +1466,7 @@ TEST(ui_func_value_is_varispeed_the_clock_and_every_pitch_together) {
     CHECK_EQ(int(tempo), 1300);
 
     // An octave up in twelve clicks of ten: twice the tempo on the clock, the project's alone.
-    app.on_key(ENAGA_KEY_F1, true);
-    for (int i = 0; i < 12; i++) app.on_encoder(4, 10);
+    for (int i = 0; i < 12; i++) UiProbe::vari_turn(app, 10);
     pump(2);
     CHECK_EQ(UiProbe::vari(app), 120);
     CHECK_EQ(int(app_engine().varispeed()), 120);
@@ -1471,16 +1479,16 @@ TEST(ui_func_value_is_varispeed_the_clock_and_every_pitch_together) {
     CHECK(UiProbe::live_strip(app, strip));
     CHECK(std::strstr(strip, "VS+") != nullptr);
     // Held at the octave.
-    app.on_encoder(4, 5);
+    UiProbe::vari_turn(app, 5);
     CHECK_EQ(UiProbe::vari(app), 120);
 
     // Back down through 0 stops on it (the eleventh click, from +1.0), and on past it the next.
-    for (int i = 0; i < 11; i++) app.on_encoder(4, -11);
+    for (int i = 0; i < 11; i++) UiProbe::vari_turn(app, -11);
     pump(2);
     CHECK_EQ(UiProbe::vari(app), 0);
     CHECK_NEAR(host.tempo(), 130.0f, 0.01);
     CHECK_EQ(UiProbe::notice(app), "VARISPEED 0 130.0");
-    app.on_encoder(4, -5);
+    UiProbe::vari_turn(app, -5);
     pump(2);
     CHECK_EQ(UiProbe::vari(app), -5);
     CHECK_NEAR(host.tempo(), 130.0f * vari_ratio(-5), 0.01);
@@ -1489,17 +1497,14 @@ TEST(ui_func_value_is_varispeed_the_clock_and_every_pitch_together) {
     CHECK(std::strstr(strip, "VS-") != nullptr);
 
     // VALUE alone turns the project's tempo, and the clock follows it times the ratio.
-    app.on_key(ENAGA_KEY_F1, false);
     app.on_encoder(4, 100);                          // ten BPM
     pump(2);
     CHECK_EQ(int(UiProbe::tempo_tenths(app)), 1400);
     CHECK_EQ(int(app_engine().project().settings.tempo_centi_bpm), 14000);
     CHECK_NEAR(host.tempo(), 140.0f * vari_ratio(-5), 0.01);
 
-    // FUNC + tap VALUE (nothing picked): back to rest, the project's tempo on the clock.
-    app.on_key(ENAGA_KEY_F1, true);
-    app.on_key(ENAGA_KEY_PUSH_VALUE, true);
-    app.on_key(ENAGA_KEY_PUSH_VALUE, false);
+    // Turned back, the detent catches it: the project's tempo on the clock.
+    UiProbe::vari_turn(app, 20);
     pump(2);
     CHECK_EQ(UiProbe::vari(app), 0);
     CHECK_EQ(int(app_engine().varispeed()), 0);
@@ -1507,15 +1512,13 @@ TEST(ui_func_value_is_varispeed_the_clock_and_every_pitch_together) {
     CHECK_EQ(UiProbe::notice(app), "VARISPEED 0 140.0");
 
     // Near the top of the clock's range the turn stops where the tempo still fits.
-    app.on_key(ENAGA_KEY_F1, false);
     for (int i = 0; i < 1400; i++) {
         app.on_encoder(4, +1);
         if ((i & 63) == 63) pump();
     }
     pump();
     CHECK_EQ(int(UiProbe::tempo_tenths(app)), 2800);
-    app.on_key(ENAGA_KEY_F1, true);
-    for (int i = 0; i < 20; i++) app.on_encoder(4, 1);
+    for (int i = 0; i < 20; i++) UiProbe::vari_turn(app, 1);
     pump(2);
     CHECK(UiProbe::vari(app) > 0 && UiProbe::vari(app) < 20);
     CHECK(host.tempo() <= 300.0f);
@@ -1523,7 +1526,6 @@ TEST(ui_func_value_is_varispeed_the_clock_and_every_pitch_together) {
     const int set = UiProbe::vari(app);
     // And a faster project tempo brings it back towards 0 rather than past 300, and says so
     // (the review's L4: it used to be silent).
-    app.on_key(ENAGA_KEY_F1, false);
     app.on_encoder(4, 200);                          // 300 BPM
     pump(2);
     CHECK_EQ(UiProbe::vari(app), 0);
@@ -1542,8 +1544,7 @@ TEST(ui_func_value_is_varispeed_the_clock_and_every_pitch_together) {
     CHECK_EQ(UiProbe::vari(app), set);
     CHECK_EQ(int(app_engine().varispeed()), set);
     CHECK_NEAR(host.tempo(), 130.0f * vari_ratio(int8_t(set)), 0.01);
-    app.on_key(ENAGA_KEY_F1, true);
-    app.on_encoder(4, 30);
+    UiProbe::vari_turn(app, 30);
     pump(2);
     CHECK_EQ(UiProbe::vari(app), set + 30);
     host.set_source(ENAGA_CLOCK_MIDI);
@@ -1551,7 +1552,7 @@ TEST(ui_func_value_is_varispeed_the_clock_and_every_pitch_together) {
     CHECK_EQ(UiProbe::vari(app), 0);
     CHECK_EQ(int(app_engine().varispeed()), 0);
     CHECK_EQ(UiProbe::notice(app), "VARISPEED 0 EXT CLOCK");
-    app.on_encoder(4, 10);
+    UiProbe::vari_turn(app, 10);
     pump(2);
     CHECK_EQ(UiProbe::vari(app), 0);
     CHECK_EQ(UiProbe::notice(app), "EXT CLOCK");
@@ -1561,7 +1562,6 @@ TEST(ui_func_value_is_varispeed_the_clock_and_every_pitch_together) {
     pump(2);
     CHECK_NEAR(host.tempo(), 130.0f, 0.01);
     CHECK(!UiProbe::clock_refused(app));
-    app.on_key(ENAGA_KEY_F1, false);
 }
 
 TEST(ui_stop_under_a_running_outside_clock_resets_nothing_until_the_clock_stops) {
@@ -5170,9 +5170,7 @@ TEST(ui_a_sections_tempo_is_set_here_or_skipped_under_an_outside_clock) {
     // With VariSpeed off rest the clock is the section's tempo times its ratio, as for VALUE's
     // turn: the song keeps its VariSpeed across a section's BPM (it played the plain BPM until
     // VALUE was touched).
-    app.on_key(ENAGA_KEY_F1, true);
-    app.on_encoder(4, -5);
-    app.on_key(ENAGA_KEY_F1, false);
+    UiProbe::vari_turn(app, -5);
     pump(2);
     CHECK_EQ(UiProbe::vari(app), -5);
     status.bump_tempo_due(12000);
@@ -5180,9 +5178,7 @@ TEST(ui_a_sections_tempo_is_set_here_or_skipped_under_an_outside_clock) {
     CHECK_NEAR(host.tempo(), 120.0f * vari_ratio(-5), 0.01);
     CHECK_EQ(int(app_engine().project().settings.tempo_centi_bpm), 13000);
     // And VariSpeed builds on the section's tempo, not on the project's.
-    app.on_key(ENAGA_KEY_F1, true);
-    app.on_encoder(4, 5);
-    app.on_key(ENAGA_KEY_F1, false);
+    UiProbe::vari_turn(app, 5);
     pump(2);
     CHECK_EQ(UiProbe::vari(app), 0);
     CHECK_NEAR(host.tempo(), 120.0f, 0.01);
@@ -12329,7 +12325,7 @@ TEST(ui_func_turn_a_and_b_in_perform_are_rel_all_and_len_all) {
 }
 
 // U1 (2026-11-28): while FUNC is held in PERFORM the gauges are the Moves layer FUNC + turn
-// reaches: REL LEN NRG RND under the letters, each with its value, and the stopped hint goes.
+// reaches: REL LEN VS RND under the letters, each with its value, and the stopped hint goes.
 // Let go, and the macros are back.
 TEST(ui_perform_names_the_func_layer_while_func_is_held) {
     Strata &app = fresh();
@@ -12337,26 +12333,26 @@ TEST(ui_perform_names_the_func_layer_while_func_is_held) {
     CHECK_EQ(UiProbe::mode(app), int(Mode::perform));
     pump(1600);
     CHECK(screen_has(app, "FUNC+A/B REL/LEN ALL"));
-    CHECK(!screen_has(app, "NRG"));
+    CHECK(!screen_has(app, "VS"));
 
     app.on_key(ENAGA_KEY_F1, true);
-    for (const char *name : {"REL", "LEN", "NRG", "RND"}) CHECK(screen_has(app, name));
+    for (const char *name : {"REL", "LEN", "VS", "RND"}) CHECK(screen_has(app, name));
     CHECK(screen_has(app, "100"));                         // LEN ALL at rest: 100%
     CHECK(screen_has(app, "OFF"));                         // LIVE RND off
     CHECK(!screen_has(app, "FUNC+A/B REL/LEN ALL"));
     check_layout(app, "PERFORM, FUNC held");
     app.on_encoder(0, -3);                                 // REL ALL -6
-    app.on_encoder(2, +5);                                 // ENERGY +10
+    app.on_encoder(2, +5);                                 // VariSpeed +0.5
     app.on_encoder(3, +3);                                 // RND4
     pump(1600);                                            // the notices gone, FUNC still down
     CHECK(screen_has(app, "-6"));
-    CHECK(screen_has(app, "+10"));
+    CHECK(screen_has(app, "+0.5"));
     CHECK(screen_has(app, "4"));
     check_layout(app, "PERFORM, FUNC held, the layer off rest");
     app.on_key(ENAGA_KEY_F1, false);
-    CHECK(!screen_has(app, "NRG"));
-    UiProbe::moves_to_rest(app);
+    UiProbe::moves_to_rest(app);                           // the strip says VS+ off rest
     pump(2);
+    CHECK(!screen_has(app, "VS"));
 }
 
 // D2 (2026-11-28): FUNC + push D is the kill for all three bands on every screen. With some out
@@ -12524,112 +12520,191 @@ TEST(ui_a_lock_jump_puts_live_rnd_back_and_the_knob_follows) {
 
 // --- ENERGY (core/energy.hpp) -----------------------------------------------------------------
 
-// FUNC + turn C in PERFORM is ENERGY: two counts a click, a detent at rest, held to +-64. The
-// notice, the BAR line and the live strip say where it is; without FUNC, C is still its macro,
-// and nothing is saved or undone.
-TEST(ui_func_c_in_perform_is_energy_with_a_detent_at_rest) {
+// FUNC + turn VALUE is ENERGY on every screen (2026-11-30, the review's proposal 2; it was PERFORM's
+// FUNC + C): two counts a click, a detent at rest, held to +-64. The notice, PERFORM's BAR line
+// and the live strip say where it is; VALUE alone is still the tempo, PERFORM's morph or a picked
+// effect, FUNC + tap VALUE puts ENERGY back to rest, and nothing is saved or undone.
+TEST(ui_func_value_is_energy_on_every_screen_with_a_detent_at_rest) {
     Strata &app = fresh();
     Engine &engine = app_engine();
-    shift_key(ENAGA_KEY_F7);
-    CHECK_EQ(UiProbe::mode(app), int(Mode::perform));
-    pump(1600);
+    pump(2);
+    CHECK_EQ(UiProbe::mode(app), int(Mode::grid));
     CHECK_EQ(int(engine.energy()), 0);
-    const uint8_t macro_c = engine.macro_position(2);
+    const uint32_t tempo = UiProbe::tempo_tenths(app);
     const uint8_t undo_before = undo_depth();
 
+    // GRID.
     app.on_key(ENAGA_KEY_F1, true);
-    app.on_encoder(2, -10);
+    app.on_encoder(4, -10);
     pump(2);
     CHECK_EQ(int(engine.energy()), -20);
     CHECK(std::strcmp(UiProbe::notice(app), "ENERGY -20") == 0);
-    CHECK_EQ(int(engine.macro_position(2)), int(macro_c));   // not the macro
-    app.on_encoder(2, -40);                                   // stops at the bottom
+    CHECK_EQ(UiProbe::tempo_tenths(app), tempo);              // not the tempo
+    CHECK_EQ(UiProbe::vari(app), 0);                          // and not VariSpeed
+    app.on_encoder(4, -40);                                   // stops at the bottom
     pump(2);
     CHECK_EQ(int(engine.energy()), -kEnergyRange);
-    app.on_encoder(2, +40);                                   // and on rest, crossing it
+    app.on_encoder(4, +40);                                   // and on rest, crossing it
     pump(2);
     CHECK_EQ(int(engine.energy()), 0);
     CHECK(std::strcmp(UiProbe::notice(app), "ENERGY 0") == 0);
-    app.on_encoder(2, +6);
+    app.on_encoder(4, +6);
     pump(2);
     CHECK_EQ(int(engine.energy()), 12);
     CHECK(std::strcmp(UiProbe::notice(app), "ENERGY +12") == 0);
     app.on_key(ENAGA_KEY_F1, false);
-
     pump(1600);
-    CHECK(screen_has(app, "BAR 1 EN+12"));
     CHECK(strip_has(app, "EN+"));
-    check_layout(app, "PERFORM, ENERGY up");
 
-    // Without FUNC, C is the macro again, and nothing went on the undo history.
-    app.on_encoder(2, +1);
+    // Without FUNC, once the knob has rested, VALUE is the tempo again.
+    app.on_encoder(4, +1);
     pump(2);
     CHECK_EQ(int(engine.energy()), 12);
-    CHECK(engine.macro_position(2) != macro_c);
-    app.on_encoder(2, -1);
-    CHECK_EQ(int(undo_depth()), int(undo_before));
-    pump(300);                                    // the knob rests: the next turn picks its layer
+    CHECK_EQ(UiProbe::tempo_tenths(app), tempo + 1);
+    app.on_encoder(4, -1);
+    pump(300);
 
-    app.on_key(ENAGA_KEY_F1, true);
-    app.on_encoder(2, -30);
-    app.on_key(ENAGA_KEY_F1, false);
-    pump(1600);
-    CHECK_EQ(int(engine.energy()), 0);                        // the detent caught it
-    CHECK(!strip_has(app, "EN"));
-    CHECK(!screen_has(app, "EN+"));
-}
-
-// A knob still turning keeps the layer its turn started on (Roland on the unit, 2026-11-28:
-// "energy also changes macro C"). FUNC let go with C still moving gives the last clicks to
-// ENERGY, not to macro C; FUNC pressed mid-turn leaves the macro turn on the macro. Once the knob
-// has rested a quarter second, FUNC picks the layer again.
-TEST(ui_a_knob_still_turning_keeps_its_layer_across_func) {
-    Strata &app = fresh();
-    Engine &engine = app_engine();
+    // PERFORM: FUNC + VALUE is ENERGY there too, and the morph does not move.
     shift_key(ENAGA_KEY_F7);
+    CHECK_EQ(UiProbe::mode(app), int(Mode::perform));
     pump(1600);
-    const uint8_t macro_c = engine.macro_position(2);
-
+    CHECK(screen_has(app, "BAR 1 EN+12"));
+    check_layout(app, "PERFORM, ENERGY up");
+    const uint16_t morph = engine.morph();
     app.on_key(ENAGA_KEY_F1, true);
-    app.on_encoder(2, -4);                                    // ENERGY -8
-    pump(30);
+    app.on_encoder(4, -3);
     app.on_key(ENAGA_KEY_F1, false);
-    pump(30);
-    app.on_encoder(2, -1);                                    // the knob still moving
-    pump(30);
-    app.on_encoder(2, -1);
     pump(2);
-    CHECK_EQ(int(engine.energy()), -12);
-    CHECK_EQ(int(engine.macro_position(2)), int(macro_c));    // macro C never moved
+    CHECK_EQ(int(engine.energy()), 6);
+    CHECK_EQ(int(engine.morph()), int(morph));
+    pump(300);
 
-    pump(300);                                                // rested: C is the macro again
-    app.on_encoder(2, +3);
+    // An effect picked: VALUE alone is its amount, FUNC + VALUE still ENERGY.
+    value_step(app, 3);
     pump(2);
-    CHECK_EQ(int(engine.energy()), -12);
-    CHECK_EQ(int(engine.macro_position(2)), int(macro_c) + 6);
-    pump(30);
-    app.on_key(ENAGA_KEY_F1, true);                           // FUNC pressed mid-turn
-    pump(30);
-    app.on_encoder(2, -3);
+    CHECK(UiProbe::perf_picked(app) == PerfFx::echo_riser);
+    app.on_key(ENAGA_KEY_F1, true);
+    app.on_encoder(4, +2);
+    app.on_key(ENAGA_KEY_F1, false);
     pump(2);
-    CHECK_EQ(int(engine.energy()), -12);
-    CHECK_EQ(int(engine.macro_position(2)), int(macro_c));
-    pump(300);                                                // rested, FUNC still held
-    app.on_encoder(2, +6);
+    CHECK_EQ(int(engine.energy()), 10);
+    CHECK_EQ(int(engine.perf_amount()), 0);
+    value_step(app, 3);                                       // let go of the effect
+    pump(2);
+    CHECK(UiProbe::perf_picked(app) == PerfFx::none);
+
+    // FUNC + tap VALUE with nothing to cut: ENERGY back to rest at once.
+    app.on_key(ENAGA_KEY_F1, true);
+    app.on_key(ENAGA_KEY_PUSH_VALUE, true);
+    app.on_key(ENAGA_KEY_PUSH_VALUE, false);
     app.on_key(ENAGA_KEY_F1, false);
     pump(2);
     CHECK_EQ(int(engine.energy()), 0);
-    CHECK_EQ(int(engine.macro_position(2)), int(macro_c));
+    CHECK(std::strcmp(UiProbe::notice(app), "ENERGY 0") == 0);
+    CHECK_EQ(int(undo_depth()), int(undo_before));
+    pump(1600);
+    CHECK(!strip_has(app, "EN"));
+    CHECK(!screen_has(app, "EN+"));
+    UiProbe::moves_to_rest(app);
+    pump(2);
 }
 
-// A, B and D take the same path as C: FUNC let go mid-turn, the last click still reaches REL ALL,
-// LEN ALL and LIVE RND, and the macro under the knob never moves.
-TEST(ui_a_b_and_d_still_turning_keep_their_layer_across_func) {
+// PERFORM's FUNC + turn C is VariSpeed (2026-11-30, the review's proposal 2: ENERGY took FUNC +
+// VALUE). A tenth of a semitone a click, the detent at rest, the gauge `VS` with its amount
+// while FUNC is held, and macro C untouched; without FUNC, C is the macro.
+TEST(ui_func_c_in_perform_is_varispeed_with_a_detent_at_rest) {
+    Strata &app = fresh();
+    Engine &engine = app_engine();
+    FakeHost &host = FakeHost::the();
+    shift_key(ENAGA_KEY_F7);
+    CHECK_EQ(UiProbe::mode(app), int(Mode::perform));
+    pump(1600);
+    const uint8_t macro_c = engine.macro_position(2);
+    const uint8_t undo_before = undo_depth();
+
+    app.on_key(ENAGA_KEY_F1, true);
+    app.on_encoder(2, +12);
+    pump(2);
+    CHECK_EQ(UiProbe::vari(app), 12);
+    CHECK_EQ(int(engine.varispeed()), 12);
+    CHECK_EQ(int(engine.energy()), 0);                        // not ENERGY any more
+    CHECK_EQ(int(engine.macro_position(2)), int(macro_c));    // not the macro
+    CHECK_NEAR(host.tempo(), 130.0f * vari_ratio(12), 0.01);
+    CHECK_EQ(UiProbe::notice(app), "VARISPEED +1.2 139.3");
+    pump(1600);                                               // the notice gone, FUNC still down
+    CHECK(screen_has(app, "VS"));
+    CHECK(screen_has(app, "+1.2"));
+    check_layout(app, "PERFORM, FUNC held, VariSpeed up");
+    app.on_encoder(2, -20);                                   // crossing rest stops on it
+    pump(2);
+    CHECK_EQ(UiProbe::vari(app), 0);
+    CHECK_NEAR(host.tempo(), 130.0f, 0.01);
+    app.on_encoder(2, -3);
+    pump(2);
+    CHECK_EQ(UiProbe::vari(app), -3);
+    app.on_key(ENAGA_KEY_F1, false);
+    pump(300);                                    // the knob rests: the next turn picks its layer
+
+    app.on_encoder(2, +1);                                    // C alone: macro C
+    pump(2);
+    CHECK_EQ(UiProbe::vari(app), -3);
+    CHECK(engine.macro_position(2) != macro_c);
+    CHECK_EQ(int(undo_depth()), int(undo_before));
+    UiProbe::moves_to_rest(app);
+    pump(2);
+}
+
+// A knob still turning keeps the layer its turn started on (Roland on the unit, 2026-11-28:
+// "energy also changes macro C"). VALUE does too since ENERGY moved to FUNC + VALUE: FUNC let go
+// with VALUE still moving gives the last clicks to ENERGY, not to the tempo; FUNC pressed
+// mid-turn leaves the tempo turn on the tempo. Once the knob has rested a quarter second, FUNC
+// picks the layer again.
+TEST(ui_a_knob_still_turning_keeps_its_layer_across_func) {
+    Strata &app = fresh();
+    Engine &engine = app_engine();
+    pump(2);
+    const uint32_t tempo = UiProbe::tempo_tenths(app);
+
+    app.on_key(ENAGA_KEY_F1, true);
+    app.on_encoder(4, -4);                                    // ENERGY -8
+    pump(30);
+    app.on_key(ENAGA_KEY_F1, false);
+    pump(30);
+    app.on_encoder(4, -1);                                    // the knob still moving
+    pump(30);
+    app.on_encoder(4, -1);
+    pump(2);
+    CHECK_EQ(int(engine.energy()), -12);
+    CHECK_EQ(UiProbe::tempo_tenths(app), tempo);              // the tempo never moved
+
+    pump(300);                                                // rested: VALUE is the tempo
+    app.on_encoder(4, +3);
+    pump(2);
+    CHECK_EQ(int(engine.energy()), -12);
+    CHECK_EQ(UiProbe::tempo_tenths(app), tempo + 3);
+    pump(30);
+    app.on_key(ENAGA_KEY_F1, true);                           // FUNC pressed mid-turn
+    pump(30);
+    app.on_encoder(4, -3);
+    pump(2);
+    CHECK_EQ(int(engine.energy()), -12);
+    CHECK_EQ(UiProbe::tempo_tenths(app), tempo);
+    pump(300);                                                // rested, FUNC still held
+    app.on_encoder(4, +6);
+    app.on_key(ENAGA_KEY_F1, false);
+    pump(2);
+    CHECK_EQ(int(engine.energy()), 0);
+    CHECK_EQ(UiProbe::tempo_tenths(app), tempo);
+}
+
+// PERFORM's A-D take the same path as VALUE: FUNC let go mid-turn, the last click still reaches
+// REL ALL, LEN ALL, VariSpeed and LIVE RND, and the macro under the knob never moves.
+TEST(ui_a_to_d_still_turning_keep_their_layer_across_func) {
     Strata &app = fresh();
     Engine &engine = app_engine();
     shift_key(ENAGA_KEY_F7);
     pump(1600);
-    for (int knob : {0, 1, 3}) {
+    for (int knob : {0, 1, 2, 3}) {
         const uint8_t macro = engine.macro_position(knob);
         app.on_key(ENAGA_KEY_F1, true);
         app.on_encoder(knob, -1);
@@ -12641,6 +12716,7 @@ TEST(ui_a_b_and_d_still_turning_keep_their_layer_across_func) {
         CHECK_EQ(int(engine.macro_position(knob)), int(macro));
         if (knob == 0) CHECK_EQ(int(engine.rel_all()), -4);
         if (knob == 1) CHECK(engine.len_all() < 0);
+        if (knob == 2) CHECK_EQ(UiProbe::vari(app), -2);
         if (knob == 3) CHECK(engine.live_rnd_unit() != kLiveRndOff);
         pump(300);                                            // rested: the macro again
         app.on_encoder(knob, +1);
@@ -12648,6 +12724,8 @@ TEST(ui_a_b_and_d_still_turning_keep_their_layer_across_func) {
         CHECK_EQ(int(engine.macro_position(knob)), int(macro) + 2);
         pump(300);
     }
+    UiProbe::moves_to_rest(app);
+    pump(2);
 }
 
 // ENERGY is in a LOCK: a jump puts it back and the UI's knob follows.
@@ -12656,14 +12734,14 @@ TEST(ui_a_lock_jump_puts_energy_back_and_the_knob_follows) {
     Engine &engine = app_engine();
     shift_key(ENAGA_KEY_F7);
     app.on_key(ENAGA_KEY_F1, true);
-    app.on_encoder(2, -8);                                    // -16
+    app.on_encoder(4, -8);                                    // -16
     app.on_key(ENAGA_KEY_F1, false);
     pump(2);
     func_mutate_hold(app);                                    // store
     pump(2);
     app.on_key(ENAGA_KEY_F1, true);
-    app.on_encoder(2, +8);                                    // rest
-    app.on_encoder(2, +4);                                    // +8
+    app.on_encoder(4, +8);                                    // rest
+    app.on_encoder(4, +4);                                    // +8
     app.on_key(ENAGA_KEY_F1, false);
     pump(2);
     CHECK_EQ(int(engine.energy()), 8);
@@ -12671,7 +12749,7 @@ TEST(ui_a_lock_jump_puts_energy_back_and_the_knob_follows) {
     pump(4);
     CHECK_EQ(int(engine.energy()), -16);
     app.on_key(ENAGA_KEY_F1, true);
-    app.on_encoder(2, -1);                                    // on from the lock's -16
+    app.on_encoder(4, -1);                                    // on from the lock's -16
     app.on_key(ENAGA_KEY_F1, false);
     pump(2);
     CHECK_EQ(int(engine.energy()), -18);
@@ -12857,9 +12935,9 @@ TEST(ui_a_project_load_puts_the_moves_and_varispeed_back_to_rest) {
     app.on_key(ENAGA_KEY_F1, true);
     app.on_encoder(0, -5);                                    // REL ALL
     app.on_encoder(1, +4);                                    // LEN ALL
-    app.on_encoder(2, -10);                                   // ENERGY -20
+    app.on_encoder(2, +50);                                   // VariSpeed +5.0
     app.on_encoder(3, +2);                                    // LIVE RND on
-    app.on_encoder(4, +50);                                   // VariSpeed +5.0
+    app.on_encoder(4, -10);                                   // ENERGY -20
     app.on_key(ENAGA_KEY_F1, false);
     for (int i = 0; i < 3; i++) shift_key(ENAGA_KEY_SELECT_RIGHT);   // TRANSPOSE +3
     pump(2);
@@ -12894,7 +12972,7 @@ TEST(ui_a_project_load_puts_the_moves_and_varispeed_back_to_rest) {
     // And the next turn starts from rest, not from where the last project left the knob.
     CHECK_EQ(UiProbe::mode(app), int(Mode::perform));
     app.on_key(ENAGA_KEY_F1, true);
-    app.on_encoder(2, +1);
+    app.on_encoder(4, +1);
     app.on_key(ENAGA_KEY_F1, false);
     pump(2);
     CHECK_EQ(int(engine.energy()), 2);
@@ -14619,9 +14697,7 @@ TEST(ui_the_nudge_and_tap_tempo_ride_on_varispeed_and_leave_it_where_it_is) {
     Strata &app = fresh();
     FakeHost &host = FakeHost::the();
     pump(2);
-    app.on_key(ENAGA_KEY_F1, true);
-    app.on_encoder(4, 12);                         // VariSpeed +1.2
-    app.on_key(ENAGA_KEY_F1, false);
+    UiProbe::vari_turn(app, 12);                   // VariSpeed +1.2
     pump(2);
     CHECK_EQ(UiProbe::vari(app), 12);
     const float moved = host.tempo();

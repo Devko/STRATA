@@ -648,11 +648,14 @@
             return;
         }
         if (shift_) {
-            // FUNC + tap with nothing to cut: VariSpeed snaps back to the project's tempo and
-            // pitch (core/varispeed.hpp). Nothing at rest, so a stray tap says nothing.
-            if (vari_ != 0) {
-                vari_apply(0);
-                vari_notice();
+            // FUNC + tap with nothing to cut: ENERGY back to rest at once, the move FUNC + turn
+            // VALUE makes (core/energy.hpp): the drop back to the programmed part. Nothing at
+            // rest, so a stray tap says nothing. (VariSpeed's snap-back until ENERGY took its
+            // place; VariSpeed comes back by its detent on PERFORM's FUNC + C.)
+            if (energy_ != 0) {
+                energy_ = 0;
+                post(Cmd::set_energy, 0, 0, 0);
+                energy_notice();
             }
             return;
         }

@@ -1,29 +1,29 @@
 #!/usr/bin/env bash
-# VariSpeed in the emulator (core/varispeed.hpp; docs/CONTROLS.md, "VariSpeed"): FUNC + turn VALUE
-# moves the clock and every machine's pitch together, stops on rest when turned back, and holds
+# VariSpeed in the emulator (core/varispeed.hpp; docs/CONTROLS.md, "VariSpeed"): FUNC + turn C in
+# PERFORM moves the clock and every machine's pitch together, stops on rest when turned back, and holds
 # at an octave. The emulator holds a key for 20 M cycles, and a turn of n detents takes 12 ms a
 # detent, so a FUNC press with a turn 2 M cycles later is FUNC + turn; each detent is its own
 # click, so the detent at rest stops exactly the click that lands on it. The notices are logged
 # (app/app.hpp, vari_notice). What each machine does with the amount is tests/test_varispeed.cpp's
 # and the clock's is tests/test_ui.cpp's; this proves the path runs on the C674x under the load
 # target with the default beat an octave up (twice the tempo, SAMPLE and GRAIN reading twice as
-# fast), and that every screen it passes draws.
+# fast), and that PERFORM draws with FUNC's layer showing it.
 #
 # The app logs a notice for every detent and the emulator's report keeps only the newest 16 log
 # lines, so the walk is two runs, each short enough to keep what it checks:
 #
 #   run "walk" (0.9 G cycles)
-#     PLAY
-#     FUNC + turn VALUE +3   -> "VARISPEED +0.1 ...", "+0.2", "+0.3"
-#     FUNC + turn VALUE -3   -> "+0.2", "+0.1", "VARISPEED 0 ...": the third click lands on rest
+#     PLAY, FUNC + MIXER     -> PERFORM
+#     FUNC + turn C +3       -> "VARISPEED +0.1 ...", "+0.2", "+0.3"
+#     FUNC + turn C -3       -> "+0.2", "+0.1", "VARISPEED 0 ...": the third click lands on rest
 #                               (a turn that would cross 0 stops on it; the next click leaves it,
 #                               as REL ALL's and ENERGY's do, so the turn back is exactly 3)
 #   run "octave" (1.9 G cycles)
-#     PLAY
-#     FUNC + turn VALUE +124 -> "VARISPEED +12.0 ...", held there to the end: the load. The
+#     PLAY, FUNC + MIXER     -> PERFORM
+#     FUNC + turn C +124     -> "VARISPEED +12.0 ...", held there to the end: the load. The
 #                               clicks past the top repeat "+12.0" (every click shows something)
 #
-# Keys (third_party/enaga/include/enaga/abi.h): F5 = 22, F1 = 19; VALUE's encoder is 4. The first
+# Keys (third_party/enaga/include/enaga/abi.h): F5 = 22, F1 = 19, F7 = 21; encoder C is 2. The first
 # press must come LATE (tests/scenario_m1.sh).
 set -euo pipefail
 
@@ -67,13 +67,15 @@ emulate() {   # emulate LOGFILE CYCLES KEYS...
 echo "running the emulator: VariSpeed up and back to rest ..."
 emulate "$LOG_WALK" 900000000 \
     --key 22@300000000 \
-    --key 19@460000000 --turn 4:3@462000000 \
-    --key 19@600000000 --turn 4:-3@602000000
+    --key 19@380000000 --key 21@385000000 \
+    --key 19@460000000 --turn 2:3@462000000 \
+    --key 19@600000000 --turn 2:-3@602000000
 
 echo "running the emulator: VariSpeed an octave up ..."
 emulate "$LOG" 1900000000 \
     --key 22@300000000 \
-    --key 19@380000000 --turn 4:124@382000000
+    --key 19@380000000 --key 21@385000000 \
+    --key 19@460000000 --turn 2:124@462000000
 
 rc=0
 python3 - "$LOG_WALK" "$LOG" <<'PY' || rc=$?
@@ -119,9 +121,10 @@ def index(log, prefix, after=-1):
 
 walk = load(sys.argv[1])
 log = common(walk, "walk")
+check("scr PERFORM" in log, "walk: FUNC + MIXER reached PERFORM", f"log={log}")
 up = index(log, "VARISPEED +0.3 ")
 rest = index(log, "VARISPEED 0 ", up)
-check(up >= 0, "walk: FUNC + turn VALUE took VariSpeed up to +0.3", f"log={log}")
+check(up >= 0, "walk: FUNC + turn C took VariSpeed up to +0.3", f"log={log}")
 check(rest > up, "walk: turning back landed on rest", f"log={log}")
 check(rest >= 0 and index(log, "VARISPEED", rest) < 0, "walk: and stopped there", f"log={log}")
 check(index(log, "VARISPEED -") < 0, "walk: never past rest", f"log={log}")
@@ -129,7 +132,7 @@ check(index(log, "VARISPEED -") < 0, "walk: never past rest", f"log={log}")
 octave_run = load(sys.argv[2])
 log = common(octave_run, "octave")
 top = index(log, "VARISPEED +12.0 ")
-check(top >= 0, "octave: FUNC + turn VALUE took VariSpeed to +12.0", f"log={log}")
+check(top >= 0, "octave: FUNC + turn C took VariSpeed to +12.0", f"log={log}")
 # The clicks past the top repeat its notice: every VariSpeed line from there on is +12.0.
 check(top >= 0 and all(l.startswith("VARISPEED +12.0 ")
                        for l in log[top:] if l.startswith("VARISPEED")),

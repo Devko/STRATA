@@ -329,7 +329,7 @@ for a second; it shows that screen's help, with `PAGE 1/11` at its foot.
 - Push VALUE + CLR: `FX OFF`. Again: `LOOP CLEARED`. MAX meanwhile: `________ %` (U11 is in 13o).
 
 **W20b. Gestures that moved, MUTE BUS and MORPH (#145, 3 min).** A01 playing, the chord's SnA up.
-- FUNC + turn VALUE is VariSpeed since (W70): the DJ filter does not move. FUNC + push D is
+- FUNC + turn VALUE is ENERGY since W97: the DJ filter does not move. FUNC + push D is
   the kill for all bands since (W77). FUNC + MUTATE is LOCK now (W20c): tapped with no lock it says
   `NO LOCK: HOLD STORES` and freezes or mutates nothing.
 - Push VALUE + STEP 7 (`7 MUTE BUS`), turn VALUE up slowly: every track fades out evenly and the
@@ -829,14 +829,14 @@ with "Include starter and demo files" ticked, copied onto the card.
 - `STRATA-QUICKSTART.txt` at the card root opens on a PC and every gesture it names does what
   it says on the unit (sections 1-7). `____`
 
-**W62. ENERGY in PERFORM (4 min).** Beat playing, A01.
-- PERFORM (FUNC + MIXER). FUNC + turn C down one click at a time: `ENERGY -2` .. `-64`. The hats
+**W62. ENERGY (4 min).** Beat playing, A01.
+- PERFORM (FUNC + MIXER). FUNC + turn VALUE down one click at a time: `ENERGY -2` .. `-64`. The hats
   thin first, then the percussion and snare, the bass, the pads; the kick holds until about -40
   and is gone at -64, where only the pads and textures remain. The live strip shows `EN-`, the
   status line `EN-..`. Does the order and the breakdown at the bottom sound right? `____`
 - Turn back up: it stops on `ENERGY 0`, and the beat is exactly A01 again, no stumble. Each hit
   comes back where it was. GRID: no step changed, CLR's undo has nothing new. `____`
-- FUNC + turn C up to `+64`: ghost hits on the off-beats, hats busiest, the kick only now and
+- FUNC + turn VALUE up to `+64`: ghost hits on the off-beats, hats busiest, the kick only now and
   then; a probability step plays every pass. Musical, or too busy for techno? `____`
 - Still at `+64`, GRID: the trig glow follows only the programmed trigs, never an empty step a
   ghost plays on. ARP on the bass track (EDIT, ARP page, MOD UP): its own steps run the arp, its
@@ -946,18 +946,18 @@ and R (line level), headphones on.
   comes back on, as left. FUNC+HOME, NEW: the input is off. `____`
 
 
-**W70. VariSpeed (3 min).** A01 playing at 130, internal clock.
-- Hold FUNC, turn VALUE up slowly: `VARISPEED +0.1 130.8` and on, the beat speeding up AND every
+**W70. VariSpeed (3 min).** A01 playing at 130, internal clock, PERFORM (FUNC + MIXER).
+- Hold FUNC, turn C up slowly: `VARISPEED +0.1 130.8` and on, the beat speeding up AND every
   track rising in pitch together, the kick, the sample loop and the chords alike, like a record
   sped up. No clicks or dropouts as it moves; held chords bend with it. The top bar shows the
   moved tempo, the live strip `VS+`. `____`
 - Up to `VARISPEED +12.0 260.0`: an octave up, still in time, the delay echoes on the beat. MAX
   from SETUP there: `________ %`. Turn back down: it stops on `VARISPEED 0 130.0` and only goes
   below on the next click (`VS-`, slower and lower). `____`
-- With it at -3.0 or so, FUNC + tap VALUE: straight back to `VARISPEED 0 130.0`, the beat as
-  programmed. VALUE alone still turns the tempo. Save with VariSpeed up, reload: the project
+- With it at -3.0 or so, FUNC + turn C back up: it stops on `VARISPEED 0 130.0`, the beat as
+  programmed. GRID: VALUE alone still turns the tempo. Save with VariSpeed up, reload: the project
   opens at its own tempo. `____`
-- SETUP, CLOCK SRC to MIDI with VariSpeed up: `VARISPEED 0 EXT CLOCK`; FUNC + turn VALUE says
+- SETUP, CLOCK SRC to MIDI with VariSpeed up: `VARISPEED 0 EXT CLOCK`; FUNC + turn C says
   `EXT CLOCK`. Back to INTERNAL: 130 again. `____`
 
 **W71. Song sections on the chain (6 min).** Beat playing, A01; scene 3 captured with the
@@ -1014,7 +1014,7 @@ stopped on A01, scenes 3 and 4 as in W71.
 - FUNC+HOME, DOWN, DOWN: `ARR REC OFF`. OK: the menu closes, `ARR: PRESS PLAY`, the strip reads
   `ARR`, the REC key blinks dim red. `____`
 - PLAY. Two passes as it is; then mute track 1 in the middle of a pass; one pass later turn
-  ENERGY down (FUNC + C in PERFORM); then queue A02 (END) and play two passes of it with the
+  ENERGY down (FUNC + VALUE); then queue A02 (END) and play two passes of it with the
   morph pushed to B. The strip counts up (`ARR1` .. `ARR4`). `____`
 - Mute a track just after a downbeat (a hair late): that pass is written with it muted. `____`
 - STOP: `ARR 4 SECTIONS` (or as many as you made). PROJECT, CHAIN: one entry per change, X2 on
@@ -1091,12 +1091,11 @@ its own; A07's track 3 a different part.
 
 **W79. A knob keeps its layer through FUNC (2 min).** A01 playing, PERFORM.
 - Hold FUNC, turn C down steadily and let go of FUNC while still turning, for about half a
-  second more: ENERGY goes on going down (`ENERGY -30`), and after letting go macro C's gauge has
-  not moved. Turn C back up with FUNC to `ENERGY 0`: the part is as programmed, the dub delay as
-  before. `____`
+  second more: VariSpeed goes on going down (`VARISPEED -3.0 ...`), and after letting go macro C's
+  gauge has not moved. Turn C back up with FUNC to `VARISPEED 0 130.0`. `____`
 - Rest the knob a moment, then turn C without FUNC: `MACRO C` and a number, macro C moves at once. Turn it
-  and press FUNC mid-turn: macro C goes on; rest, then turn: ENERGY. The same with A (REL ALL) and
-  D (LIVE RND). `____`
+  and press FUNC mid-turn: macro C goes on; rest, then turn: VariSpeed. The same with A (REL ALL) and
+  D (LIVE RND), and with VALUE (ENERGY with FUNC, the morph without). `____`
 
 **W80. Tempo: sections, ARR REC, tap tempo and VariSpeed (5 min).** The factory beat stopped on
 A01 at 130.0, no chain.
@@ -1113,24 +1112,24 @@ A01 at 130.0, no chain.
   whole song. `____`
 - Push VALUE and flick it fast for swing, then FUNC + push VALUE + flick for the nudge: every
   detent counts (swing moves by each click, `NUDGE FASTER` every time). `____`
-- FUNC + turn VALUE to +5.0 at 130. Give a chain entry BPM 280: as it plays, `VARISPEED HELD`
+- PERFORM, FUNC + turn C to +5.0 at 130. Give a chain entry BPM 280: as it plays, `VARISPEED HELD`
   and a smaller amount; at the next entry with a slower BPM, `VARISPEED +5.0 ...` again.
-  FUNC + tap VALUE. `____`
+  FUNC + turn C back to 0. `____`
 
 **W81. A project opens at rest; ENERGY ghosts skip conditional trigs (3 min).** A01 playing.
-- PERFORM: FUNC + turn C to `ENERGY -64`, FUNC + turn D to `LIVE RND4`, FUNC + turn A a few
-  clicks, FUNC + SEL> three times (`TR+3`), FUNC + turn VALUE to `VARISPEED +12.0`. FUNC+HOME,
+- PERFORM: FUNC + turn VALUE to `ENERGY -64`, FUNC + turn D to `LIVE RND4`, FUNC + turn A a few
+  clicks, FUNC + SEL> three times (`TR+3`), FUNC + turn C to `VARISPEED +12.0`. FUNC+HOME,
   LOAD DEMO, OK, OK: the demo plays at its own tempo and pitch, the full beat, and the live strip
   shows no `EN`, `RN`, `RL`, `TR` or `VS`. Holding FUNC in PERFORM reads `0 100 0 OFF`. `____`
-- FUNC + turn C one click: `ENERGY +2`, not -62. Back to 0. `____`
+- FUNC + turn VALUE one click: `ENERGY +2`, not -62. Back to 0. `____`
 - NEW PROJECT, PLAY. GRID, select the SNARE track and clear its trigs, then hold FILL and tap
-  STEP 13: its only trig is a FILL trig. PERFORM, FUNC + turn C to `ENERGY +64`: the snare stays
+  STEP 13: its only trig is a FILL trig. FUNC + turn VALUE to `ENERGY +64`: the snare stays
   silent (before, its ghosts played the FILL hit every bar); hold FILL and step 13 plays. `____`
 
 **W82. Everything up at once, and the review's fixes (8 min).** A project filled the way
 `scenario_stack` does: GEN (DENSITY 100, RANGE 3 OCT, LEAP 100) on all eight tracks, PLAY.
-- The line input on (MIXER IN, push A), PERFORM, FUNC + turn A, B and C to the top (`REL ALL +64`,
-  `LEN ALL 400%`, `ENERGY +64`), FUNC + turn VALUE to `VARISPEED +12.0`, FUNC + SEL> three times,
+- The line input on (MIXER IN, push A), PERFORM, FUNC + turn A, B and VALUE to the top (`REL ALL +64`,
+  `LEN ALL 400%`, `ENERGY +64`), FUNC + turn C to `VARISPEED +12.0`, FUNC + SEL> three times,
   then FUNC+HOME, DOWN, OK (JAM REC). Let it run a minute. Top-line load: `____`, MAX from SETUP:
   `____`, GUARD shown? `____`. No clicks or dropouts? Every knob click landing? `____`
 - Stop JAM REC, everything back to rest. CHAIN, an entry, push A, MOVE page: D reads `TRN --`;
@@ -1299,6 +1298,17 @@ DEMO), A01 playing.
 - A project saved before this build (two hat tracks) still sounds as it did, the closed hat
   still cutting the open one on track 4. `____`
 
+**W97. ENERGY on FUNC + VALUE everywhere, VariSpeed on PERFORM's C (3 min).** A01 playing.
+- GRID: hold FUNC, turn VALUE down: `ENERGY -2` and on, the hats thinning first; the tempo in
+  the top bar does not move. The same on EDIT, MIXER and KEYS. `____`
+- Let go of FUNC while VALUE is still turning: the last clicks still say `ENERGY`, the tempo
+  stays. Rest the knob a moment, then turn VALUE alone: the tempo again. `____`
+- Push VALUE + STEP 4 (ECHO RISER): VALUE alone is its amount; FUNC + VALUE is still ENERGY.
+  Push VALUE + STEP 4 again to let it go. `____`
+- FUNC + tap VALUE: straight back to `ENERGY 0`, the beat as programmed. `____`
+- PERFORM, hold FUNC: the gauges read `REL LEN VS RND`. FUNC + turn C: `VARISPEED +0.1 ...`,
+  the beat faster and higher; back down it stops on `VARISPEED 0 130.0`. Is ENERGY easier to
+  reach mid-set this way, and does VariSpeed on C feel right? `____`
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 
@@ -3171,7 +3181,7 @@ records where each gesture went and why.
       through to the track faders underneath.
 - [ ] On MST, A is the DJ filter, B the glue compressor, C the limiter threshold, D the output
       level. A reads `OFF` at centre, `LP nn` below it and `HP nn` above.
-- [ ] FUNC + VALUE is no longer the DJ filter (since #145, backlog D1): it is VariSpeed (W70)
+- [ ] FUNC + VALUE is no longer the DJ filter (since #145, backlog D1): it is ENERGY (W97)
       and moves no MST byte.
 - [ ] Save, power cycle, reopen: every one of the fourteen comes back. Before this they did not
       exist in any file.

@@ -78,7 +78,7 @@ each line means.
 <tr><td align="center"><img src="screens/help_keys.png" width="200" alt="FUNC held, RIGHT to FUNC + KEY"><br><sub>FUNC held, RIGHT: FUNC + KEY</sub></td><td align="center"><img src="screens/trackmenu.png" width="200" alt="Track menu (hold OK in GRID)"><br><sub>Track menu (hold OK)</sub></td><td align="center"><img src="screens/sounds.png" width="200" alt="SOUNDS (OK in MACHINE)"><br><sub>SOUNDS</sub></td></tr>
 <tr><td align="center"><img src="screens/edit_scan.png" width="200" alt="EDIT, SCAN on WAVE MONO"><br><sub>EDIT, SCAN (WAVE)</sub></td><td align="center"><img src="screens/mixer_in.png" width="200" alt="MIXER, IN"><br><sub>MIXER, IN (line input)</sub></td><td align="center"><img src="screens/section.png" width="200" alt="SECTION (push A on CHAIN), MOVE page"><br><sub>SECTION, MOVE</sub></td></tr>
 <tr><td align="center"><img src="screens/launch.png" width="200" alt="LAUNCH (PROJECT twice), track 3 playing A02"><br><sub>LAUNCH (PROJECT twice)</sub></td><td align="center"><img src="screens/perform_func.png" width="200" alt="PERFORM with FUNC held: REL LEN NRG RND"><br><sub>PERFORM, FUNC held</sub></td><td align="center"><img src="screens/transpose.png" width="200" alt="FUNC + SEL> on GRID: TRANSPOSE +2 IN KEY"><br><sub>TRANSPOSE (FUNC + SEL>)</sub></td></tr>
-<tr><td align="center"><img src="screens/varispeed.png" width="200" alt="FUNC + turn VALUE: VARISPEED +1.2 139.3"><br><sub>VariSpeed (FUNC + VALUE)</sub></td><td></td><td></td></tr>
+<tr><td align="center"><img src="screens/energy.png" width="200" alt="FUNC + turn VALUE: ENERGY +12"><br><sub>ENERGY (FUNC + VALUE)</sub></td><td></td><td></td></tr>
 </table>
 
 ## Keys that work everywhere
@@ -95,7 +95,7 @@ each line means.
 | VALUE push + turn | Pattern swing |
 | Tap VALUE, three times or more | Tap tempo where VALUE turns the tempo (`TAP 128.0`) once two gaps agree, from the last four taps; a 2 s gap starts again |
 | FUNC + SEL< / SEL> | **TRANSPOSE**: the melodic tracks (VAs, WAVEs, FM4, GRAIN, unsliced SAMPLE) a scale step down / up, -12..+12, on every screen (`TRANSPOSE +2 IN KEY`); the FUNC menu's TRANSPOSE row on SEMI makes it semitones, the key moving too (`TRANSPOSE +3 C`). Both screen keys together back to 0. Drums, sliced samples and MID stay. Not saved; in a LOCK |
-| FUNC + VALUE turn | **VariSpeed**: tempo and the pitch of every machine together, like a turntable, a tenth of a semitone a click, an octave each way (`VARISPEED +1.2 140.3`). Rest is a detent; FUNC + tap VALUE (no effect picked) snaps back. Not saved; internal clock only (`EXT CLOCK`) |
+| FUNC + VALUE turn | **ENERGY**, on every screen: from a breakdown (-64) to the peak (+64), two counts a click (`ENERGY -20`). Rest is a detent; FUNC + tap VALUE (no effect picked) drops back to 0. A turn keeps FUNC's layer until the knob rests, so FUNC let go mid-turn moves no tempo |
 | FUNC + push VALUE + turn | Nudge: 4% faster or slower for 250 ms a detent, then back to the set tempo (`NUDGE FASTER`) |
 | Push VALUE + STEP, CLR, LEFT/RIGHT | The performance mixer (below) |
 | FUNC + push A / B / C | Master kill EQ: kill LOW / MID / HI, again to bring it back (`KILL LOW`, `LOW BACK`). Performance only: not saved, and a load brings every band back |
@@ -140,7 +140,7 @@ a time; nothing of it is saved or undone.
 | Push VALUE + STEP 13 | The A/B morph on any screen (`MORPH 64`), the effect that was up left as it is. Again: let go, the morph stays (`MORPH KEPT: VALUE TEMPO`) |
 | Push VALUE + STEP 16 | The looper: records LOOP LEN bars (FUNC menu, 1/2/4/8, default 4) of the mix from the next bar line; then VALUE is the loop's mix, 0 live, 127 loop only (`LOOP MIX 64`). Again: leaves the looper (`LOOP OFF`; the loop is kept, silent, and VALUE + CLR throws it away for a new take; during the count-in or the take, `LOOP CANCELLED`). Effects picked after it play over the loop |
 | Push VALUE + LEFT / RIGHT | Previous / next effect, keeping the amount (crossfaded over FX GLIDE) |
-| Tap VALUE (let go within 0.5 s) | Back to 0, riding out over at most a 1/16: the effect's amount, the loop's mix; or the morph (`MORPH 0`, in PERFORM or with slot 13 picked). Never swing; where VALUE is the tempo, a tap is tap tempo. FUNC + tap: a cut; with no effect picked, VariSpeed back to 0 |
+| Tap VALUE (let go within 0.5 s) | Back to 0, riding out over at most a 1/16: the effect's amount, the loop's mix; or the morph (`MORPH 0`, in PERFORM or with slot 13 picked). Never swing; where VALUE is the tempo, a tap is tap tempo. FUNC + tap: a cut; with no effect picked, ENERGY back to 0 |
 | Push VALUE + CLR | Everything off, loop mix 0, riding (`FX OFF`); again: the loop is thrown away (`LOOP CLEARED`) |
 | FUNC menu FX GLIDE | How long those button jumps (and a slot change, leaving a playing loop, a LOCK jump) ride: OFF, 1/16, 1 BEAT (default), 1 BAR; back to 0 they take at most a 1/16. Turning VALUE never glides |
 | VALUE held | The STEP keys show the slots: dim amber, the effect that is up bright amber, the one VALUE is on bright green; STEP 16 red blinking armed, red recording, green holding a loop |
@@ -198,7 +198,7 @@ Page 1 NOTE VEL LEN MICR, page 2 PROB COND RTCH RAMP, page 3 ACNT SLID CHRD.
 | CHAIN | Entry | Entry's pattern -/+ | Page | Bank A-H | A: repeats X1-X16, B: mute recall --/M1-M8; push A: SECTION view | Add entry / remove entry (twice; empty: back) | — (FUNC menu) |
 | SECTION | Entry | Entry's pattern -/+ | SECT / MOVE | Bank A-H | SECT: PAT REP MUT SCN, MOVE: MRP NRG BPM TRN; push: field to -- | Back (hold: fill from what plays) / back | — |
 | PATTERN | Change field -/+ | Field LEN / SWG / FEEL / track 1-8 swing | Page | Bank A-H | A: LEN 1-64, B: SWG, C: track swing (PAT, 50-75), D: FEEL (OFF, DRIFT 1-6, WAVE 1-6) | — / back | — |
-| PERFORM | Mutation type | Macro A-D | Mutate amount (±10) | Step page | Macros A-D (push: MACRO LEARN; FUNC + A: REL ALL, FUNC + B: LEN ALL, FUNC + C: ENERGY, FUNC + D: LIVE RND; held FUNC names them on the gauges; FUNC + lower pad: track in/out of LIVE RND) | Capture scene / clear macro | — (auto-fill: FUNC menu) |
+| PERFORM | Mutation type | Macro A-D | Mutate amount (±10) | Step page | Macros A-D (push: MACRO LEARN; FUNC + A: REL ALL, FUNC + B: LEN ALL, FUNC + C: VariSpeed, FUNC + D: LIVE RND; held FUNC names them on the gauges; FUNC + lower pad: track in/out of LIVE RND) | Capture scene / clear macro | — (auto-fill: FUNC menu) |
 | FUNC menu | Row | Change a setting row | — | — | A: row, B: change | Run the row / close | — |
 
 **STEP lights:** a trig is green as bright as its velocity (soft, medium, loud, accent), blinks with a condition or probability, is amber with locks; red = trigless, bright red = the playhead.
@@ -265,9 +265,12 @@ or 16 steps (`LIVE RND4 7 TRK`), OFF puts the programmed order back at once; FUN
 that track out or back in (every track but the kick at start). Pattern untouched; not saved; in a LOCK.
 **At rest:** every project opens with ENERGY, TRANSPOSE, VariSpeed, REL ALL, LEN ALL and LIVE RND
 at rest, no LOCK and no kill switch on (OPEN, RELOAD, NEW, LOAD DEMO).
-**ENERGY:** in PERFORM, FUNC + turn C from a breakdown (-64: drums and lines out, pads keep their
+**ENERGY:** FUNC + turn VALUE on any screen, from a breakdown (-64: drums and lines out, pads keep their
 strongest hits; hats go first, kick last) to the peak (+64: quiet ghosts on empty off-beats, hats
 most, probabilities towards 100). `ENERGY -20`; 0 is rest and a detent; pattern untouched; in a LOCK; 0 after a load or NEW.
+**VariSpeed:** in PERFORM, FUNC + turn C: the tempo and every machine's pitch together, like a
+turntable, a tenth of a semitone a click, an octave each way (`VARISPEED +1.2 140.3`); 0 is rest
+and a detent. Not saved, not in a LOCK; internal clock only (`EXT CLOCK`).
 **TRANSPOSE:** FUNC + SEL< / SEL> on any screen moves the tracks that fold into the scale a step
 of the scale, staying in the key (`TRANSPOSE +2 IN KEY`); FUNC menu TRANSPOSE `SEMI` makes it a
 semitone with the key moving (`TRANSPOSE +3 C`). Both screen keys together back to 0, no step
@@ -345,7 +348,7 @@ every pattern change sends its number 0-127 as a program change on your MIDI CH.
 | PROJECT | `UNSAVED`, `NO CARD` | RAM differs from the card; no usable card |
 | KIT | `>03 KIT`, `EMPTY`, `UNREADABLE`, `...` | Cursor and slot: holds a kit, nothing, a damaged file, not read yet; the cursor's kit below as two lines of four machines |
 | PERFORM | `A1 12P`, `>A`, `3P`, `REL -12 LEN 71%`, `LIVE RND4 FUNC+D` | Scene slot and its parameter count; selected macro; macro targets; REL ALL, LEN ALL and LIVE RND away from rest |
-| PERFORM, FUNC held | `REL` `LEN` `NRG` `RND` | The four gauges are FUNC's layer: where REL ALL, LEN ALL, ENERGY and LIVE RND are, the knob you are about to turn |
+| PERFORM, FUNC held | `REL` `LEN` `VS` `RND` | The four gauges are FUNC's layer: where REL ALL, LEN ALL, VariSpeed and LIVE RND are, the knob you are about to turn |
 | PERFORM | `MUT NOTES T1 50`, `FILL AF16 1/16- DLY`, `BAR n` | Mutation, track, amount; fill, auto-fill, repeat (`-` pitched down), throw; bar count (`NRPT`: note repeat on, `FRZ`: delay frozen) |
 | MIXER | `100`, `KCK`, `SRC 35` | A fader's level and its track (a muted one dim); on DCK, how far a track ducks (`SRC`: the duck's source) |
 | MIXER MST | `GR -0.5`, `LUFS -15.6`, `CMP` `LIM` | The compressor's gain reduction, the loudness, the compressor and limiter as bars |

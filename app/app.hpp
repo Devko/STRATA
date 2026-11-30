@@ -35,9 +35,9 @@
 #include "arp.hpp"          // the ARP page's names and clicks
 #include "engine.hpp"
 #include "help.hpp"         // the FUNC help's pages, one set per screen
-#include "energy.hpp"       // ENERGY: FUNC + C in PERFORM
+#include "energy.hpp"       // ENERGY: FUNC + VALUE, on every screen
 #include "transpose.hpp"    // TRANSPOSE: FUNC + the screen keys
-#include "varispeed.hpp"    // VariSpeed: FUNC + VALUE, tempo and pitch together
+#include "varispeed.hpp"    // VariSpeed: FUNC + C in PERFORM, tempo and pitch together
 #include "liverand.hpp"     // LIVE RND: FUNC + D in PERFORM
 #include "paint.hpp"        // the drawing kit: lines, arcs, the small font, afterglow
 #include "spectrum.hpp"     // the output's spectrum for MIXER's master pages
@@ -775,7 +775,7 @@ private:
         post(Cmd::set_varispeed, 0, 0, uint8_t(vari_));
     }
 
-    // FUNC + turn VALUE: one tenth of a semitone a click, 0 a detent, held where the tempo still
+    // FUNC + turn C in PERFORM: one tenth of a semitone a click, 0 a detent, held where the tempo still
     // fits Enaga's 20-300 BPM. Refused under an outside clock, like VALUE's tempo.
     void vari_turn_by(int delta) {
         if (enaga::clock::source() != ENAGA_CLOCK_INTERNAL) {
@@ -1053,7 +1053,7 @@ private:
     uint8_t rnd_unit_ = kLiveRndOff;
     uint8_t rnd_armed_ = kLiveRndAllTracks;
     bool rnd_armed_chosen_ = false;
-    // ENERGY (core/energy.hpp): where FUNC + C left it, posted absolute like REL ALL and read
+    // ENERGY (core/energy.hpp): where FUNC + VALUE left it, posted absolute like REL ALL and read
     // back from the engine after a LOCK jump.
     int8_t energy_ = 0;
     // TRANSPOSE (core/transpose.hpp): where FUNC + the screen keys left it, posted absolute and
@@ -1234,12 +1234,14 @@ private:
     // The screen last logged, as mode * 16 + page. -1 so the first pass logs whatever is up.
     int logged_screen_ = -1;
     bool shift_ = false;
-    // PERFORM's A-D: whether each knob's last turn reached the FUNC layer, and when. A turn
-    // keeps that layer while the knob has not rested for kKnobLayerMs (knob_layer_moves), so
-    // FUNC let go (or pressed) mid-turn does not hand the last clicks to the other layer.
-    bool knob_moves_[kMacros] = {};
-    uint32_t knob_turn_ms_[kMacros] = {};
-    bool knob_turned_[kMacros] = {};
+    // PERFORM's A-D and VALUE on every screen (index kValueKnob): whether each knob's last turn
+    // reached the FUNC layer, and when. A turn keeps that layer while the knob has not rested for
+    // kKnobLayerMs (knob_layer_moves), so FUNC let go (or pressed) mid-turn does not hand the
+    // last clicks to the other layer: ENERGY's last clicks to the tempo, VariSpeed's to macro C.
+    static constexpr int kValueKnob = kMacros;
+    bool knob_moves_[kMacros + 1] = {};
+    uint32_t knob_turn_ms_[kMacros + 1] = {};
+    bool knob_turned_[kMacros + 1] = {};
     static constexpr uint32_t kKnobLayerMs = 250;
     bool stop_armed_ = false;
     bool clock_refused_ = false;   // the last transport call was refused: an external source
