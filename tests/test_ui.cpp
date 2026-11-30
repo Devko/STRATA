@@ -15907,6 +15907,49 @@ TEST(ui_prep_clr_presses_on_the_way_out_never_remove_a_zone) {
     key(ENAGA_KEY_CLR);
 }
 
+TEST(ui_prep_confirmations_lapse_after_two_seconds) {
+    // Review 2026-11-30, B2: CLR AGAIN: REMOVE on SLICE and OK AGAIN: WRITE stayed armed until
+    // another key; every confirmation lasts 2 s (docs/CONTROLS.md, rule 5).
+    Strata &app = fresh();
+    prep_take();
+    post_cmd_track_param(0, kSlcParam, 0);
+    pump(2);
+    track_menu_to(kTrackPrep);
+    key(ENAGA_KEY_OK);
+    pump(2);
+    key(ENAGA_KEY_SELECT_RIGHT);                      // SLICE
+    key(ENAGA_KEY_OK);
+    pump(1);
+    CHECK_EQ(int(prep_kit().slice_man.count), 1);
+    key(ENAGA_KEY_CLR);
+    CHECK(notice_is(app, "CLR AGAIN: REMOVE"));
+    g_ms += 2500;
+    pump(2);
+    key(ENAGA_KEY_CLR);
+    pump(1);
+    CHECK_EQ(int(prep_kit().slice_man.count), 1);     // asked again, not removed
+    CHECK(notice_is(app, "CLR AGAIN: REMOVE"));
+    key(ENAGA_KEY_CLR);
+    pump(1);
+    CHECK_EQ(int(prep_kit().slice_man.count), 0);
+    key(ENAGA_KEY_SELECT_RIGHT);                      // WRITE
+    key(ENAGA_KEY_OK);
+    CHECK(notice_is(app, "OK AGAIN: WRITE"));
+    CHECK(screen_has(app, "OK AGAIN: WRITE"));
+    g_ms += 2500;
+    pump(2);
+    CHECK(!screen_has(app, "OK AGAIN: WRITE"));
+    key(ENAGA_KEY_OK);
+    CHECK(notice_is(app, "OK AGAIN: WRITE"));         // asked again, nothing written
+    CHECK(!app_storage().prep_writing());
+    key(ENAGA_KEY_CLR);                               // takes the OK back
+    key(ENAGA_KEY_CLR);                               // and leaves
+    CHECK(!UiProbe::prep_view(app));
+    key(ENAGA_KEY_CLR);
+    post_track(Cmd::set_slice_mode, 0, kSliceEqual);
+    pump(2);
+}
+
 TEST(ui_prep_slice_places_moves_snaps_and_removes_points_by_hand) {
     Strata &app = fresh();
     prep_take();

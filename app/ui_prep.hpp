@@ -318,6 +318,16 @@
         notice(notice_buffer_);
     }
 
+    // CLR AGAIN: REMOVE and OK AGAIN: WRITE last 2 s, as every confirmation (docs/CONTROLS.md,
+    // rule 5; review 2026-11-30, B2).
+    void prep_lapse() {
+        if ((prep_clear_armed_ || prep_write_armed_) &&
+            uint32_t(last_ms_ - prep_armed_at_ms_) >= kSaveArmMs) {
+            prep_clear_armed_ = false;
+            prep_write_armed_ = false;
+        }
+    }
+
     // The keys while PREP is up; true when the key was its.
     bool on_prep_key(int key, bool down) {
         const bool push = key == ENAGA_KEY_PUSH_A || key == ENAGA_KEY_PUSH_B ||
@@ -331,6 +341,7 @@
         // key TRANSPOSE, and FUNC + the arrows are free.
         if (shift_) return false;
         if (!down) return true;
+        prep_lapse();
         if (page) {
             prep_clear_armed_ = false;
             prep_write_armed_ = false;
@@ -375,6 +386,7 @@
     }
 
     void draw_prep(enaga::Canvas &canvas) {
+        prep_lapse();
         if (prep_page_ == kPrepSlice) {
             draw_prep_slice(canvas);
             return;
@@ -707,6 +719,7 @@
             }
             if (!prep_clear_armed_) {
                 prep_clear_armed_ = true;
+                prep_armed_at_ms_ = last_ms_;
                 notice("CLR AGAIN: REMOVE");
                 return;
             }
@@ -893,6 +906,7 @@
             }
             if (!prep_write_armed_) {
                 prep_write_armed_ = true;
+                prep_armed_at_ms_ = last_ms_;
                 notice("OK AGAIN: WRITE");
                 return;
             }
