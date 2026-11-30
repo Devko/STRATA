@@ -645,8 +645,11 @@ struct SectionExtra {
     uint8_t transpose = 0;  // TRN: 0 --, 1-25 = TRANSPOSE -12 .. +12 (byte 7 of the record,
                             // which builds before TRN wrote 0 and ignore)
     uint16_t bpm = 0;       // BPM: 0 --, else centi-BPM, kTempoCentiMin .. kTempoCentiMax
+    uint8_t kit = 0;        // KIT: 0 --, 1-8 that song kit (the project's KIT_1.BIN ..
+                            // KIT_8.BIN), recalled on the boundary. In the file it follows the
+                            // 64 records, at the end of section 10, so older builds read past it
 };
-static_assert(sizeof(SectionExtra) == 8, "64 of them sit in the Project, beside the chain");
+static_assert(sizeof(SectionExtra) == 10, "64 of them sit in the Project, beside the chain");
 
 constexpr uint8_t kSectionMorphNone = 0;
 constexpr uint8_t kSectionMorphSnap = 1;   // the morph jumps to B on the boundary
@@ -662,11 +665,14 @@ constexpr uint8_t kSectionEnergyMax = 129;
 // TRANSPOSE row has, scale steps or semitones, as a LOCK holds it.
 constexpr uint8_t kSectionTransposeZero = 13;
 constexpr uint8_t kSectionTransposeMax = 25;
+// A project's own kits, which a section's KIT recalls: KIT_1.BIN .. KIT_8.BIN in its folder, in
+// KIT.BIN's format (app/storage.hpp, "the kit library", has where they live).
+constexpr uint8_t kSongKits = 8;
 
 // True when the entry sets nothing beyond what an older build plays.
 constexpr bool section_empty(const SectionExtra &e) {
     return e.cap == 0 && e.scene == 0 && e.morph == 0 && e.energy == 0 && e.bpm == 0 &&
-           e.transpose == 0;
+           e.transpose == 0 && e.kit == 0;
 }
 
 // --- the project ----------------------------------------------------------

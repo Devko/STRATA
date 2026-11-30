@@ -458,6 +458,7 @@ bool section_valid(const SectionExtra &extra) {
     return extra.cap <= 1 && (extra.cap != 0 || extra.mask == 0) &&
            extra.scene <= kSectionScenesMax && extra.morph <= kSectionMorphMax &&
            extra.energy <= kSectionEnergyMax && extra.transpose <= kSectionTransposeMax &&
+           extra.kit <= kSongKits &&
            (extra.bpm == 0 || (extra.bpm >= kTempoCentiMin && extra.bpm <= kTempoCentiMax));
 }
 
@@ -521,6 +522,9 @@ bool section_step(Project &project, int at, SectionField field, int delta, uint8
             e.bpm = uint16_t(clamp_walk(from, step, int(kTempoCentiMin), int(kTempoCentiMax)));
             break;
         }
+        case SectionField::kit:
+            e.kit = uint8_t(clamp_walk(int(e.kit), delta, 0, int(kSongKits)));
+            break;
         case SectionField::trn:
             e.transpose = e.transpose == 0 ? kSectionTransposeZero
                                            : uint8_t(clamp_walk(int(e.transpose), delta, 1,
@@ -547,9 +551,20 @@ bool section_clear(Project &project, int at, SectionField field) {
         case SectionField::nrg: e.energy = 0; break;
         case SectionField::bpm: e.bpm = 0; break;
         case SectionField::trn: e.transpose = 0; break;
+        case SectionField::kit: e.kit = 0; break;
         case SectionField::count: break;
     }
     return true;
+}
+
+int chain_next_entry(const Project &project, const ChainPlayer &player) {
+    if (!player.active) return -1;
+    const int length = chain_length(project);
+    if (length <= 0) return -1;
+    // A removed entry's successor already sits at `entry` (chain_player_removed).
+    if (player.orphaned) return int(player.entry) < length ? int(player.entry) : 0;
+    const int next = int(player.entry) + 1;
+    return next < length ? next : 0;
 }
 
 const SectionExtra *chain_entry_section(const Project &project, const ChainPlayer &player) {
