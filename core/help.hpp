@@ -43,6 +43,8 @@ enum class HelpScreen : uint8_t {
     resample,
     menu,
     prep,         // PREP over the track menu (a SAMPLE track's trim, NORM and slices)
+    track_menu,   // GRID's and KEYS' track menu (hold OK)
+    zones,        // ZONES over the track menu (a SAMPLE track's zones)
     count
 };
 

@@ -1449,6 +1449,17 @@ track 8, in a project saved at least once. PLAY.
 - On a PC, the new file is in the project's SAMPLES folder and the original is unchanged. A new,
   never-saved project: WRITE says `TO /RECORD` and writes there. `____`
 
+**W110. The second review's fixes (4 min).** A SAMPLE track with three zones (W103), PLAY.
+- ZONES, push C on zone 2 (PREP), then CLR three times quickly: `ZONES`, then `OK GOES BACK`;
+  all three zones are still listed. Wait 3 s, CLR twice: `CLR AGAIN: REMOVE 2`, then it goes.
+  `____`
+- PREP WRITE: OK once (`OK AGAIN: WRITE`), wait 3 s; the line is gone, and OK asks again rather
+  than writing. `____`
+- Hold FUNC on the track menu, then on ZONES: the help names the menu's and the zones' keys, not
+  `A-D  THE EDIT PAGE`. `____`
+- The demo's A03 BREAK, FUNC + turn VALUE to +64: the ghost hats after the open hat at the end
+  of the bar are short closed ones, not more open ones. `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

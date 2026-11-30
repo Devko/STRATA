@@ -29,7 +29,8 @@
     //   turn A          moves it, onto a zero crossing (FUNC: no snap); push A: onto the nearest hit
     //   turn C          ZOOM
     //   push C          hear the slice that starts at the point, held; again stops
-    //   OK              a point at the playhead while it plays, else halfway to the next
+    //   OK              a point at the playhead while push C plays it, else halfway to the next
+    //                   (the pattern playing the track does not chop: review 2026-11-30, B3)
     //   CLR, CLR        the point removed
     // An edit in EVEN or AUTO makes the cuts heard MAN points first, so nothing jumps.
     //
@@ -103,6 +104,17 @@
         prep_view_ = false;
         prep_norm_scan_ = false;
         if (prep_from_zones_ && zones_view_) zone_cursor_ = prep_zone_;
+    }
+
+    // OK or CLR out of PREP. A CLR that lands on ZONES starts a guard there: CLR is ZONES'
+    // remove, and the presses that follow are still the way out (review 2026-11-30, B1).
+    void prep_leave(bool by_clr) {
+        close_prep();
+        if (by_clr && zones_view_) {
+            zone_clr_guard_ = true;
+            zone_clr_guard_ms_ = last_ms_;
+        }
+        notice_logged(zones_view_ ? "ZONES" : "TRACK MENU");
     }
 
     // One field of the zone PREP edits: ZONES' write, on PREP's zone.
@@ -307,6 +319,16 @@
         notice(notice_buffer_);
     }
 
+    // CLR AGAIN: REMOVE and OK AGAIN: WRITE last 2 s, as every confirmation (docs/CONTROLS.md,
+    // rule 5; review 2026-11-30, B2).
+    void prep_lapse() {
+        if ((prep_clear_armed_ || prep_write_armed_) &&
+            uint32_t(last_ms_ - prep_armed_at_ms_) >= kSaveArmMs) {
+            prep_clear_armed_ = false;
+            prep_write_armed_ = false;
+        }
+    }
+
     // The keys while PREP is up; true when the key was its.
     bool on_prep_key(int key, bool down) {
         const bool push = key == ENAGA_KEY_PUSH_A || key == ENAGA_KEY_PUSH_B ||
@@ -320,6 +342,7 @@
         // key TRANSPOSE, and FUNC + the arrows are free.
         if (shift_) return false;
         if (!down) return true;
+        prep_lapse();
         if (page) {
             prep_clear_armed_ = false;
             prep_write_armed_ = false;
@@ -339,8 +362,7 @@
         switch (key) {
             case ENAGA_KEY_OK:
             case ENAGA_KEY_CLR:
-                close_prep();
-                notice_logged(zones_view_ ? "ZONES" : "TRACK MENU");
+                prep_leave(key == ENAGA_KEY_CLR);
                 break;
             case ENAGA_KEY_UP:
             case ENAGA_KEY_DOWN:
@@ -365,6 +387,7 @@
     }
 
     void draw_prep(enaga::Canvas &canvas) {
+        prep_lapse();
         if (prep_page_ == kPrepSlice) {
             draw_prep_slice(canvas);
             return;
@@ -697,6 +720,7 @@
             }
             if (!prep_clear_armed_) {
                 prep_clear_armed_ = true;
+                prep_armed_at_ms_ = last_ms_;
                 notice("CLR AGAIN: REMOVE");
                 return;
             }
@@ -883,6 +907,7 @@
             }
             if (!prep_write_armed_) {
                 prep_write_armed_ = true;
+                prep_armed_at_ms_ = last_ms_;
                 notice("OK AGAIN: WRITE");
                 return;
             }
@@ -901,8 +926,7 @@
                 notice("WRITE CANCELLED");
                 return;
             }
-            close_prep();
-            notice_logged(zones_view_ ? "ZONES" : "TRACK MENU");
+            prep_leave(true);
             return;
         }
         prep_write_armed_ = false;

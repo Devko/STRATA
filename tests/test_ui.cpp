@@ -15396,6 +15396,7 @@ TEST(ui_zones_says_sample_only_on_another_machine) {
     Strata &app = fresh();
     track_menu_to(kTrackZones);                          // track 1: the kick
     CHECK(screen_has(app, ">ZONES"));
+    CHECK_EQ(UiProbe::help_screen(app), int(HelpScreen::track_menu));
     key(ENAGA_KEY_OK);
     CHECK_EQ(UiProbe::notice(app), "ZONES: SAMPLE ONLY");
     CHECK(!UiProbe::zones_view(app));
@@ -15408,6 +15409,7 @@ TEST(ui_zones_lists_the_zones_and_edits_the_sound_of_the_one_under_the_cursor) {
     zone_track(3);
     zones_open();
     CHECK(UiProbe::zones_view(app));
+    CHECK_EQ(UiProbe::help_screen(app), int(HelpScreen::zones));    // FUNC's help is ZONES'
     CHECK(screen_has(app, "> 1 ONE  A.WAV"));
     CHECK(screen_has(app, "  2 ONE  B.WAV"));
     check_layout(app, "ZONES, three zones");
@@ -15867,6 +15869,114 @@ TEST(ui_prep_opens_on_the_zone_under_zones_cursor_and_clr_goes_back) {
     CHECK_EQ(UiProbe::zone_cursor(app), 0);           // where PREP was last
     key(ENAGA_KEY_OK);
     key(ENAGA_KEY_CLR);
+}
+
+TEST(ui_prep_clr_presses_on_the_way_out_never_remove_a_zone) {
+    // Review 2026-11-30, B1: CLR out of PREP lands on ZONES, where CLR twice removes the zone
+    // under the cursor. A run of CLR presses to get out removed a zone, with no undo.
+    Strata &app = fresh();
+    zone_track(3);
+    zones_open();
+    key(ENAGA_KEY_DOWN);
+    key(ENAGA_KEY_PUSH_C);
+    CHECK(UiProbe::prep_view(app));
+    key(ENAGA_KEY_CLR);                               // out of PREP, onto ZONES
+    CHECK(UiProbe::zones_view(app));
+    key(ENAGA_KEY_CLR);
+    key(ENAGA_KEY_CLR);
+    pump(2);
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 3);
+    CHECK(notice_is(app, "OK GOES BACK"));
+    // The run goes on as long as the presses come within 2 s of each other.
+    g_ms += 1500;
+    pump(1);
+    key(ENAGA_KEY_CLR);
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 3);
+    // After a pause, CLR twice removes as ever.
+    g_ms += 2500;
+    pump(1);
+    key(ENAGA_KEY_CLR);
+    CHECK(notice_is(app, "CLR AGAIN: REMOVE 2"));
+    key(ENAGA_KEY_CLR);
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 2);
+    // OK out of PREP arms nothing: CLR twice straight after it removes.
+    key(ENAGA_KEY_PUSH_C);
+    CHECK(UiProbe::prep_view(app));
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_CLR);
+    CHECK(notice_is(app, "CLR AGAIN: REMOVE 2"));
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_CLR);
+}
+
+TEST(ui_prep_confirmations_lapse_after_two_seconds) {
+    // Review 2026-11-30, B2: CLR AGAIN: REMOVE on SLICE and OK AGAIN: WRITE stayed armed until
+    // another key; every confirmation lasts 2 s (docs/CONTROLS.md, rule 5).
+    Strata &app = fresh();
+    prep_take();
+    post_cmd_track_param(0, kSlcParam, 0);
+    pump(2);
+    track_menu_to(kTrackPrep);
+    key(ENAGA_KEY_OK);
+    pump(2);
+    key(ENAGA_KEY_SELECT_RIGHT);                      // SLICE
+    key(ENAGA_KEY_OK);
+    pump(1);
+    CHECK_EQ(int(prep_kit().slice_man.count), 1);
+    key(ENAGA_KEY_CLR);
+    CHECK(notice_is(app, "CLR AGAIN: REMOVE"));
+    g_ms += 2500;
+    pump(2);
+    key(ENAGA_KEY_CLR);
+    pump(1);
+    CHECK_EQ(int(prep_kit().slice_man.count), 1);     // asked again, not removed
+    CHECK(notice_is(app, "CLR AGAIN: REMOVE"));
+    key(ENAGA_KEY_CLR);
+    pump(1);
+    CHECK_EQ(int(prep_kit().slice_man.count), 0);
+    key(ENAGA_KEY_SELECT_RIGHT);                      // WRITE
+    key(ENAGA_KEY_OK);
+    CHECK(notice_is(app, "OK AGAIN: WRITE"));
+    CHECK(screen_has(app, "OK AGAIN: WRITE"));
+    g_ms += 2500;
+    pump(2);
+    CHECK(!screen_has(app, "OK AGAIN: WRITE"));
+    key(ENAGA_KEY_OK);
+    CHECK(notice_is(app, "OK AGAIN: WRITE"));         // asked again, nothing written
+    CHECK(!app_storage().prep_writing());
+    key(ENAGA_KEY_CLR);                               // takes the OK back
+    key(ENAGA_KEY_CLR);                               // and leaves
+    CHECK(!UiProbe::prep_view(app));
+    key(ENAGA_KEY_CLR);
+    post_track(Cmd::set_slice_mode, 0, kSliceEqual);
+    pump(2);
+}
+
+TEST(ui_prep_slice_ok_chops_only_while_push_c_plays_the_slice) {
+    // Review 2026-11-30, B3: the playhead mark shows whenever the track plays, but OK chops only
+    // while push C's slice sounds (docs/DESIGN_NOTES.md, "Chop"). With the pattern playing the
+    // track and no push C, OK adds halfway, so points can be placed while the beat runs.
+    Strata &app = fresh();
+    prep_take();
+    post_cmd_track_param(0, kSlcParam, 0);
+    pump(2);
+    track_menu_to(kTrackPrep);
+    key(ENAGA_KEY_OK);
+    pump(2);
+    key(ENAGA_KEY_SELECT_RIGHT);                      // SLICE, no push C
+    note_on_track_1();                                // as the pattern or a pad plays it
+    pump(8);
+    CHECK(app_engine().status().wave[0].read().frame > 0);
+    key(ENAGA_KEY_OK);
+    pump(1);
+    CHECK(notice_is(app, "POINT 1 ADDED"));
+    CHECK_EQ(int(prep_kit().slice_man.at[0]), 1999);  // halfway, onto its crossing
+    CHECK(FakeHost::the().last_log() == nullptr ||
+          std::strstr(FakeHost::the().last_log(), " chop") == nullptr);
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_CLR);
+    post_track(Cmd::set_slice_mode, 0, kSliceEqual);
+    pump(2);
 }
 
 TEST(ui_prep_slice_places_moves_snaps_and_removes_points_by_hand) {

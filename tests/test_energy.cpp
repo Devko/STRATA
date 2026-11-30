@@ -295,6 +295,24 @@ TEST(energy_source_step_skips_conditional_and_zero_percent_trigs) {
     CHECK_EQ(energy_source_step(track, 16, 14), -1);                  // nothing plain: no ghost
 }
 
+// Review 2026-11-30, B5: a ghost after an open hat (a closed-hat step with the open hat's locks)
+// was an open hat at full open-hat level. A locked trig lends only when no unlocked one does.
+TEST(energy_source_step_prefers_a_trig_with_no_locks) {
+    static Pattern pattern;
+    blank(pattern);
+    TrackPattern &track = pattern.tracks[0];
+    put_trig(pattern, 0, 0);
+    put_trig(pattern, 0, 2);
+    CHECK(pattern_set_lock(pattern, 0, 2, uint8_t(8), 60));      // the open hat: a lock
+    CHECK_EQ(int(track.steps[2].lock_count), 1);
+    CHECK_EQ(energy_source_step(track, 16, 3), 0);                    // past it, to the closed
+    CHECK_EQ(energy_source_step(track, 16, 1), 0);
+    // Every trig locked: the nearest still lends, as before.
+    CHECK(pattern_set_lock(pattern, 0, 0, uint8_t(8), 20));
+    CHECK_EQ(energy_source_step(track, 16, 3), 2);
+    CHECK_EQ(energy_source_step(track, 16, 1), 0);
+}
+
 // --- in the scheduler ------------------------------------------------------
 
 TEST(energy_at_rest_plays_the_programmed_part_to_the_bit) {
