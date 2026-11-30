@@ -2232,3 +2232,17 @@ uncached build with cl6x and GCC-only):
 | `make -C host test` (8 shards, the default) | 3.2 s |
 | full pass, cl6x, `tools/scenarios.sh -j 8` | **309 s**, 66 of 66 (`gen` 59 s, `genload` 62 s, `visuals` 121 s) |
 | full pass, GCC-only, 4-core cloud session, `-j 4` | 474 s |
+
+**The tests at -O1** (2026-11-30, 4-core cloud session, `host/Makefile` `TEST_OPT`). `tests/test_ui.cpp`
+compiles the whole App, since `app/` is header-only, and alone took 24 s of a fresh build's 43 s
+wall: the last object to finish however many cores there were, and rebuilt by every change to an
+`app/` header. The tests' own objects now build at -O1; `core/`, `dsp/` and `app/`'s `.cpp` stay
+at -O2, as on the device. Splitting `test_ui.cpp` into parts was tried first and does not help:
+each part still compiles the App's methods its tests call, 16 s a part of six.
+
+| | -O2 (before) | -O1 |
+| --- | --- | --- |
+| `tests/test_ui.cpp` alone | 24.0 s | 14.5 s |
+| `make -C host build -j4`, fresh | 43 s | 26 s |
+| the suite, one process | 45.1 s | 44.7 s (the same 4,997,899 checks) |
+| `make -C host warn -j4`, fresh | | 4 s (tests/ left out: the build is already -O1) |
