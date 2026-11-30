@@ -96,12 +96,15 @@ TEST(sounds_every_preset_is_named_drawably_uniquely_and_holds_knob_bytes) {
 TEST(sounds_each_list_starts_with_the_factory_kits_own_sound) {
     factory_project(g_factory, g_scenes, g_macros);
     const Kit &kit = g_factory.kit;
-    // Track by track: KICK, CLAP (SNARE), the two hats, PERC, BASS (VA MONO), CHORD (VA POLY).
+    // Track by track: KICK, CLAP (SNARE), the hats (CLOSED; OPEN is the open steps' locks,
+    // tests/test_factory.cpp), PERC, BASS (VA MONO), CHORD (VA POLY). The acid track is ACID,
+    // VA MONO's second entry: the list starts with the bass, which every VA MONO track gets.
     CHECK(sound_preset_matches(uint8_t(MachineId::kick), 0, kit.tracks[0].params));
     CHECK(sound_preset_matches(uint8_t(MachineId::snare), 0, kit.tracks[1].params));
     CHECK(sound_preset_matches(uint8_t(MachineId::hat), 0, kit.tracks[2].params));
-    CHECK(sound_preset_matches(uint8_t(MachineId::hat), 1, kit.tracks[3].params));
-    CHECK(sound_preset_matches(uint8_t(MachineId::perc), 0, kit.tracks[4].params));
+    CHECK(sound_preset_matches(uint8_t(MachineId::perc), 0, kit.tracks[3].params));
+    CHECK(sound_preset_matches(uint8_t(MachineId::va_mono), 1, kit.tracks[4].params));
+    CHECK(std::strcmp(sound_preset(uint8_t(MachineId::va_mono), 1)->name, "ACID") == 0);
     CHECK(sound_preset_matches(uint8_t(MachineId::va_mono), 0, kit.tracks[5].params));
     CHECK(sound_preset_matches(uint8_t(MachineId::va_poly), 0, kit.tracks[6].params));
     // And no other preset is mistaken for it.

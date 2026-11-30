@@ -76,13 +76,13 @@ void quiet() {
 
 }  // namespace
 
-TEST(boot_the_default_kit_is_the_spec_kit) {
-    // docs/SPEC.md: KICK, SNARE, HAT, HAT, PERC, VA MONO, VA POLY, SAMPLE -- in the engine's
-    // wiring and in the kit a first save would write.
+TEST(boot_the_default_kit_is_the_factory_kit) {
+    // core/factory.cpp: KICK, SNARE, HAT (both hats), PERC, VA MONO (acid), VA MONO (bass),
+    // VA POLY, SAMPLE -- in the engine's wiring and in the kit a first save would write.
     Engine &e = boot();
     CHECK(g_ready);
-    const MachineId want[kTracks] = {MachineId::kick,  MachineId::snare,   MachineId::hat,
-                                     MachineId::hat,   MachineId::perc,    MachineId::va_mono,
+    const MachineId want[kTracks] = {MachineId::kick,    MachineId::snare,   MachineId::hat,
+                                     MachineId::perc,    MachineId::va_mono, MachineId::va_mono,
                                      MachineId::va_poly, MachineId::sample};
     for (int t = 0; t < kTracks; t++) {
         CHECK_EQ(int(e.machine_id(t)), int(want[t]));
@@ -90,7 +90,7 @@ TEST(boot_the_default_kit_is_the_spec_kit) {
         CHECK(e.machine(t) != nullptr);
     }
     // Two tracks hosting the same machine type must still be two machines.
-    CHECK(e.machine(2) != e.machine(3));
+    CHECK(e.machine(4) != e.machine(5));
 }
 
 TEST(boot_every_default_track_sounds_and_stays_finite) {
@@ -108,26 +108,58 @@ TEST(boot_every_default_track_sounds_and_stays_finite) {
     }
 }
 
-TEST(boot_the_closed_hat_chokes_the_open_one) {
-    // Tracks 2 and 3 are both HAT, closed and open, and the closed one cuts the open one off --
-    // the 909 behaviour the default kit is voiced for. Measured as the open hat's tail long after
-    // the closed one's own short decay is over.
-    boot();
-    quiet();
-    hit(3);
-    render(4);
-    const double alone = render(120);
+TEST(boot_the_closed_hat_cuts_the_open_one_on_its_own_track) {
+    // Both hats are on track 3 (core/factory.cpp, open_hat): an open hat is a hit with a longer
+    // DEC, and the closed hit after it brings the kit's short DEC back. HAT's decay is one shape
+    // for both of its voices (dsp/hat.cpp, prepare), so the open hat's tail goes at the closed
+    // hat's rate -- the 909 behaviour the kit is voiced for, which two hat tracks got from the
+    // engine's wiring. Measured from 53 ms after the closed hit, when the closed hat's own 16 ms
+    // decay is over and an open one left alone (68 ms) still rings. DEC is moved by set_param
+    // here; in a pattern a lock does it, and a lock lasts until the track's next step that fires.
+    Engine &e = boot();
+    const uint8_t closed = e.project().kit.tracks[2].params[8];
+    constexpr uint8_t kOpenDec = 60;     // SOUNDS' OPEN, which the factory's open steps lock
+    CHECK(closed < kOpenDec);
+    auto dec = [](uint8_t value) {
+        Command command;
+        command.cmd = Cmd::set_param;
+        command.track = 2;
+        command.a = 8;
+        command.b = value;
+        g_boot.commands().post(command);
+    };
 
     quiet();
-    hit(3);
-    render(2);
+    dec(kOpenDec);
     hit(2);
-    render(2);
-    const double choked = render(120);
+    render(4 + 40);
+    const double alone = render(80);
 
+    // The decay alone, with no closed hit's own sound in the measurement: the open tail goes.
+    quiet();
+    dec(kOpenDec);
+    hit(2);
+    render(4);
+    dec(closed);
+    render(40);
+    const double tail = render(80);
+
+    // And as a pattern plays it, the closed hit included, as the two-track choke was measured.
+    quiet();
+    dec(kOpenDec);
+    hit(2);
+    render(4);
+    dec(closed);
+    hit(2);
+    render(40);
+    const double cut = render(80);
+    dec(closed);
+
+    if (!(tail < alone * 0.02)) std::printf("    open tail %g, at the closed DEC %g\n", alone, tail);
+    CHECK(tail < alone * 0.02);
     CHECK(alone > 1e-4);
-    if (!(choked < alone * 0.5)) std::printf("    open tail %g, choked %g\n", alone, choked);
-    CHECK(choked < alone * 0.5);
+    if (!(cut < alone * 0.02)) std::printf("    open tail %g, cut %g\n", alone, cut);
+    CHECK(cut < alone * 0.02);
 }
 
 TEST(boot_the_default_pattern_plays_when_the_clock_runs) {

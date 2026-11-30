@@ -8,6 +8,7 @@
 
 #include "chord.hpp"
 #include "scale.hpp"
+#include "sounds.hpp"
 #include "timing.hpp"
 
 #include <initializer_list>
@@ -31,20 +32,26 @@ constexpr int kAtk = kFactoryAsr + 0, kSus = kFactoryAsr + 1, kRel = kFactoryAsr
 constexpr int kLof = kFactoryFx + 0, kPan = kFactoryFx + 1, kSna = kFactoryFx + 2,
               kSnb = kFactoryFx + 3;
 
-// The tracks of the default kit, by role.
-enum Track : int { kKick = 0, kClap, kClosed, kOpen, kPerc, kBass, kChord, kLoop };
+// The tracks of the default kit, by role: the drums on 1-4, the music on 5-8. Both hats share
+// track 3 (2026-11-30, the review of 2026-11-29: five of eight tracks were drums), the rim moved
+// up to 4, and 5 is the acid line, which until then was the bass track's in PEAK.
+enum Track : int { kKick = 0, kClap, kHats, kPerc, kAcid, kBass, kChord, kLoop };
 
 // The key: C minor, as it always was. Notes below are written in it.
 constexpr uint8_t kRootPc = 0;                    // C, as the pattern's pitch class
 constexpr uint8_t kRootNote = 60;                 // and the project's, in an octave
-constexpr uint8_t G1 = 31, Ab1 = 32, C2 = 36, Eb2 = 39, G2 = 43, Ab2 = 44, Bb2 = 46, C3 = 48,
-                  Eb3 = 51, G3 = 55, Ab3 = 56, C4 = 60, G4 = 67, C5 = 72;
+constexpr uint8_t G1 = 31, Ab1 = 32, C2 = 36, Eb2 = 39, G2 = 43, Ab2 = 44, C3 = 48,
+                  Eb3 = 51, G3 = 55, Ab3 = 56, Bb3 = 58, C4 = 60, G4 = 67, C5 = 72;
 
 // SAMPLE's placeholder loop (app/engine.cpp, build_placeholder_sample) is eight blips a fourth
 // apart from 220 Hz: A3 D4 G4 C5 F5 Bb5 Eb6 Ab6, and note 60 + k plays slice k. Slice 0 (A) is
 // the one that is not in C minor, so the factory patterns never ask for it.
 constexpr uint8_t kSliceD4 = 61, kSliceG4 = 62, kSliceC5 = 63, kSliceF5 = 64, kSliceBb5 = 65,
                   kSliceEb6 = 66;
+constexpr uint8_t Eb4 = 63;   // the acid line's top, which is the same note as kSliceC5's 63
+
+// ACID's sound: VA MONO's SOUNDS entry 1 (core/sounds.cpp; tests/test_factory.cpp pins the name).
+constexpr int kAcidPreset = 1;
 
 void set(KitTrack &track, const uint8_t (&src)[4], const uint8_t (&amp)[4]) {
     for (int i = 0; i < 4; i++) {
@@ -66,6 +73,14 @@ void set_asr(KitTrack &track, const uint8_t (&asr)[4]) {
 // --- the kit --------------------------------------------------------------
 
 void factory_kit(Kit &kit) {
+    // The machines first. kit_clear's are docs/SPEC.md's blank kit, two hats on 3 and 4; the
+    // factory kit has both hats on 3, so the rim moves to 4 and the acid line takes 5.
+    static constexpr MachineId kMachines[kTracks] = {
+        MachineId::kick,    MachineId::snare,   MachineId::hat,     MachineId::perc,
+        MachineId::va_mono, MachineId::va_mono, MachineId::va_poly, MachineId::sample,
+    };
+    for (int t = 0; t < kTracks; t++) kit.tracks[t].machine = uint8_t(kMachines[t]);
+
     // The chain's pages first, the same on every track: drive off, the filter OFF but parked
     // fully open with a little resonance (so turning MOD on is not a sudden muffle), lo-fi off,
     // centred, both sends closed. Filter and lo-fi off are also the cheap settings
@@ -108,20 +123,14 @@ void factory_kit(Kit &kit) {
     set_asr(kit.tracks[kClap], {0, 50, 0, 0});
     kit.tracks[kClap].params[kSnb] = 24;
 
-    // HATS (dsp/hat.cpp, the 808 six squares). TON is the band-pass: 150 Hz * 2^(6 * TON/127),
-    // so the knob's middle is 1.2 kHz -- a dull, clanky hat. 104 is 3.8 kHz for the closed hat
-    // and 96 is 3.5 kHz for the open, a little darker and fuller. Closed DEC 24 is a 7 ms *
-    // 2^(7 * 0.19) = 17 ms time constant; open DEC 70 is 102 ms, and the closed hat chokes it
-    // (track 3 cuts track 4, app/engine.cpp) so an offbeat open hat closes on the next 16th.
-    // Panned a little apart, the open one into the reverb. Re-voiced 2026-11-29: the squares'
-    // narrow band left both 15-30 dB thin from 500 Hz to 2 kHz against the library's hats, so
-    // the band comes down (TON 86, about 2.8 kHz) and the noise up (NOI 90 and 70); the open hat
-    // a little shorter (DEC 60).
-    set(kit.tracks[kClosed], {64, 86, 90, 64}, {22, 64, 64, 77});
-    kit.tracks[kClosed].params[kPan] = 54;
-    set(kit.tracks[kOpen], {64, 86, 70, 64}, {60, 50, 64, 73});
-    kit.tracks[kOpen].params[kPan] = 76;
-    kit.tracks[kOpen].params[kSnb] = 16;
+    // HATS (dsp/hat.cpp, the 808 six squares), closed and open on one track. TON is the
+    // band-pass: 150 Hz * 2^(6 * TON/127), so the knob's middle is 1.2 kHz -- a dull, clanky hat.
+    // Re-voiced 2026-11-29: the squares' narrow band left the hats 15-30 dB thin from 500 Hz to
+    // 2 kHz against the library's hats, so the band sits at TON 86 (about 2.8 kHz) with the noise
+    // up (NOI 90). The kit is the CLOSED hat: DEC 22 is a 7 ms * 2^(7 * 0.17) = 16 ms time
+    // constant. An open hat is a closed-hat step with the kOpenHat locks below (open_hat).
+    set(kit.tracks[kHats], {64, 86, 90, 64}, {22, 64, 64, 77});
+    kit.tracks[kHats].params[kPan] = 58;
 
     // PERC as a rimshot, dsp/perc.cpp's documented settings for one: high, short, inharmonic.
     // Into the delay: a dub rim is half the point of a delay on a techno kit. Tuned a little down
@@ -131,6 +140,15 @@ void factory_kit(Kit &kit) {
     kit.tracks[kPerc].params[kPan] = 44;
     kit.tracks[kPerc].params[kSna] = 40;
     kit.tracks[kPerc].params[kSnb] = 20;
+
+    // ACID (VA MONO, the track the hats freed): SOUNDS' ACID preset, the 303 move -- a raw saw
+    // driven into the 24 dB filter at CUT 40 with the resonance up and a wide, held sweep; accent
+    // and slide do the rest (core/sounds.cpp says how it was voiced). It plays PEAK's line, which
+    // the bass track played until both hats shared a track, so PEAK has a bass under its acid.
+    // Off to the right, where the open hat was, and a little into the delay: a dub-acid echo.
+    (void)machine_defaults_apply(kit.tracks[kAcid].machine, kit.tracks[kAcid].params);
+    kit.tracks[kAcid].params[kPan] = 76;
+    kit.tracks[kAcid].params[kSna] = 36;
 
     // BASS (VA MONO). MOD 40 is the 24 dB low-pass; CUT 46 is 35 Hz * 2^(8.42 * 46/127) = 290 Hz
     // with some resonance (RES 56, about +8 dB of peak), and a short envelope (DEC 46: 94 ms)
@@ -168,8 +186,10 @@ void factory_kit(Kit &kit) {
     // MIXER's ceiling), so the kick, clap and hats come down rather than the bass going further.
     kit.tracks[kKick].level = 0.8f;
     kit.tracks[kClap].level = 0.85f;
-    kit.tracks[kClosed].level = 0.7f;
-    kit.tracks[kOpen].level = 0.7f;
+    kit.tracks[kHats].level = 0.7f;
+    // ACID at 0.63 (-4 dB): PEAK's line sits where it did on the bass track (render, 2026-11-30:
+    // -22.5 dBFS RMS soloed against -22.2), and A01's locked-shut murmur 3 dB under the bass.
+    kit.tracks[kAcid].level = 0.63f;
     kit.tracks[kPerc].level = 1.2f;
     kit.tracks[kBass].level = 1.5f;
     kit.tracks[kChord].level = 1.25f;
@@ -187,15 +207,16 @@ void factory_kit(Kit &kit) {
             p[7] = 0;
         }
     }
+    // ACID's sound, after the loop above has parked the synth slots: the preset writes its own.
+    (void)sound_preset_apply(kit.tracks[kAcid].machine, kAcidPreset, kit.tracks[kAcid].params);
     kit.tracks[kBass].params[kSlotFdec] = 45;
     kit.tracks[kBass].params[kSlotTone] = 72;
     kit.tracks[kChord].params[kSlotTone] = 78;
 
-    // WID (2026-11-29): both hats' and the rim's highs out of the middle, as the showcases have
+    // WID (2026-11-29): the hats' and the rim's highs out of the middle, as the showcases have
     // them; the mono sum is unchanged (dsp/chain.hpp). Under 48, the first push on MIXER's WID
-    // 1-4 still steps a hat to 48. The kick, bass and chord stay where they were.
-    kit.tracks[kClosed].width = 40;
-    kit.tracks[kOpen].width = 40;
+    // 1-4 still steps the hats to 48. The kick, bass, acid and chord stay where they were.
+    kit.tracks[kHats].width = 40;
     kit.tracks[kPerc].width = 32;
 }
 
@@ -237,6 +258,25 @@ Step &trig(Pattern &p, int track, int step, uint8_t note, uint8_t velocity) {
     return s;
 }
 
+// An open hat: a step on the hats track with the open hat's sound locked over the closed one in
+// the kit, as the two hat tracks had them before they shared one (2026-11-30). DEC 60 is a
+// 7 ms * 2^(7 * 0.47) = 68 ms time constant, NOI 70 a little less noise, LVL 73, and a touch of
+// reverb (SNB 16) for the tail.
+//
+// The closed hat after it cuts it, as track 3 cut track 4: a lock lasts until the track's next
+// step that fires, and HAT's decay is one shape for both of its voices (dsp/hat.cpp, prepare), so
+// the next closed hit takes the ringing open one down at the closed hat's DEC, a 16 ms time
+// constant -- the 909's shared hat envelope. tests/test_factory.cpp measures the cut.
+constexpr uint8_t kOpenDec = 60;
+Step &open_hat(Pattern &p, int step, uint8_t velocity, uint8_t dec = kOpenDec) {
+    Step &s = trig(p, kHats, step, C4, velocity);
+    pattern_set_lock(p, kHats, step, uint8_t(kAmp0), dec);
+    pattern_set_lock(p, kHats, step, uint8_t(kSrc2), 70);
+    pattern_set_lock(p, kHats, step, uint8_t(kAmp3), 73);
+    pattern_set_lock(p, kHats, step, uint8_t(kSnb), 16);
+    return s;
+}
+
 // The parts every pattern starts from: 16 steps everywhere, the key, a seed of its own.
 void begin(Pattern &p, uint32_t seed, uint8_t swing) {
     pattern_init(p);
@@ -260,20 +300,20 @@ void four_on_the_floor(Pattern &p, uint8_t velocity) {
 }
 
 // Closed hats on every 16th the open hat does not take, with the beat louder than the
-// in-betweens; open hats on the offbeat 8ths, each choked by the closed hat after it.
+// in-betweens; open hats on the offbeat 8ths, each cut by the closed hat after it.
 void offbeat_hats(Pattern &p, uint8_t on_beat, uint8_t between, uint8_t open) {
     for (int i = 0; i < 16; i++) {
         if ((i & 3) == 2) {
-            trig(p, kOpen, i, C4, open);
+            open_hat(p, i, open);
         } else {
-            trig(p, kClosed, i, C4, (i & 3) == 0 ? on_beat : between);
+            trig(p, kHats, i, C4, (i & 3) == 0 ? on_beat : between);
         }
     }
 }
 
 // A01 GROOVE: the beat a fresh project plays. Four on the floor, a backbeat clap, 16th hats
-// with offbeat opens, a rolling offbeat bass with one slide, a syncopated dub stab, a rim and
-// a few blips. Slight swing, so the 16ths breathe.
+// with offbeat opens, a rolling offbeat bass with one slide, a murmur of acid, a syncopated dub
+// stab, a rim and a few blips. Slight swing, so the 16ths breathe.
 void groove(Pattern &p) {
     begin(p, 0x5713A7Au, 54);
     four_on_the_floor(p, 112);
@@ -304,6 +344,18 @@ void groove(Pattern &p) {
     stab2.chord = chord_pack(ChordType::min7, 0);
     stab2.length = 6;
 
+    // A murmur of the acid line PEAK plays, between the bass notes: four notes with the filter
+    // kept nearly shut by a lock (CUT 28, about 170 Hz), so it sits under the groove until a
+    // turn of CUT, the ACID macro or PEAK opens it.
+    const struct { int step; uint8_t note; uint8_t flags; } murmur[] = {
+        {5, C3, 0}, {7, Eb3, kStepAccent}, {9, C3, 0}, {15, G3, kStepSlide},
+    };
+    for (const auto &n : murmur) {
+        Step &s = trig(p, kAcid, n.step, n.note, (n.flags & kStepAccent) ? 100 : 80);
+        s.flags |= n.flags;
+        pattern_set_lock(p, kAcid, n.step, uint8_t(kSrc2), 28);
+    }
+
     trig(p, kLoop, 1, kSliceG4, 80);
     trig(p, kLoop, 9, kSliceC5, 72);
     trig(p, kLoop, 13, kSliceD4, 76).probability = 50;
@@ -324,7 +376,7 @@ void groove_plus(Pattern &p) {
 
     // A hat roll into the next bar. Every bar, not on a condition: the ratchet sits on a hit
     // offbeat_hats already placed, so a 2:2 condition here would drop that hit on the other bars.
-    Step &roll = p.tracks[kClosed].steps[15];
+    Step &roll = p.tracks[kHats].steps[15];
     roll.ratchet = ratchet_pack(3, RatchetRamp::up);
 
     // Perc: 12 steps, pitched by locks into a three-note figure.
@@ -364,8 +416,9 @@ void breakdown(Pattern &p) {
     trig(p, kClap, 12, C4, 92);
     pattern_set_lock(p, kClap, 12, uint8_t(kSnb), 96);
 
-    for (int b = 0; b < 4; b++) trig(p, kClosed, b * 4 + 2, C4, 56);
-    trig(p, kOpen, 14, C4, 80);
+    // Closed hats on the offbeats and an open one on the last, which rings into the next bar.
+    for (int b = 0; b < 3; b++) trig(p, kHats, b * 4 + 2, C4, 56);
+    open_hat(p, 14, 80);
 
     p.tracks[kPerc].length = 12;
     for (int i = 0; i < 12; i++) {
@@ -391,9 +444,9 @@ void breakdown(Pattern &p) {
     trig(p, kLoop, 5, kSliceEb6, 52).probability = 60;
 }
 
-// A04 PEAK: everything up. Straighter swing, hats on every 16th with ratchets, an acid line on
-// 16ths with slides and accents, the rave stab (5TH OCT, three voices), and FILL rolls on the
-// kick and clap.
+// A04 PEAK: everything up. Straighter swing, hats on every 16th with ratchets, an offbeat bass
+// under an acid line on 16ths with slides and accents, the rave stab (5TH OCT, three voices),
+// and FILL rolls on the kick and clap.
 void peak(Pattern &p) {
     begin(p, 0x9EA4C0Du, 52);
     four_on_the_floor(p, 118);
@@ -411,7 +464,7 @@ void peak(Pattern &p) {
 
     offbeat_hats(p, 84, 60, 100);
     for (int step : {7, 15}) {
-        Step &s = p.tracks[kClosed].steps[step];
+        Step &s = p.tracks[kHats].steps[step];
         s.ratchet = ratchet_pack(2, RatchetRamp::down);
     }
 
@@ -420,22 +473,26 @@ void peak(Pattern &p) {
     trig(p, kPerc, 11, C4, 86);
     trig(p, kPerc, 14, C5, 76);
 
-    // The acid line. Off the kick's steps except the turnaround; octave jumps, slides into the
-    // jumps, accents on the high notes. Every note is in C minor.
+    // The bass on the offbeat 8ths, the oldest techno bass there is, under the acid line.
+    for (int b = 0; b < 4; b++) trig(p, kBass, b * 4 + 2, C2, b == 0 ? 112 : 100);
+
+    // The acid line, on its own track. Off the kick's steps except the turnaround; octave jumps,
+    // slides into the jumps, accents on the high notes. Every note is in C minor, and an octave
+    // above where the bass track played it: ACID is voiced around C3 (core/sounds.cpp).
     struct Note { int step; uint8_t note; uint8_t flags; };
     const Note acid[] = {
-        {1, C2, 0},           {2, C3, kStepAccent}, {3, C2, 0},
-        {5, Eb2, kStepSlide}, {6, C2, 0},           {7, G2, kStepAccent},
-        {9, C2, 0},           {10, C3, kStepSlide}, {11, Bb2, 0},
-        {13, C2, 0},          {14, Eb3, kStepAccent}, {15, G2, kStepSlide},
+        {1, C3, 0},           {2, C4, kStepAccent}, {3, C3, 0},
+        {5, Eb3, kStepSlide}, {6, C3, 0},           {7, G3, kStepAccent},
+        {9, C3, 0},           {10, C4, kStepSlide}, {11, Bb3, 0},
+        {13, C3, 0},          {14, Eb4, kStepAccent}, {15, G3, kStepSlide},
     };
     for (const Note &n : acid) {
-        Step &s = trig(p, kBass, n.step, n.note, (n.flags & kStepAccent) ? 112 : 92);
+        Step &s = trig(p, kAcid, n.step, n.note, (n.flags & kStepAccent) ? 112 : 92);
         s.flags |= n.flags;
     }
-    // The resonance opens on the accented high note, as a 303 player's hand would.
-    pattern_set_lock(p, kBass, 7, uint8_t(kSrc3), 108);
-    pattern_set_lock(p, kBass, 14, uint8_t(kSrc3), 112);
+    // The resonance opens on the accented high notes, as a 303 player's hand would.
+    pattern_set_lock(p, kAcid, 7, uint8_t(kSrc3), 108);
+    pattern_set_lock(p, kAcid, 14, uint8_t(kSrc3), 116);
 
     for (int step : {3, 10}) {
         Step &s = trig(p, kChord, step, C4, 92);
@@ -501,11 +558,15 @@ STRATA_NO_UNROLL void pad(Pattern &p) {
     begin(p, 0x9AD5EEDu, 50);
     p.master_length = 64;
 
-    // A soft four on the floor, closed hats on the offbeat 8ths, an open hat at the end of each
+    // A soft four on the floor, closed hats on the offbeat 8ths, a hat opening at the end of each
     // bar into the reverb, and a rim into the delay now and then: a deep-house bed, not a peak.
     four_on_the_floor(p, 96);
-    for (int b = 0; b < 4; b++) trig(p, kClosed, b * 4 + 2, C4, b & 1 ? 52 : 60);
-    trig(p, kOpen, 14, C4, 54).probability = 50;
+    // The last offbeat's hat opens by a different amount each bar: DEC 40 +-20, a random lock
+    // range, from a closed hat to the open one (the two hat tracks had a closed hat there and an
+    // open one on top at 50%).
+    for (int b = 0; b < 3; b++) trig(p, kHats, b * 4 + 2, C4, b & 1 ? 52 : 60);
+    open_hat(p, 14, 54, 40);
+    pattern_set_range(p, kHats, 14, uint8_t(kAmp0), 20);
     trig(p, kPerc, 11, C4, 70).probability = 60;
 
     // The bass follows the chord roots, one bar each, on the 64 steps the chords use. Dry and
@@ -550,19 +611,20 @@ void factory_mute_states(ProjectSettings &s) {
     const uint8_t states[8] = {
         0,                                                    // 1: everything
         mutes({kKick}),                                       // 2: no kick, the breakdown
-        mutes({kBass, kChord, kLoop}),                        // 3: drums only
-        mutes({kClosed, kOpen}),                              // 4: no hats
+        mutes({kAcid, kBass, kChord, kLoop}),                 // 3: drums only
+        mutes({kHats}),                                       // 4: no hats
         mutes({kBass}),                                       // 5: no bass
-        mutes({kClap, kClosed, kOpen, kPerc, kChord, kLoop}), // 6: kick and bass
-        mutes({kKick, kClap, kClosed, kOpen, kBass}),         // 7: the melodic parts alone
-        mutes({kPerc, kLoop}),                                // 8: the bare groove
+        mutes({kClap, kHats, kPerc, kAcid, kChord, kLoop}),   // 6: kick and bass
+        mutes({kKick, kClap, kHats, kBass}),                  // 7: the melodic parts alone
+        mutes({kPerc, kAcid, kLoop}),                         // 8: the bare groove
     };
     for (int i = 0; i < 8; i++) s.mute_states[i] = states[i];
 }
 
 void factory_scenes(SceneSet &scenes) {
     // Scene 1 (slot A) stores nothing, so the morph starts from the kit as it stands. Scene 2
-    // (slot B) is DUB: the chord, rim, blips and clap pushed into the sends with longer tails.
+    // (slot B) is DUB: the chord, rim, blips, clap and acid pushed into the sends, the chord's
+    // tails longer.
     // Turning VALUE in PERFORM fades the dry groove into a dub version of itself.
     Scene &dub = scenes.scenes[1];
     scene_set(dub, kChord, kSna, 112);
@@ -573,23 +635,26 @@ void factory_scenes(SceneSet &scenes) {
     scene_set(dub, kLoop, kSna, 100);
     scene_set(dub, kLoop, kSnb, 72);
     scene_set(dub, kClap, kSnb, 72);
-    scene_set(dub, kOpen, kAmp0, 88);
+    scene_set(dub, kAcid, kSna, 96);
 
-    // Scene 3, DARK: the filters close -- bass, chord and both hats -- and the kick loses top.
+    // Scene 3, DARK: the filters close -- bass, acid, chord and hats -- and the kick loses top.
     Scene &dark = scenes.scenes[2];
     scene_set(dark, kBass, kSrc2, 24);
     scene_set(dark, kBass, kAmp1, 50);
     scene_set(dark, kChord, kSrc2, 40);
-    scene_set(dark, kClosed, kSrc1, 80);
-    scene_set(dark, kOpen, kSrc1, 74);
+    scene_set(dark, kHats, kSrc1, 80);
+    scene_set(dark, kAcid, kSrc2, 26);
     scene_set(dark, kKick, kAmp1, 40);
 
-    // Scene 4, TENSION: the bass opens and screams, hats and kick tighten, the chord sweeps.
+    // Scene 4, TENSION: the bass and the acid open and scream, hats and kick tighten, the chord
+    // sweeps.
     Scene &tension = scenes.scenes[3];
     scene_set(tension, kBass, kSrc2, 90);
     scene_set(tension, kBass, kSrc3, 116);
     scene_set(tension, kBass, kAmp1, 100);
-    scene_set(tension, kClosed, kAmp0, 44);
+    scene_set(tension, kAcid, kSrc2, 72);
+    scene_set(tension, kAcid, kSrc3, 116);
+    scene_set(tension, kHats, kAmp0, 44);
     scene_set(tension, kKick, kAmp0, 50);
     scene_set(tension, kChord, kAmp1, 100);
 }
@@ -613,11 +678,13 @@ void target(Macro &macro, int slot, const Kit &kit, int track, int param, uint8_
 }
 
 void factory_macros(MacroSet &macros, const Kit &kit) {
-    // B: ACID -- the bass filter opens, the resonance and the envelope rise. The 303 move.
+    // B: ACID -- the bass filter opens, the resonance and the envelope rise, and the acid
+    // track's filter opens with it. The 303 move, on the bass in a groove with no acid line.
     Macro &acid = macros.macros[1];
     target(acid, 0, kit, kBass, kSrc2, 112);
     target(acid, 1, kit, kBass, kSrc3, 118);
     target(acid, 2, kit, kBass, kAmp1, 104);
+    target(acid, 3, kit, kAcid, kSrc2, 96);
 
     // C: DUB -- the chord and the rim into the delay and the reverb.
     Macro &dub = macros.macros[2];
@@ -625,12 +692,12 @@ void factory_macros(MacroSet &macros, const Kit &kit) {
     target(dub, 1, kit, kChord, kSnb, 120);
     target(dub, 2, kit, kPerc, kSna, 110);
 
-    // D: DRIVE -- the kick longer and driven harder, both hats longer.
+    // D: DRIVE -- the kick longer and driven harder, the hats longer, the acid driven.
     Macro &drive = macros.macros[3];
     target(drive, 0, kit, kKick, kAmp0, 100);
     target(drive, 1, kit, kKick, kDrv, 90);
-    target(drive, 2, kit, kClosed, kAmp0, 56);
-    target(drive, 3, kit, kOpen, kAmp0, 100);
+    target(drive, 2, kit, kHats, kAmp0, 56);
+    target(drive, 3, kit, kAcid, kFactoryOsc + 3, 120);   // the OSC page's DRV (slot 4 is FDE)
 }
 
 void factory_chain(Project &project) {
@@ -658,7 +725,7 @@ void factory_project(Project &project, SceneSet &scenes, MacroSet &macros) {
     project_init(project);
     perform_init(scenes, macros);
 
-    // project_init's kit_clear has already assigned docs/SPEC.md's eight machines.
+    // project_init has cleared the kit; factory_kit assigns its eight machines.
     factory_kit(project.kit);
 
     ProjectSettings &s = project.settings;
