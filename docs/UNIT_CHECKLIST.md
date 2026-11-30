@@ -1375,7 +1375,7 @@ saved before W102, that plays at least one file.
 - EDIT on a track playing one of those files, OK: the browser opens in the project's folder.
   CLR: the top level, `PROJECT/` first under the cursor. OK on a file there loads it. `____`
 
-**W104. A kit per song section (6 min).** A saved project with a chain of at least two entries
+**W105. A kit per song section (6 min).** A saved project with a chain of at least two entries
 (the factory project's, saved under a name of your own).
 - FUNC+EDIT twice, RIGHT twice: `SONG KITS K1-K8`. Change track 1's machine and a fader, STEP 2,
   FUNC+DOWN: K2 holds that kit. Put the kit back as it was. `____`
