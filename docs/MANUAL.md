@@ -785,16 +785,26 @@ is cut by a choke like the ping.
 
 ### PRC: PERC
 
-Two-operator FM percussion: rims, toms, cowbells and blips. Two voices.
+Two-operator FM percussion: rims, toms, cowbells and blips, with a noise layer for shakers,
+brushes and the stick on a tom. Two voices.
 
 | Page | A | B | C | D |
 | --- | --- | --- | --- | --- |
 | SRC | **TUN** carrier, 48-1822 Hz (300 Hz at 64) | **RAT** ratio: lower half steps through 16 useful ratios, upper half sweeps 4-16 | **IDX** FM depth: brightness | **IDD** how fast the brightness falls |
 | AMP | **DEC** decay, 4-600 ms | **SWP** pitch sweep, up to +36 semitones | **SWT** sweep time, 1-200 ms | **LVL** |
+| NOIS | **NSE** noise mix, 0 off | **NDC** noise decay, 3-800 ms; 127 = `HOLD` | **NCL** noise colour, 400 Hz-12 kHz | `---` |
 
 Rough guide: toms around TUN 20-45 with a whole-number RAT and some SWP; rims and cowbells around
 TUN 70-90 with an odd RAT; blips at TUN 100+ with high IDX and short IDD. Velocity also brightens
 a hit.
+
+**NOIS** (the seventh EDIT page) puts filtered noise beside the FM pair. **NSE** mixes it: up to
+64 the noise comes in under the full FM sound, and from 64 to 127 the FM sound fades out, so 127
+is the noise alone. **NCL** is where the noise sits, from a low thud at 400 Hz to a hiss at
+12 kHz. **NDC** is the noise's own decay: short, it is a snap on the front of the hit; at `HOLD`
+it lasts as long as DEC lets the hit last. A shaker is NSE 127 with NCL around 7 kHz and a short
+DEC; a tom gets its stick from NSE 40, NDC 25 ms and NCL around 4 kHz. SOUNDS has SHAKER, BRUSH
+and SNPTOM. At NSE 0 the page does nothing and costs nothing.
 
 ### SMP: SAMPLE
 
