@@ -1904,6 +1904,14 @@ master stages:
 
 Both are `OFF` in a new project and in every older one, and cost nothing when off.
 
+- **LUD**, LOUD (C: `OFF`, `1` to `127`), is the one knob for all of this. It turns PSH, CLP, MNO
+  and the drum bus's GLU together along one curve, tuned on the factory beat so each click is
+  about as much louder as the last: `OFF` is the master with none of them, `40` the factory
+  master (A01 at -13 LUFS), `127` about -7 LUFS with the peaks still under -2 dB. MNO comes in
+  first and stays near 85 Hz, CLP and GLU rise slower than PSH. Turn a stage on its own page and
+  LUD reads `OWN`: the next turn of LUD puts all four back on the curve, from where PSH is. LUD
+  stores nothing of its own, so a project sounds the same in any build.
+
 **DRUMS**, the page between CLIP and MST, is the drum bus. Every KICK, SNARE, HAT and PERC track's
 dry sound (after its own insert chain, before the master) is summed there and treated as one
 instrument, the way a producer glues the drums together on a bus:

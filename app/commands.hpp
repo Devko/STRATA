@@ -221,6 +221,9 @@ enum class Cmd : uint8_t {
     // the value the mixer runs on, and for the delay's time it needs the tempo to do it.
     set_sends,         // a: SendField, b: int8 delta
     set_master,        // a: MasterField, b: int8 delta
+    // LOUD (core/loud.hpp): b an int8 delta along the curve, from where the master's four bytes
+    // are on it (or its PSH, off it); the engine writes all four.
+    set_loud,
     // The sidechain duck (core/project.hpp, KitDuck): a: DuckField, b: int8 delta; track is the
     // track whose depth moves for DuckField::depth. Kit bytes, so a kit save keeps them.
     set_duck,

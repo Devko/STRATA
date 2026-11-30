@@ -17,6 +17,7 @@
 #include "fakehost.hpp"
 #include "sounds.hpp"
 #include "arppresets.hpp"
+#include "loud.hpp"
 #include "pattern.hpp"
 
 #include <cmath>
@@ -186,6 +187,25 @@ int main(int argc, char **argv) {
         check_balance("A01 AMBIENT", s);
         Project &q = g_engine.project_for_load();
         for (int i = 0; i < kSendFields; i++) q.settings.sends[i] = saved[i];
+    }
+
+    // A01 along MIXER's LOUD curve (core/loud.hpp), the master's four bytes set and put back,
+    // for the curve's loudness steps (docs/DESIGN_NOTES.md, "LOUD"): A01_LOUD000.wav ...
+    {
+        Project &p = g_engine.project_for_load();
+        uint8_t saved[kMasterFields];
+        for (int i = 0; i < kMasterFields; i++) saved[i] = p.settings.master[i];
+        static const int kPoints[] = {0, 16, 40, 64, 80, 100, 127};
+        for (int point : kPoints) {
+            loud_apply(g_engine.project_for_load().settings.master, point);
+            int frames = 0;
+            const Stats s = render(0, bars, -1, &frames);
+            std::snprintf(path, sizeof path, "%s/A01_LOUD%03d.wav", dir, point);
+            write_wav(path, frames);
+            std::printf("A01 LOUD %3d peak %6.1f dBFS  rms %6.1f dBFS  %s\n", point, db(s.peak), db(s.rms), path);
+        }
+        Project &q = g_engine.project_for_load();
+        for (int i = 0; i < kMasterFields; i++) q.settings.master[i] = saved[i];
     }
 
     // A05 PAD again with the reverb in HALL mode -- a project setting (MIXER, REV+), so the

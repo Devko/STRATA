@@ -13,14 +13,19 @@
     // fourteen of them live (core/project.hpp). There is no app-side copy to drift.
     uint8_t mixer_byte(int page, int slot) const {
         const int8_t field = kMixerPages[page].field[slot];
-        if (field < 0) return 0;
         const ProjectSettings &settings = engine_.project().settings;
+        if (field == kMixerLoudField) return uint8_t(loud_start(settings.master));
+        if (field < 0) return 0;
         return kMixerPages[page].master ? settings.master[field] : settings.sends[field];
     }
 
     void edit_mixer_field(int page, int slot, int delta) {
         if (page < 0 || page >= kMixerPageCount || slot < 0 || slot >= 4) return;
         const int8_t field = kMixerPages[page].field[slot];
+        if (field == kMixerLoudField) {
+            edit_loud(delta);
+            return;
+        }
         if (field < 0) return;                       // an empty slot on the routing page
         const bool master = kMixerPages[page].master;
 
@@ -31,6 +36,22 @@
         const int scaled = delta * (master ? kMasterFieldClick : send_field_click(uint8_t(field)));
         post_delta(master ? Cmd::set_master : Cmd::set_sends, 0, 0, uint8_t(field), scaled);
         notice(master ? master_field_name(uint8_t(field)) : send_field_name(uint8_t(field)));
+    }
+
+    // LOUD on the CLIP page: one click two steps along the curve, said as "LOUD 42" (or "LOUD
+    // OFF"), and logged, since the emulator cannot read the screen (tests/scenario_loud.sh). The
+    // figure is the UI's guess from the project it last saw; the engine moves from its own.
+    void edit_loud(int delta) {
+        post_delta(Cmd::set_loud, 0, 0, 0, delta * kLoudClick);
+        const int now = loud_start(engine_.project().settings.master) + delta * kLoudClick;
+        const int shown = now < 0 ? 0 : (now > kLoudMax ? kLoudMax : now);
+        char *out = notice_buffer_;
+        append(out, "LOUD ");
+        if (shown == 0) append(out, "OFF");
+        else append_number(out, uint32_t(shown));
+        *out = 0;
+        notice(notice_buffer_);
+        enaga::log(notice_buffer_);
     }
 
     // The chorus sends (KitTrack::chorus) on CHO 1-4 and CHO 5-8: an encoder is a track's send,
@@ -310,6 +331,14 @@
     void append_mixer_value(char *&out, int page, int slot) {
         const int8_t field = kMixerPages[page].field[slot];
         const uint8_t byte = mixer_byte(page, slot);
+        if (field == kMixerLoudField) {
+            // OWN when one of the four was turned on its own page: the curve no longer says
+            // what the master does, and the next turn of LUD puts all four back on it.
+            if (loud_position(engine_.project().settings.master) < 0) append(out, "OWN");
+            else if (byte == 0) append(out, "OFF");
+            else append_number(out, byte);
+            return;
+        }
         if (!kMixerPages[page].master && field == int8_t(SendField::delay_seconds)) {
             append(out, delay_division_name(byte));
             return;

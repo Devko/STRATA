@@ -3679,3 +3679,12 @@ the key A minor (PROJECT page, B to A, C to MINOR), PLAY.
   REC on, a pad's chord lands on one step. `____`
 - SAVE, NEW PROJECT, reopen it: the row still reads `SCALE`. Back to `PIANO` (OK on the row,
   `KEYS PIANO`): the pads are a keyboard again. `____`
+
+**W115. LOUD on the master (4 min).** On headphones and then on speakers. LOAD DEMO, A01, PLAY.
+- MIXER, LEFT to CLIP: C reads `LUD 40` (the factory master). Turn C down to `OFF`: quieter and
+  more open, the kick's front sharper. Turn it up one detent at a time to `127` (`LOUD 42`,
+  `LOUD 44` …): each step a little louder and denser, with no jump anywhere; at the top the
+  kick is softened but not pumping, and nothing crackles. `____`
+- While LUD turns, EQ's D (PSH), CLIP's A and B, DRUMS's C move with it. Turn CLP on its own:
+  LUD reads `OWN`. Turn LUD one detent: all four are back on the curve. `____`
+- SAVE, RELOAD PROJECT: LUD reads what it read before the save. `____`

@@ -526,6 +526,7 @@ const Expect kTable[] = {
     // from, so both dirty the project.
     {Cmd::set_sends, kDirtyProject, "set_sends"},
     {Cmd::set_master, kDirtyProject, "set_master"},
+    {Cmd::set_loud, kDirtyProject, "set_loud"},
     {Cmd::set_duck, kDirtyKit, "set_duck"},
     {Cmd::set_input, kDirtyProject, "set_input"},
     // The kill EQ's switches, in the same section as the master bytes.

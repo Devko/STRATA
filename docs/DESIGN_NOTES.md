@@ -761,3 +761,40 @@ of key, for playing chords and lines without a keyboard player's hands.
   where the minor chords sit.
 - **Release by what was played.** A pad keeps the notes it started (`pad_chord_notes_`), so a
   key or octave change while it is held cannot strand a note.
+
+## LOUD
+
+The second review's proposal 12 (from 2026-11-29's "one LOUD macro"): the master's loudness
+stages are spread over three pages (PSH on EQ, CLP and MNO on CLIP, GLU on DRUMS); one knob gives
+the result and leaves the detail where it was.
+
+- **On CLIP, knob C.** MST's four knobs are taken. CLIP had two free slots and shows two of the
+  four stages LUD moves, so the player sees it work. Named `LUD` (knob names are three letters).
+- **Stores nothing.** The four bytes are the setting; LUD reads its position back from them
+  (`loud_position`), and PSH is the position itself, so the read is one comparison. A stage
+  turned by hand takes the master off the curve: LUD shows `OWN`, and its next turn starts from
+  PSH. No file change, and an older or newer build sounds the same.
+- **The curve** (core/loud.cpp), corners joined by straight lines, PSH = the position:
+
+  | LUD | CLP | MNO | GLU |
+  | --- | --- | --- | --- |
+  | 0 | 0 | 0 | 0 |
+  | 16 | 4 | 60 | 12 |
+  | 40 | 16 | 60 | 40 |
+  | 80 | 24 | 64 | 56 |
+  | 127 | 32 | 70 | 72 |
+
+  40 is core/factory.cpp's master, so the demo opens on the curve.
+- **Measured** on A01, 8 bars, host render (`make -C host render` writes A01_LOUD000.wav …),
+  integrated loudness and true peak by ffmpeg's ebur128:
+
+  | LUD | 0 | 16 | 40 | 64 | 80 | 100 | 127 |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | LUFS | -15.1 | -14.3 | -13.0 | -11.3 | -10.1 | -8.8 | -7.2 |
+  | true peak dB | -0.3 | -0.9 | -1.5 | -2.0 | -2.2 | -2.4 | -2.7 |
+
+  About 0.065 LU a position all the way, so equal turns sound like equal steps. A first curve
+  with CLP rising to 72 gave only -9.0 LUFS at the top with the peaks at -6 dB: the clipper
+  brings its drive back down, so a hard CLP spends the headroom PSH made. Hence CLP climbs
+  slowest. Measured on one beat; a sparse or a sustained mix moves differently, which is what
+  OWN is for.

@@ -36,6 +36,7 @@
 #include "engine.hpp"
 #include "help.hpp"         // the FUNC help's pages, one set per screen
 #include "energy.hpp"       // ENERGY: FUNC + VALUE, on every screen
+#include "loud.hpp"         // LOUD: the CLIP page's macro on the master
 #include "transpose.hpp"    // TRANSPOSE: FUNC + the screen keys
 #include "varispeed.hpp"    // VariSpeed: FUNC + C in PERFORM, tempo and pitch together
 #include "liverand.hpp"     // LIVE RND: FUNC + D in PERFORM
@@ -155,6 +156,10 @@ struct MixerPage {
 
 constexpr int kMixerTrackPages = 2;
 
+// The slot that is LOUD (core/loud.hpp) rather than one master byte: it moves PSH, CLP, MNO and
+// GLU together, so it sits beside CLP and MNO, which it turns where the player can see them.
+constexpr int8_t kMixerLoudField = -2;
+
 constexpr MixerPage kMixerPages[] = {
     {"TRK 1-4", false, {-1, -1, -1, -1}},        // the faders, handled on their own
     {"TRK 5-8", false, {-1, -1, -1, -1}},
@@ -197,9 +202,10 @@ constexpr MixerPage kMixerPages[] = {
     {"IN+", false, {-1, -1, -1, -1}},
     // The reverb return's rumble stage (RDR drive, RLP low-pass; RDK the duck is on ROUTE) and the
     // master's clipper and mono lows (CLP, MNO): the techno shaping, 2026-11-29. Before MST so
-    // that MST and EQ stay the last two pages, one and two presses round from TRK 1-4.
+    // that MST and EQ stay the last two pages, one and two presses round from TRK 1-4. LUD on C
+    // is the LOUD macro (the second review's proposal 12, 2026-11-30).
     {"RUMBLE", false, {int8_t(SendField::reverb_drive), int8_t(SendField::reverb_low_pass), -1, -1}},
-    {"CLIP", true, {int8_t(MasterField::clip), int8_t(MasterField::mono_low), -1, -1}},
+    {"CLIP", true, {int8_t(MasterField::clip), int8_t(MasterField::mono_low), kMixerLoudField, -1}},
     // The drum bus: every KICK, SNARE, HAT and PERC track's dry sound, driven, boomed, glued.
     {"DRUMS", true, {int8_t(MasterField::drum_drive), int8_t(MasterField::drum_boom),
                      int8_t(MasterField::drum_glue), int8_t(MasterField::drum_low)}},

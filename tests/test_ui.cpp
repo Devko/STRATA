@@ -97,6 +97,9 @@ struct UiProbe {
     static int page(const Strata &app) { return app.page_; }
     static int param_page(const Strata &app) { return app.param_page_; }
     static int mixer_bank(const Strata &app) { return app.mixer_bank_; }
+    static void mixer_knob(Strata &app, int slot, char *name, char *value, bool &empty) {
+        app.mixer_knob_parts(slot, name, value, empty);
+    }
     static void mixer_knob_parts(Strata &app, int slot, char *name, char *value, bool &empty) {
         app.mixer_knob_parts(slot, name, value, empty);
     }
@@ -3323,6 +3326,54 @@ TEST(ui_the_mixer_pages_walk_the_faders_the_sends_and_the_master) {
 void press_key(Strata &app, int code) {
     app.on_key(code, true);
     app.on_key(code, false);
+}
+
+// LUD, the CLIP page's knob C (core/loud.hpp): one turn moves PSH, CLP, MNO and GLU together,
+// a hand-turned CLP takes the master off the curve (OWN), and LUD again puts all four back.
+TEST(ui_loud_turns_the_four_master_bytes_together) {
+    Strata &app = fresh();
+    Engine &engine = app_engine();
+    const int clip_page = kMixerShapePage + 1;
+    mixer_page(app, clip_page);
+    CHECK_EQ(int(kMixerPages[clip_page].field[2]), int(kMixerLoudField));
+    const uint8_t *master = engine.project().settings.master;
+    const int before = loud_start(master);
+
+    app.on_encoder(2, +3);
+    pump();
+    const int after = before + 3 * kLoudClick;
+    CHECK_EQ(loud_position(master), after);
+    const LoudBytes want = loud_curve(after);
+    CHECK_EQ(int(master[int(MasterField::push)]), int(want.push));
+    CHECK_EQ(int(master[int(MasterField::clip)]), int(want.clip));
+    CHECK_EQ(int(master[int(MasterField::mono_low)]), int(want.mono));
+    CHECK_EQ(int(master[int(MasterField::drum_glue)]), int(want.glue));
+    char said[24];
+    std::snprintf(said, sizeof said, "LOUD %d", after);
+    CHECK_EQ(UiProbe::notice(app), static_cast<const char *>(said));
+
+    // CLP by hand: off the curve, which LUD's value says.
+    app.on_encoder(0, +2);
+    pump();
+    CHECK_EQ(loud_position(master), -1);
+    char name[8], value[8];
+    bool empty = false;
+    UiProbe::mixer_knob(app, 2, name, value, empty);
+    CHECK(std::strcmp(name, "LUD") == 0);
+    CHECK(std::strcmp(value, "OWN") == 0);
+
+    // LUD from there starts at the master's PSH and lands back on the curve.
+    app.on_encoder(2, -1);
+    pump();
+    CHECK_EQ(loud_position(master), after - kLoudClick);
+
+    // All the way down is OFF: the four at 0.
+    app.on_encoder(2, -100);
+    pump();
+    CHECK_EQ(loud_position(master), 0);
+    CHECK_EQ(UiProbe::notice(app), "LOUD OFF");
+    UiProbe::mixer_knob(app, 2, name, value, empty);
+    CHECK(std::strcmp(value, "OFF") == 0);
 }
 
 // SLAP: the selected track's echo, its four knobs and two pushes, said and logged.

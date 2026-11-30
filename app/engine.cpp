@@ -6,6 +6,7 @@
 #include "energy.hpp"      // ENERGY: the amount held to its range, the tiers
 #include "transpose.hpp"   // TRANSPOSE: which tracks move, and the note moved
 #include "autorec.hpp"     // AUTO REC: the threshold steps
+#include "loud.hpp"        // LOUD: the master's four bytes along one curve
 #include "chainloops.h"    // strata_choke_fade, a choke group's fade
 #include "masterloops.h"   // strata_master_peak, for the input meter
 #include "pcm.hpp"         // a streamed file's bytes to int16, in top_up_streams
@@ -1708,6 +1709,14 @@ bool Engine::apply_mixer(const Command &command, int track, int) {
             project_.settings.master[command.a] =
                 master_byte_step(command.a, project_.settings.master[command.a],
                                  int(int8_t(command.b)));
+            apply_mixer_bytes();
+            break;
+
+        case Cmd::set_loud:
+            // From the engine's own bytes, not the UI's reading of them: a sweep's clicks
+            // arrive faster than the UI sees each land (edit_mixer_field says why).
+            loud_apply(project_.settings.master,
+                       loud_start(project_.settings.master) + int(int8_t(command.b)));
             apply_mixer_bytes();
             break;
 
