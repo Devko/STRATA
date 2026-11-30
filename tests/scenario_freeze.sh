@@ -71,7 +71,7 @@ pad = sys.argv[4] == "1"
 arm, unf = (1200 * M, 3400 * M) if pad else (840 * M, 2800 * M)
 
 d = Drive(sys.argv[1])
-d.go_to(300 * M)
+d.boot()
 d.tap(PLAY)
 for _ in range(6):                   # track 7
     d.tap(DOWN)

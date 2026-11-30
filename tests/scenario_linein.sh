@@ -8,7 +8,7 @@
 # it runs on every block the strip is on, sound or silence.
 #
 #   PLAY                          -> the default beat
-#   MIXER, SELECT_LEFT x4         -> IN (going round: EQ, MST, IN+, IN)
+#   MIXER, SELECT_LEFT x7         -> IN (going round: EQ, MST, DRUMS, CLIP, RUMBLE, IN+, IN)
 #   push A                        -> IN ON, logged
 #   SELECT_RIGHT                  -> IN+
 #   push D                        -> IN GAIN HIGH, logged
@@ -49,8 +49,8 @@ mkdir -p "$ENAGA_BUILD"
 LOG="$ENAGA_BUILD/scenario_linein.log"
 
 keys=(--key 22@300000000 --key 21@380000000)
-for i in 0 1 2 3; do keys+=(--key "8@$((440000000 + i * 60000000))"); done
-keys+=(--key 1@760000000 --key 9@840000000 --key 3@920000000 --turn 3:1@1000000000)
+for i in 0 1 2 3 4 5 6; do keys+=(--key "8@$((440000000 + i * 60000000))"); done
+keys+=(--key 1@940000000 --key 9@1020000000 --key 3@1100000000 --turn 3:1@1180000000)
 
 echo "running the emulator for $CYCLES cycles: play, MIXER IN, the input on, IN+ gain and jack ..."
 python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" "${keys[@]}" \

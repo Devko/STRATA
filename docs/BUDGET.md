@@ -464,6 +464,30 @@ What it means: emulator figures understate voice-heavy content more than light b
 `genload`'s 33.90% is closer to 70-80% than to 45% on the unit. Owed: MAX from SETUP on A01 and
 on W56 on the same build, to pin both ratios.
 
+### The v0.7.0 release build (2026-11-29, emulator, Enaga v0.4.0)
+
+`main` at `baf6c32` (#283), the code v0.7.0 is tagged on; its cl6x `APP.ENA` is 1,951,440 bytes
+(sha256 `2031c8c3…`). All 73 scenarios pass with cl6x once their scripts caught up with the boot
+time and the new MIXER pages (`03f3a2d`); GCC-only, 61 of 73 pass (`docs/SCENARIO_LOG.md`). The
+host suite (4,942,876 checks), `tools/audit_commands.sh`, `tools/check_rules.sh` and
+`tools/enaga_check.sh` are clean.
+
+| Scenario, peak load | cl6x | GCC-only | v0.6.0 (cl6x) |
+| --- | --- | --- | --- |
+| `factory` (A01 then A04) | 27.71% | 56.06% | 23.84% |
+| `m0` (stopped, silent) | 7.15% | 11.60% | 4.61% |
+| `ambient` (LONG + HALL) | 30.10% | 66.03% | 25.84% |
+| `varispeed` | 37.74% | 69.46% | 32.15% |
+| `energy` | 38.99% | 74.95% | 34.60% |
+| `genload` | 34.48% | 67.15% | 35.40% |
+| `stack` (everything turned up) | **46.75%** (the worst) | **83.26%** (the worst) | 45.41% |
+
+Worst case 46.75% with cl6x against the 60% target, 1.34 points over v0.6.0's. A01 costs 3.9
+points more than in v0.6.0, most of it the demo's master stages (#283), which also run while
+stopped (`m0`, +2.5). The starter project DEEP reads 46.8% ("The demo projects reworked", above).
+On the unit's ratios (1.2-1.8x on a light beat, 2.0-2.4x on dense parts) A01 may read 33-50% and
+the stack could pass 60%: the unit's MAX on A01, A04, DEEP and DRIFT is what this release owes.
+
 ### The v0.6.0 release build (2026-11-28, emulator, Enaga v0.4.0)
 
 `main` at `ff70ff5` (#262), the code v0.6.0 is tagged on; its cl6x `APP.ENA` is 1,836,184 bytes

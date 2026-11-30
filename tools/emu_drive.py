@@ -8,7 +8,7 @@ scenario's (tools/check_rules.sh, rule 4).
 
     import emu_drive
     d = emu_drive.Drive(stage)
-    d.go(300 * emu_drive.M); d.tap(emu_drive.PLAY)
+    d.boot(); d.tap(emu_drive.PLAY)
     d.track_menu(); d.tap(emu_drive.UP)
     ...
     d.common_checks(min_blocks=1500); sys.exit(d.finish())
@@ -79,6 +79,17 @@ class Drive:
             self.collect()
             self.cycle += step
             left -= step
+
+    def boot(self, limit=1500 * M):
+        """On until the app has started ("strata ready"), then 20 M cycles more: a key pressed
+        before the app listens is lost. Boot time moves with the factory project (about 320 M
+        cycles since the drum bus, #273), so a fixed 300 M once broke six scenarios at once."""
+        while "strata ready" not in self.log and self.cycle < limit:
+            self.go(10 * M)
+        if "strata ready" not in self.log:
+            print(f"  FAIL the app never said strata ready in {limit // M} M cycles")
+            sys.exit(1)
+        self.go(20 * M)
 
     def go_to(self, cycle):
         """On to an absolute cycle; nothing if it is already past."""

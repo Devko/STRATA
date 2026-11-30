@@ -70,6 +70,8 @@ def collect():
         log.append(lines[at:at + 40].split(b"\0")[0].decode("ascii", "replace"))
     seen = count
 
+done = [0]   # cycles run so far
+
 def go(cycles):
     # In slices, so a pass's worth of log lines never outruns the ring.
     left = int(cycles)
@@ -80,7 +82,18 @@ def go(cycles):
             print(f"  FAIL emulator stopped: {result['error']}")
             sys.exit(1)
         collect()
+        done[0] += step
         left -= step
+
+def boot(limit=1500 * M):
+    # On until the app has started, then 20 M more: a key pressed before it listens is lost
+    # (tools/emu_drive.py, Drive.boot).
+    while "strata ready" not in log and done[0] < limit:
+        go(10 * M)
+    if "strata ready" not in log:
+        print(f"  FAIL the app never said strata ready in {limit // M} M cycles")
+        sys.exit(1)
+    go(20 * M)
 
 def tap(key, hold=12 * M):
     emu.key(key, True); go(hold); emu.key(key, False); go(14 * M)
@@ -108,7 +121,7 @@ def starts(prefix, after=-1):
             return i
     return -1
 
-go(300 * M)
+boot()
 tap(PLAY)
 go(200 * M)
 

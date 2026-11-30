@@ -13,7 +13,8 @@ and how sure we are of it. Update a row when its status changes.
   [v0.4.0](https://github.com/Devko/STRATA/releases/tag/v0.4.0); `#179` ... `#209` = released in
   [v0.5.0](https://github.com/Devko/STRATA/releases/tag/v0.5.0), the release candidate for 1.0;
   `#210` ... `#262` = released in [v0.6.0](https://github.com/Devko/STRATA/releases/tag/v0.6.0);
-  `#263` and later, and `Unreleased`, = on `main`, not released yet; `WIP` = being built, not on `main`.
+  `#263` ... `#284` = released in [v0.7.0](https://github.com/Devko/STRATA/releases/tag/v0.7.0);
+  `#285` and later, and `Unreleased`, = on `main`, not released yet; `WIP` = being built, not on `main`.
 - **Unit:** what the SmplTrek itself has confirmed.
   - **✔** confirmed on the unit (recorded in BUDGET.md or ticked in UNIT_CHECKLIST.md).
   - **◐** used on the unit in the free-play session of 2026-11-22 (controls-remap build, cl6x,
