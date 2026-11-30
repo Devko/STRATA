@@ -51,7 +51,7 @@ using namespace strata;
 // of the mixer section. 1008 since GEN TYPE: one byte per track on the end of
 // the EVOLVE section. 1012 since RDR RLP CLP MNO: four on the end of the mixer section. 1015 since the drum bus: three more. 1016 since its OTT. 1017 since TEMPO GUARD, on the end of the MIDI section. 1081 since a section's KIT: 64 on the end of section 10.
 constexpr uint32_t kProjectFileBytes = 1081;
-constexpr uint32_t kKitFileBytes = 1614;   // 1594 before LFO SLOW (12 + 8), 1550 before SLAP (12 + 32), 1506 before the SCN page (12 + 32), 1486 before the widths (12 + 8), 1466 before the chorus sends (12 + 8), 1453 before the LFO layout (12 + 1), 1409 before the arp settings (12 + 32), 1389 before the choke groups (12 + 8), 1329 before the mod slots (12 + 48), 1309 before LFO TRIG (12 + 8), 1296 before the filter layout (12 + 1), 1076 before the LFO and arp (12 + 8 x 4 each), 1164 before SLC AUTO (12 + 8), 1184 before ASR (12 + 32), 1228 before the duck (12 + 12), 1252 before OSC (12 + 32)
+constexpr uint32_t kKitFileBytes = 1615;   // 1614 before the drum pages byte, 1594 before LFO SLOW (12 + 8), 1550 before SLAP (12 + 32), 1506 before the SCN page (12 + 32), 1486 before the widths (12 + 8), 1466 before the chorus sends (12 + 8), 1453 before the LFO layout (12 + 1), 1409 before the arp settings (12 + 32), 1389 before the choke groups (12 + 8), 1329 before the mod slots (12 + 48), 1309 before LFO TRIG (12 + 8), 1296 before the filter layout (12 + 1), 1076 before the LFO and arp (12 + 8 x 4 each), 1164 before SLC AUTO (12 + 8), 1184 before ASR (12 + 32), 1228 before the duck (12 + 12), 1252 before OSC (12 + 32)
 
 // Room past the end of every file, filled with a sentinel, so that a writer going one byte long
 // is caught by value rather than by luck.
@@ -209,8 +209,9 @@ void fill_kit(Kit &kit) {
         }
         // From PERC on: the older-file tests drop SLAP's section, and a kit without it zeroes
         // the drum machines' pages (kit_a_v060_kit_zeroes_the_drum_pages_and_a_mono_wid has
-        // those). Eight tracks, eight machines from PERC to WAVE POLY.
-        track.machine = uint8_t((t + int(MachineId::perc)) % kMachines);
+        // those). Eight tracks, eight machines from SAMPLE to FM4
+        // (PERC's ASR slots are its NOIS page, zeroed in a kit from before it).
+        track.machine = uint8_t((t + int(MachineId::sample)) % kMachines);
         // Thousandths, so the fader survives the format exactly: project.cpp stores it as
         // milli-units and `the_fader_is_stored_in_thousandths` pins what happens in between.
         track.level = float(125 * t) / 1000.0f;
@@ -4341,7 +4342,10 @@ TEST(kit_a_v060_kit_zeroes_the_drum_pages_and_a_mono_wid) {
         for (int p = 0; p < kKitParams; p++) {
             const bool asr = p >= kKitArpEnd && p < kKitAsrEnd;
             const bool osc_or_scn = (p >= kKitAsrEnd && p < kKitOscEnd) || p >= kKitScnFirst;
-            const bool zeroed = (drum && asr) || (m == uint8_t(MachineId::kick) && osc_or_scn);
+            // PERC's NOIS came later still (the generation byte on LFO SLOW's section, gone
+            // with it here), so its ASR bytes go to 0 too.
+            const bool zeroed = ((drum || machine_is_perc(m)) && asr) ||
+                                (m == uint8_t(MachineId::kick) && osc_or_scn);
             CHECK_EQ(int(g_kit_loaded.tracks[t].params[p]),
                      zeroed ? 0 : int(g_kit_source.tracks[t].params[p]));
         }
@@ -4367,6 +4371,55 @@ TEST(kit_lfo_slow_round_trips_and_an_older_file_runs_every_lfo_at_x1) {
     for (int t = 0; t < kTracks; t++) g_kit_loaded.tracks[t].lfo_slow = 2;
     CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, 1594u)), int(SerializeResult::ok));
     for (int t = 0; t < kTracks; t++) CHECK_EQ(int(g_kit_loaded.tracks[t].lfo_slow), 0);
+}
+
+// PERC's NOIS page (2026-11-30) reads the ASR slots, which a PERC track never read before, so
+// a kit says it knows the page with one byte on the end of LFO SLOW's section. With it a PERC
+// track's three bytes are its noise layer; a kit whose section stops before it (every build
+// before NOIS), or holds 0 there, opens with them at 0. No other machine's bytes move.
+TEST(kit_perc_noise_survives_a_new_kit_and_is_zeroed_in_one_from_before_it) {
+    fill_kit(g_kit_source);
+    g_kit_source.tracks[2].machine = uint8_t(MachineId::perc);
+    g_kit_source.tracks[5].machine = uint8_t(MachineId::hat);
+    for (int t : {2, 5}) {
+        for (int p = kKitArpEnd; p < kKitAsrEnd; p++) g_kit_source.tracks[t].params[p] = uint8_t(20 + p);
+    }
+    CHECK_EQ(int(kit_write(g_kit_source, g_kit_file, uint32_t(sizeof(g_kit_file)), nullptr)),
+             int(SerializeResult::ok));
+    const uint32_t entry = section_entry_at(g_kit_file, kSectionKitLfoSlow);
+    CHECK_EQ(peek_u32(g_kit_file, entry + 8), uint32_t(kTracks) + 1u);
+    const uint32_t generation = section_at(g_kit_file, kSectionKitLfoSlow) + uint32_t(kTracks);
+    CHECK_EQ(int(g_kit_file[generation]), 1);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
+    for (int t = 0; t < kTracks; t++) {
+        for (int p = 0; p < kKitParams; p++) {
+            CHECK_EQ(int(g_kit_loaded.tracks[t].params[p]), int(g_kit_source.tracks[t].params[p]));
+        }
+    }
+
+    // The byte at 0: a kit that does not know NOIS. PERC's three (and the unread fourth) go to
+    // 0; HAT's CYM, which that kit did know, stays.
+    g_kit_file[generation] = 0;
+    refresh_crc(g_kit_file);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
+    for (int t = 0; t < kTracks; t++) {
+        for (int p = 0; p < kKitParams; p++) {
+            const bool zeroed = t == 2 && p >= kKitArpEnd && p < kKitAsrEnd;
+            CHECK_EQ(int(g_kit_loaded.tracks[t].params[p]),
+                     zeroed ? 0 : int(g_kit_source.tracks[t].params[p]));
+        }
+    }
+
+    // The section as every build before NOIS wrote it, eight bytes: the same. (It is the last
+    // section of a kit without zones, so its length can shrink alone.)
+    g_kit_file[generation] = 1;
+    poke_u32(g_kit_file, entry + 8, uint32_t(kTracks));
+    refresh_crc(g_kit_file);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
+    for (int p = kKitArpEnd; p < kKitAsrEnd; p++) {
+        CHECK_EQ(int(g_kit_loaded.tracks[2].params[p]), 0);
+        CHECK_EQ(int(g_kit_loaded.tracks[5].params[p]), int(g_kit_source.tracks[5].params[p]));
+    }
 }
 
 // --- one filter on the synth machines (D8) ---------------------------------------------------
