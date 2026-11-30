@@ -17,7 +17,7 @@
 #   PROJECT, SELECT_RIGHT, OK      -> CHAIN, entry 2 of 6
 #   push A, SELECT_RIGHT x2        -> SECT 2/6, KIT PAGE
 #   turn A +2, CLR                 -> K2, CHAIN
-#   FUNC + HOME, DOWN to CHAIN, OK -> CHAIN ON: SECTION 2 K2, kit landed K2
+#   FUNC + HOME, SET, DOWN to CHAIN, OK -> CHAIN ON: SECTION 2 K2, kit landed K2
 #
 # Keys (third_party/enaga/include/enaga/abi.h): F5 = 22, F1 = 19, F4 = 27, F8 = 28, OK = 23,
 # RIGHT = 18, STEP 2 = 33, DOWN = 25, CLR = 30, F3 = 20, SELECT_RIGHT = 9, push A = 1. A chord is
@@ -61,13 +61,16 @@ keys+=(--key 19@1040000000 --key 25@1045000000 --key 30@1120000000)
 keys+=(--key 20@1180000000 --key 9@1240000000 --key 23@1300000000 --key 1@1360000000)
 keys+=(--key 9@1420000000 --key 9@1480000000 --turn 0:2@1540000000 --key 30@1600000000)
 keys+=(--key 19@1680000000 --key 27@1685000000)
-# DOWN from SAVE to CHAIN, counted from the FUNC menu's own order (app/ui_perfmix.hpp, MenuItem;
-# tools/menu_rows.py), so a row added above it does not move the walk off CHAIN.
-downs=$(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem chain)
+# SET's screen key jumps to the FUNC menu's settings, then DOWN to CHAIN, counted from the menu's
+# own order (app/ui_perfmix.hpp, MenuItem; tools/menu_rows.py), so a row added above it does not
+# move the walk off CHAIN. From SET the walk stays short whatever the DO part holds.
+keys+=(--key 9@1740000000)
+downs=$(( $(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem chain) -
+          $(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem click) ))
 for ((i = 0; i < downs; i++)); do
-    keys+=(--key "25@$((1740000000 + i * 40000000))")
+    keys+=(--key "25@$((1780000000 + i * 40000000))")
 done
-keys+=(--key "23@$((1740000000 + downs * 40000000 + 20000000))")
+keys+=(--key "23@$((1780000000 + downs * 40000000 + 20000000))")
 
 echo "running the emulator for $CYCLES cycles: a song kit, a section naming it, the chain ..."
 python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" "${keys[@]}" \
