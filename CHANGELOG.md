@@ -8,6 +8,13 @@ the project file format or the controls.
 
 ### Added
 
+- **STEMS.** A FUNC menu row under CATCH. OK records every track and the send returns to the
+  card at once, for mixing on a computer: `/RECORD/STEMS_<n>.WAV` holds the eight tracks as 16
+  channels of 16 bits (after each track's inserts, fader and pan; before the drum bus and the
+  master), `/RECORD/STEMS_<n>_FX.WAV` the delay, reverb and chorus returns in stereo 16-bit.
+  From a stopped transport the row starts the music too, and STOP ends the pass (`SAVED STEMS
+  3`). `tools/split_stems.py` turns the 16-channel file into eight stereo WAVs. A JAM REC can
+  run at the same time.
 - **CATCH.** A FUNC menu row under ARR REC. With REC off, the pads, KEYS and MIDI IN are still
   stamped and kept; CATCH writes the last pass and the one before into the pattern, exactly as
   REC would have (QUANTIZE, micro-timing, LEN, chords, REC MODE), every track played at once, as

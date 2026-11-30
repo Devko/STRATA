@@ -16,7 +16,7 @@
     // first, the file actions at the bottom, and GEN ALL last of all, which the wrap makes one
     // UP from SAVE (FUNC + HOME, UP, OK) without moving JAM REC and ARR REC off their DOWNs. The selected track's rows (SPEED, PLAY, FREEZE,
     // RELOAD SAMPLE) are in GRID's track menu (app/ui_trackmenu.hpp).
-    enum class MenuItem : uint8_t { save, jam, arr, catch_take, click, count_in, rec_mode, quantize,
+    enum class MenuItem : uint8_t { save, jam, arr, catch_take, stems, click, count_in, rec_mode, quantize,
                                     autofill, glide, transpose, loop_len, chain, song, arr_undo,
                                     prog_out, tempo_guard, save_as, open, kits, fresh, reload, clear, demo, gen_all,
                                     count };
@@ -49,6 +49,7 @@
             case MenuItem::jam:      return "JAM REC";
             case MenuItem::arr:      return "ARR REC";
             case MenuItem::catch_take: return "CATCH";
+            case MenuItem::stems:    return "STEMS";
             case MenuItem::arr_undo: return "ARR UNDO";
             default:                 return "?";
         }
@@ -119,6 +120,10 @@
                 if (storage_.jam_running()) append_clock(out, storage_.jam_seconds());
                 else append(out, "OFF");
                 break;
+            case MenuItem::stems:
+                if (storage_.stems_running()) append_clock(out, storage_.stems_seconds());
+                else append(out, "OFF");
+                break;
             default:
                 break;
         }
@@ -139,10 +144,13 @@
         append_padded(out, secs, 2);
     }
 
-    // JAM REC's mark, the top bar's dot and the REC key's blink: lit for 600 ms of each second
+    // JAM REC's mark (and STEMS'), the top bar's dot and the REC key's blink: lit for 600 ms of each second
     // while the jam records, steady while its file is being closed, dark otherwise.
     bool jam_mark_on() const {
-        return storage_.jam_running() && (!storage_.jam_recording() || last_ms_ % 1000u < 600u);
+        const bool on = storage_.jam_running() || storage_.stems_running();
+        const bool steady = (storage_.jam_running() && !storage_.jam_recording()) ||
+                            (storage_.stems_running() && !storage_.stems_recording());
+        return on && (steady || last_ms_ % 1000u < 600u);
     }
 
     // --- ARR REC (core/arrrec.hpp): the jam written into the chain -------------------------------
@@ -234,6 +242,49 @@
         for (; *name != '\0' && *name != '.'; name++) *out++ = *name == '_' ? ' ' : *name;   // no _ in the font
         *out = 0;
         notice_logged(notice_buffer_);
+    }
+
+    // STEMS, from the menu's row: every track to the card at once (app/storage.hpp, "stems"), or
+    // stop. From a stopped transport the row starts it too, as PLAY does, so one OK records a
+    // pass; a STOP ends the stems as well (service_stems_ui). The menu closes on a start, as
+    // JAM REC's does.
+    void toggle_stems() {
+        if (storage_.stems_running()) {
+            storage_.request_stems_stop();
+            notice_logged("STEMS STOPPING");
+            return;
+        }
+        if (!storage_.request_stems_start()) return;   // the reason comes as a stems message
+        stems_saw_run_ = enaga::clock::running();
+        if (!stems_saw_run_) {
+            // Refused under an outside clock: the stems wait for it, and its STOP ends them.
+            clock_refused_ = !enaga::clock::start();
+            if (!clock_refused_) {
+                stop_armed_ = false;
+                post(Cmd::play);
+            }
+        }
+        close_menu(false);
+        char *out = notice_buffer_;
+        const char *name = storage_.stems_name();
+        for (; *name != '\0' && *name != '.'; name++) *out++ = *name == '_' ? ' ' : *name;   // no _ in the font
+        *out = 0;
+        notice_logged(notice_buffer_);
+    }
+
+    // Once the transport has run with stems recording, its STOP ends them: the take is the pass.
+    void service_stems_ui() {
+        if (!storage_.stems_recording()) {
+            stems_saw_run_ = false;
+            return;
+        }
+        const bool running = enaga::clock::running();
+        if (running) {
+            stems_saw_run_ = true;
+        } else if (stems_saw_run_) {
+            stems_saw_run_ = false;
+            storage_.request_stems_stop();
+        }
     }
 
     bool frozen(int track) const {
@@ -947,6 +998,9 @@
                 break;
             case MenuItem::jam:
                 toggle_jam(true);
+                break;
+            case MenuItem::stems:
+                toggle_stems();
                 break;
             case MenuItem::arr_undo:
                 // One level, both ways: the audio side says which (service_arr).

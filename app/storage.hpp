@@ -62,6 +62,7 @@
 #include "prep.hpp"
 #include "project.hpp"
 #include "samplepool.hpp"
+#include "stemring.hpp"
 #include "usersounds.hpp"
 
 #include <enaga/files.hpp>
@@ -407,6 +408,38 @@ public:
     // many bytes of audio, 3 h 51 min. Settable for the tests, which cannot fill 4 GB.
     static constexpr uint32_t kJamMaxBytes = 4000000000u;
     void set_jam_limit(uint32_t bytes) { jam_limit_ = bytes; }
+
+    // --- stems: STEMS, the FUNC menu's row under JAM REC's group ---
+    //
+    // The second review's proposal 12, option A (Roland, 2026-11-30): one pass of the song,
+    // every track to the card at once, for mixing elsewhere. Enaga opens at most 8 streams, and
+    // sample streaming and JAM REC take some, so the eight tracks go into ONE file of 16
+    // channels (T1 left, T1 right, T2 left ...) at 16 bits, which is 32 bytes a frame, the most
+    // a wav::Writer takes; the send returns into a second, stereo at 16 bits. Each track's stem is
+    // what it adds to the mix: after its insert chain, fader and pan, before the drum bus and the
+    // master (Mixer::set_stems). tools/split_stems.py turns the first file into eight stereo WAVs.
+    //
+    //   /RECORD/STEMS_<n>.WAV      16 channels, 1.5 MB/s
+    //   /RECORD/STEMS_<n>_FX.WAV   the delay, reverb and chorus returns, 192 KB/s
+    //
+    // The jam's protocol, with one step between: create both, post Cmd::stems_start; audio()
+    // queues the planes (core/stemring.hpp) and service_stems packs and writes them; on a stop
+    // post Cmd::stems_stop, and once Status::stems_epoch has moved write what is left and close. A card that
+    // cannot keep up drops frames and counts them (stems_lost_frames); the closing message says.
+    bool request_stems_start();
+    void request_stems_stop();
+    bool stems_running() const { return stems_state_ != JamState::idle; }
+    bool stems_recording() const { return stems_state_ == JamState::recording; }
+    uint32_t stems_seconds() const { return stems_frames_ / uint32_t(ENAGA_SAMPLE_RATE); }
+    uint32_t stems_lost_frames() const;
+    const char *stems_name() const { return stems_name_; }
+    const char *take_stems_message() {
+        const char *m = stems_message_;
+        stems_message_ = nullptr;
+        return m;
+    }
+    void close_stems_for_shutdown();
+    void set_stems_limit(uint32_t bytes) { stems_limit_ = bytes; }
 
     // --- streaming (below, "streaming: a file too big for the pool") ---
 
@@ -1036,6 +1069,32 @@ private:
     // sample stream's read at the same time). Taken in init().
     static constexpr uint32_t kJamRingBytes = 1u << 20;
     uint8_t *jam_ring_ = nullptr;
+
+    // --- stems ---
+    void service_stems();
+    void stop_stems(const char *why);
+    void close_stems();
+    JamState stems_state_ = JamState::idle;
+    uint8_t stems_epoch_ = 0;
+    uint32_t stems_frames_ = 0;
+    uint32_t stems_limit_ = kJamMaxBytes;
+    const char *stems_stop_reason_ = nullptr;
+    const char *stems_message_ = nullptr;
+    char stems_name_[24] = {};
+    char stems_path_[40] = {};
+    char stems_returns_path_[44] = {};
+    char stems_text_[32] = {};
+    // The Writers' rings, 1.4 s of each file for the card's slow moments, and before them the
+    // planes audio() queues (core/stemring.hpp), 0.68 s for the main loop's. Taken in init(),
+    // like the jam's.
+    static constexpr uint32_t kStemsRingBytes = 2u << 20;
+    static constexpr uint32_t kStemsReturnsRingBytes = 256u << 10;
+    static constexpr uint32_t kStemsBlocks = 512;
+    uint8_t *stems_ring_ = nullptr;
+    uint8_t *stems_returns_ring_ = nullptr;
+    float *stems_slots_ = nullptr;
+    int16_t stems_pcm_[2 * kTracks * StemRing::kFrames] = {};   // a block of the tracks' file
+    void drain_stems();
 
     // --- streaming: a file too big for the pool ---
     //

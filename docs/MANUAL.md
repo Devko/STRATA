@@ -1531,9 +1531,24 @@ chain entry are never caught into the pattern playing. One CATCH writes at most 
 that only the pass playing is caught, and what still does not fit is left out (`CUT`). With the
 transport stopped it says `CATCH: PLAY FIRST`.
 
-<p><img src="screens/menu_click.png" width="256" alt="The FUNC menu on CLICK, with CATCH above and COUNT-IN below"></p>
+**STEMS records every track apart, for mixing on a computer.** **STEMS** (FUNC menu, under CATCH:
+FUNC + HOME, DOWN four times, OK) writes two files to `/RECORD` at once and closes the menu
+(`STEMS 3`): `STEMS_3.WAV` holds the eight tracks, each what it adds to the mix after its inserts,
+fader and pan, as 16 channels (track 1 left, track 1 right, track 2 left and so on, 16-bit), and
+`STEMS_3_FX.WAV` holds the delay, reverb and chorus returns in stereo (16-bit). All of them added
+together at unity are the mix before the drum bus and the master, so the master's EQ and
+compression are left to the computer. From a stopped transport STEMS starts it too, so one OK
+records a pass from where PLAY would start; STOP ends the stems, and so does OK on the row again
+(`STEMS STOPPING`). Once the files are closed it says `SAVED STEMS 3`. The row shows how long it
+has run, and the top bar's REC dot blinks as for JAM REC, which can run at the same time.
+On a computer, `python3 tools/split_stems.py STEMS_3.WAV` writes `STEMS_3_T1.WAV` to
+`STEMS_3_T8.WAV` beside it (`--skip-silent` leaves out empty tracks). The two files take about
+1.7 MB a second; a card too slow for that says `STEMS: CARD TOO SLOW`, and the files then have
+gaps.
 
-**CLICK and COUNT-IN** (FUNC menu, the two rows under CATCH). CLICK `ON` clicks every beat while the transport runs, a
+<p><img src="screens/menu_click.png" width="256" alt="The FUNC menu on CLICK, with STEMS above and COUNT-IN below"></p>
+
+**CLICK and COUNT-IN** (FUNC menu, the two rows under STEMS). CLICK `ON` clicks every beat while the transport runs, a
 higher click on each bar's first beat. COUNT-IN `1 BAR` or `2 BAR` makes a PLAY from stop with REC
 on click that many bars first (the notice counts `COUNT-IN 4` .. `1`), whether CLICK is on or not;
 the pattern then starts on step 1 on the next beat, and nothing is recorded during the clicks

@@ -48,6 +48,27 @@ void strata_master_limit(float *restrict left, float *restrict right, int n, flo
     }
 }
 
+/* A float clamped to the int16 range, plus 1.5 * 2^23, holds its nearest integer (ties to even)
+ * in the low bits of its mantissa: rounding and conversion in one add, with no float-to-int
+ * conversion and no branch. NaN is made 0 first. */
+static inline int16_t strata_pcm16(float x) {
+    union { float f; uint32_t u; } bits;
+    float y = (x == x ? x : 0.0f) * 32768.0f;
+    y = y > 32767.0f ? 32767.0f : y;
+    y = y < -32768.0f ? -32768.0f : y;
+    bits.f = y + 12582912.0f;
+    return (int16_t)(uint16_t)(bits.u & 0xFFFFu);
+}
+
+void strata_stem_pack16(int16_t *restrict out, const float *restrict left,
+                        const float *restrict right, int stride, int n) {
+    int i;
+    for (i = 0; i < n; i++) {
+        out[i * stride] = strata_pcm16(left[i]);
+        out[i * stride + 1] = strata_pcm16(right[i]);
+    }
+}
+
 void strata_interleave(float *restrict out, const float *restrict left,
                        const float *restrict right, int n, int frames) {
     int i;

@@ -212,11 +212,11 @@ RELOAD PROJECT, NEW PROJECT and LOAD DEMO are in the FUNC menu (FUNC+HOME), the 
 the track menu (hold OK in GRID); the last
 three throw away unsaved work, so each needs OK twice within 2 s (OK AGAIN: RELOAD, OK AGAIN:
 NEW, OK AGAIN: DEMO). NEW is empty; LOAD DEMO is the factory demo a first start plays.
-**FUNC menu (FUNC+HOME):** SAVE, JAM REC, ARR REC, CATCH (what you played with REC off, the last two passes, into the pattern), CLICK, COUNT-IN, REC MODE, QUANTIZE, AUTO-FILL,
+**FUNC menu (FUNC+HOME):** SAVE, JAM REC, ARR REC, CATCH (what you played with REC off, the last two passes, into the pattern), STEMS (every track to the card at once; STOP ends it), CLICK, COUNT-IN, REC MODE, QUANTIZE, AUTO-FILL,
 FX GLIDE, TRANSPOSE (SCALE or SEMI), LOOP LEN, CHAIN, CHAIN END, ARR UNDO, PROG CHG OUT,
 TEMPO GUARD (ON: VALUE's turn and tap leave the tempo; saved), SAVE AS,
 OPEN PROJECT, KITS, NEW PROJECT, RELOAD PROJECT, CLEAR PATTERN, LOAD DEMO, GEN ALL. It always opens on SAVE:
-DOWN once is JAM REC, twice ARR REC, three times CATCH, four CLICK; the list wraps, so
+DOWN once is JAM REC, twice ARR REC, three times CATCH, four STEMS, five CLICK; the list wraps, so
 UP once is GEN ALL (GENERATE on every unmuted track, each of its own TYPE, one undo level; OK again
 for another), twice LOAD DEMO, three times CLEAR PATTERN. UP/DOWN or A
 scroll, OK runs the row (NEW, RELOAD, CLEAR PATTERN and LOAD DEMO need OK twice), LEFT/RIGHT or B change a

@@ -20,6 +20,7 @@
 // As Enaga's runtime does it (third_party/enaga/runtime/runtime.cpp, heap_alloc): an 8-byte
 // header, rounded up to 8, at least 16. Allocation happens once, in init(), and nothing is
 // freed, so a first-fit list never fragments and the sum is the whole story.
+#include "stemring.hpp"
 #include "check.hpp"
 #include "fakehost.hpp"
 
@@ -178,6 +179,10 @@ TEST(memory_init_is_what_the_budget_says) {
     const uint64_t audition = 32u * 1024u + 256u * 1024u;
     // JAM REC (app/storage.hpp, "jam recording"): its recording stream's ring, 1 MiB.
     const uint64_t jam = 1u * kMiB;
+    // STEMS (app/storage.hpp, "stems"): the tracks' 16-channel stream ring, 2 MiB (1.4 s at
+    // 1.5 MB/s), the send returns' stereo ring, 256 KiB, and 512 blocks of the planes audio()
+    // queues for the main context (core/stemring.hpp), 2.25 MiB.
+    const uint64_t stems = 2u * kMiB + 256u * 1024u + 512u * uint64_t(StemRing::kSlotFloats) * 4u;
 
     // app/engine: the beat-repeat ring (stereo float) and the resample take (stereo int16 plus
     // a WAV header, dsp/capture.hpp).
@@ -214,7 +219,7 @@ TEST(memory_init_is_what_the_budget_says) {
     for (int t = 0; t < kTracks; t++) chain_lines += g_engine.mixer().chain(t).line_bytes();
     CHECK(chain_lines >= uint64_t(kTracks) * 0.66 * 48000.0 * 4.0);
 
-    const uint64_t itemised = region + raw + src + file + rings + audition + jam + repeat + capture + freeze + tape +
+    const uint64_t itemised = region + raw + src + file + rings + audition + jam + stems + repeat + capture + freeze + tape +
                               long_delay + hall + waves + locks + chain_lines;
     CHECK(f.requested >= itemised);
 
@@ -222,13 +227,13 @@ TEST(memory_init_is_what_the_budget_says) {
     // them at 2 MiB, which is the bound here.
     const uint64_t buses = f.requested - itemised;
     std::printf("    region %.2f, loader staging %.2f, file %.2f, stream rings %.2f, repeat %.2f, "
-                "audition %.2f, jam %.2f, capture %.2f, freeze %.2f, tape stop %.2f, long delay %.2f, "
+                "audition %.2f, jam %.2f, stems %.2f, capture %.2f, freeze %.2f, tape stop %.2f, long delay %.2f, "
                 "hall %.2f, "
                 "wavetables %.2f, locks %.2f, chain lines %.2f, delay+reverb %.2f MiB\n",
                 double(region) / double(kMiB), double(raw + src) / double(kMiB),
                 double(file) / double(kMiB), double(rings) / double(kMiB),
                 double(repeat) / double(kMiB), double(audition) / double(kMiB),
-                double(jam) / double(kMiB), double(capture) / double(kMiB),
+                double(jam) / double(kMiB), double(stems) / double(kMiB), double(capture) / double(kMiB),
                 double(freeze) / double(kMiB), double(tape) / double(kMiB),
                 double(long_delay) / double(kMiB), double(hall) / double(kMiB),
                 double(waves) / double(kMiB), double(locks) / double(kMiB),

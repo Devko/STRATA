@@ -448,7 +448,7 @@ void open_keys() {
 }
 
 // The FUNC menu's rows, in order (app/ui_perfmix.hpp, MenuItem).
-enum MenuRow : int { kMenuSave, kMenuJam, kMenuArr, kMenuCatch, kMenuClick, kMenuCountIn, kMenuRecMode,
+enum MenuRow : int { kMenuSave, kMenuJam, kMenuArr, kMenuCatch, kMenuStems, kMenuClick, kMenuCountIn, kMenuRecMode,
                      kMenuQuantize, kMenuAutofill, kMenuGlide, kMenuTranspose, kMenuLoopLen,
                      kMenuChain, kMenuSong, kMenuArrUndo, kMenuProgOut, kMenuTempoGuard,
                      kMenuSaveAs, kMenuOpen,
@@ -14949,6 +14949,90 @@ TEST(ui_hold_ok_in_keys_opens_the_track_menu) {
     pump(2);
     CHECK_EQ(UiProbe::mode(app), int(Mode::grid));
     CHECK(!screen_has(app, "OK: RUN"));
+}
+
+// STEMS (app/storage.hpp, "stems"): the FUNC menu's row under CATCH. From a stopped transport
+// OK starts the stems and the transport together and closes the menu; the top bar's dot blinks
+// as for a jam; the row counts the time; STOP ends the pass and the stems are saved.
+TEST(ui_stems_one_ok_records_a_pass_and_stop_ends_it) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    host.set_running(false);
+    pump(2);
+    menu_to(kMenuStems);
+    CHECK(screen_has(app, "STEMS"));
+    CHECK(screen_has(app, "OFF"));
+    key(ENAGA_KEY_OK);
+    pump(2);
+    CHECK(app_storage().stems_recording());
+    CHECK(host.running());                              // the transport started with it
+    CHECK_EQ(UiProbe::mode(app), int(Mode::grid));      // closed, as JAM REC's start
+    CHECK(std::strncmp(UiProbe::notice(app), "STEMS ", 6) == 0);
+    check_layout(app, "STEMS started");
+    char name[24];
+    std::snprintf(name, sizeof name, "%s", app_storage().stems_name());
+    enaga::Canvas canvas(g_pixels);
+    int lit = 0;
+    for (int i = 0; i < 1000; i++) {
+        pump();
+        app.draw(canvas);
+        lit += pixel_at(76, 3) == 15 ? 1 : 0;
+    }
+    CHECK(lit >= 595 && lit <= 605);
+    menu_to(kMenuStems);
+    CHECK(screen_has(app, "0:01"));
+    check_layout(app, "STEMS row running");
+    key(ENAGA_KEY_CLR);
+    pump(2);
+
+    key(ENAGA_KEY_F6);                                  // STOP: the pass is over
+    bool saved = false;
+    for (int i = 0; i < 20 && !saved; i++) {
+        pump();
+        saved = std::strncmp(UiProbe::notice(app), "SAVED STEMS ", 12) == 0;
+    }
+    CHECK(saved);
+    CHECK(!app_storage().stems_running());
+    char path[64];
+    std::snprintf(path, sizeof path, "/RECORD/%s", name);
+    CHECK(host.file_bytes(path) > 44 + 1000 * 64 * 32);
+    host.remove_file(path);
+    std::snprintf(path, sizeof path, "/RECORD/%.*s_FX.WAV", int(std::strlen(name) - 4), name);
+    CHECK(host.has_file(path));
+    host.remove_file(path);
+    host.set_running(false);
+    pump(2);
+}
+
+// While the transport runs, OK starts the stems where the song is, and OK again stops them.
+TEST(ui_stems_ok_again_stops_them_with_the_transport_running) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    host.set_running(true);
+    menu_to(kMenuStems);
+    key(ENAGA_KEY_OK);
+    pump(20);
+    CHECK(app_storage().stems_recording());
+    menu_to(kMenuStems);
+    key(ENAGA_KEY_OK);
+    CHECK_EQ(UiProbe::notice(app), "STEMS STOPPING");
+    bool saved = false;
+    for (int i = 0; i < 20 && !saved; i++) {
+        pump();
+        saved = std::strncmp(UiProbe::notice(app), "SAVED STEMS ", 12) == 0;
+    }
+    CHECK(saved);
+    CHECK(host.running());                              // the music goes on
+    key(ENAGA_KEY_CLR);
+    char name[24];
+    std::snprintf(name, sizeof name, "%s", app_storage().stems_name());
+    char path[64];
+    std::snprintf(path, sizeof path, "/RECORD/%s", name);
+    host.remove_file(path);
+    std::snprintf(path, sizeof path, "/RECORD/%.*s_FX.WAV", int(std::strlen(name) - 4), name);
+    host.remove_file(path);
+    host.set_running(false);
+    pump(2);
 }
 
 TEST(ui_jam_rec_without_a_card_says_why) {

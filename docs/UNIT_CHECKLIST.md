@@ -3692,3 +3692,14 @@ POLY) selected, KEYS (HOME twice).
 - OK again: `CATCH: NOTHING PLAYED`. CLR, FUNC + CLR: the line is gone, the pattern as before. `____`
 - Play on two tracks (UP/DOWN between them), then CATCH: `CATCH <n> NOTES`, both written. STOP,
   PLAY, CATCH at once: `CATCH: NOTHING PLAYED` (the notes before PLAY are not this run's). `____`
+
+**W117. STEMS: every track to the card (5 min).** Load the demo (FUNC menu, LOAD DEMO), stopped.
+- FUNC + HOME, DOWN four times to STEMS, OK: `STEMS <n>`, the menu closes, the demo starts and
+  the REC dot blinks. Let it play a minute, then STOP: `SAVED STEMS <n>`, and no `CARD TOO
+  SLOW` on the way. `____`
+- The load meter while stems record: write the worst `CPU` seen against W14's. `____`
+- On a computer, `python3 tools/split_stems.py --skip-silent STEMS_<n>.WAV`: each track sounds
+  alone, `STEMS_<n>_FX.WAV` has the delay and reverb, and all nine at unity in a DAW sound like
+  the demo before the master. `____`
+- PLAY, STEMS, OK on the row again: `STEMS STOPPING` then `SAVED STEMS <n+1>`, the music plays
+  on. Start JAM REC and STEMS together, stop both: both files whole. `____`

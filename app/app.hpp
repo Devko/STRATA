@@ -938,6 +938,8 @@ private:
     uint16_t project_steps_ = 0;
     uint32_t jam_lost_seen_ = 0;               // JAM REC's dropped frames last said
     uint32_t jam_lost_ms_ = 0;
+    uint32_t stems_lost_seen_ = 0;
+    bool stems_saw_run_ = false;       // STEMS: the transport has run since the stems started
     char notice_buffer_[24] = {};               // notice() keeps the pointer, so dynamic text
                                                 // needs somewhere of its own to live
 

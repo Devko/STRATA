@@ -487,6 +487,10 @@ enum class Cmd : uint8_t {
     // project file.
     jam_start,
     jam_stop,
+    // STEMS, the same protocol for two files (app/storage.hpp, "stems"): every track's stem and
+    // the returns, from Mixer's stem planes; Status::stems_epoch moves once writing has stopped.
+    stems_start,
+    stems_stop,
 
     // One field of one zone's sound (core/zones.hpp, ZoneField), from ZONES in the track menu:
     // step: the zone, a: the field, u: the value as the record holds it. The record in the kit is
@@ -797,6 +801,8 @@ struct Status {
     // JAM REC. Bumped (with release) by every Cmd::jam_stop once the audio side has stopped
     // writing the jam's stream, so the card side may close it the moment it sees the change.
     std::atomic<uint8_t> jam_epoch{0};
+    // STEMS, the same as jam_epoch for Cmd::stems_stop.
+    std::atomic<uint8_t> stems_epoch{0};
 
     // Where a SAMPLE or GRAIN track is in its sample, for EDIT's waveform (core/overview.hpp,
     // WaveView): the window or the grain bracket, the slice starts, and up to eight playheads or

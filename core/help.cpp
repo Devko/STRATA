@@ -489,6 +489,17 @@ constexpr Text kCatch = {"CATCH:", {
     "96 NOTES AT MOST",
 }};
 
+// STEMS, the FUNC menu's row under CATCH (app/storage.hpp, "stems").
+constexpr Text kStems = {"STEMS:", {
+    "OK  EVERY TRACK AND",
+    "THE FX RETURNS TO",
+    "/RECORD AT ONCE",
+    "STOPPED: PLAYS TOO",
+    "STOP OR OK ENDS IT",
+    "SPLIT ON A COMPUTER",
+    "TOOLS/SPLIT STEMS.PY",
+}};
+
 // TEMPO GUARD, the FUNC menu's row that keeps VALUE off the tempo during a set.
 constexpr Text kTempoGuard = {"TEMPO GUARD:", {
     "ON: VALUE TURN OR TAP",
@@ -965,6 +976,7 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
             list[listed++] = &kGenAll;
             list[listed++] = &kArrRec;
             list[listed++] = &kCatch;
+            list[listed++] = &kStems;
             list[listed++] = &kTempoGuard;
             break;
         case HelpScreen::prep:

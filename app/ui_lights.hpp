@@ -536,6 +536,19 @@
         // JAM REC: why a start was refused, why a jam stopped on its own, or SAVED once its file
         // is closed. Logged, for tests/scenario_jamrec.sh and a unit log.
         if (const char *jam = storage_.take_jam_message()) notice_logged(jam);
+        // STEMS: the same, and a STOP of the transport ends a pass.
+        service_stems_ui();
+        if (const char *stems = storage_.take_stems_message()) notice_logged(stems);
+        if (storage_.stems_running()) {
+            const uint32_t lost = storage_.stems_lost_frames();
+            if (lost != stems_lost_seen_ && uint32_t(last_ms_ - jam_lost_ms_) >= 1000u) {
+                stems_lost_seen_ = lost;
+                jam_lost_ms_ = last_ms_;
+                notice_logged("STEMS: CARD TOO SLOW");
+            }
+        } else {
+            stems_lost_seen_ = 0;
+        }
         // What a SAVE AS (or a save of a collected project) did with the samples, once saved.
         if (const char *collected = storage_.take_collect_message()) notice(collected);
         // PREP's WRITE: WROTE KICK-E1.WAV, or why not.

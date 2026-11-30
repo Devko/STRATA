@@ -764,3 +764,31 @@ REC, and write it with one press.
   gesture on REC itself (held, or twice) can come once CATCH has been played with. The row sits
   under ARR REC, three DOWNs from SAVE.
 - **Memory.** 256 hits a track, 32 bytes each: 64 KiB in the app object, nothing at init().
+
+## STEMS
+
+The second review's proposal 12, option A (Roland, 2026-11-30): one pass, every track and the
+send returns to the card, for mixing elsewhere.
+
+- **One 16-channel file, not eight.** Enaga opens at most 8 files and 8 streams, sample
+  streaming and JAM REC take some, and a wav::Writer frame is at most 32 bytes: eight stereo
+  tracks fit as 16 channels of 16 bits, exactly 32. The returns go in a second, stereo 16-bit
+  file. tools/split_stems.py makes the eight stereo WAVs on a computer.
+- **Where a stem is taken.** Mixer::add_any (dsp/buses.cpp): with stems on, a track's chain adds
+  into a cleared pair, which joins both the track's stem and the bus it was going to, so the mix
+  is unchanged. That is after the inserts, fader and pan, before the drum bus: a drum track's
+  stem does not have the bus's compression. The returns' stem is the mix after the sends minus
+  the mix before them (every step between only adds), so the nine stems sum to what master()
+  gets, less the drum bus's change.
+- **Cost, and why the packing is not in audio().** With stems on, a track's chain adds into its
+  own stem plane and finish_block adds the plane to its bus: two adds a track a block. audio()
+  then copies the eighteen planes into a ring (core/stemring.hpp), and the main context packs
+  them into 16-bit frames (strata_stem_pack16, dsp/masterloops.ti.c) for Writer::write_bytes.
+  Packing in audio() cost about 8 points of load GCC-only and the Writers' copy 4 more (the
+  default beat went from 56% to 70.7% in scenario_stems); queued, the same take peaks at 59.9%
+  GCC-only. The ring holds 0.68 s for the main loop's slow moments, the Writers' rings 1.4 s
+  each for the card's; 1.7 MB/s to the card. Both returns and tracks are 16-bit.
+- **A pass.** From a stopped transport the row starts it, and STOP ends the stems
+  (service_stems_ui), so one OK and one STOP make a take. Under an outside clock the start is
+  refused, the stems wait for it, and its STOP ends them. The protocol is JAM REC's: create both,
+  post the start, write in audio(), post the stop, and close once Status::stems_epoch has moved.
