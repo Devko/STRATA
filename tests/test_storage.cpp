@@ -50,6 +50,7 @@
 #include "serialize.hpp"
 #include "collect.hpp"
 #include "zones.hpp"
+#include "masterloops.h"
 
 #include <cmath>
 #include <cstdio>
@@ -647,6 +648,8 @@ const Expect kTable[] = {
     // JAM REC writes /RECORD/JAM_<n>.WAV, which is no project file.
     {Cmd::jam_start, 0u, "jam_start"},
     {Cmd::jam_stop, 0u, "jam_stop"},
+    {Cmd::stems_start, 0u, "stems_start"},
+    {Cmd::stems_stop, 0u, "stems_stop"},
     // GEN writes steps, and HOME puts them back: the bank. EVOLVE's settings are PROJECT.BIN's
     // (core/project.hpp), and HOME stops EVOLVE too.
     {Cmd::generate, kDirtyBank, "generate"},
@@ -5515,6 +5518,158 @@ TEST(storage_a_jam_never_hears_the_audition_or_the_click) {
     pump_while_not([] { return !storage().auditioning(); }, 50);
     host.remove_file(jam_path());
     host.remove_file("/SAMPLES/AUD.WAV");
+}
+
+// --- STEMS: every track to the card at once (app/storage.hpp, "stems") -----------------------
+
+namespace {
+
+bool pump_until_stems_closed(int limit = 50) {
+    for (int i = 0; i < limit && storage().stems_running(); i++) pump();
+    return !storage().stems_running();
+}
+
+// A 16-bit little-endian sample at `p`, as a float of full scale 1.
+float stem_sample(const uint8_t *p) {
+    return float(int16_t(uint16_t(p[0]) | uint16_t(p[1]) << 8)) / 32768.0f;
+}
+
+}  // namespace
+
+// The packer: to nearest, ties to even, clamped at full scale, NaN as silence, at its stride.
+TEST(storage_stem_pack16_rounds_clamps_and_strides) {
+    const float left[6] = {0.0f, 1.5f / 32768.0f, -0.6f / 32768.0f, 2.0f, -2.0f, std::nanf("")};
+    const float right[6] = {1.0f, -1.0f, 1000.0f / 32768.0f, -1000.4f / 32768.0f, 0.25f, 0.0f};
+    int16_t out[6 * 4];
+    for (int16_t &v : out) v = 77;
+    strata_stem_pack16(out + 2, left, right, 4, 6);
+    const int16_t want_l[6] = {0, 2, -1, 32767, -32768, 0};
+    const int16_t want_r[6] = {32767, -32768, 1000, -1000, 8192, 0};
+    for (int i = 0; i < 6; i++) {
+        CHECK_EQ(int(out[4 * i + 2]), int(want_l[i]));
+        CHECK_EQ(int(out[4 * i + 3]), int(want_r[i]));
+        CHECK_EQ(int(out[4 * i]), 77);             // the other track's pair untouched
+        CHECK_EQ(int(out[4 * i + 1]), 77);
+    }
+}
+
+TEST(storage_stems_write_each_track_to_its_own_channel_pair_and_the_returns_beside) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    const bool dirty = storage().dirty();
+    CHECK(storage().request_stems_start());
+    CHECK(storage().stems_recording());
+    CHECK(std::strncmp(storage().stems_name(), "STEMS_", 6) == 0);
+    char path[64], fx_path[64];
+    std::snprintf(path, sizeof path, "/RECORD/%s", storage().stems_name());
+    std::snprintf(fx_path, sizeof fx_path, "%.*s_FX.WAV", int(std::strlen(path) - 4), path);
+    pump();
+    CHECK(engine().stems_attached());
+    CHECK_EQ(host.streams_open(), 2);              // the tracks' file and the returns'
+
+    // A kick on track 1 and a delay send on it, so track 1's pair and the returns carry sound
+    // and every other track's pair is silent.
+    strata::test::put_trig(0, 0);
+    strata::test::post(Cmd::set_param, 0, 0, uint8_t(page_first(Page::fx) + 2), 100);
+    host.set_running(true);
+    float peak = 0.0f;
+    for (int b = 0; b < 200; b++) {
+        if (b == 0) host.deliver_tick(0, 0);
+        peak = std::fmax(peak, pump());
+    }
+    CHECK(peak > 0.05f);
+    CHECK_EQ(storage().stems_lost_frames(), 0u);
+
+    storage().request_stems_stop();
+    CHECK(storage().stems_running());              // closing
+    CHECK(!storage().stems_recording());
+    CHECK(pump_until_stems_closed());
+    CHECK(!engine().stems_attached());
+    CHECK_EQ(host.streams_open(), 0);
+    const char *message = storage().take_stems_message();
+    CHECK(message != nullptr && std::strncmp(message, "SAVED STEMS ", 12) == 0);
+
+    // The tracks: 16 channels of 16 bits, T1 L R, T2 L R ...
+    static uint8_t file[4u << 20];
+    int32_t read = host.read_prefix(path, file, sizeof file);
+    CHECK_EQ(read, host.file_bytes(path));
+    enaga::wav::Format format{};
+    CHECK(enaga::wav::parse(file, uint32_t(read), format));
+    CHECK_EQ(int(format.channels), 2 * kTracks);
+    CHECK_EQ(int(format.bits), 16);
+    CHECK_EQ(format.rate, 48000u);
+    const uint32_t frame_bytes = 2u * 2u * kTracks;
+    CHECK_EQ(format.data_bytes % frame_bytes, 0u);
+    CHECK_EQ(format.data_bytes / frame_bytes, engine().stems_writer().frames());
+    float loudest[2 * kTracks] = {};
+    for (uint32_t at = format.data_offset; at + frame_bytes <= format.data_offset + format.data_bytes; at += frame_bytes) {
+        for (int c = 0; c < 2 * kTracks; c++)
+            loudest[c] = std::fmax(loudest[c], std::fabs(stem_sample(file + at + 2u * uint32_t(c))));
+    }
+    CHECK(loudest[0] > 0.05f);
+    CHECK(loudest[1] > 0.05f);
+    for (int c = 2; c < 2 * kTracks; c++) CHECK(loudest[c] < 1e-3f);
+
+    // The returns: stereo 16-bit, as long as the tracks, with the delay in it.
+    read = host.read_prefix(fx_path, file, sizeof file);
+    CHECK_EQ(read, host.file_bytes(fx_path));
+    CHECK(enaga::wav::parse(file, uint32_t(read), format));
+    CHECK_EQ(int(format.channels), 2);
+    CHECK_EQ(int(format.bits), 16);
+    CHECK_EQ(format.data_bytes / 4u, engine().stems_writer().frames());
+    float wet = 0.0f;
+    for (uint32_t at = format.data_offset; at + 2u <= format.data_offset + format.data_bytes; at += 2u)
+        wet = std::fmax(wet, std::fabs(stem_sample(file + at)));
+    CHECK(wet > 1e-3f);
+
+    CHECK_EQ(storage().dirty(), dirty);            // not a project file
+    host.set_running(false);
+    strata::test::post(Cmd::set_param, 0, 0, uint8_t(page_first(Page::fx) + 2), 0);
+    host.remove_file(path);
+    host.remove_file(fx_path);
+}
+
+TEST(storage_stems_and_a_jam_record_together_and_stems_number_on) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    CHECK(storage().request_stems_start());
+    char first[24];
+    std::snprintf(first, sizeof first, "%s", storage().stems_name());
+    CHECK(storage().request_stems_start());       // a second start while one records: the same
+    CHECK(std::strcmp(storage().stems_name(), first) == 0);
+    CHECK(storage().request_jam_start());
+    pump(5);
+    CHECK_EQ(host.streams_open(), 3);
+    CHECK(engine().jam_attached());
+    CHECK(engine().stems_attached());
+    storage().request_stems_stop();
+    CHECK(!storage().request_stems_start());      // still closing
+    CHECK(std::strcmp(storage().take_stems_message(), "STEMS BUSY") == 0);
+    CHECK(pump_until_stems_closed());
+    storage().take_stems_message();
+    CHECK(storage().jam_recording());             // the jam goes on
+    storage().request_jam_stop();
+    CHECK(pump_until_jam_closed());
+    storage().take_jam_message();
+    CHECK(storage().request_stems_start());
+    CHECK(std::strcmp(storage().stems_name(), first) != 0);
+    char second[24];
+    std::snprintf(second, sizeof second, "%s", storage().stems_name());
+    pump(5);
+    storage().request_stems_stop();
+    CHECK(pump_until_stems_closed());
+    storage().take_stems_message();
+    const char *names[] = {first, second};
+    for (const char *name : names) {
+        char path[64];
+        std::snprintf(path, sizeof path, "/RECORD/%s", name);
+        CHECK(host.has_file(path));
+        host.remove_file(path);
+        std::snprintf(path, sizeof path, "/RECORD/%.*s_FX.WAV", int(std::strlen(name) - 4), name);
+        CHECK(host.has_file(path));
+        host.remove_file(path);
+    }
+    host.remove_file(jam_path());
 }
 
 TEST(storage_jams_are_numbered_and_never_replace_each_other) {

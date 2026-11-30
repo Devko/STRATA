@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# JAM REC in the emulator: PLAY starts the default beat, the FUNC menu's second row (one DOWN
-# from SAVE) starts a jam (`JAM REC JAM <n>` in the log), the beat records for about four seconds
+# JAM REC in the emulator: PLAY starts the default beat, the FUNC menu's JAM REC row (found by
+# name, tools/menu_rows.py) starts a jam (`JAM REC JAM <n>` in the log), the beat records for about four seconds
 # through Enaga's real recording stream, and the same row stops it: `JAM STOPPING`, then
 # `SAVED JAM <n>` once the file is closed with its header. No `JAM: CARD TOO SLOW` on the way,
 # and the load with the jam's 24-bit conversion in audio() is inside the target.
@@ -42,10 +42,20 @@ mkdir -p "$ENAGA_BUILD"
 LOG="$ENAGA_BUILD/scenario_jamrec.log"
 
 echo "running the emulator for $CYCLES cycles: PLAY, JAM REC on, four seconds, JAM REC off ..."
-python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
-    --key 22@300000000 \
-    --key 19@400000000 --key 27@405000000 --key 25@460000000 --key 23@520000000 \
-    --key 19@2000000000 --key 27@2005000000 --key 25@2060000000 --key 23@2120000000 \
+# DOWN from SAVE to JAM REC, counted from the menu's own order, so a row added above it does not
+# move the walk off it.
+downs=$(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem jam)
+keys=(--key 22@300000000)
+for start in 400000000 2000000000; do
+    keys+=(--key "19@$start" --key "27@$((start + 5000000))")
+    at=$((start + 60000000))
+    for ((i = 0; i < downs; i++)); do
+        keys+=(--key "25@$at")
+        at=$((at + 40000000))
+    done
+    keys+=(--key "23@$((at + 20000000))")
+done
+python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" "${keys[@]}" \
     > "$LOG" 2>&1 || {
     echo "FAIL: emulate.py exited non-zero" >&2
     tail -30 "$LOG" >&2

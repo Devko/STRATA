@@ -23,6 +23,7 @@
 #include "buses.hpp"
 #include "capture.hpp"    // resampling's take buffer
 #include "frozen.hpp"     // freeze: a track playing a loop of itself
+#include "stemring.hpp"   // STEMS: the stem planes to the main context
 #include "grain.hpp"      // GRAIN, reachable at last: a track can host any machine
 #include "commands.hpp"
 #include "cpuguard.hpp"   // sheds POLY voices and grains when the block nears its budget
@@ -420,6 +421,16 @@ public:
     // For tests: is the audio side writing it?
     bool jam_attached() const { return jam_on_; }
 
+    // STEMS' two files (app/storage.hpp, "stems"): the eight tracks as one 16-channel file, T1's
+    // left and right first, and the send returns as a stereo one. Written in audio() from the
+    // mixer's stem planes while Cmd::stems_start is in force, as the jam's is.
+    enaga::wav::Writer &stems_writer() { return stems_; }
+    enaga::wav::Writer &stems_returns_writer() { return stems_returns_; }
+    const enaga::wav::Writer &stems_writer() const { return stems_; }
+    const enaga::wav::Writer &stems_returns_writer() const { return stems_returns_; }
+    bool stems_attached() const { return stems_on_; }
+    StemRing &stems_ring() { return stems_ring_; }
+
 private:
     void apply_commands();
     void apply(const Command &command);
@@ -670,6 +681,12 @@ private:
     enaga::wav::Writer jam_;
     bool jam_on_ = false;             // writing every block into jam_
     uint8_t jam_epoch_ = 0;           // what Status::jam_epoch holds
+    enaga::wav::Writer stems_;
+    enaga::wav::Writer stems_returns_;
+    bool stems_on_ = false;
+    uint8_t stems_epoch_ = 0;
+    StemRing stems_ring_;   // audio() to the main context, which writes the files
+
 
     // The hat choke is a pair, and the pair is tracks 3 and 4 of the DEFAULT kit. Machine
     // switching makes that an assumption rather than a fact, so it is re-derived on every

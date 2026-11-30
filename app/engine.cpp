@@ -2877,6 +2877,19 @@ bool Engine::apply_samples(const Command &command, int track, int) {
             jam_on_ = true;
             break;
 
+        case Cmd::stems_start:
+            stems_on_ = true;
+            mixer_.set_stems(true);
+            break;
+
+        case Cmd::stems_stop:
+            // As jam_stop: stop writing, then say so.
+            stems_on_ = false;
+            mixer_.set_stems(false);
+            stems_epoch_ = uint8_t(stems_epoch_ + 1u);
+            status_.stems_epoch.store(stems_epoch_, std::memory_order_release);
+            break;
+
         case Cmd::jam_stop:
             // Stop writing FIRST, then say so: the card side closes the file the moment it sees
             // the epoch move. Bumped even when nothing was being written, so a stop the card side
@@ -4287,6 +4300,8 @@ namespace {
 constexpr float kInverseCount[kArpMaxRatchet + 1] = {1.0f, 1.0f, 0.5f, 1.0f / 3.0f, 0.25f};
 // A block's length as a reciprocal: how many blocks a spacing holds.
 constexpr float kInverseBlock = 1.0f / float(ENAGA_BLOCK_FRAMES);
+static_assert(StemRing::kFrames == ENAGA_BLOCK_FRAMES, "a stem slot holds one block");
+static_assert(StemRing::kPlanes == 2 * Mixer::kStems, "the stems ring carries every stem");
 
 }  // namespace
 
@@ -5345,6 +5360,17 @@ void Engine::process(const float *in, float *out, uint32_t frames) {
     // is full the frames that do not fit are dropped and counted (Writer::frames_lost), and the
     // ones that fit are kept.
     if (jam_on_) jam_.write(out, frames);
+
+    // STEMS: the mixer's stem planes into the ring (core/stemring.hpp); the main context packs
+    // them into the two files. A full ring drops the block and counts it.
+    if (stems_on_) {
+        const float *planes[StemRing::kPlanes];
+        for (int s = 0; s <= kTracks; s++) {
+            planes[2 * s] = mixer_.stem(s, 0);
+            planes[2 * s + 1] = mixer_.stem(s, 1);
+        }
+        stems_ring_.push(planes, int(frames));
+    }
 
     // The input's level, every block, for the RESAMPLE screen's meter: one pass of the master's
     // own peak loop over the interleaved buffer (L and R alike, so one plane of 2n samples).

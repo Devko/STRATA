@@ -463,6 +463,25 @@ Peaks, so the difference carries about half a point of the run-to-run spread. No
 (that is `scenario_energy`, below). The card's write speed beside four sample streams is a unit question
 (UNIT_CHECKLIST W63). Image with cl6x: payload 1,655,768 bytes, bss 1,670,384.
 
+### STEMS (2026-11-30, emulator, Enaga v0.4.0, GCC-only)
+
+STEMS records every track's stem and the send returns (docs/DESIGN_NOTES.md, "STEMS"). In
+audio() it costs two adds a track a block in the mixer and a copy of eighteen planes into a ring;
+the 16-bit packing and the Writers' copies are main-loop time. `scenario_stems` starts the
+default beat and the stems together from the FUNC menu and records about four seconds; `m1`
+is the beat alone, the same build. A first version that packed in audio() peaked at 70.74%
+(70.7 with ring writes, 66.8 without them, 58.4 with only the mixer's part), which is why the
+packing moved out.
+
+| | cl6x | GCC-only |
+| --- | --- | --- |
+| default beat (`m1`) | owed | 56.47% |
+| default beat with JAM REC running (`jamrec`) | owed | 58.94% (+2.47) |
+| default beat with STEMS running (`stems`) | owed | **59.90%** (+3.43) |
+
+The cl6x figures come from Roland's PC. The card's speed for 1.7 MB/s beside sample streams is
+a unit question (UNIT_CHECKLIST W130).
+
 ### ENERGY at +64 (2026-11-28, emulator, Enaga v0.4.0)
 
 ENERGY adds notes only above rest: ghosts on empty steps (hats most, perc, snare and samples,

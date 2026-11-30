@@ -3,6 +3,7 @@
 
 #include "factory.hpp"
 #include "zones.hpp"
+#include "masterloops.h"   // strata_stem_pack16
 
 #include "engine.hpp"
 
@@ -25,6 +26,7 @@ constexpr const char *kKeyNewSeq = "NEWSEQ";
 constexpr const char *kKeyTakeSeq = "TAKESEQ";
 // JAM REC's files the same way: /RECORD/JAM_<n>.WAV.
 constexpr const char *kKeyJamSeq = "JAMSEQ";
+constexpr const char *kKeyStemsSeq = "STEMSEQ";
 
 constexpr const char *kDefaultName = "DEFAULT";
 
@@ -291,6 +293,11 @@ bool Storage::init(Engine &engine) {
     if (audition_head_ == nullptr || audition_ring_ == nullptr) return false;
     jam_ring_ = new uint8_t[kJamRingBytes];
     if (jam_ring_ == nullptr) return false;
+    stems_ring_ = new uint8_t[kStemsRingBytes];
+    stems_returns_ring_ = new uint8_t[kStemsReturnsRingBytes];
+    stems_slots_ = new float[kStemsBlocks * uint32_t(StemRing::kSlotFloats)];
+    if (stems_ring_ == nullptr || stems_returns_ring_ == nullptr || stems_slots_ == nullptr) return false;
+    engine_->stems_ring().attach(stems_slots_, kStemsBlocks);
 
     pool_.init(kSampleBudgetDefaultMib << 20);
     engine_->set_sample_region(region_, kRegionBytes);
@@ -1903,6 +1910,7 @@ void Storage::service() {
     service_audition();
     // And JAM REC: a full card or a stop must not wait behind a job either.
     service_jam();
+    service_stems();
 
     // Freeze next, whatever job runs and with or without a card: it is RAM only, and a loop
     // whose slot is waiting to be given back should not wait behind a save.
@@ -4446,6 +4454,183 @@ void Storage::close_jam_for_shutdown() {
     close_jam();
 }
 
+// --- stems -----------------------------------------------------------------------
+//
+// app/storage.hpp, "stems", has the layout; the protocol is the jam's.
+
+bool Storage::request_stems_start() {
+    if (stems_state_ == JamState::recording) return true;
+    if (stems_state_ == JamState::closing) {
+        stems_message_ = "STEMS BUSY";
+        return false;
+    }
+    if (!card_usable_) {
+        stems_message_ = "NO CARD";
+        return false;
+    }
+    const int32_t next = settings_.get(kKeyStemsSeq, 0) + 1;
+    {
+        char *out = stems_name_;
+        const char *end = stems_name_ + sizeof stems_name_ - 1;
+        append_text(out, "STEMS_", end);
+        append_number(out, uint32_t(next), end);
+        append_text(out, ".WAV", end);
+        *out = '\0';
+    }
+    {
+        char *out = stems_path_;
+        const char *end = stems_path_ + sizeof stems_path_ - 1;
+        append_text(out, "/RECORD/", end);
+        append_text(out, stems_name_, end);
+        *out = '\0';
+    }
+    {
+        char *out = stems_returns_path_;
+        const char *end = stems_returns_path_ + sizeof stems_returns_path_ - 1;
+        append_text(out, "/RECORD/STEMS_", end);
+        append_number(out, uint32_t(next), end);
+        append_text(out, "_FX.WAV", end);
+        *out = '\0';
+    }
+    enaga::wav::Format tracks{};
+    tracks.encoding = enaga::wav::pcm;
+    tracks.channels = uint16_t(2 * kTracks);
+    tracks.rate = uint32_t(ENAGA_SAMPLE_RATE);
+    tracks.bits = 16;
+    enaga::wav::Format returns = tracks;
+    returns.channels = 2;
+    returns.bits = 16;
+    enaga::wav::Writer &a = engine_->stems_writer();
+    enaga::wav::Writer &b = engine_->stems_returns_writer();
+    int32_t created = a.create(stems_path_, tracks, stems_ring_, kStemsRingBytes);
+    if (created >= 0) created = b.create(stems_returns_path_, returns, stems_returns_ring_, kStemsReturnsRingBytes);
+    if (created < 0) {
+        a.close();
+        b.close();
+        // A half-made pair is no use: neither is kept.
+        enaga::files::remove(stems_path_);
+        enaga::files::remove(stems_returns_path_);
+        char *out = stems_text_;
+        const char *end = stems_text_ + sizeof stems_text_ - 1;
+        append_text(out, "STEMS: ", end);
+        append_text(out, created == enaga::wav::not_wav ? "BAD FORMAT" : enaga::files::error_name(created), end);
+        *out = '\0';
+        stems_message_ = stems_text_;
+        stems_name_[0] = '\0';
+        return false;
+    }
+    settings_.set(kKeyStemsSeq, next);
+    settings_.save();
+    stems_epoch_ = engine_->status().stems_epoch.load(std::memory_order_acquire);
+    stems_frames_ = 0;
+    stems_stop_reason_ = nullptr;
+    engine_->stems_ring().clear();      // the producer is idle until stems_start lands
+    post(Cmd::stems_start);
+    stems_state_ = JamState::recording;
+    return true;
+}
+
+void Storage::request_stems_stop() {
+    if (stems_state_ == JamState::recording) stop_stems(nullptr);
+}
+
+uint32_t Storage::stems_lost_frames() const {
+    const uint32_t a = engine_->stems_writer().frames_lost();
+    const uint32_t b = engine_->stems_returns_writer().frames_lost();
+    return (a > b ? a : b) + engine_->stems_ring().lost();
+}
+
+// What audio() has queued, packed into 16-bit frames and handed to the two Writers. A Writer
+// whose ring is full drops what does not fit and counts it (frames_lost).
+void Storage::drain_stems() {
+    StemRing &ring = engine_->stems_ring();
+    enaga::wav::Writer &a = engine_->stems_writer();
+    enaga::wav::Writer &b = engine_->stems_returns_writer();
+    int frames = 0;
+    for (const float *slot = ring.front(frames); slot != nullptr; slot = ring.front(frames)) {
+        constexpr int kF = StemRing::kFrames;
+        for (int t = 0; t < kTracks; t++)
+            strata_stem_pack16(stems_pcm_ + 2 * t, slot + (2 * t) * kF, slot + (2 * t + 1) * kF,
+                               2 * kTracks, frames);
+        a.write_bytes(stems_pcm_, uint32_t(frames) * 2u * 2u * kTracks);
+        strata_stem_pack16(stems_pcm_, slot + (2 * kTracks) * kF, slot + (2 * kTracks + 1) * kF, 2,
+                           frames);
+        b.write_bytes(stems_pcm_, uint32_t(frames) * 2u * 2u);
+        ring.pop();
+    }
+}
+
+void Storage::stop_stems(const char *why) {
+    stems_stop_reason_ = why;
+    post(Cmd::stems_stop);
+    stems_state_ = JamState::closing;
+}
+
+void Storage::close_stems() {
+    enaga::wav::Writer &a = engine_->stems_writer();
+    enaga::wav::Writer &b = engine_->stems_returns_writer();
+    stems_frames_ = a.frames();
+    const uint32_t lost = stems_lost_frames();
+    const int32_t closed_a = a.close();
+    const int32_t closed_b = b.close();
+    const int32_t closed = closed_a < 0 ? closed_a : closed_b;
+    stems_state_ = JamState::idle;
+    char *out = stems_text_;
+    const char *end = stems_text_ + sizeof stems_text_ - 1;
+    if (stems_stop_reason_ != nullptr) {
+        append_text(out, stems_stop_reason_, end);
+    } else if (closed < 0) {
+        append_text(out, "STEMS: ", end);
+        append_text(out, enaga::files::error_name(closed), end);
+    } else if (lost > 0) {
+        // The card fell behind: the files are there, with gaps. Said rather than SAVED.
+        append_text(out, "STEMS: CARD TOO SLOW", end);
+    } else {
+        append_text(out, "SAVED ", end);
+        for (const char *c = stems_name_; *c != '\0' && *c != '.' && out < end; c++) {
+            *out++ = *c == '_' ? ' ' : *c;
+        }
+    }
+    *out = '\0';
+    stems_message_ = stems_text_;
+}
+
+void Storage::service_stems() {
+    switch (stems_state_) {
+        case JamState::idle:
+            return;
+        case JamState::closing: {
+            // Once audio() has stopped (the epoch moved), what it queued goes in, then the close.
+            const uint8_t now = engine_->status().stems_epoch.load(std::memory_order_acquire);
+            drain_stems();
+            if (now != stems_epoch_) {
+                drain_stems();
+                close_stems();
+            }
+            return;
+        }
+        case JamState::recording: {
+            drain_stems();
+            enaga::wav::Writer &a = engine_->stems_writer();
+            stems_frames_ = a.frames();
+            const enaga::files::Stream::Status sa = a.status();
+            const enaga::files::Stream::Status sb = engine_->stems_returns_writer().status();
+            const int32_t state = sa.state < 0 ? sa.state : sb.state;
+            if (state < 0) {
+                stop_stems(state == ENAGA_FILE_FULL ? "CARD FULL: STEMS SAVED" : "CARD ERROR: STEMS CUT");
+            } else if (sa.position >= stems_limit_) {
+                stop_stems("STEMS: FILE FULL");
+            }
+            return;
+        }
+    }
+}
+
+void Storage::close_stems_for_shutdown() {
+    if (stems_state_ == JamState::idle) return;
+    close_stems();
+}
+
 // --- streaming ----------------------------------------------------------------
 //
 // app/storage.hpp, "streaming: a file too big for the pool", has the protocol.
@@ -4587,6 +4772,7 @@ void Storage::save_for_shutdown() {
     // this file that waits.
     // The jam first: without its header the file says it holds nothing.
     close_jam_for_shutdown();
+    close_stems_for_shutdown();
     if (!card_usable_) return;
     // Nor while a project load is half done: RAM is part the project being read and part the one
     // before (on_card says more), and both are whole on the card. An autosave of the mix would
