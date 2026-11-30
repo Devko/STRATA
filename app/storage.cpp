@@ -942,9 +942,10 @@ void Storage::on_card(bool usable) {
         post(Cmd::resample_release);
     }
     if (job_ == Job::sample_epoch || job_ == Job::sample_read || job_ == Job::sample_convert ||
-        job_ == Job::sample_resample || job_ == Job::sample_chunk) {
+        job_ == Job::sample_resample || job_ == Job::sample_chunk || job_ == Job::sample_widen) {
         if (sample_track_ >= 0) pool_.fail(sample_track_);
         sample_track_ = -1;
+        zone_load_ = false;
     }
     // A project load cut off half way has already written its first files into RAM: the files
     // read so far are the new project's, the rest still the old one's, and the audio side was
@@ -1117,6 +1118,7 @@ const char *Storage::busy_text() const {
         case Job::sample_convert: return "CONVERTING";
         case Job::sample_chunk: return "LOADING LONG";
         case Job::sample_resample: return "RESAMPLING";
+        case Job::sample_widen: return "WIDENING";
         case Job::take_write: return "WRITING";
         case Job::kit_scan: return "READING KITS";
         case Job::kit_save: return "SAVING KIT";
@@ -1209,9 +1211,7 @@ void Storage::service() {
             if (read_done_) {
                 read_done_ = false;   // and again before every read starts, so equivalent
                 if (read_result_ < 0) {
-                    if (sample_track_ >= 0) pool_.fail(sample_track_);
-                    sample_track_ = -1;
-                    finish_job(enaga::files::error_name(read_result_));
+                    fail_sample(enaga::files::error_name(read_result_));
                 } else if (chunked_) {
                     // The chunk is in raw_ after whatever part of a frame was carried over.
                     chunk_have_ = chunk_carry_ + uint32_t(read_result_);
@@ -1230,6 +1230,7 @@ void Storage::service() {
         case Job::sample_convert: step_sample_convert(); return;
         case Job::sample_resample: step_sample_resample(); return;
         case Job::sample_chunk: step_sample_chunk(); return;
+        case Job::sample_widen: step_sample_widen(); return;
         case Job::take_write: step_take_write(); return;
         case Job::kit_scan: step_kit_scan(); return;
         case Job::project_rename: step_rename(); return;
@@ -2107,6 +2108,10 @@ bool Storage::service_freeze() {
         return false;
     }
 
+    // A zone load holds the largest free range until its last file is in (begin_zones), so a
+    // take waits for it rather than finding no room: seconds at most, and the take keeps.
+    if (zone_load_) return false;
+
     // A finished freeze take: into the slot, and the engine told. The copy is one pass over at
     // most 2.9 MiB (30 s of mono int16), a few milliseconds of DDR, done once per freeze.
     if (freeze_track_ < 0 ||
@@ -2243,6 +2248,7 @@ void Storage::start_next_sample() {
         if ((sample_queue_ & (1u << t)) == 0) continue;
         sample_queue_ = uint8_t(sample_queue_ & ~(1u << t));
         sample_track_ = t;
+        zone_load_ = false;
         // From the clear on the track plays the placeholder, and its picture says so until the
         // new file's is complete.
         overviews_[t].ready = false;
@@ -2278,9 +2284,7 @@ void Storage::step_sample_epoch() {
         // posted above is still in the ring (or in `backlog_`, if the ring was full), and
         // service() starts nothing while either holds anything. So the audio side kills the voice before anything can write here again.
         // tests/test_storage.cpp pins it; drop that gate and this line becomes the bug.
-        pool_.fail(track);
-        sample_track_ = -1;
-        finish_job("NO SWAP");
+        fail_sample("NO SWAP");
         return;
     }
 
@@ -2297,14 +2301,27 @@ void Storage::step_sample_epoch() {
         return;
     }
 
+    // A zone track: its files one after another into one range (begin_zones).
+    zone_load_ = false;
+    if (engine_->project().kit.tracks[track].zone_count > 0) {
+        begin_zones();
+        return;
+    }
+    start_sample_file(engine_->project().kit.tracks[track].sample);
+}
+
+// Reads one file for sample_track_: the track's own, or the zone zone_index_ of a zone track.
+void Storage::start_sample_file(const char *kit_path) {
     char path[ENAGA_FILE_PATH_MAX + 1];
     char *out = path;
     const char *end = path + sizeof path - 1;
-    append_text(out, engine_->project().kit.tracks[track].sample, end);
+    if (kit_path[0] == '\0') {
+        fail_sample("NO FILE");
+        return;
+    }
+    append_text(out, kit_path, end);
     if (out >= end) {
-        pool_.fail(track);
-        sample_track_ = -1;
-        finish_job("BAD PATH");
+        fail_sample("BAD PATH");
         return;
     }
     *out = '\0';
@@ -2333,9 +2350,7 @@ void Storage::step_sample_epoch() {
     const int32_t queued = enaga::files::load<&Storage::sample_loaded>(path, raw_, kRawBytes, this);
     if (queued < 0) {
         read_in_flight_ = false;
-        pool_.fail(track);
-        sample_track_ = -1;
-        finish_job(enaga::files::error_name(queued));
+        fail_sample(enaga::files::error_name(queued));
         return;
     }
     begin_job(Job::sample_read);
@@ -2366,26 +2381,20 @@ void Storage::step_sample_convert() {
     if (src_frames_ == 0) {
         const uint32_t got = uint32_t(read_result_);
         if (!enaga::wav::parse(raw_, got, format_)) {
-            pool_.fail(track);
-            sample_track_ = -1;
-            finish_job("NOT A WAV");
+            fail_sample("NOT A WAV");
             return;
         }
         encoding_ = pcm_format_of(format_.encoding, format_.bits);
         const uint32_t frame_bytes = format_.frame_bytes();
         if (encoding_ == PcmFormat::unknown || frame_bytes == 0 ||
             format_.data_offset >= got) {
-            pool_.fail(track);
-            sample_track_ = -1;
-            finish_job("BAD FORMAT");
+            fail_sample("BAD FORMAT");
             return;
         }
         // dsp/sample.cpp plays mono and stereo. More channels are a refusable file rather than a
         // guess at which two of them the user meant.
         if (format_.channels > 2) {
-            pool_.fail(track);
-            sample_track_ = -1;
-            finish_job("TOO MANY CH");
+            fail_sample("TOO MANY CH");
             return;
         }
         // From the data chunk's OWN length, not from "everything after the header". A WAV may
@@ -2399,9 +2408,7 @@ void Storage::step_sample_convert() {
             (format_.data_bytes == 0 || format_.data_bytes > rest) ? rest : format_.data_bytes;
         src_frames_ = data_bytes / frame_bytes;
         if (src_frames_ == 0) {
-            pool_.fail(track);
-            sample_track_ = -1;
-            finish_job("EMPTY");
+            fail_sample("EMPTY");
             return;
         }
 
@@ -2415,9 +2422,7 @@ void Storage::step_sample_convert() {
             // in the FILE's frames at up to 96 kHz (app/storage.hpp), so a file that does not
             // fit is longer than 30 s of itself and one the spec says should have been a stream.
             if (src_frames_ > kSrcFrames) {
-                pool_.fail(track);
-                sample_track_ = -1;
-                finish_job("TOO LONG");
+                fail_sample("TOO LONG");
                 return;
             }
             cursor_ = Resampler::make(format_.rate, uint32_t(ENAGA_SAMPLE_RATE));
@@ -2425,24 +2430,21 @@ void Storage::step_sample_convert() {
         }
 
         const uint32_t bytes = out_frames_ * uint32_t(format_.channels) * uint32_t(sizeof(int16_t));
-        if (out_frames_ == 0 || !pool_.reserve(track, bytes)) {
-            pool_.fail(track);
-            sample_track_ = -1;
-            finish_job("NO ROOM");
+        if (out_frames_ == 0 || !reserve_out(track, bytes)) {
+            fail_sample("NO ROOM");
             return;
         }
-        out_offset_ = pool_.slot(track).offset;
         // The audio side refuses an odd offset, because a misaligned 16-bit read on the C674x
         // silently returns the wrong address. Every reservation is an even number of bytes, so
         // this cannot happen -- and if it ever does, it fails here rather than there.
         if ((out_offset_ % sizeof(int16_t)) != 0) {
-            pool_.fail(track);
-            sample_track_ = -1;
-            finish_job("MISALIGNED");
+            fail_sample("MISALIGNED");
             return;
         }
-        overview_builder_.begin(overviews_[track], out_frames_);
-        note_file_info(track, out_frames_, uint32_t(ENAGA_SAMPLE_RATE), format_.rate);
+        if (drawing()) {
+            overview_builder_.begin(overviews_[track], out_frames_);
+            note_file_info(track, out_frames_, uint32_t(ENAGA_SAMPLE_RATE), format_.rate);
+        }
     }
 
     const int channels = int(format_.channels);
@@ -2466,8 +2468,10 @@ void Storage::step_sample_convert() {
     // At 48 kHz this IS the sample, so its slice points are found as it lands (core/onsets.hpp).
     if (!resampling) {
         onsets_.feed(destination + size_t(src_done_) * size_t(channels), src_done_, did, channels);
-        overview_builder_.feed(destination + size_t(src_done_) * size_t(channels), src_done_, did,
-                               channels);
+        if (drawing()) {
+            overview_builder_.feed(destination + size_t(src_done_) * size_t(channels), src_done_,
+                                   did, channels);
+        }
     }
     src_done_ += did;
 
@@ -2476,9 +2480,7 @@ void Storage::step_sample_convert() {
         // core/pcm handles by converting as much as is actually there.
         if (did == 0) src_frames_ = src_done_;
         if (src_frames_ == 0) {
-            pool_.fail(track);
-            sample_track_ = -1;
-            finish_job("EMPTY");
+            fail_sample("EMPTY");
             return;
         }
         if (resampling) {
@@ -2494,12 +2496,9 @@ void Storage::step_sample_convert() {
 }
 
 bool Storage::start_chunked(const char *path, uint32_t file_bytes) {
-    const int track = sample_track_;
     const int32_t opened = chunk_file_.open(path, ENAGA_FILE_READ);
     if (opened < 0) {
-        pool_.fail(track);
-        sample_track_ = -1;
-        finish_job(enaga::files::error_name(opened));
+        fail_sample(enaga::files::error_name(opened));
         return false;
     }
     chunked_ = true;
@@ -2509,9 +2508,7 @@ bool Storage::start_chunked(const char *path, uint32_t file_bytes) {
     chunk_pos_ = 0;
     chunk_carry_ = 0;
     if (!read_next_chunk()) {
-        pool_.fail(track);
-        sample_track_ = -1;
-        finish_job("READ FAILED");
+        fail_sample("READ FAILED");
         return false;
     }
     return true;
@@ -2546,24 +2543,18 @@ void Storage::step_sample_chunk() {
     // what one read returned.
     if (src_frames_ == 0 && src_done_ == 0 && chunk_file_pos_ == chunk_have_) {
         if (!enaga::wav::parse(raw_, chunk_have_, format_)) {
-            pool_.fail(track);
-            sample_track_ = -1;
-            finish_job("NOT A WAV");
+            fail_sample("NOT A WAV");
             return;
         }
         encoding_ = pcm_format_of(format_.encoding, format_.bits);
         const uint32_t frame_bytes = format_.frame_bytes();
         if (encoding_ == PcmFormat::unknown || frame_bytes == 0 ||
             format_.data_offset >= chunk_have_) {
-            pool_.fail(track);
-            sample_track_ = -1;
-            finish_job("BAD FORMAT");
+            fail_sample("BAD FORMAT");
             return;
         }
         if (format_.channels > 2) {
-            pool_.fail(track);
-            sample_track_ = -1;
-            finish_job("TOO MANY CH");
+            fail_sample("TOO MANY CH");
             return;
         }
         // The data chunk's own length, or the rest of the file when the header says 0 or more
@@ -2573,9 +2564,7 @@ void Storage::step_sample_chunk() {
             (format_.data_bytes == 0 || format_.data_bytes > rest) ? rest : format_.data_bytes;
         src_frames_ = data_bytes / frame_bytes;
         if (src_frames_ == 0) {
-            pool_.fail(track);
-            sample_track_ = -1;
-            finish_job("EMPTY");
+            fail_sample("EMPTY");
             return;
         }
         antialias_ = Antialias::make(format_.rate, uint32_t(ENAGA_SAMPLE_RATE));
@@ -2594,32 +2583,35 @@ void Storage::step_sample_chunk() {
         // reserved, not after minutes of reading.
         if (whole == nullptr && out_frames_ > 0xFFFFFFu) whole = "TOO LONG";
         if (whole == nullptr &&
-            !pool_.reserve(track, out_frames_ * uint32_t(format_.channels) *
-                                      uint32_t(sizeof(int16_t)))) {
+            !reserve_out(track, out_frames_ * uint32_t(format_.channels) *
+                                    uint32_t(sizeof(int16_t)))) {
             whole = "NO ROOM";
+        }
+        // A zone never streams (the design: a zone must fit in RAM).
+        if (whole != nullptr && zone_load_) {
+            fail_sample(whole);
+            return;
         }
         if (whole != nullptr) {
             const char *why = begin_stream(track, whole);
             if (why != nullptr) {
-                pool_.fail(track);
-                sample_track_ = -1;
-                finish_job(why);
+                fail_sample(why);
                 return;
             }
         }
-        out_offset_ = pool_.slot(track).offset;
+        if (streaming_) out_offset_ = pool_.slot(track).offset;   // reserve_out set it otherwise
         if ((out_offset_ % sizeof(int16_t)) != 0) {
-            pool_.fail(track);
-            sample_track_ = -1;
-            finish_job("MISALIGNED");
+            fail_sample("MISALIGNED");
             return;
         }
         chunk_pos_ = format_.data_offset;
         // A stream's picture is on the whole file's scale, so its playhead lines up; only the
         // head is read now, so only the head is drawn (OverviewBuilder::finish_head).
-        overview_builder_.begin(overviews_[track], streaming_ ? stream_total_ : out_frames_);
-        note_file_info(track, streaming_ ? stream_total_ : out_frames_,
-                       streaming_ ? format_.rate : uint32_t(ENAGA_SAMPLE_RATE), format_.rate);
+        if (drawing()) {
+            overview_builder_.begin(overviews_[track], streaming_ ? stream_total_ : out_frames_);
+            note_file_info(track, streaming_ ? stream_total_ : out_frames_,
+                           streaming_ ? format_.rate : uint32_t(ENAGA_SAMPLE_RATE), format_.rate);
+        }
     }
 
     const int channels = int(format_.channels);
@@ -2644,7 +2636,7 @@ void Storage::step_sample_chunk() {
     if (!resampling && !streaming_) {
         onsets_.feed(destination + size_t(src_done_) * size_t(channels), src_done_, did, channels);
     }
-    if (!resampling) {
+    if (!resampling && drawing()) {
         overview_builder_.feed(destination + size_t(src_done_) * size_t(channels), src_done_, did,
                                channels);
     }
@@ -2659,9 +2651,7 @@ void Storage::step_sample_chunk() {
         if (chunk_file_.is_open()) chunk_file_.close();
         chunked_ = false;
         if (src_frames_ == 0) {
-            pool_.fail(track);
-            sample_track_ = -1;
-            finish_job("EMPTY");
+            fail_sample("EMPTY");
             return;
         }
         if (streaming_) {
@@ -2684,9 +2674,7 @@ void Storage::step_sample_chunk() {
     chunk_carry_ = chunk_have_ - chunk_pos_;
     for (uint32_t i = 0; i < chunk_carry_; i++) raw_[i] = raw_[chunk_pos_ + i];
     if (!read_next_chunk()) {
-        pool_.fail(track);
-        sample_track_ = -1;
-        finish_job("READ FAILED");
+        fail_sample("READ FAILED");
         return;
     }
     begin_job(Job::sample_read);
@@ -2848,8 +2836,10 @@ void Storage::step_sample_resample() {
                                                   destination + size_t(out_done_) * size_t(channels),
                                                   want);
     onsets_.feed(destination + size_t(out_done_) * size_t(channels), out_done_, did, channels);
-    overview_builder_.feed(destination + size_t(out_done_) * size_t(channels), out_done_, did,
-                           channels);
+    if (drawing()) {
+        overview_builder_.feed(destination + size_t(out_done_) * size_t(channels), out_done_, did,
+                               channels);
+    }
     out_done_ += did;
     // 0 means the cursor has passed the end of the source, which is the end of the job as well as
     // the end of the slice.
@@ -2857,6 +2847,11 @@ void Storage::step_sample_resample() {
 }
 
 void Storage::hand_sample_over() {
+    // A zone's file is one of several: the track is handed over once, with its last.
+    if (zone_load_ && sample_track_ >= 0) {
+        zone_file_done();
+        return;
+    }
     const int track = sample_track_;
     sample_track_ = -1;
     if (track < 0) {
@@ -2889,20 +2884,234 @@ void Storage::hand_sample_over() {
     onsets_.finish(out_done_, engine_->slices_for_load(track));
     // And its picture, which the screen may draw from now on.
     overview_builder_.finish(out_done_);
+    // One file: no zones (the same inbox rule as the slice points).
+    engine_->zones_for_load(track).count = 0;
 
-    // The handover: an offset, a frame count and a channel count, and nothing else crosses. The
-    // audio side checks all three against the region before it forms a pointer.
+    post_set_sample(track, out_offset_, out_done_, channels);
+    finish_job(nullptr);
+}
+
+// The handover: an offset, a frame count and a channel count, and nothing else crosses. The
+// audio side checks all three against the region before it forms a pointer.
+void Storage::post_set_sample(int track, uint32_t offset, uint32_t frames, int channels) {
     Command command;
     command.cmd = Cmd::set_sample;
     command.track = uint8_t(track);
     command.a = uint8_t(channels);
-    command.u = out_offset_;
-    command.c = uint8_t(out_done_ & 0xFFu);
-    command.d = uint8_t((out_done_ >> 8) & 0xFFu);
-    command.e = uint8_t((out_done_ >> 16) & 0xFFu);
+    command.u = offset;
+    command.c = uint8_t(frames & 0xFFu);
+    command.d = uint8_t((frames >> 8) & 0xFFu);
+    command.e = uint8_t((frames >> 16) & 0xFFu);
     post(command);
+}
 
-    finish_job(nullptr);
+// --- zones ------------------------------------------------------------------------
+//
+// app/storage.hpp, "zones", has the plan.
+
+bool Storage::drawing() const { return !zone_load_ || zone_index_ == 0; }
+
+// Where the file being converted goes: a range of its own, or the next free part of the zone
+// track's range. Sets out_offset_. False when it does not fit.
+bool Storage::reserve_out(int track, uint32_t bytes) {
+    if (!zone_load_) {
+        if (!pool_.reserve(track, bytes)) return false;
+        out_offset_ = pool_.slot(track).offset;
+        return true;
+    }
+    const SampleSlot &slot = pool_.slot(track);
+    if (slot.state != SampleState::loading || zone_used_ > slot.bytes ||
+        bytes > slot.bytes - zone_used_) {
+        return false;
+    }
+    out_offset_ = slot.offset + zone_used_;
+    return true;
+}
+
+// Any failure of the file in flight. A zone track keeps the zones already in, as the design
+// has it (a zone that does not fit: NO ROOM, and the zones before it play).
+void Storage::fail_sample(const char *why) {
+    if (zone_load_ && zone_index_ > 0 && sample_track_ >= 0) {
+        finish_zones(why);
+        return;
+    }
+    if (zone_load_) log_zones(0, why);
+    if (sample_track_ >= 0) pool_.fail(sample_track_);
+    sample_track_ = -1;
+    zone_load_ = false;
+    finish_job(why);
+}
+
+// One log line a zone track's load, `zones <n>` or `zones <n> <why>` (n of them in), so a
+// scenario can see it: the sample jobs log nothing else (finish_job), and a zone track is one
+// line where a project's eight plain files would be eight.
+void Storage::log_zones(int count, const char *why) {
+    char line[40];
+    char *out = line;
+    const char *end = line + 36;
+    append_text(out, "zones ", end);
+    append_number(out, uint32_t(count), end);
+    if (why != nullptr) {
+        append_text(out, " ", end);
+        append_text(out, why, end);
+    }
+    *out = '\0';
+    enaga::log(line);
+}
+
+void Storage::begin_zones() {
+    const int track = sample_track_;
+    // The largest free range, whole: the zones' sizes are known only as each header is read.
+    // What they do not use goes back when the last is in (finish_zones). An even size, so every
+    // zone starts on an int16.
+    const uint32_t room = pool_.largest_free() & ~3u;
+    if (room < 16u || !pool_.reserve(track, room)) {
+        fail_sample("NO ROOM");
+        return;
+    }
+    zone_load_ = true;
+    zone_index_ = 0;
+    zone_used_ = 0;
+    start_sample_file(engine_->project().kit.tracks[track].zones[0].path);
+}
+
+// One zone's file is in, at zone_used_ in the range. On to the next, or the handover.
+void Storage::zone_file_done() {
+    const int track = sample_track_;
+    const int channels = int(format_.channels);
+    if (out_done_ == 0) {
+        fail_sample("EMPTY");
+        return;
+    }
+    if (zone_index_ == 0) overview_builder_.finish(out_done_);
+    zone_offset_[zone_index_] = zone_used_;
+    zone_frames_[zone_index_] = out_done_;
+    zone_channels_[zone_index_] = uint8_t(channels);
+    zone_used_ += out_done_ * uint32_t(channels) * uint32_t(sizeof(int16_t));
+    zone_index_++;
+    const KitTrack &kit = engine_->project().kit.tracks[track];
+    const int count = kit.zone_count < kZonesMax ? int(kit.zone_count) : kZonesMax;
+    if (zone_index_ < count) {
+        start_sample_file(kit.zones[zone_index_].path);
+        return;
+    }
+    finish_zones(nullptr);
+}
+
+// The zones are in (zone_index_ of them; `why` says why not all, or is nullptr). One channel
+// count a track, because the sampler plays one: with a stereo zone among them, the mono ones are
+// widened in place first (step_sample_widen), which needs their stereo size to fit the range.
+void Storage::finish_zones(const char *why) {
+    if (chunk_file_.is_open()) chunk_file_.close();
+    chunked_ = false;
+    zone_error_ = why;
+    int count = zone_index_;
+    bool stereo = false;
+    bool mono = false;
+    for (int z = 0; z < count; z++) {
+        stereo = stereo || zone_channels_[z] == 2;
+        mono = mono || zone_channels_[z] == 1;
+    }
+    zone_stereo_ = stereo;
+    if (stereo && mono) {
+        // As many zones as fit once every one is stereo; the rest are NO ROOM.
+        const uint32_t room = pool_.slot(sample_track_).bytes;
+        uint32_t need = 0;
+        int fit = 0;
+        for (; fit < count; fit++) {
+            const uint32_t bytes = zone_frames_[fit] * 2u * uint32_t(sizeof(int16_t));
+            if (bytes > room - need) break;
+            need += bytes;
+        }
+        if (fit < count) {
+            count = fit;
+            zone_error_ = "NO ROOM";
+        }
+        zone_index_ = count;
+        widen_zone_ = count - 1;
+        widen_left_ = widen_zone_ >= 0 ? zone_frames_[widen_zone_] : 0u;
+        begin_job(Job::sample_widen);
+        return;
+    }
+    complete_zones();
+}
+
+// One slice of the widening, from the last zone's last frame down: each zone moves up to where
+// it sits once every zone before it is stereo, mono ones doubling as they go. Backwards, so every
+// frame is read before anything is written over it (core/pcm.hpp, pcm_widen_backward).
+void Storage::step_sample_widen() {
+    const int track = sample_track_;
+    if (track < 0) {
+        zone_load_ = false;
+        finish_job(nullptr);
+        return;
+    }
+    if (widen_zone_ < 0) {
+        complete_zones();
+        return;
+    }
+    const int z = widen_zone_;
+    int16_t *range = region_ + pool_.slot(track).offset / sizeof(int16_t);
+    uint32_t to_frames = 0;                       // the zone's first frame once all are stereo
+    for (int j = 0; j < z; j++) to_frames += zone_frames_[j];
+    int16_t *from = range + zone_offset_[z] / sizeof(int16_t);
+    int16_t *to = range + size_t(to_frames) * 2u;
+    const uint32_t n = widen_left_ < kSliceFrames ? widen_left_ : kSliceFrames;
+    const uint32_t first = widen_left_ - n;
+    if (zone_channels_[z] == 1) {
+        pcm_widen_backward(from, to, first, n);
+    } else if (to != from) {
+        for (uint32_t k = 2u * (first + n); k > 2u * first; k--) to[k - 1] = from[k - 1];
+    }
+    widen_left_ = first;
+    if (widen_left_ == 0) {
+        zone_channels_[z] = 2;
+        widen_zone_--;
+        if (widen_zone_ >= 0) widen_left_ = zone_frames_[widen_zone_];
+    }
+}
+
+// The handover of a zone track: the range trimmed to what its zones took, the layout into the
+// engine's inbox, and one set_sample for the whole buffer.
+void Storage::complete_zones() {
+    const int track = sample_track_;
+    sample_track_ = -1;
+    zone_load_ = false;
+    const int count = zone_index_;
+    const int channels = zone_stereo_ ? 2 : 1;
+    uint32_t total = 0;
+    for (int z = 0; z < count; z++) total += zone_frames_[z];
+    const uint32_t bytes = total * uint32_t(channels) * uint32_t(sizeof(int16_t));
+    if (count == 0 || total == 0 || total > 0xFFFFFFu || !pool_.trim(track, bytes) ||
+        !pool_.finish(track, total, channels, uint32_t(ENAGA_SAMPLE_RATE))) {
+        const char *why = count == 0 ? zone_error_ : (total > 0xFFFFFFu ? "TOO LONG" : "POOL REFUSED");
+        log_zones(0, why);
+        pool_.fail(track);
+        finish_job(why);
+        return;
+    }
+
+    const KitTrack &kit = engine_->project().kit.tracks[track];
+    ZoneLayout &layout = engine_->zones_for_load(track);
+    layout.count = uint8_t(count);
+    uint32_t base = 0;
+    for (int z = 0; z < kZonesMax; z++) {
+        layout.base[z] = z < count ? base : 0u;
+        layout.frames[z] = z < count ? zone_frames_[z] : 0u;
+        layout.sound[z] = z < count ? zone_sound(kit.zones[z]) : ZoneSound{};
+        if (z < count) base += zone_frames_[z];
+    }
+    // SLC AUTO's points belong to one file: a track of one zone keeps them, more have none
+    // (SLC does nothing there).
+    if (count == 1) {
+        onsets_.finish(total, engine_->slices_for_load(track));
+    } else {
+        engine_->slices_for_load(track) = SlicePoints{};
+    }
+
+    post_set_sample(track, pool_.slot(track).offset, total, channels);
+    log_zones(count, zone_error_);
+    finish_job(zone_error_);
 }
 
 // --- sample audition --------------------------------------------------------------

@@ -256,9 +256,23 @@ void Sampler::recompute_window() {
         return;
     }
 
-    const int32_t last = frames_ - 1;
-    window_start_ = clampi(int32_t(start_unit_ * float(last) + 0.5f), 0, last);
-    const int32_t available = frames_ - window_start_;
+    if (zone_count_ >= 2) {
+        // Zones: the window is the last-played zone's, for wave_view. Each trigger works out its
+        // own zone's (start()); SLC does nothing.
+        zone_play_window(zone_view_, window_start_, window_len_);
+        slice_frames_ = float(window_len_);
+        play_len_ = window_len_;
+        return;
+    }
+
+    // The range START and LEN work in: the file, or one zone's START..END window, which is
+    // otherwise the file as it always was (slices, AUTO and a transposing note included).
+    const int32_t lo = zone_count_ == 1 ? zones_[0].first : 0;
+    const int32_t span = zone_count_ == 1 ? zones_[0].length : frames_;
+    if (span <= 0) return;
+    const int32_t last = span - 1;
+    window_start_ = lo + clampi(int32_t(start_unit_ * float(last) + 0.5f), 0, last);
+    const int32_t available = lo + span - window_start_;
     window_len_ = clampi(int32_t(length_unit_ * float(available) + 0.5f), 0, available);
     slice_frames_ = float(window_len_) * kInvSlices[slices_ - 1];
     play_len_ = clampi(int32_t(slice_frames_), 0, window_len_);
@@ -276,6 +290,66 @@ void Sampler::recompute_window() {
     if (n < 2) return;                 // no point inside the window: equal slices, as without
     cut_[n] = end;
     cuts_ = n;
+}
+
+// A zone's START..END window shaped by STA and LEN, as recompute_window shapes the whole file:
+// STA linear over the window, LEN over what is left after it.
+void Sampler::zone_play_window(int zone, int32_t &base, int32_t &len) const {
+    const ZonePlay &z = zones_[clampi(zone, 0, zone_count_ > 0 ? zone_count_ - 1 : 0)];
+    base = z.first;
+    len = 0;
+    if (z.length <= 0) return;
+    const int32_t into = clampi(int32_t(start_unit_ * float(z.length - 1) + 0.5f), 0, z.length - 1);
+    const int32_t available = z.length - into;
+    base = z.first + into;
+    len = clampi(int32_t(length_unit_ * float(available) + 0.5f), 0, available);
+}
+
+// LVL and GAIN in dB as one factor, TUN as a ratio, and the window: control rate, when a zone's
+// sound arrives (Cmd::set_sample, Cmd::kit_recall), never per trigger.
+void Sampler::apply_zone_sound(ZonePlay &zone, const ZoneSound &sound) {
+    uint32_t first = 0, length = 0;
+    zone_window(sound, uint32_t(zone.file_frames), first, length);
+    zone.first = zone.file_base + int32_t(first);
+    zone.length = int32_t(length);
+    const float db = float(zone_level_sanitized(sound.level)) +
+                     0.5f * float(zone_gain_sanitized(sound.gain));
+    zone.gain = db == 0.0f ? 1.0f : exp2(db * (1.0f / 6.0206f));
+    const int8_t tune = zone_tune_sanitized(sound.tune);
+    zone.ratio = tune == 0 ? 1.0f : semitones(float(tune));
+    zone.mode = zone_mode_sanitized(sound.mode);
+    zone.choke = zone_choke_sanitized(sound.choke);
+}
+
+void Sampler::set_zones(const ZoneLayout &layout) {
+    zone_count_ = 0;
+    zone_view_ = 0;
+    if (playable_ && fifo_ == nullptr) {
+        const int count = layout.count < kZonesMax ? int(layout.count) : kZonesMax;
+        for (int z = 0; z < count; z++) {
+            // Checked against the buffer before anything is read through it: the layout came
+            // across the ring, and a zone past the end is a read past the track's range.
+            const uint32_t base = layout.base[z];
+            const uint32_t frames = layout.frames[z];
+            if (base >= uint32_t(frames_) || frames > uint32_t(frames_) - base) break;
+            ZonePlay &zone = zones_[z];
+            zone.file_base = int32_t(base);
+            zone.file_frames = int32_t(frames);
+            apply_zone_sound(zone, layout.sound[z]);
+            zone_count_ = z + 1;
+        }
+    }
+    recompute_window();
+}
+
+void Sampler::set_zone_sound(int index, const ZoneSound &sound) {
+    if (index < 0 || index >= zone_count_) return;
+    apply_zone_sound(zones_[index], sound);
+    recompute_window();
+}
+
+void Sampler::set_tick_frames(float frames) {
+    bar_frames_ = frames > 0.0f ? frames * 384.0f : 0.0f;     // 384 ticks: a 4/4 bar at 96 PPQN
 }
 
 void Sampler::set_slice_points(const SlicePoints &points) {
@@ -336,6 +410,8 @@ void Sampler::set_sample(const int16_t *data, uint32_t frames, int channels, flo
     fifo_ = nullptr;
     stream_total_ = 0;
     points_ = SlicePoints{};           // the old sample's; the engine hands the new one's next
+    zone_count_ = 0;                   // likewise its zones (set_zones)
+    zone_view_ = 0;
 
     const bool ok = data != nullptr && (channels == 1 || channels == 2) &&
                     frames >= uint32_t(kMinFrames) && frames <= uint32_t(kMaxFrames);
@@ -372,7 +448,8 @@ void Sampler::set_stream(const int16_t *head, uint32_t head_frames, uint32_t tot
 void Sampler::trigger(const Trig &trig) {
     // No sample, or a window too short for four taps: silent, and the machine never goes active.
     // docs/SPEC.md asks for exactly this -- a track whose sample is still loading stays silent.
-    if (!playable_ || play_len_ < kMinFrames) return;
+    // With zones each zone has its own window, which start() checks.
+    if (!playable_ || (zone_count_ < 2 && play_len_ < kMinFrames)) return;
 
     // A stream has one voice: there is one stream behind it, and it reads on from one place.
     int pick = fifo_ != nullptr ? 0 : -1;
@@ -482,7 +559,12 @@ void Sampler::start(Voice &v) {
     v.fade = 0;
     v.gain = 1.0f;
     v.playing = false;
-    if (!playable_ || play_len_ < kMinFrames) return;
+    v.zone = -1;
+    v.zone_choke = 0;
+    v.bars = 0;
+    v.zone_gated = false;
+    v.zone_gain = 1.0f;
+    if (!playable_ || (zone_count_ < 2 && play_len_ < kMinFrames)) return;
 
     if (fifo_ != nullptr) {
         // The whole file, forward, from frame 0: the head is resident and the rest comes once
@@ -507,7 +589,24 @@ void Sampler::start(Voice &v) {
 
     int32_t base = window_start_;
     int32_t len = play_len_;
-    if (cuts_ > 0) {
+    bool loop = loop_;
+    if (zone_count_ >= 2) {
+        // The note picks the zone; its TUN is the pitch, STA and LEN shape its window.
+        const int zone = zone_for_note(int(t.note), zone_count_);
+        const ZonePlay &z = zones_[zone];
+        zone_play_window(zone, base, len);
+        if (zone_view_ != zone) {
+            zone_view_ = zone;
+            recompute_window();          // wave_view shows the zone that played
+        }
+        v.note_ratio = z.ratio;
+        v.zone = int8_t(zone);
+        v.zone_choke = z.choke;
+        v.bars = uint8_t(zone_bars(z.mode));
+        v.zone_gated = z.mode == kZoneModeLoop;
+        v.zone_gain = z.gain;
+        loop = loop || z.mode != kZoneModeOne;
+    } else if (cuts_ > 0) {
         // SLC AUTO: the note picks a slice between two detected cuts, clamped as below.
         const int slice = clampi(int32_t(t.note) - kRootNote, 0, cuts_ - 1);
         base = cut_[slice];
@@ -524,12 +623,26 @@ void Sampler::start(Voice &v) {
     } else {
         v.note_ratio = clamp(semitones(float(int(t.note) - kRootNote)), kStepMin, kStepMax);
     }
+    if (zone_count_ == 1) {
+        // One zone is the file with its zone's sound: the note transposes as for any one-shot,
+        // TUN on top.
+        const ZonePlay &z = zones_[0];
+        v.note_ratio = clamp(v.note_ratio * z.ratio, kStepMin, kStepMax);
+        v.zone = 0;
+        v.zone_choke = z.choke;
+        v.bars = uint8_t(zone_bars(z.mode));
+        v.zone_gated = z.mode == kZoneModeLoop;
+        v.zone_gain = z.gain;
+        loop = loop || z.mode != kZoneModeOne;
+    }
     if (len < kMinFrames) return;      // fewer frames than the interpolator has taps: silent
+
+    if (v.zone >= 0) cut_zone_voices(v);
 
     v.len = len;
     v.dir = reverse_ ? -1 : 1;
     v.read0 = reverse_ ? base + len - 1 : base;
-    v.loop = loop_;
+    v.loop = loop;
     v.pos = 0;
     v.frac = 0;
 
@@ -557,14 +670,35 @@ void Sampler::start(Voice &v) {
     open_gate(v, t);
 }
 
+// A zone starting cuts what it chokes: every sounding voice of a zone in its CHK group, and, for
+// a BAR zone, any voice still playing the same zone, so a retriggered loop restarts rather than
+// stacking. The steal's 0.5 ms fade, or at once when it is already quiet.
+void Sampler::cut_zone_voices(const Voice &starting) {
+    for (Voice &u : voices_) {
+        if (&u == &starting || !u.playing || u.pending || u.zone < 0) continue;
+        const bool group = starting.zone_choke != 0 && u.zone_choke == starting.zone_choke;
+        const bool same_loop = starting.bars != 0 && u.zone == starting.zone;
+        if (!group && !same_loop) continue;
+        if (u.fade > 0) continue;                       // already on its way out
+        if (u.amp.level() * u.gain > kFadeFloor) {
+            u.fade = kFadeFrames;
+            u.gain = 1.0f;
+        } else {
+            silence(u);
+        }
+    }
+}
+
 // This note's LEN, counted from now, only with SUS up: at SUS 0 DEC ends the note, or the sample
 // does, as it always has. A note with neither a LEN nor a key-up to come is a one-shot, which with
 // SUS up must let go by itself (render_voice) or it would hold for ever.
 void Sampler::open_gate(Voice &v, const Trig &t) {
-    v.gate = sustains_ && t.gate_frames > 0
+    // A LOOP zone is ended by the step's LEN whatever SUS says; a BAR zone by nothing but a cut,
+    // a retrigger or STOP, so it is never a one-shot that SUS lets go of.
+    v.gate = (sustains_ || v.zone_gated) && v.bars == 0 && t.gate_frames > 0
                  ? int32_t(t.gate_frames > kGateMax ? kGateMax : t.gate_frames)
                  : -1;
-    v.one_shot = v.gate < 0 && !t.held;
+    v.one_shot = v.gate < 0 && !t.held && v.bars == 0;
     if (v.release_on_start) {
         v.amp.gate_off();
         v.release_on_start = false;
@@ -621,8 +755,13 @@ void Sampler::run(Voice &v, float *out, int n) {
 
     // Control rate, once per voice per block, because the trig note and PIT both move the step.
     // The fixed-point step is built here and nothing in the loop divides.
-    const float step =
-        clamp(rate_ratio_ * pitch_ratio_ * v.note_ratio * pitch_mod_ratio_, kStepMin, kStepMax);
+    // A BAR zone's window is stretched over its bars at the tempo now, so a tempo change is
+    // followed from the next block.
+    const float bar_ratio = v.bars != 0 && bar_frames_ > 0.0f
+                                ? float(v.len) * reciprocal(float(v.bars) * bar_frames_)
+                                : 1.0f;
+    const float step = clamp(rate_ratio_ * pitch_ratio_ * v.note_ratio * pitch_mod_ratio_ * bar_ratio,
+                             kStepMin, kStepMax);
     const int32_t istep = int32_t(step);
     const float fraction = (step - float(istep)) * kFracScale;
     const uint32_t fstep = uint32_t(int32_t(clamp(fraction, 0.0f, kFracScale - 1.0f)));
@@ -638,7 +777,7 @@ void Sampler::run(Voice &v, float *out, int n) {
     }
 
     v.amp.render(env_, n, amp_shape_);
-    const float gain = out_gain_ * v.level * src_scale_;
+    const float gain = out_gain_ * v.level * src_scale_ * v.zone_gain;
     if (v.fade > 0) {
         // The steal fade needs a walking gain, so the VCA and the mix are two passes here. Only
         // on the steal path, and only for kFadeFrames.

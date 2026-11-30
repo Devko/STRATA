@@ -163,3 +163,52 @@ TEST(zones_copy_takes_the_list_and_the_sample) {
     CHECK_EQ(int(g_track.zone_count), 0);
     CHECK(is(g_track.sample, "/SINGLE.WAV"));
 }
+
+TEST(zones_a_zone_window_is_start_to_end_inside_the_file) {
+    ZoneSound sound;
+    uint32_t first = 99, length = 99;
+    zone_window(sound, 1000, first, length);              // the whole file
+    CHECK_EQ(first, 0u);
+    CHECK_EQ(length, 1000u);
+    sound.start = 100;
+    sound.end = 400;
+    zone_window(sound, 1000, first, length);
+    CHECK_EQ(first, 100u);
+    CHECK_EQ(length, 300u);
+    sound.end = 5000;                                     // past the file: its end
+    zone_window(sound, 1000, first, length);
+    CHECK_EQ(length, 900u);
+    sound.end = 100;                                      // at START: nothing
+    zone_window(sound, 1000, first, length);
+    CHECK_EQ(length, 0u);
+    sound.start = 1000;                                   // START past the file: nothing
+    sound.end = 0;
+    zone_window(sound, 1000, first, length);
+    CHECK_EQ(length, 0u);
+}
+
+TEST(zones_the_sound_of_a_record_is_sanitized_and_bar_counts_its_bars) {
+    KitZone zone;
+    zone_reset(zone);
+    zone.start = 7;
+    zone.end = 70;
+    zone.level = 100;
+    zone.tune = -100;
+    zone.mode = 77;
+    zone.choke = 9;
+    zone.gain = 255;
+    const ZoneSound sound = zone_sound(zone);
+    CHECK_EQ(sound.start, 7u);
+    CHECK_EQ(sound.end, 70u);
+    CHECK_EQ(int(sound.level), int(kZoneLevelMax));
+    CHECK_EQ(int(sound.tune), int(kZoneTuneMin));
+    CHECK_EQ(int(sound.mode), int(kZoneModeOne));
+    CHECK_EQ(int(sound.choke), 0);
+    CHECK_EQ(int(sound.gain), int(kZoneGainMax));
+    CHECK_EQ(zone_bars(kZoneModeOne), 0u);
+    CHECK_EQ(zone_bars(kZoneModeLoop), 0u);
+    CHECK_EQ(zone_bars(kZoneModeBar1), 1u);
+    CHECK_EQ(zone_bars(kZoneModeBar2), 2u);
+    CHECK_EQ(zone_bars(kZoneModeBar4), 4u);
+    CHECK_EQ(zone_bars(kZoneModeBar8), 8u);
+}

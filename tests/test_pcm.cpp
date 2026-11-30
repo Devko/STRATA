@@ -1144,3 +1144,28 @@ TEST(the_antialias_coefficients_are_the_butterworth_the_header_describes) {
         CHECK_NEAR(f.a2[i], float((1.0 - k / q + k * k) * norm), 1e-6);
     }
 }
+
+// A zone track mixing mono and stereo files is widened in place, backwards (app/storage.cpp).
+TEST(pcm_widen_backward_turns_mono_into_stereo_in_place) {
+    int16_t buf[16] = {};
+    for (int i = 0; i < 4; i++) buf[i] = int16_t(100 + i);      // four mono frames at buf[0]
+    // In two slices, the later frames first, as the loader does.
+    pcm_widen_backward(buf, buf, 2, 2);
+    pcm_widen_backward(buf, buf, 0, 2);
+    for (int i = 0; i < 4; i++) {
+        CHECK_EQ(int(buf[2 * i]), 100 + i);
+        CHECK_EQ(int(buf[2 * i + 1]), 100 + i);
+    }
+}
+
+TEST(pcm_widen_backward_moves_up_as_it_widens) {
+    // A mono zone at frame 3 moving to a stereo base at int16 index 10: overlapping, and the
+    // destination after the source.
+    int16_t buf[32] = {};
+    for (int i = 0; i < 5; i++) buf[3 + i] = int16_t(-7 * (i + 1));
+    pcm_widen_backward(buf + 3, buf + 10, 0, 5);
+    for (int i = 0; i < 5; i++) {
+        CHECK_EQ(int(buf[10 + 2 * i]), -7 * (i + 1));
+        CHECK_EQ(int(buf[11 + 2 * i]), -7 * (i + 1));
+    }
+}

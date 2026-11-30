@@ -112,4 +112,34 @@ void zones_copy(KitTrack &to, const KitTrack &from) {
     }
 }
 
+ZoneSound zone_sound(const KitZone &zone) {
+    ZoneSound sound;
+    sound.start = zone.start;
+    sound.end = zone.end;
+    sound.level = zone_level_sanitized(zone.level);
+    sound.tune = zone_tune_sanitized(zone.tune);
+    sound.mode = zone_mode_sanitized(zone.mode);
+    sound.choke = zone_choke_sanitized(zone.choke);
+    sound.gain = zone_gain_sanitized(zone.gain);
+    return sound;
+}
+
+int zone_for_note(int note, int count) {
+    if (count <= 1) return 0;
+    int zone = note - 60;
+    while (zone < 0) zone += count;
+    while (zone >= count) zone -= count;
+    return zone;
+}
+
+void zone_window(const ZoneSound &sound, uint32_t file_frames, uint32_t &first, uint32_t &length) {
+    first = 0;
+    length = 0;
+    if (sound.start >= file_frames) return;
+    const uint32_t end = sound.end == 0 || sound.end > file_frames ? file_frames : sound.end;
+    if (end <= sound.start) return;
+    first = sound.start;
+    length = end - sound.start;
+}
+
 }  // namespace strata
