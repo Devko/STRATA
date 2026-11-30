@@ -395,3 +395,215 @@ TEST(capture_refuses_a_width_it_cannot_write) {
     CHECK(!capture.arm(uint32_t(kBlk), 3));
     CHECK(!capture.armed());
 }
+
+// --- AUTO REC: a take that waits for the input ---------------------------------------------------
+
+namespace {
+
+constexpr float kThreshold = 0.1f;
+
+// A block whose every sample is `v` on the left and -v on the right.
+void level_block(float v) { fill_block(g_block, kBlk, v, -v); }
+
+// Under the threshold, a ramp per block, so the pre-roll can be checked frame by frame: frame f of
+// the waiting stream carries f / 100000 (0.0001 per frame, far under 0.1 for these tests).
+void quiet_ramp_blocks(Capture &capture, int blocks, int &frame) {
+    for (int b = 0; b < blocks; b++) {
+        fill_ramp(g_block, kBlk, frame);
+        capture.process(g_block, kBlk);
+        frame += kBlk;
+    }
+}
+
+int16_t s16(float v) { return int16_t(v * 32767.0f); }
+
+}  // namespace
+
+TEST(capture_auto_rec_waits_under_the_threshold_without_a_bar) {
+    Capture capture;
+    CHECK(capture.init(kRate));
+    CHECK(capture.arm_auto(uint32_t(4 * kBlk), kThreshold, false));
+    CHECK(capture.waiting());
+    CHECK(capture.auto_take());
+    CHECK(!capture.free_take());
+    CHECK(!capture.armed());
+
+    // begin() is the bar line: an AUTO REC take does not care.
+    capture.begin();
+    CHECK(capture.waiting());
+
+    // Just under the threshold: still waiting, nothing in the take.
+    level_block(kThreshold * 0.99f);
+    for (int i = 0; i < 50; i++) capture.process(g_block, kBlk);
+    CHECK(capture.waiting());
+    CHECK_EQ(int(capture.frames()), 0);
+
+    // A block whose peak reaches it, on either channel or sign, starts the take.
+    level_block(0.0f);
+    g_block[2 * 5 + 1] = -kThreshold;
+    capture.process(g_block, kBlk);
+    CHECK(capture.recording());
+}
+
+TEST(capture_auto_rec_starts_with_twenty_ms_of_pre_roll_oldest_first) {
+    Capture capture;
+    CHECK(capture.init(kRate));
+    CHECK_EQ(int(kCapturePrerollFrames), int(kRate * 0.02f));
+    const uint32_t wanted = uint32_t(kRate);              // a second: a BARS take
+    CHECK(capture.arm_auto(wanted, kThreshold, false));
+
+    // 40 quiet blocks (2560 frames), more than the ring holds: the ring keeps the last 960.
+    int frame = 0;
+    quiet_ramp_blocks(capture, 40, frame);
+    CHECK(capture.waiting());
+
+    level_block(0.5f);
+    capture.process(g_block, kBlk);
+    CHECK(capture.recording());
+    CHECK_EQ(int(capture.frames()), int(kCapturePrerollFrames) + kBlk);
+
+    const int16_t *take = capture.data();
+    const int first = frame - int(kCapturePrerollFrames);   // the oldest frame the ring kept
+    for (uint32_t i = 0; i < kCapturePrerollFrames; i++) {
+        const float v = float(first + int(i)) * (1.0f / 100000.0f);
+        CHECK_EQ(int(take[2 * i]), int(s16(v)));
+        CHECK_EQ(int(take[2 * i + 1]), int(s16(-v)));
+    }
+    // Then the crossing block, whole.
+    CHECK_EQ(int(take[2 * kCapturePrerollFrames]), int(s16(0.5f)));
+    CHECK_EQ(int(take[2 * (kCapturePrerollFrames + kBlk - 1) + 1]), int(s16(-0.5f)));
+
+    // A BARS take is its frames long, pre-roll included: it still loops at the tempo.
+    level_block(0.0f);
+    for (int i = 0; i < 2000 && !capture.done(); i++) capture.process(g_block, kBlk);
+    CHECK(capture.done());
+    CHECK_EQ(int(capture.frames()), int(wanted));
+    CHECK(!capture.clamped());
+}
+
+TEST(capture_auto_rec_crossing_at_once_has_only_what_the_ring_saw) {
+    Capture capture;
+    CHECK(capture.init(kRate));
+    CHECK(capture.arm_auto(uint32_t(kRate), kThreshold, false));
+    int frame = 0;
+    quiet_ramp_blocks(capture, 2, frame);                 // 128 frames, under the ring's 960
+    level_block(0.5f);
+    capture.process(g_block, kBlk);
+    CHECK_EQ(int(capture.frames()), 2 * kBlk + kBlk);
+    CHECK_EQ(int(capture.data()[0]), int(s16(0.0f)));    // frame 0 of the stream
+    CHECK_EQ(int(capture.data()[2]), int(s16(1.0f / 100000.0f)));
+
+    // A take armed again starts with an empty ring: nothing of the last wait leaks in.
+    capture.cancel();
+    CHECK(!capture.waiting());
+    CHECK(capture.arm_auto(uint32_t(kRate), kThreshold, false));
+    capture.process(g_block, kBlk);                       // loud at once
+    CHECK_EQ(int(capture.frames()), kBlk);
+}
+
+TEST(capture_auto_rec_free_stops_after_two_seconds_under_and_cuts_the_tail) {
+    Capture capture;
+    CHECK(capture.init(kRate));
+    CHECK(capture.arm_auto(0u, kThreshold, true));
+    CHECK(capture.free_take());
+    CHECK_EQ(int(capture.wanted()), int(capture.capacity()));
+
+    // One second loud, then quiet: 7 dB under (counts as silence), so 2 s later it ends.
+    const int second = int(kRate) / kBlk;                // 750 blocks
+    level_block(0.5f);
+    for (int i = 0; i < second; i++) capture.process(g_block, kBlk);
+    const uint32_t loud_end = capture.frames();
+    CHECK_EQ(int(loud_end), second * kBlk);
+    level_block(kThreshold * 0.45f);
+    int blocks = 0;
+    while (capture.recording() && blocks < 4 * second) {
+        capture.process(g_block, kBlk);
+        blocks++;
+    }
+    CHECK(capture.done());
+    CHECK_EQ(blocks, 2 * second);                         // exactly 2 s of the quiet
+    // Half a second after the last loud block stays; the rest is cut.
+    CHECK_EQ(int(capture.frames()), int(loud_end) + int(kRate) / 2);
+    CHECK(!capture.clamped());
+}
+
+TEST(capture_auto_rec_free_counts_less_than_six_db_under_as_still_playing) {
+    Capture capture;
+    CHECK(capture.init(kRate));
+    CHECK(capture.arm_auto(0u, kThreshold, true));
+    level_block(0.5f);
+    capture.process(g_block, kBlk);
+    // 5 dB under the threshold for 3 s: a quiet passage, not silence.
+    level_block(kThreshold * 0.56f);
+    for (int i = 0; i < 3 * int(kRate) / kBlk; i++) capture.process(g_block, kBlk);
+    CHECK(capture.recording());
+}
+
+TEST(capture_auto_rec_free_ends_on_finish_and_at_the_full_buffer) {
+    Capture capture;
+    CHECK(capture.init(kRate));
+    CHECK(capture.arm_auto(0u, kThreshold, true));
+    level_block(0.5f);
+    for (int i = 0; i < 100; i++) capture.process(g_block, kBlk);
+    capture.finish();                                     // OK
+    CHECK(capture.done());
+    CHECK_EQ(int(capture.frames()), 100 * kBlk);          // loud to the end: nothing cut
+    capture.release();
+    CHECK(!capture.auto_take());
+
+    // Loud for longer than the buffer: it ends at 30 s and says SHORTENED.
+    CHECK(capture.arm_auto(0u, kThreshold, true));
+    for (int i = 0; i < 31 * int(kRate) / kBlk && !capture.done(); i++) capture.process(g_block, kBlk);
+    CHECK(capture.done());
+    CHECK_EQ(int(capture.frames()), int(capture.capacity()));
+    CHECK(capture.clamped());
+}
+
+TEST(capture_auto_rec_finish_leaves_a_bars_take_and_a_wait_alone) {
+    Capture capture;
+    CHECK(capture.init(kRate));
+    CHECK(capture.arm_auto(uint32_t(kRate), kThreshold, false));
+    capture.finish();
+    CHECK(capture.waiting());
+    level_block(0.5f);
+    capture.process(g_block, kBlk);
+    capture.finish();                                     // a BARS take runs its length
+    CHECK(capture.recording());
+}
+
+TEST(capture_auto_rec_refuses_what_arm_refuses_and_a_bad_threshold) {
+    Capture capture;
+    CHECK(!capture.arm_auto(100u, kThreshold, false));   // before init
+    CHECK(capture.init(kRate));
+    CHECK(!capture.arm_auto(100u, 0.0f, false));
+    CHECK(!capture.arm_auto(100u, 1.5f, false));
+    CHECK(!capture.arm_auto(0u, kThreshold, false));     // a BARS take of nothing
+    CHECK(!capture.waiting());
+
+    CHECK(capture.arm_auto(uint32_t(10 * kBlk), kThreshold, false));
+    level_block(0.5f);
+    capture.process(g_block, kBlk);
+    CHECK(!capture.arm_auto(100u, kThreshold, false));   // one is running
+    CHECK(!capture.arm(100u));
+    for (int i = 0; i < 20; i++) capture.process(g_block, kBlk);
+    CHECK(capture.done());
+    CHECK(!capture.arm_auto(100u, kThreshold, true));    // the card has not had it
+    capture.release();
+
+    // An ordinary arm after an AUTO REC take is an ordinary take again.
+    CHECK(capture.arm(100u));
+    CHECK(capture.armed());
+    CHECK(!capture.auto_take());
+}
+
+TEST(capture_auto_rec_cancel_drops_a_wait) {
+    Capture capture;
+    CHECK(capture.init(kRate));
+    CHECK(capture.arm_auto(0u, kThreshold, true));
+    capture.cancel();
+    CHECK(!capture.waiting());
+    CHECK(!capture.auto_take());
+    level_block(0.5f);
+    capture.process(g_block, kBlk);
+    CHECK_EQ(int(capture.frames()), 0);
+}

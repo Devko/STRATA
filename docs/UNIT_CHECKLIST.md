@@ -3651,3 +3651,19 @@ sends), rim -35.6, blips -37.7; the mix -17.0 RMS with peaks at the limiter.
   above 1): its hits on different slices, the loop's own order heard. `____`
 - Mute track 1, GEN ALL again: the bass may land on the beats now. Unmute, hold OK on track 6,
   GENERATE: the new bass still keeps off the kick. `____`
+
+**W113. AUTO REC: a take that starts on the input (5 min).** A synth or a phone on LINE IN,
+headphones in, the transport STOPPED.
+- FUNC+REC (RESAMPLE). On MASTER, turn D: `AUTO REC: INPUT ONLY`, `D AUTO ---`. B to `LINE`, D
+  to `-36DB`: a tick on the meter and two dotted lines across the picture; `FLOOR -nn` reads the
+  quiet input, dim while under the threshold. Play a note: the meter's last peak stays lit about a
+  second; drive it into `CLIP` and the badge stays about 2 s. `____`
+- A down past 1 BAR: `FREE`, `UP TO 30S`. OK: `WAITING`, `STARTS ON THE INPUT`. Wait 5 s
+  without playing: nothing starts. Play a short phrase, stop: `REC n.nS` from the first note,
+  and about 2 s after the last note it stops by itself and writes (`LAST STRATA_n`). `____`
+- Load the take on a SAMPLE track and listen: the first attack is whole (not clipped by the
+  start), and the file ends about half a second after the phrase. Another FREE take, OK while
+  playing: `TAKE STOPPED`, the take ends there. `____`
+- A to 1 BAR, OK, play a note: the take is exactly a bar at the tempo (SAMPLE loops it in time).
+  OK again while it waits: `WAITING FOR INPUT`; CLR: `CANCELLED`. D to the floor's value or
+  under, OK: the take starts at once. MIXER IN with the strip on: peak hold and `CLIP`. `____`

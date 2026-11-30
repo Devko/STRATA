@@ -309,6 +309,10 @@ enum class Cmd : uint8_t {
     // call; the audio side only chooses which buffer the take is written from. 2 is one TRACK,
     // `track`, alone and mono: a bounce (Engine::capture_track_). 3 is the same track BEFORE its
     // insert chain, which is what a freeze records (dsp/frozen.hpp).
+    //
+    // AUTO REC (b 1 only): `c` is the threshold, 0 off (the bar-aligned take above), 1-19 for -60
+    // to -6 dB in 3 dB steps (core/autorec.hpp). The take then waits for the input, not for a
+    // bar, and `a` 0 is FREE: until OK (`resample_finish`), 2 s under the threshold or 30 s.
     resample_arm,      // a: bars 1-8, b: 0 master, 1 the audio input, 2 track `track`, 3 freeze
     resample_cancel,
     resample_release,
@@ -497,6 +501,10 @@ enum class Cmd : uint8_t {
     // with set_slice_mode. A kit setting, so the kit is unsaved after it.
     slice_man_point,   // track, step: index, u: frame
     slice_man_count,   // track, a: count, u: file frames
+
+    // AUTO REC FREE (dsp/capture.hpp, arm_auto): OK ends the take there, its silent tail cut.
+    // Nothing for a take of any other kind.
+    resample_finish,
 
     count
 };
@@ -755,8 +763,8 @@ struct Status {
     std::atomic<uint8_t> freeze_refused{0};
 
     // M6. Resampling. `resample_state` is 0 idle, 1 armed (waiting for the bar line), 2
-    // recording, 3 a finished take the card has not had yet; `resample_frames` is how much is in
-    // it. The screen draws a progress bar from the two, and the card side watches for state 3 --
+    // recording, 3 a finished take the card has not had yet, 4 AUTO REC waiting for the input;
+    // `resample_frames` is how much is in it. The screen draws a progress bar from the two, and the card side watches for state 3 --
     // the same single-writer-word discipline as everything else here, because the take's buffer
     // belongs to the audio side until then (dsp/capture.hpp).
     std::atomic<uint8_t> resample_state{0};

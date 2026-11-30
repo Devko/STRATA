@@ -40,6 +40,17 @@
 // engine on the next bar line, then `process()` every block. This file deliberately does not
 // know what a bar is; it only knows how to be armed and then to run for exactly as long as it
 // was told.
+//
+// ## AUTO REC: a take that starts on the input's level
+//
+// `arm_auto` is the other way in (docs/DESIGN_NOTES.md, "AUTO REC"): no bar line, no transport.
+// The take WAITS, and every block goes through a 20 ms pre-roll ring while its peak stays under
+// the threshold. The first block whose peak reaches it starts the take: the ring first, oldest
+// frame first, so a soft attack that began before the crossing is kept, then that block whole.
+// A BARS take is then exactly its frames long, pre-roll included, so it still loops at the tempo.
+// A FREE take runs until `finish()` (OK), until the input has stayed 6 dB under the threshold
+// for 2 s, or until the buffer is full; then its tail past the last loud block is cut, keeping
+// half a second, because the end of a FREE take is silence by definition.
 #pragma once
 
 #include <cstdint>
@@ -54,6 +65,9 @@ namespace strata {
 // resampled would be a strange feature. docs/SPEC.md's 8 bars fits in it above 64 BPM; below
 // that the take is clamped and `clamped()` says so, rather than being silently short.
 constexpr float kCaptureSeconds = 30.0f;
+
+// AUTO REC's pre-roll, in frames: 20 ms at 48 kHz. Stereo int16, 3.75 KiB, allocated in init().
+constexpr uint32_t kCapturePrerollFrames = 960;
 
 class Capture {
 public:
@@ -75,8 +89,19 @@ public:
     // refused. A mono take is written with `process_mono`, a stereo one with `process`.
     bool arm(uint32_t frames, int channels = 2);
 
-    // Begin the armed take. The engine calls this on a bar line. No-op unless armed.
+    // AUTO REC: wait for the input, then take `frames` (a BARS take) or run FREE until
+    // `finish()`, 2 s under the threshold or the full buffer. `threshold` is a linear peak, over
+    // 0 and at most 1. Always stereo: it records the input. Refused as `arm` is, and for a
+    // threshold out of range. A FREE take asks for the whole buffer and is never `clamped()`
+    // for that; it is when it runs into the end of the buffer.
+    bool arm_auto(uint32_t frames, float threshold, bool free);
+
+    // Begin the armed take. The engine calls this on a bar line. No-op unless armed (an AUTO REC
+    // take waits for its input, not for a bar).
     void begin();
+
+    // AUTO REC FREE: end the take here, its silent tail cut. No-op for any other state or take.
+    void finish();
 
     // Throw away whatever is armed or running. A stop, a pattern change or a card removal.
     void cancel();
@@ -93,6 +118,9 @@ public:
     // --- what the engine publishes and the card reads ---------------------
 
     bool armed() const { return state_ == State::armed; }
+    bool waiting() const { return state_ == State::waiting; }   // AUTO REC, under the threshold
+    bool auto_take() const { return auto_; }     // the take armed, running or done is AUTO REC
+    bool free_take() const { return free_; }     // ... and FREE
     bool recording() const { return state_ == State::recording; }
 
     // A finished take, waiting to be written. Stays true until `release()`.
@@ -136,7 +164,10 @@ public:
     void release();
 
 private:
-    enum class State : uint8_t { idle, armed, recording, done };
+    enum class State : uint8_t { idle, armed, waiting, recording, done };
+
+    void start_from_preroll();
+    void end_free();
 
     uint8_t *base_ = nullptr;     // the allocation: kHeaderBytes, then the audio
     int16_t *buffer_ = nullptr;   // base_ + kHeaderBytes, as int16
@@ -146,6 +177,18 @@ private:
     State state_ = State::idle;
     uint8_t channels_ = 2;
     bool clamped_ = false;
+
+    // AUTO REC.
+    int16_t *preroll_ = nullptr;   // kCapturePrerollFrames of stereo, a ring
+    uint32_t ring_pos_ = 0;        // the next frame written
+    uint32_t ring_fill_ = 0;       // frames in it, up to kCapturePrerollFrames
+    float threshold_ = 1.0f;       // linear peak that starts the take
+    float quiet_ = 0.5f;           // 6 dB under it: what counts as silence for FREE
+    uint32_t last_loud_ = 0;       // FREE: frames written up to the end of the last loud block
+    uint32_t silence_frames_ = 0;  // FREE: this long under `quiet_` ends the take (2 s)
+    uint32_t tail_frames_ = 0;     // FREE: kept after the last loud block (0.5 s)
+    bool auto_ = false;
+    bool free_ = false;
 };
 
 }  // namespace strata

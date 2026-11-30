@@ -357,20 +357,24 @@
             return;
         }
 
-        // RESAMPLE mode's encoders: A walks the four lengths docs/SPEC.md allows, B the source
-        // (the master or an input route), C the input's level. D has nothing to set here, and
-        // must not fall through to the sound parameters of a screen that is not showing.
+        // RESAMPLE mode's encoders: A walks the four lengths docs/SPEC.md allows (and FREE with
+        // AUTO REC on), B the source (the master or an input route), C the input's level, D the
+        // AUTO REC threshold of an input source (core/autorec.hpp). None falls through to the
+        // sound parameters of a screen that is not showing.
         if (mode_ == Mode::resample && encoder >= 0 && encoder < 4) {
             if (encoder == 0) {
-                const int next = (take_bars_index_ + delta) % kTakeBarChoices;
-                take_bars_index_ = next < 0 ? next + kTakeBarChoices : next;
+                walk_take_bars(delta);
             } else if (encoder == 1) {
                 take_source_ = clamp_int(take_source_ + (delta > 0 ? 1 : -1), 0,
                                          kTakeSourceChoices - 1);
+                settle_take_bars();
+                take_meter_.reset();
                 if (kTakeSources[take_source_].input >= 0) apply_input();
             } else if (encoder == 2 && kTakeSources[take_source_].input >= 0) {
                 take_level_ = clamp_int(take_level_ + (delta > 0 ? 1 : -1), 0, 2);
                 apply_input();
+            } else if (encoder == 3) {
+                turn_take_threshold(delta);
             }
             return;
         }
