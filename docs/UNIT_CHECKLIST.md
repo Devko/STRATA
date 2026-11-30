@@ -1390,6 +1390,18 @@ saved before W102, that plays at least one file.
   again: `NOTHING TO COLLECT`. `____`
 - EDIT on a track playing one of those files, OK: the browser opens in the project's folder.
   CLR: the top level, `PROJECT/` first under the cursor. OK on a file there loads it. `____`
+**W107. PREP: trim and NORM a take (5 min).** A take with a little silence before it, or any hit
+from `/SAMPLES`, on track 8 (SAMPLES, OK). PLAY with a trig on track 8.
+- Hold OK, DOWN to PREP: `-` on a non-SAMPLE track, empty here. OK: `PREP T8 Z1`, the waveform,
+  `STA 0.000 END` the file's length. FUNC held: PREP's own help page. `____`
+- Push A: `TRIMMED TO ...`, the bright part starts at the sound, and the hit comes in on the beat
+  with no gap. Push B: `END AT ...`. The beat never stops while the track reloads once. `____`
+- Turn A and B slowly at ZOOM X1, then C to `ZOOM X64` and again: the markers move a column a
+  click; no click at the cut on the loudest hit. FUNC + A moves without snapping. `____`
+- Push D: `NORM +n.nDB` (n for a quiet take, `0` for a loud one); the hit is louder and does not
+  clip. Push D again: `GAIN 0DB`. D turns GAIN by hand. Push C: `HEARING`; again `HEAR OFF`. `____`
+- OK: `TRACK MENU`. ZONES on a track with zones, push C on zone 2: `PREP T8 Z2`; UP/DOWN walk
+  the zones; CLR comes back to ZONES on that zone. SAVE, reload: the trims and GAIN are kept. `____`
 
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.

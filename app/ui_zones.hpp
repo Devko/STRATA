@@ -16,6 +16,7 @@
     //   turn D          TUN, a semitone a click
     //   push A          MODE: ONE, LOOP, BAR 1, 2, 4, 8 (LEFT / RIGHT walk it too)
     //   push B          CHK: OFF, 1-4
+    //   push C          PREP for this zone: trim and normalize it (app/ui_prep.hpp)
     //   push D          SAMPLES for this zone: OK there puts the file on it, FUNC + OK adds one
     //   CLR twice       removes the zone (CLR AGAIN: REMOVE 3)
     //   OK              back to the track menu's rows
@@ -314,7 +315,7 @@
     // The keys while ZONES is up; true when the key was its.
     bool on_zones_key(int key, bool down) {
         const bool push = key == ENAGA_KEY_PUSH_A || key == ENAGA_KEY_PUSH_B ||
-                          key == ENAGA_KEY_PUSH_D;
+                          key == ENAGA_KEY_PUSH_C || key == ENAGA_KEY_PUSH_D;
         const bool mine = push || key == ENAGA_KEY_OK || key == ENAGA_KEY_UP ||
                           key == ENAGA_KEY_DOWN || key == ENAGA_KEY_CLR ||
                           key == ENAGA_KEY_LEFT || key == ENAGA_KEY_RIGHT;
@@ -364,6 +365,14 @@
                 break;
             case ENAGA_KEY_PUSH_B:
                 zone_step_choke();
+                break;
+            case ENAGA_KEY_PUSH_C:
+                if (count == 0) {
+                    notice("ADD ZONES IN SAMPLES");
+                    break;
+                }
+                zone_preview_off();
+                open_prep(zone_cursor_, true);
                 break;
             default:  // push D: SAMPLES for this zone
                 zone_preview_off();
@@ -476,5 +485,5 @@
         *out = 0;
         paint::small_text(canvas.data(), 0, 97, line, 10);
         paint::small_text(canvas.data(), 0, 105, "A STA B END C LVL D TUN", 10);
-        paint::small_text(canvas.data(), 0, 113, "PUSH A MODE B CHK D FILE", 10);
+        paint::small_text(canvas.data(), 0, 113, "PUSH A MODE B CHK C PREP D FILE", 10);
     }

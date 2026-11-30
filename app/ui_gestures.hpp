@@ -315,6 +315,10 @@
         if (track_menu_ && track_menu_screen() && held_step_ < 0 && encoder >= 0 &&
             encoder < 4) {
             // ZONES over it: A-D are the zone's START, END, LVL (FUNC: GAIN) and TUN.
+            if (prep_view_) {
+                on_prep_turn(encoder, delta);
+                return;
+            }
             if (zones_view_) {
                 on_zones_turn(encoder, delta);
                 return;

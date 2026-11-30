@@ -59,6 +59,7 @@
 #include "overview.hpp"
 #include "pcm.hpp"
 #include "perform.hpp"
+#include "prep.hpp"
 #include "project.hpp"
 #include "samplepool.hpp"
 #include "usersounds.hpp"
@@ -523,6 +524,12 @@ public:
     const char *last_error() const { return error_ != nullptr ? error_ : project_error_; }
 
     const SamplePool &samples() const { return pool_; }
+
+    // PREP (app/ui_prep.hpp): the PCM of zone `zone` of `track` as the pool holds it, the whole
+    // file for a track loaded as one file. False while it is loading, failed, streamed (only the
+    // head is in RAM) or for a zone the loaded layout does not have. Main context; valid until
+    // the track loads again.
+    bool zone_pcm(int track, int zone, PrepPcm &out) const;
 
     // Which track the loader is working on, or -1.
     int loading_track() const;

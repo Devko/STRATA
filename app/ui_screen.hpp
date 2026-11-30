@@ -420,6 +420,10 @@
             place.screen = HelpScreen::step;
             return place;
         }
+        if (track_menu_ && prep_view_) {
+            place.screen = HelpScreen::prep;
+            return place;
+        }
         switch (mode_) {
             case Mode::grid:     place.screen = HelpScreen::grid; break;
             case Mode::edit:

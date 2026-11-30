@@ -50,6 +50,12 @@ the project file format or the controls.
   collects the open project without a new name (`NOTHING TO COLLECT` when all is there), and the
   sample browser's top level starts with `PROJECT`, the project's own folder. A collected file
   too long for RAM still streams.
+- **PREP.** The track menu's PREP row (and push C on ZONES) trims and normalizes a SAMPLE
+  track's file, or one zone, on the unit. A and B move START and END onto the nearest zero
+  crossing, C zooms to x256, D sets GAIN; push A cuts the silence before a take, push B the tail
+  after it, push C plays it, and push D normalizes START..END to -1 dBFS (again: GAIN back to 0).
+  The file on the card is not changed: the trim and GAIN are kept in the kit. FUNC held shows
+  PREP's own help page.
 ### Changed
 
 - **ENERGY is FUNC + turn VALUE, on every screen.** The one knob from breakdown to peak no
