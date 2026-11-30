@@ -310,6 +310,14 @@ No audio cost: SLOW multiplies a synced cycle's ticks or divides a free rate onc
 LFO's settings are made (`LfoSettings::make`), and the LFO then steps once a block as before.
 `scenario_lfoslow` checks the pushes and the page on the C674x; its peak is the factory beat's.
 
+### PERC's NOIS (2026-11-30)
+
+The noise layer is, a sounding voice, a block of `enaga_noise_add`, one envelope render, one
+`strata_svf_inplace` and two multiply-adds, and only while NSE is above 0; PERC has two voices.
+`scenario_nois` is the default beat with track 4's NSE and NDC turned up, against `scenario_m7`.
+**Not measured yet**: cl6x and the emulator run on Roland's PC. HAT's CYM tail is the same kind
+of work (an SVF and an envelope a voice) and measured 1 to 1.4 points with cl6x.
+
 ### SNARE's CLAP and HAT's CYM (2026-11-29, emulator, Enaga v0.4.0)
 
 CLAP costs nothing measurable: HUM draws one random number a burst and VBR moves the noise band's

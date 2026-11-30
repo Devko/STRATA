@@ -156,14 +156,13 @@ TEST(sounds_a_preset_writes_its_pages_and_leaves_the_mix_the_lfo_and_the_arp) {
     // HAT's choke group is wiring, not sound.
     CHECK(((sound_preset_writes(uint8_t(MachineId::hat)) >> (kFactoryAmp + 2)) & 1u) == 0);
     // The synths read ASR; KICK reads its slots as PNCH, SNARE as CLAP and HAT as CYM (three
-    // slots, so the fourth is never written), PERC not at all.
+    // slots, so the fourth is never written) and PERC as NOIS (three too).
     CHECK(((sound_preset_writes(uint8_t(MachineId::kick)) >> kSoundAsrFirst) & 1u) != 0);   // PNCH
-    static const MachineId kPaged[] = {MachineId::snare, MachineId::hat};
+    static const MachineId kPaged[] = {MachineId::snare, MachineId::hat, MachineId::perc};
     for (MachineId drum : kPaged) {
         CHECK(((sound_preset_writes(uint8_t(drum)) >> kSoundAsrFirst) & 1u) != 0);
         CHECK(((sound_preset_writes(uint8_t(drum)) >> (kSoundAsrFirst + 3)) & 1u) == 0);
     }
-    CHECK(((sound_preset_writes(uint8_t(MachineId::perc)) >> kSoundAsrFirst) & 1u) == 0);
     CHECK(((sound_preset_writes(uint8_t(MachineId::va_mono)) >> kSoundAsrFirst) & 1u) != 0);
     uint8_t params[kKitParams] = {};
     CHECK(!sound_preset_apply(uint8_t(MachineId::sample), 0, params));
@@ -361,6 +360,7 @@ float perc_hit_db(const SoundPreset &s) {
     for (int i = 0; i < 4; i++) {
         p.set(i, s.src[i]);
         p.set(8 + i, s.amp[i]);
+        p.set(kAsrFirst + i, s.asr[i]);     // NOIS
     }
     Perc m;
     m.init(48000.0f);

@@ -251,7 +251,13 @@ constexpr bool machine_is_kick(uint8_t id) { return id == uint8_t(MachineId::kic
 // (the open hit's decay, 2026-11-30). 0 is the machine as it always was.
 constexpr bool machine_is_snare(uint8_t id) { return id == uint8_t(MachineId::snare); }
 constexpr bool machine_is_hat(uint8_t id) { return id == uint8_t(MachineId::hat); }
-constexpr bool machine_has_drum_page(uint8_t id) { return machine_is_snare(id) || machine_is_hat(id); }
+// PERC reads them as NOIS (2026-11-30): NSE NDC NCL, a noise layer beside the FM pair
+// (dsp/perc.hpp). 0 is the machine as it always was, and a kit from before the page opens with
+// the three at 0 (kit_read, kKitDrumPagesPerc).
+constexpr bool machine_is_perc(uint8_t id) { return id == uint8_t(MachineId::perc); }
+constexpr bool machine_has_drum_page(uint8_t id) {
+    return machine_is_snare(id) || machine_is_hat(id) || machine_is_perc(id);
+}
 // Does this machine have the page at all, as an envelope or as a drum's own (KICK's PNCH,
 // SNARE's CLAP, HAT's CYM)? What shows, names, saves and presets the page's bytes asks here.
 constexpr bool machine_has_asr_page(uint8_t id) {
@@ -1116,7 +1122,7 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
 // file `kit_write` makes of this kit. A kit with no zones is kKitPlainBytes, as every KIT.BIN was
 // before them; one with 16 zones and 15 MAN points on every track is kKitMaxBytes (a section
 // entry and the zones, another and the points).
-constexpr uint32_t kKitPlainBytes = 1614;
+constexpr uint32_t kKitPlainBytes = 1615;
 constexpr uint32_t kKitMaxBytes = kKitPlainBytes + kSectionEntryBytes + 2 +
                                   uint32_t(kTracks) * (1 + uint32_t(kZonesMax) * kKitZoneRecordBytes) +
                                   kSectionEntryBytes + kKitSliceManMaxBytes;

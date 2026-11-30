@@ -3730,3 +3730,16 @@ looping step. Headphones.
 - PAN on the track's FX page still leans the whole cloud; no clicks when WID moves under a
   sounding cloud. `____`
 - CPU with WID at 127 against WID 0 on the same cloud (the readout): `____` / `____`
+
+**W121. PERC's NOIS page (5 min).** Track 4 (PRC), EDIT, the seventh page: it reads NOIS with
+NSE NDC NCL.
+- NSE at 0 (`OFF`): the rim as it always was. `____`
+- NSE up to 64: noise comes in under the rim; on to 127: the rim's tone fades and the hit is
+  noise alone. `____`
+- NCL from 0 to 127: the noise moves from a low thud to a hiss, at about one loudness. `____`
+- NDC low: a short snap on the front of the hit; NDC 127 reads `HOLD` and the noise lasts as
+  long as DEC. `____`
+- SOUNDS: SHAKER, BRUSH and SNPTOM load and sit at the level of the other PRC sounds; loading
+  RIM afterwards puts NSE back to `OFF`. `____`
+- A project saved before this build with a PRC track: opens with NSE `OFF` and sounds as it
+  did. `____`

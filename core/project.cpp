@@ -73,7 +73,9 @@
 //     scn (id 16), 8 x 4 bytes: the SCN page's parameters, 40-43 (absent: kKitScnDefault)
 //     slap (id 17), 8 x 4 bytes: KitTrack::slap, slap_time, slap_feedback, slap_tone (absent:
 //         off, the defaults)
-//     lfo slow (id 18), 8 x 1 byte: KitTrack::lfo_slow, 0-2 (absent: x1)
+//     lfo slow (id 18), 8 x 1 byte: KitTrack::lfo_slow, 0-2 (absent: x1); then one byte, the
+//         drum pages' generation (kKitDrumPagesPerc: PERC's NOIS page is real). A section that
+//         stops before it is a kit from before NOIS, whose PERC tracks open with it at 0
 //     zones (id 19), only in a kit that has zones, variable length: the track count (8), the
 //         record size (126), then per track a zone count 0-16 and its 126-byte records (path,
 //         START, END, LVL, TUN, MODE, CHK, GAIN, FLAGS; core/project.hpp, kSectionKitZones).
@@ -453,8 +455,15 @@ constexpr uint32_t kKitSlapFields = 4;
 constexpr uint32_t kKitSlapBytes = kKitSlapFields * uint32_t(kTracks);
 constexpr uint32_t kKitSlapOffset = kKitScnOffset + kKitScnBytes;
 constexpr uint32_t kKitLfoSlowBytes = uint32_t(kTracks);
+// The section GREW by one byte when PERC took the ASR page's slots as NOIS (2026-11-30): the
+// generation of the drum pages. A PERC track never read those bytes before, so a kit from
+// before the page can hold anything there (a synth's envelope, left by a machine switch); a
+// writer that knows NOIS says so here, and a reader zeroes the three on a kit that does not.
+constexpr uint32_t kKitDrumPagesBytes = 1;
+constexpr uint8_t kKitDrumPagesPerc = 1;
+constexpr uint32_t kKitLfoSlowWritten = kKitLfoSlowBytes + kKitDrumPagesBytes;
 constexpr uint32_t kKitLfoSlowOffset = kKitSlapOffset + kKitSlapBytes;
-constexpr uint32_t kKitTotalBytes = kHeaderBytes + kKitLfoSlowOffset + kKitLfoSlowBytes;
+constexpr uint32_t kKitTotalBytes = kHeaderBytes + kKitLfoSlowOffset + kKitLfoSlowWritten;
 static_assert(kKitTotalBytes == kKitPlainBytes, "project.hpp states a zoneless KIT.BIN's size");
 // The zones' section (kSectionKitZones) is the 19th, and only a kit with zones writes it, so the
 // eighteen above are the whole file without zones. With them every offset moves on by the one
@@ -1096,9 +1105,9 @@ SerializeResult kit_write(const Kit &kit, uint8_t *buffer, uint32_t capacity, ui
         {kSectionKitWidth, kKitWidthOffset, kKitWidthBytes},
         {kSectionKitScn, kKitScnOffset, kKitScnBytes},
         {kSectionKitSlap, kKitSlapOffset, kKitSlapBytes},
-        {kSectionKitLfoSlow, kKitLfoSlowOffset, kKitLfoSlowBytes},
+        {kSectionKitLfoSlow, kKitLfoSlowOffset, kKitLfoSlowWritten},
     };
-    const uint32_t tail = kKitLfoSlowOffset + kKitLfoSlowBytes;
+    const uint32_t tail = kKitLfoSlowOffset + kKitLfoSlowWritten;
     if (zones_bytes != 0) sections[count++] = {kSectionKitZones, tail, zones_bytes};
     if (man_bytes != 0) sections[count++] = {kSectionKitSliceMan, tail + zones_bytes, man_bytes};
     for (uint32_t i = 0; i < count; i++) sections[i].offset += shift;
@@ -1160,6 +1169,7 @@ SerializeResult kit_write(const Kit &kit, uint8_t *buffer, uint32_t capacity, ui
         w.u8(slap_sanitized(track.slap_tone));
     }
     for (int t = 0; t < kTracks; t++) w.u8(lfo_slow_sanitized(kit.tracks[t].lfo_slow));
+    w.u8(kKitDrumPagesPerc);
 
     if (zones_bytes != 0) {
         w.u8(uint8_t(kTracks));
@@ -1474,11 +1484,14 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
         if (!r.ok()) return refuse(SerializeResult::truncated);
     }
 
-    // LFO SLOW. Absent is a kit from before it: every LFO at x1.
+    // LFO SLOW. Absent is a kit from before it: every LFO at x1. Its last byte is the drum
+    // pages' generation, 0 where the section stops before it.
+    uint8_t drum_pages = 0;
     for (int t = 0; t < kTracks; t++) kit.tracks[t].lfo_slow = 0;
     if (offset[17] != 0) {
         if (!r.seek(kHeaderBytes + offset[17])) return refuse(SerializeResult::malformed);
         for (int t = 0; t < kTracks; t++) kit.tracks[t].lfo_slow = lfo_slow_sanitized(r.u8());
+        if (length[17] >= kKitLfoSlowWritten) drum_pages = r.u8();
         if (!r.ok()) return refuse(SerializeResult::truncated);
     }
 
@@ -1583,7 +1596,7 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
         for (int t = 0; t < kTracks; t++) {
             KitTrack &track = kit.tracks[t];
             const uint8_t m = track.machine;
-            if (machine_is_kick(m) || machine_has_drum_page(m)) {
+            if (machine_is_kick(m) || machine_is_snare(m) || machine_is_hat(m)) {
                 for (int p = kKitArpEnd; p < kKitAsrEnd; p++) track.params[p] = 0;
             }
             if (machine_is_kick(m)) {
@@ -1591,6 +1604,16 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
                 for (int p = kKitScnFirst; p < kKitParams; p++) track.params[p] = 0;
             }
             if (!machine_is_poly(m)) track.width = 0;
+        }
+    }
+    // A kit from before PERC's NOIS page (no generation byte, or one below it): a PERC track's
+    // ASR bytes were never read, so whatever they hold is not a noise layer. 0 is the machine
+    // as that kit played it.
+    if (drum_pages < kKitDrumPagesPerc) {
+        for (int t = 0; t < kTracks; t++) {
+            KitTrack &track = kit.tracks[t];
+            if (!machine_is_perc(track.machine)) continue;
+            for (int p = kKitArpEnd; p < kKitAsrEnd; p++) track.params[p] = 0;
         }
     }
     return SerializeResult::ok;

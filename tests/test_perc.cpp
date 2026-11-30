@@ -23,6 +23,8 @@
 //       a harmonic-content measure alone could be.
 #include "check.hpp"
 
+#include <initializer_list>
+
 #include <enaga/abi.h>
 
 #include "perc.hpp"
@@ -832,4 +834,168 @@ TEST(perc_all_zero_parameters_are_safe) {
     const int n = render_one(m, p, hit(60, 127), 200);
     CHECK(finite_within(g_buffer, n, 1e-3f));
     CHECK(!m.active());
+}
+
+// --- NOIS: the noise layer (the ASR page's slots: NSE NDC NCL) --------------------------------
+
+namespace {
+
+// A bare 300 Hz carrier with the noise layer set: NSE, NDC, NCL.
+TrackParams with_noise(uint8_t nse, uint8_t ndc, uint8_t ncl) {
+    TrackParams p = bare_carrier();
+    p.set(kAsrFirst + 0, nse);
+    p.set(kAsrFirst + 1, ndc);
+    p.set(kAsrFirst + 2, ncl);
+    return p;
+}
+
+// The share of x's energy that is NOT the 300 Hz carrier: what is left after taking out the
+// best-fitting sine and cosine at 300 Hz, over whole periods.
+float off_carrier_share(const float *x, int n) {
+    n -= n % kCarrierPeriod;
+    double s = 0.0, c = 0.0, total = 0.0;
+    for (int i = 0; i < n; i++) {
+        const float turns = float(i % kCarrierPeriod) * (1.0f / float(kCarrierPeriod));
+        s += double(x[i]) * enaga::dsp::sin_turns(turns);
+        c += double(x[i]) * enaga::dsp::cos_turns(turns);
+        total += double(x[i]) * x[i];
+    }
+    const double carrier = 2.0 * (s * s + c * c) / double(n);
+    return total > 0.0 ? float((total - carrier) / total) : 0.0f;
+}
+
+// Zero crossings a second: a cheap measure of where a noise band sits.
+float crossings(const float *x, int n) {
+    int count = 0;
+    for (int i = 1; i < n; i++) count += (x[i - 1] < 0.0f) != (x[i] < 0.0f) ? 1 : 0;
+    return float(count) * kRate / float(n);
+}
+
+}  // namespace
+
+// NSE 0 is the machine without the layer, to the bit, whatever NDC and NCL hold.
+TEST(perc_noise_at_zero_is_the_machine_as_it_was) {
+    const int blocks = 80;
+    Perc plain;
+    render_one(plain, bare_carrier(), hit(), blocks);
+    for (int i = 0; i < blocks * kBlk; i++) g_other[i] = g_buffer[i];
+    Perc same;
+    render_one(same, with_noise(0, 99, 77), hit(), blocks);
+    for (int i = 0; i < blocks * kBlk; i++) CHECK_EQ(g_buffer[i], g_other[i]);
+    CHECK_EQ(same.noise_gain(), 0.0f);
+    CHECK_EQ(same.pair_gain(), 1.0f);
+}
+
+// NSE mixes: up to 64 the noise comes in under a full FM pair, above it the pair fades, and at
+// 127 the hit is the noise alone.
+TEST(perc_noise_mix_adds_noise_then_fades_the_pair) {
+    const int blocks = 40;
+    const int n = blocks * kBlk;
+    float share[4] = {};
+    const uint8_t mix[4] = {0, 32, 64, 127};
+    for (int i = 0; i < 4; i++) {
+        Perc m;
+        render_one(m, with_noise(mix[i], 127, 80), hit(60, 127), blocks);
+        share[i] = off_carrier_share(g_buffer, n);
+        CHECK(peak(g_buffer, n) > 0.2f);
+        if (mix[i] <= 64) CHECK_EQ(m.pair_gain(), 1.0f);
+    }
+    CHECK(share[0] < 0.01f);                 // a bare sine
+    CHECK(share[1] > 0.02f && share[1] < share[2]);
+    CHECK(share[2] > 0.15f && share[2] < 0.8f);
+    CHECK(share[3] > 0.98f);                 // no carrier left
+    Perc top;
+    top.init(kRate);
+    top.prepare(with_noise(127, 127, 80));
+    CHECK_EQ(top.pair_gain(), 0.0f);
+    top.prepare(with_noise(96, 127, 80));
+    CHECK(top.pair_gain() > 0.45f && top.pair_gain() < 0.55f);
+}
+
+// NDC is the noise's own decay under DEC: short, the noise is a snap on the hit's front and the
+// tail is the carrier alone; at 127 it lasts as long as the hit does.
+TEST(perc_noise_decay_makes_a_snap_or_follows_the_hit) {
+    const int blocks = 300;
+    const int head = 480, from = 9600, len = 4800;     // the first 10 ms; 200-300 ms in
+    // The carrier alone leaves a little outside its line too (it is decaying): the reference.
+    Perc bare;
+    render_one(bare, bare_carrier(), hit(60, 127), blocks);
+    const float bare_head = off_carrier_share(g_buffer, head);
+    const float bare_tail = off_carrier_share(g_buffer + from, len);
+    Perc snap;
+    render_one(snap, with_noise(64, 10, 80), hit(60, 127), blocks);
+    CHECK(off_carrier_share(g_buffer, head) > bare_head + 0.05f);
+    CHECK(off_carrier_share(g_buffer + from, len) < bare_tail + 0.0005f);
+    Perc held;
+    render_one(held, with_noise(64, 127, 80), hit(60, 127), blocks);
+    CHECK(off_carrier_share(g_buffer + from, len) > 0.15f);
+    // The curve: 3 ms at the bottom, 800 ms just under the top, rising all the way.
+    CHECK_NEAR(Perc::noise_seconds_for(0), 0.003f, 1e-5);
+    CHECK_NEAR(Perc::noise_seconds_for(126), 0.8f, 1e-3);
+    for (int v = 1; v <= 126; v++) {
+        CHECK(Perc::noise_seconds_for(uint8_t(v)) > Perc::noise_seconds_for(uint8_t(v - 1)));
+    }
+}
+
+// NCL moves the band: 400 Hz at 0, 12 kHz at 127, and the noise alone crosses zero faster the
+// higher it sits, at about the same level (the makeup follows the band).
+TEST(perc_noise_colour_moves_the_band_at_one_level) {
+    CHECK_NEAR(Perc::noise_hz_for(0), 400.0f, 0.5);
+    CHECK_NEAR(Perc::noise_hz_for(127), 12000.0f, 5.0);
+    const int blocks = 150;
+    const int n = blocks * kBlk;
+    float rate[3] = {}, level[3] = {};
+    const uint8_t colour[3] = {10, 64, 110};
+    for (int i = 0; i < 3; i++) {
+        Perc m;
+        render_one(m, with_noise(127, 127, colour[i]), hit(60, 127), blocks);
+        rate[i] = crossings(g_buffer, n);
+        level[i] = energy(g_buffer, n);
+    }
+    CHECK(rate[0] < rate[1] && rate[1] < rate[2]);
+    CHECK(rate[2] > 3.0f * rate[0]);
+    for (int i = 1; i < 3; i++) {
+        CHECK(level[i] > 0.4f * level[0] && level[i] < 2.5f * level[0]);   // within 4 dB
+    }
+}
+
+// The layer obeys what the rest of the machine does: velocity, kill_all, the tail's end, and
+// finite output at every extreme of its three knobs.
+TEST(perc_noise_follows_velocity_ends_and_stays_finite) {
+    const int blocks = 40;
+    const int n = blocks * kBlk;
+    Perc soft, hard;
+    render_one(soft, with_noise(127, 127, 80), hit(60, 30), blocks);
+    const float quiet = energy(g_buffer, n);
+    render_one(hard, with_noise(127, 127, 80), hit(60, 127), blocks);
+    CHECK(energy(g_buffer, n) > 2.0f * quiet);
+
+    hard.kill_all();
+    clear(g_buffer, kBlk);
+    hard.render_add(g_buffer, kBlk);
+    CHECK_EQ(peak(g_buffer, kBlk), 0.0f);
+    CHECK(!hard.active());
+
+    // A short DEC ends a noise-only hit: the machine goes idle.
+    TrackParams brief = with_noise(127, 127, 80);
+    brief.set(8, 10);
+    Perc m;
+    render_one(m, brief, hit(), 400);
+    CHECK(!m.active());
+
+    for (uint8_t nse : {uint8_t(1), uint8_t(64), uint8_t(127)}) {
+        for (uint8_t ndc : {uint8_t(0), uint8_t(127)}) {
+            for (uint8_t ncl : {uint8_t(0), uint8_t(127)}) {
+                Perc x;
+                TrackParams p = uniform(127);
+                p.set(kAsrFirst + 0, nse);
+                p.set(kAsrFirst + 1, ndc);
+                p.set(kAsrFirst + 2, ncl);
+                render_one(x, p, hit(96, 127, 0, true), 60);
+                for (int i = 0; i < 60 * kBlk; i++) {
+                    CHECK(g_buffer[i] == g_buffer[i] && g_buffer[i] > -8.0f && g_buffer[i] < 8.0f);
+                }
+            }
+        }
+    }
 }
