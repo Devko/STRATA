@@ -136,6 +136,7 @@ bool mutates_kit(Cmd cmd) {
         case Cmd::set_lfo_trig:
         case Cmd::set_mod_slot:
         case Cmd::set_choke:
+        case Cmd::zone_set:
         case Cmd::set_chorus:
         case Cmd::set_width:
         case Cmd::set_slap:
@@ -2720,6 +2721,47 @@ bool Storage::request_sample_file(int track, const char *path) {
     zones_clear(kit);
     char *out = kit.sample;
     for (int i = 0; i <= n; i++) out[i] = path[i];
+    kit_dirty_ = true;
+    return request_sample(track);
+}
+
+int Storage::request_zone_add(int track, const char *path) {
+    if (track < 0 || track >= kTracks || path == nullptr || path[0] == '\0') return -2;
+    int n = 0;
+    while (path[n] != '\0') n++;
+    if (n + 1 > kSamplePathBytes) return -2;
+    // The paths are the main context's, as request_sample_file's are.
+    KitTrack &kit = engine_->project_for_load().kit.tracks[track];
+    const int index = zone_add(kit, path);
+    if (index < 0) return -1;
+    kit_dirty_ = true;
+    request_sample(track);
+    return index;
+}
+
+bool Storage::request_zone_file(int track, int zone, const char *path) {
+    if (track < 0 || track >= kTracks) return false;
+    KitTrack &kit = engine_->project_for_load().kit.tracks[track];
+    if (!zone_set_path(kit, zone, path)) return false;
+    kit_dirty_ = true;
+    return request_sample(track);
+}
+
+bool Storage::request_zone_remove(int track, int zone) {
+    if (track < 0 || track >= kTracks) return false;
+    KitTrack &kit = engine_->project_for_load().kit.tracks[track];
+    if (!zone_remove(kit, zone)) return false;
+    kit_dirty_ = true;
+    // With the last zone gone the track names no file, and the swap takes it back to the
+    // placeholder (step_sample_epoch), which request_sample would not start.
+    sample_queue_ = uint8_t(sample_queue_ | (1u << track));
+    return true;
+}
+
+bool Storage::request_zone_move(int track, int zone, int step) {
+    if (track < 0 || track >= kTracks) return false;
+    KitTrack &kit = engine_->project_for_load().kit.tracks[track];
+    if (!zone_move(kit, zone, step)) return false;
     kit_dirty_ = true;
     return request_sample(track);
 }

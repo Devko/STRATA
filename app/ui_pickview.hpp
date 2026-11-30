@@ -160,6 +160,12 @@
             if (state == SampleState::ready && storage_.streaming(t)) {
                 canvas.rect(x, 33, 3, 3, 13);
                 canvas.rect(x + 1, 34, 1, 1, 0);
+            } else if (state == SampleState::ready &&
+                       engine_.project().kit.tracks[t].zone_count >= 2) {
+                // A zone track (docs/DESIGN_NOTES.md, "Zones"): a Z in the three by three.
+                canvas.rect(x, 33, 3, 1, 13);
+                paint::plot(px, x + 1, 34, 13);
+                canvas.rect(x, 35, 3, 1, 13);
             } else if (state == SampleState::ready) {
                 canvas.rect(x, 33, 3, 3, 13);
             } else if (state == SampleState::loading) {

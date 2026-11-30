@@ -153,6 +153,8 @@ struct UiProbe {
     static int menu_cursor(const Strata &app) { return app.menu_cursor_; }
     static bool track_menu(const Strata &app) { return app.track_menu_; }
     static int track_menu_cursor(const Strata &app) { return app.track_menu_cursor_; }
+    static bool zones_view(const Strata &app) { return app.zones_view_; }
+    static int zone_cursor(const Strata &app) { return app.zone_cursor_; }
     static PerfFx perf_picked(const Strata &app) { return app.perf_picked_; }
     static uint8_t perf_amount(const Strata &app) { return app.perf_amount_; }
     static uint8_t loop_mix(const Strata &app) { return app.loop_mix_; }
@@ -265,6 +267,14 @@ struct UiProbe {
         app.track_menu_cursor_ = 0;
         app.track_ok_held_ = false;
         app.help_page_ = 0;
+        app.zones_view_ = false;
+        app.zone_cursor_ = 0;
+        app.zone_remove_armed_ = -1;
+        app.zone_preview_note_ = -1;
+        app.zones_return_ = false;
+        app.zone_target_ = -1;
+        app.zone_target_track_ = -1;
+        app.replace_armed_ = -1;
         app.chain_remove_armed_ = -1;
         app.card_armed_ = Strata::CardAction::none;
         app.kit_cursor_ = 0;
@@ -438,7 +448,7 @@ enum MenuRow : int { kMenuSave, kMenuJam, kMenuArr, kMenuClick, kMenuCountIn, kM
 enum TrackMenuRow : int { kTrackGenerate, kTrackType, kTrackDensity, kTrackRange, kTrackLeap, kTrackWhat,
                           kTrackEvolve, kTrackMode, kTrackMutation, kTrackAmount, kTrackKeep,
                           kTrackHome, kTrackSpeed, kTrackPlay, kTrackFreeze, kTrackSample,
-                          kTrackRowCount };
+                          kTrackZones, kTrackCapture, kTrackRowCount };
 
 // FUNC + HOME, then DOWN to `row`: the cursor starts on SAVE each time the menu opens.
 void menu_to(int row) {
@@ -8403,7 +8413,7 @@ TEST(ui_the_func_help_is_for_the_screen_that_is_up) {
     hold_func(app);
     CHECK(screen_has(app, "GRID SRC KCK"));
     CHECK(screen_has(app, "B FMA FM AMOUNT"));
-    CHECK(screen_has(app, "PAGE 1/12"));
+    CHECK(screen_has(app, "PAGE 1/13"));
     CHECK(!screen_has(app, "FUNC + KEY:"));
 
     // LEFT/RIGHT turn the help's pages while FUNC is held, and not GRID's step page or knob
@@ -8414,7 +8424,7 @@ TEST(ui_the_func_help_is_for_the_screen_that_is_up) {
     CHECK(UiProbe::func_help(app));
     CHECK_EQ(UiProbe::page(app), step_page);
     CHECK(screen_has(app, "STEPS:"));
-    CHECK(screen_has(app, "PAGE 2/12"));
+    CHECK(screen_has(app, "PAGE 2/13"));
     CHECK_EQ(UiProbe::param_page(app), knob_page);
     // LEFT goes back, and round: the last page is the performance mixer's slots, the upper pads
     // two before it.
@@ -9846,6 +9856,39 @@ TEST(ui_screenshots) {
     edit_page_to(Page::scn);
     write_shot(folder, "edit_scan");
     back_to_a_kick();
+
+    // Last, so the shots before it keep their timing. ZONES over the track menu, on a SAMPLE track of four zones (docs/MANUAL.md, "Zones").
+    {
+        key(ENAGA_KEY_F4);
+        const int track = UiProbe::selected(app);
+        KitTrack &kit = app_engine().project_for_load().kit.tracks[track];
+        static KitTrack was;
+        was = kit;
+        post_track(Cmd::set_machine, track, uint8_t(MachineId::sample));
+        pump(4);
+        zones_clear(kit);
+        for (int i = 0; i < kSamplePathBytes; i++) kit.sample[i] = '\0';
+        const char *const files[4] = {"/SAMPLES/KITS/KICK.WAV", "/SAMPLES/KITS/CLAP.WAV",
+                                      "/SAMPLES/KITS/HAT.WAV", "/SAMPLES/LOOPS/RUMBLE.WAV"};
+        for (const char *f : files) zone_add(kit, f);
+        kit.zones[1].choke = 1;
+        kit.zones[2].level = -3;
+        kit.zones[3].mode = kZoneModeBar4;
+        kit.zones[3].choke = 1;
+        app.on_key(ENAGA_KEY_OK, true);
+        pump(600);
+        app.on_key(ENAGA_KEY_OK, false);
+        while (UiProbe::track_menu_cursor(app) != kTrackZones) key(ENAGA_KEY_DOWN);
+        key(ENAGA_KEY_OK);
+        key(ENAGA_KEY_DOWN);
+        key(ENAGA_KEY_DOWN);
+        key(ENAGA_KEY_DOWN);
+        CHECK(UiProbe::zones_view(app));
+        write_shot(folder, "zones", 2000);
+        key(ENAGA_KEY_OK);
+        key(ENAGA_KEY_CLR);
+        kit = was;
+    }
 
     key(ENAGA_KEY_F6);
     key(ENAGA_KEY_F4);
@@ -15043,6 +15086,275 @@ TEST(ui_a_song_position_under_midi_clock_moves_the_chain_and_not_under_the_inter
     post_cmd(Cmd::set_chain, 0);
     post_cmd(Cmd::queue_pattern, 0, 0, uint8_t(QueueMode::end_of_pattern));
     pump(2);
+}
+
+// --- ZONES: the zone list in the track menu, and FUNC + OK in SAMPLES (zones PR 3) -----------
+
+namespace {
+
+// Track 1 as a SAMPLE track with `n` zones (A.WAV, B.WAV, ...), written into the kit as the
+// card side would; nothing is loaded.
+void zone_track(int n) {
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::sample));
+    pump(4);
+    KitTrack &kit = app_engine().project_for_load().kit.tracks[0];
+    zones_clear(kit);
+    for (int i = 0; i < kSamplePathBytes; i++) kit.sample[i] = '\0';
+    char path[] = "/SAMPLES/A.WAV";
+    for (int z = 0; z < n; z++) {
+        path[9] = char('A' + z);
+        CHECK_EQ(zone_add(kit, path), z);
+    }
+}
+
+void zones_open() {
+    track_menu_to(kTrackZones);
+    key(ENAGA_KEY_OK);
+    pump(2);
+}
+
+const KitZone &zone_in_kit(int z) { return app_engine().project().kit.tracks[0].zones[z]; }
+
+}  // namespace
+
+TEST(ui_zones_says_sample_only_on_another_machine) {
+    Strata &app = fresh();
+    track_menu_to(kTrackZones);                          // track 1: the kick
+    CHECK(screen_has(app, ">ZONES"));
+    key(ENAGA_KEY_OK);
+    CHECK_EQ(UiProbe::notice(app), "ZONES: SAMPLE ONLY");
+    CHECK(!UiProbe::zones_view(app));
+    key(ENAGA_KEY_CLR);
+}
+
+TEST(ui_zones_lists_the_zones_and_edits_the_sound_of_the_one_under_the_cursor) {
+    Strata &app = fresh();
+    worst_case_content(app);
+    zone_track(3);
+    zones_open();
+    CHECK(UiProbe::zones_view(app));
+    CHECK(screen_has(app, "> 1 ONE  A.WAV"));
+    CHECK(screen_has(app, "  2 ONE  B.WAV"));
+    check_layout(app, "ZONES, three zones");
+    key(ENAGA_KEY_DOWN);
+    CHECK_EQ(UiProbe::zone_cursor(app), 1);
+    CHECK_EQ(UiProbe::notice(app), "ZONE 2 C#4");
+    // A and B: START and END, a step each with no length known yet (480 frames).
+    app.on_encoder(0, 2);
+    CHECK_EQ(int(zone_in_kit(1).start), 960);
+    CHECK_EQ(UiProbe::notice(app), "Z2 STA 0.020S");
+    app.on_encoder(1, 1);                                // END: no length known, stays "to the end"
+    CHECK_EQ(int(zone_in_kit(1).end), 0);
+    app.on_key(ENAGA_KEY_F1, true);
+    app.on_encoder(0, -1);                               // FUNC: a millisecond
+    app.on_key(ENAGA_KEY_F1, false);
+    CHECK_EQ(int(zone_in_kit(1).start), 912);
+    // C, D: LVL and TUN; FUNC + C: GAIN.
+    app.on_encoder(2, -30);
+    CHECK_EQ(int(zone_in_kit(1).level), int(kZoneLevelMin));
+    CHECK_EQ(UiProbe::notice(app), "Z2 LVL -24DB");
+    app.on_encoder(3, 5);
+    CHECK_EQ(int(zone_in_kit(1).tune), 5);
+    app.on_key(ENAGA_KEY_F1, true);
+    app.on_encoder(2, 3);
+    app.on_key(ENAGA_KEY_F1, false);
+    CHECK_EQ(int(zone_in_kit(1).gain), 3);
+    CHECK_EQ(UiProbe::notice(app), "Z2 GAIN +1.5DB");
+    // Push A: MODE; LEFT / RIGHT walk it too. Push B: CHK.
+    key(ENAGA_KEY_PUSH_A);
+    CHECK_EQ(int(zone_in_kit(1).mode), int(kZoneModeLoop));
+    key(ENAGA_KEY_RIGHT);
+    CHECK_EQ(int(zone_in_kit(1).mode), int(kZoneModeBar1));
+    CHECK_EQ(UiProbe::notice(app), "Z2 BAR1");
+    key(ENAGA_KEY_LEFT);
+    key(ENAGA_KEY_LEFT);
+    key(ENAGA_KEY_LEFT);
+    CHECK_EQ(int(zone_in_kit(1).mode), int(kZoneModeBar8));    // round from ONE
+    key(ENAGA_KEY_PUSH_B);
+    CHECK_EQ(int(zone_in_kit(1).choke), 1);
+    CHECK_EQ(UiProbe::notice(app), "Z2 CHK 1");
+    pump(2);
+    CHECK(screen_has(app, "C#4 CHK 1 GN +1.5"));
+    CHECK(screen_has(app, "LVL -24  TUN +5"));
+    check_layout(app, "ZONES, a zone edited");
+    // Zone 1 was left alone, and the kit is unsaved.
+    CHECK_EQ(int(zone_in_kit(0).start), 0);
+    CHECK_EQ(int(zone_in_kit(0).level), 0);
+    CHECK(app_storage().dirty());
+    // OK goes back to the track menu's rows, CLR there closes it.
+    key(ENAGA_KEY_OK);
+    CHECK(!UiProbe::zones_view(app));
+    CHECK(UiProbe::track_menu(app));
+    key(ENAGA_KEY_CLR);
+    CHECK(!UiProbe::track_menu(app));
+}
+
+TEST(ui_zones_the_sampler_takes_a_sound_edit_on_a_loaded_zone) {
+    Strata &app = fresh();
+    zone_track(2);
+    // The layout as the loader hands it over, so the sampler has two zones.
+    ZoneLayout &layout = app_engine().zones_for_load(0);
+    layout.count = 2;
+    layout.base[0] = 0;
+    layout.frames[0] = 4800;
+    layout.base[1] = 4800;
+    layout.frames[1] = 4800;
+    static int16_t pcm[9600];
+    Sampler &sampler = const_cast<Sampler &>(
+        static_cast<const Sampler &>(*app_engine().machine(0)));
+    sampler.set_sample(pcm, 9600, 1, 48000.0f);
+    sampler.set_zones(layout);
+    CHECK_EQ(sampler.zone_count(), 2);
+    zones_open();
+    // A with the length known: a 128th of 4,800 frames is 38 a click.
+    app.on_encoder(0, 1);
+    pump(2);
+    CHECK_EQ(int(zone_in_kit(0).start), 38);
+    CHECK_EQ(sampler.window_start(), 38);              // the sampler moved its window
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_CLR);
+    layout.count = 0;                                    // the inbox outlives fresh()
+    sampler.set_sample(nullptr, 0, 1, 48000.0f);
+}
+
+TEST(ui_zones_clr_twice_removes_and_func_up_down_moves) {
+    Strata &app = fresh();
+    zone_track(3);
+    zones_open();
+    key(ENAGA_KEY_DOWN);                                 // zone 2, B.WAV
+    key(ENAGA_KEY_CLR);
+    CHECK_EQ(UiProbe::notice(app), "CLR AGAIN: REMOVE 2");
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 3);
+    key(ENAGA_KEY_CLR);
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 2);
+    CHECK(std::strcmp(zone_in_kit(1).path, "/SAMPLES/C.WAV") == 0);
+    CHECK_EQ(UiProbe::notice(app), "Z2 REMOVED");
+    // A CLR long after the first asks again.
+    key(ENAGA_KEY_CLR);
+    g_ms += 3000;
+    pump(2);
+    key(ENAGA_KEY_CLR);
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 2);
+    CHECK_EQ(UiProbe::notice(app), "CLR AGAIN: REMOVE 2");
+    // FUNC + UP: C.WAV up to zone 1, and the track's file with it.
+    shift_key(ENAGA_KEY_UP);
+    CHECK(std::strcmp(zone_in_kit(0).path, "/SAMPLES/C.WAV") == 0);
+    CHECK(std::strcmp(app_engine().project().kit.tracks[0].sample, "/SAMPLES/C.WAV") == 0);
+    CHECK_EQ(UiProbe::zone_cursor(app), 0);
+    CHECK_EQ(UiProbe::notice(app), "MOVED TO 1 C4");
+    shift_key(ENAGA_KEY_UP);
+    CHECK_EQ(UiProbe::notice(app), "AT THE END");
+    check_layout(app, "ZONES, after a move");
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_CLR);
+}
+
+TEST(ui_zones_on_a_track_with_no_zones_says_how_to_add_them) {
+    Strata &app = fresh();
+    zone_track(0);
+    zones_open();
+    CHECK(UiProbe::zones_view(app));
+    CHECK(screen_has(app, "NO ZONES. IN SAMPLES"));
+    check_layout(app, "ZONES, none");
+    app.on_encoder(0, 1);
+    CHECK_EQ(UiProbe::notice(app), "ADD ZONES IN SAMPLES");
+    key(ENAGA_KEY_PUSH_A);
+    CHECK_EQ(UiProbe::notice(app), "ADD ZONES IN SAMPLES");
+    key(ENAGA_KEY_CLR);
+    CHECK_EQ(UiProbe::notice(app), "NO ZONES TO REMOVE");
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_CLR);
+}
+
+TEST(ui_samples_func_ok_adds_zones_and_ok_on_a_zone_track_asks_before_replacing) {
+    Strata &app = fresh();
+    seed_sample_card();
+    sample_track_in_edit();
+    KitTrack &kit = app_engine().project_for_load().kit.tracks[0];
+    zones_clear(kit);
+    for (int i = 0; i < kSamplePathBytes; i++) kit.sample[i] = '\0';
+    key(ENAGA_KEY_OK);
+    pump(4);
+    CHECK_EQ(UiProbe::mode(app), int(Mode::samples));
+    shift_key(ENAGA_KEY_OK);                             // on KICKS, a folder
+    CHECK_EQ(UiProbe::notice(app), "FUNC+OK ADDS FILES");
+    key(ENAGA_KEY_DOWN);                                 // A_HIT.WAV
+    shift_key(ENAGA_KEY_OK);
+    CHECK_EQ(UiProbe::notice(app), "ZONE 1/16 ADDED");
+    key(ENAGA_KEY_DOWN);                                 // b loop.wav
+    shift_key(ENAGA_KEY_OK);
+    CHECK_EQ(UiProbe::notice(app), "ZONE 2/16 ADDED");
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 2);
+    CHECK(std::strcmp(app_engine().project().kit.tracks[0].sample, "/SAMPLES/A_HIT.WAV") == 0);
+    CHECK(std::strcmp(zone_in_kit(1).path, "/SAMPLES/b loop.wav") == 0);
+    check_layout(app, "SAMPLES, a zone added");
+    // Loaded as one track of two zones.
+    // (The inbox may hold an older test's layout: the load is over when nothing loads.)
+    for (int i = 0; i < 6000 && (app_engine().zones_for_load(0).count != 2 ||
+                                 app_storage().loading_track() >= 0 ||
+                                 app_storage().samples().slot(0).state != SampleState::ready);
+         i++) {
+        pump();
+    }
+    CHECK_EQ(int(app_engine().zones_for_load(0).count), 2);
+    // EDIT's SRC page says the picture is zone 1's, of two.
+    key(ENAGA_KEY_F8);
+    goto_edit_page(app, Page::src);
+    pump(2);
+    CHECK(screen_has(app, "Z1/2 A-HIT.WAV ONE"));
+    check_layout(app, "EDIT SRC, a zone track's file line");
+    key(ENAGA_KEY_OK);                                   // back to SAMPLES
+    pump(4);
+    CHECK_EQ(UiProbe::mode(app), int(Mode::samples));
+    // OK on a zone track: asked first, then one file in place of both.
+    // To A_HIT.WAV by its row (the first frame drawn put the cursor on the track's file).
+    key(ENAGA_KEY_UP);
+    key(ENAGA_KEY_UP);
+    key(ENAGA_KEY_DOWN);
+    CHECK_EQ(UiProbe::sample_cursor(app), 1);
+    key(ENAGA_KEY_OK);
+    CHECK_EQ(UiProbe::notice(app), "OK AGAIN: REPLACE ALL");
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 2);
+    key(ENAGA_KEY_OK);
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 0);
+    CHECK(std::strcmp(app_engine().project().kit.tracks[0].sample, "/SAMPLES/A_HIT.WAV") == 0);
+    // GRAIN plays one file: no zones.
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::grain));
+    pump(4);
+    shift_key(ENAGA_KEY_OK);
+    CHECK_EQ(UiProbe::notice(app), "ZONES: SAMPLE ONLY");
+    key(ENAGA_KEY_F4);
+}
+
+TEST(ui_zones_push_d_picks_a_file_for_the_zone_and_clr_comes_back) {
+    Strata &app = fresh();
+    seed_sample_card();
+    zone_track(2);
+    zones_open();
+    key(ENAGA_KEY_DOWN);                                 // zone 2
+    app_engine().project_for_load().kit.tracks[0].zones[1].level = -6;
+    key(ENAGA_KEY_PUSH_D);
+    pump(4);
+    CHECK_EQ(UiProbe::mode(app), int(Mode::samples));
+    CHECK(!UiProbe::track_menu(app));
+    key(ENAGA_KEY_DOWN);                                 // A_HIT.WAV
+    key(ENAGA_KEY_OK);
+    CHECK_EQ(UiProbe::notice(app), "ZONE 2 LOADING");
+    CHECK(std::strcmp(zone_in_kit(1).path, "/SAMPLES/A_HIT.WAV") == 0);
+    CHECK_EQ(int(zone_in_kit(1).level), -6);             // its sound kept
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 2);
+    key(ENAGA_KEY_CLR);                                  // up to the card's top
+    pump(4);
+    CHECK_EQ(UiProbe::mode(app), int(Mode::samples));
+    key(ENAGA_KEY_CLR);                                  // and from there back to ZONES
+    pump(2);
+    CHECK_EQ(UiProbe::mode(app), int(Mode::grid));
+    CHECK(UiProbe::track_menu(app));
+    CHECK(UiProbe::zones_view(app));
+    CHECK_EQ(UiProbe::zone_cursor(app), 1);
+    CHECK(screen_has(app, "> 2 ONE  A-HIT.WAV"));
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_CLR);
 }
 
 TEST(ui_samples_a_collected_track_opens_in_the_projects_own_folder) {

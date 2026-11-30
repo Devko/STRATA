@@ -483,6 +483,12 @@ enum class Cmd : uint8_t {
     jam_start,
     jam_stop,
 
+    // One field of one zone's sound (core/zones.hpp, ZoneField), from ZONES in the track menu:
+    // step: the zone, a: the field, u: the value as the record holds it. The record in the kit is
+    // the main context's and already written (KitTrack::zones); this tells the sampler. A kit
+    // setting, so the kit is unsaved after it.
+    zone_set,          // track, step: zone, a: ZoneField, u: value
+
     count
 };
 

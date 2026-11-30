@@ -487,7 +487,7 @@ buffer, with the layout (each file's first frame and length, and its sound) in
   reason on screen); a failed zone 1 fails the track. The kit keeps the whole list.
 - **No streaming:** a zone that will not fit is NO ROOM. A freeze take waits while a zone load
   holds the range (seconds at most).
-- The screen's picture and file line are zone 1's until the SRC page learns zones (PR 3).
+- The screen's picture is zone 1's; the file line says so (`Z1/3 KICK.WAV ONE`, PR 3).
 - **Kit recall** with the same files sends the recalled zones' sounds through `Cmd::kit_recall`'s
   inbox (`Sampler::set_zone_sound`), so a changed START, LVL or MODE is heard without a reload.
 
@@ -502,11 +502,49 @@ buffer, with the layout (each file's first frame and length, and its sound) in
 - **MODE:** ONE plays once (PLY's loop and reverse still apply), LOOP repeats and is ended by the
   step's LEN or a key-up whatever SUS says, BAR repeats with the window stretched over its bars
   at the tempo now (`set_tick_frames`; a tempo change is followed from the next block), ignores
-  gates and SUS, and a retrigger of the same zone cuts it, so loops never stack. Not bar-synced
-  beyond that: a BAR loop started off the bar stays off it (no `loopsync` resync yet).
+  gates and SUS, and a retrigger of the same zone cuts it, so loops never stack. On the bar
+  lines since PR 3 (below).
 - **CHK 1-4:** a starting zone cuts the sounding voices of every zone in its group, with the
   voice steal's 0.5 ms fade.
 - Per-voice cost: one multiply more (the zone's gain) and, for BAR, a reciprocal a block.
+
+**BAR on the bar line (PR 3).** `Sampler::on_bar` and `advance_clock`, fed by `Engine::on_bar`
+(every track's sampler, playing or not) and once a block at the end of `Engine::process`: the
+sampler knows the last bar line's bar and its frame against the block. A BAR zone starts at
+`bar_phase`: the share of its bars gone by since the last multiple of its bar count, counted from
+the transport's bar 0, so the window's first frame is on a bar line. Song-locked rather than
+locked to the trig's bar (the design doc's wording) because a pattern is usually one bar with the
+loop's trig on step 1: retriggered every bar, a trig-locked four-bar loop would only ever play its
+first bar, a song-locked one plays all four (each retrigger lands where the old voice was; the
+0.5 ms cut is all that is heard). A hit a little before the line (negative micro-timing) is the
+loop's end running into its start on the line. At each bar line a playing BAR voice is put back
+exactly on its own first bar (where the window wraps anyway) and on the others only when lost, by
+dsp/loopsync.hpp's kLoopLostFrames in time. Not while TUN, PIT, the trig note or the LFO on PIT
+move its rate off the bars (`on_bar_rate`): then it runs at that rate from where it started.
+Stopped, or before the first bar line, a BAR zone starts at its START as in PR 2. Cost: a few
+multiplies a bar per BAR voice, and a subtraction a block per track.
+
+**Screens (PR 3),** `app/ui_zones.hpp`, docs/CONTROLS.md "ZONES":
+
+- **FUNC + OK in SAMPLES adds a zone** (the design's gesture; redo has nothing of SAMPLES' to
+  redo). OK on a track of two or more zones asks `OK AGAIN: REPLACE ALL`. Push D on ZONES opens
+  SAMPLES for that zone: OK puts the file on it (`zone_set_path`, settings kept, FLAGS' local bit
+  cleared) and CLR at the top comes back to ZONES.
+- **ZONES is a view over the track menu** (the row after RELOAD SAMPLE), like the menu itself an
+  overlay of GRID or KEYS. OK goes back to the rows (CLR is the design's remove, twice).
+- **A sound edit** writes the kit's record (main context, `zone_set_field`) and posts
+  `Cmd::zone_set` (step: zone, a: `ZoneField`, u: the value), which the sampler applies to its
+  copy (`ZonePlay::sound`); no reload. A kit setting: the kit is unsaved after it.
+- **A file edit** (add, file, remove, move) goes through Storage (`request_zone_*`) and reloads
+  the whole track; load time is not a concern (Roland, 2026-11-29). Removing the last zone leaves
+  no file and the swap takes the track to the placeholder.
+- START/END step a 128th of the file's length a click (the loader's layout, `zones_for_load`, has
+  each file's frames), 10 ms before the length is known; FUNC: 1 ms. END past the end is 0 (to
+  the end). GAIN is FUNC + turn C, the samples step's NORM writes it too.
+- UP/DOWN plays the zone as a held KEYS note on the track, released when the cursor moves or the
+  list closes; a BAR zone is not played (nothing but a cut stops it).
+- **Not done:** the SRC waveform still draws zone 1 (the file line says `Z1/3`); a zone track with
+  one file and no zones shows that file and how to add zones rather than editing it in place.
 
 **Open questions, answered for now** (each is code only, no format change, so easy to revisit):
 

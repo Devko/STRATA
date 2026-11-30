@@ -314,6 +314,11 @@
         // The track menu in GRID and KEYS, the same way: A the row, B the value.
         if (track_menu_ && track_menu_screen() && held_step_ < 0 && encoder >= 0 &&
             encoder < 4) {
+            // ZONES over it: A-D are the zone's START, END, LVL (FUNC: GAIN) and TUN.
+            if (zones_view_) {
+                on_zones_turn(encoder, delta);
+                return;
+            }
             if (encoder == 0) {
                 track_menu_cursor_ = step_wrap(track_menu_cursor_, delta > 0 ? 1 : -1, 0,
                                                kTrackRows - 1);
