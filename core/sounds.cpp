@@ -571,7 +571,7 @@ constexpr int kHatChoke = 10;
 constexpr int kGrainPos = 0;
 constexpr int kGrainPit = 8;
 
-static_assert(kSoundScnFirst + 4 == kKitParams, "the SCN page is the last four kit bytes");
+static_assert(kSoundScnFirst + 4 == kKitScnEnd, "the SCN page is the four kit bytes before MIX");
 static_assert(kKitParams <= 64, "sound_preset_writes is one bit a parameter");
 
 }  // namespace

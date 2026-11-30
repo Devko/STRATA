@@ -87,7 +87,9 @@ bool user_sound_extras_equal(const UserSoundExtras &a, const UserSoundExtras &b)
 }
 
 bool user_sound_owns(uint8_t machine, int p) {
-    return user_sounds_supported(machine) && kit_param_real(p);
+    // MIX (WID CHO SLP DCK) is the track's place in the mix, not its sound: a sound saved on a
+    // wide pad does not widen the kick it is loaded onto.
+    return user_sounds_supported(machine) && kit_param_real(p) && p < kKitMixFirst;
 }
 
 bool user_sounds_supported(uint8_t machine) { return sound_preset_writes(machine) != 0; }

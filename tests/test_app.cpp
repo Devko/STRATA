@@ -264,7 +264,7 @@ TEST(app_the_first_save_of_a_project_writes_all_ten_files) {
     project_file(path, "KIT.BIN");
     CHECK_EQ(host.file_bytes(path), 1614);  // 1076, LFO SLOW (12 + 8), SLAP (12 + 32), SCN (12 + 32), the widths (12 + 8), the chorus sends (12 + 8), the LFO layout (12 + 1), the arp settings (12 + 32), the choke groups (12 + 8), the mod slots (12 + 48), LFO TRIG (12 + 8), the filter layout (12 + 1), the LFO and arp (2 x (12 + 8 x 4)), SLC AUTO (12 + 8), ASR (12 + 32), the duck (12 + 12), OSC (12 + 32)
     project_file(path, "PERFORM.BIN");
-    CHECK_EQ(host.file_bytes(path), 5773);  // 2424, the LFO layout (12 + 1), the scenes' LFO (12 + 640), EQ (12 + 64), arp, ASR and OSC (12 + 640 each)
+    CHECK_EQ(host.file_bytes(path), 6425);  // 2424, the LFO layout (12 + 1), the scenes' LFO (12 + 640), EQ (12 + 64), arp, ASR, OSC, SCN and MIX (12 + 640 each)
 }
 
 TEST(app_a_saved_project_reloads) {

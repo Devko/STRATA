@@ -48,8 +48,8 @@ enum class HelpScreen : uint8_t {
     count
 };
 
-// SRC FLTR AMP FX LFO ARP ASR OSC, two pages of the hole, SCAN: as app/app.hpp's kEditPages.
-constexpr int kHelpEditPages = 11;
+// SRC FLTR AMP FX LFO ARP ASR OSC, two pages of the hole, SCAN, MIX: as app/app.hpp's kEditPages.
+constexpr int kHelpEditPages = 12;
 constexpr int kHelpMixerPages = 23;    // as app/app.hpp's kMixerPageCount
 constexpr int kHelpRows = 10;          // rows under the title, above the page line
 constexpr int kHelpChars = 21;         // one line of Enaga's font on the 128-pixel screen

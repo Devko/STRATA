@@ -75,14 +75,28 @@ constexpr int kOscEnd = kOscFirst + kOscParams;
 // stays an index; nothing reads or writes them, and `track_param_real` tells them apart.
 constexpr int kScnParams = 4;
 constexpr int kScnFirst = 40;
-constexpr int kTrackParams = kScnFirst + kScnParams;
+constexpr int kScnEnd = kScnFirst + kScnParams;
+// And a tenth: MIX, the track's mix settings as parameters -- WID CHO SLP DCK: the width, the
+// chorus send, the slapback's level and the duck depth (0-100, kit_param_max). They were kit
+// settings turned on MIXER only; as parameters a lock, a scene, a macro or a sound move them.
+// The kit keeps its fields (KitTrack::width, chorus, slap, duck) as what KIT.BIN stores, and
+// core/project.hpp's kit_mix_to_params / kit_mix_from_param keep the two in step. Not sound:
+// the insert chain reads them, not the machine, so the prepare memo does not compare them.
+constexpr int kMixParams = 4;
+constexpr int kMixFirst = kScnEnd;
+constexpr int kMixEnd = kMixFirst + kMixParams;
+constexpr int kMixWidth = kMixFirst + 0;
+constexpr int kMixChorus = kMixFirst + 1;
+constexpr int kMixSlap = kMixFirst + 2;
+constexpr int kMixDuck = kMixFirst + 3;
+constexpr int kTrackParams = kMixEnd;
 
 constexpr bool track_param_real(int index) {
     return (index >= 0 && index < kOscEnd) || (index >= kScnFirst && index < kTrackParams);
 }
 
 enum class Page : uint8_t {
-    src = 0, fltr = 1, amp = 2, fx = 3, lfo = 4, arp = 5, asr = 6, osc = 7, scn = 10
+    src = 0, fltr = 1, amp = 2, fx = 3, lfo = 4, arp = 5, asr = 6, osc = 7, scn = 10, mix = 11
 };
 
 constexpr int page_first(Page page) { return int(page) * kParamsPerPage; }
@@ -96,11 +110,14 @@ static_assert(page_first(Page::osc) == kOscFirst, "the OSC page is the four byte
 static_assert(kOscParams == kParamsPerPage, "OSC is one page of four");
 static_assert(page_first(Page::scn) == kScnFirst, "the SCN page is the four bytes after the hole");
 static_assert(kScnParams == kParamsPerPage, "SCN is one page of four");
+static_assert(page_first(Page::mix) == kMixFirst, "the MIX page is the four bytes after SCN");
+static_assert(kMixParams == kParamsPerPage, "MIX is one page of four");
 
-// All of a track's parameters (32, the hole, then SCN's 4), as stored in a kit and overridden by
+// All of a track's parameters (32, the hole, then SCN's 4 and MIX's 4), as stored in a kit and overridden by
 // locks. Values are 0-127;
 // each machine and the chain map them to physical units themselves, so the sequencer never
-// needs to know what a parameter means. Machines read v[0..kParams), the ASR, OSC and SCN pages only.
+// needs to know what a parameter means. Machines read v[0..kParams), the ASR, OSC and SCN pages only;
+// the insert chain reads MIX.
 struct TrackParams {
     uint8_t v[kTrackParams];
 

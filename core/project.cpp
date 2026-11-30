@@ -502,6 +502,7 @@ void kit_clear(Kit &kit) {
         // SCN as a kit from before it loads: no scan, but END and SPD where a turn of MOD is
         // heard at once.
         for (int p = 0; p < kKitScnParams; p++) kit.tracks[t].params[kKitScnFirst + p] = kKitScnDefault[p];
+        kit_mix_to_params(kit.tracks[t]);
     }
 }
 
@@ -1150,7 +1151,7 @@ SerializeResult kit_write(const Kit &kit, uint8_t *buffer, uint32_t capacity, ui
     for (int t = 0; t < kTracks; t++) w.u8(chorus_send_sanitized(kit.tracks[t].chorus));
     for (int t = 0; t < kTracks; t++) w.u8(width_sanitized(kit.tracks[t].width));
     for (int t = 0; t < kTracks; t++) {
-        for (int p = kKitScnFirst; p < kKitParams; p++) w.u8(kit.tracks[t].params[p]);
+        for (int p = kKitScnFirst; p < kKitScnEnd; p++) w.u8(kit.tracks[t].params[p]);
     }
     for (int t = 0; t < kTracks; t++) {
         const KitTrack &track = kit.tracks[t];
@@ -1447,7 +1448,7 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
     if (offset[15] != 0) {
         if (!r.seek(kHeaderBytes + offset[15])) return refuse(SerializeResult::malformed);
         for (int t = 0; t < kTracks; t++) {
-            for (int p = kKitScnFirst; p < kKitParams; p++) {
+            for (int p = kKitScnFirst; p < kKitScnEnd; p++) {
                 kit.tracks[t].params[p] = clamp_u8(r.u8(), 0, kit_param_max(p));
             }
         }
@@ -1588,11 +1589,13 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
             }
             if (machine_is_kick(m)) {
                 for (int p = kKitAsrEnd; p < kKitOscEnd; p++) track.params[p] = 0;
-                for (int p = kKitScnFirst; p < kKitParams; p++) track.params[p] = 0;
+                for (int p = kKitScnFirst; p < kKitScnEnd; p++) track.params[p] = 0;
             }
             if (!machine_is_poly(m)) track.width = 0;
         }
     }
+    // MIX's four parameter bytes are the fields read above (no section of their own).
+    for (int t = 0; t < kTracks; t++) kit_mix_to_params(kit.tracks[t]);
     return SerializeResult::ok;
 }
 

@@ -227,7 +227,7 @@ TEST(usersounds_slots_store_rename_delete_and_count) {
     for (int p = 0; p < kKitParams; p++) CHECK_EQ(int(bank.slots[2].params[p]), int(kit_param_max(p)));
 }
 
-TEST(usersounds_loading_writes_every_parameter_and_never_the_hole) {
+TEST(usersounds_loading_writes_every_parameter_and_never_the_hole_or_mix) {
     for (int m = 0; m < int(MachineId::count); m++) {
         const uint8_t machine = uint8_t(m);
         UserSound sound;
@@ -241,8 +241,9 @@ TEST(usersounds_loading_writes_every_parameter_and_never_the_hole) {
         const bool ok = user_sound_apply(machine, sound, track);
         CHECK_EQ(ok, user_sounds_supported(machine));
         for (int p = 0; p < kKitParams; p++) {
-            // Roland, 2026-11-28: all of a sound -- FX, LFO and ARP too. Never the hole.
-            const bool owns = ok && kit_param_real(p);
+            // Roland, 2026-11-28: all of a sound -- FX, LFO and ARP too. Never the hole, and
+            // never MIX, the track's place in the mix rather than its sound.
+            const bool owns = ok && kit_param_real(p) && p < kKitMixFirst;
             CHECK_EQ(user_sound_owns(machine, p), owns);
             CHECK_EQ(int(track[p]), int(owns ? sound.params[p] : before[p]));
         }
@@ -537,7 +538,7 @@ TEST(usersounds_as_was_takes_back_all_of_a_user_sound_and_its_kit_settings) {
     post_extras(4, extras);
     pump(2);
     for (int p = 0; p < kTrackParams; p++) {
-        if (kit_param_real(p)) CHECK_EQ(int(e.params(4).v[p]), clamped(p, sound[p]));
+        if (kit_param_real(p) && p < kMixFirst) CHECK_EQ(int(e.params(4).v[p]), clamped(p, sound[p]));
     }
     CHECK(user_sound_extras_equal(user_sound_extras_of(e.project().kit.tracks[4]), extras));
 

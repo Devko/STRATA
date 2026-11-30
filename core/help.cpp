@@ -611,14 +611,19 @@ constexpr const char *kGrainOscWords[4] = {"SCAN SPEED", "PITCH SPRAY", "", ""};
 // The WAVE pair's SCAN page (dsp/va.cpp, "SCN").
 constexpr const char *kScnWords[4] = {"SCAN MODE", "SCAN SPEED", "SCAN END FRAME", "SCAN CURVE"};
 constexpr int kScanHelpPage = 10;
+// Every machine's MIX page (dsp/track.hpp): the mixer's four as parameters.
+constexpr const char *kMixWords[4] = {"STEREO WIDTH", "CHORUS SEND", "SLAPBACK LEVEL", "DUCK DEPTH"};
+constexpr int kMixHelpPage = 11;
 
 const char *const kEditPageNames[kHelpEditPages] = {"SRC", "FLTR", "AMP", "FX",   "LFO", "ARP",
-                                                    "ENV", "OSC",  "---", "---", "SCAN"};
+                                                    "ENV", "OSC",  "---", "---", "SCAN", "MIX"};
 
-// Does the machine read EDIT's page 6 (ASR), 7 (OSC) or 10 (SCAN)? Nobody reads the hole.
+// Does the machine read EDIT's page 6 (ASR), 7 (OSC) or 10 (SCAN)? Nobody reads the hole, and
+// every machine has MIX.
 bool reads_page(uint8_t machine, int page) {
     if (page == 6) return machine_has_asr_page(machine);
     if (page == 7) return machine_has_osc_page(machine);
+    if (page == kMixHelpPage) return true;
     return page == kScanHelpPage && machine_has_scn_page(machine);
 }
 
@@ -768,6 +773,11 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
             add_row(rows, count, "LREV PING RET SINE");
             add_row(rows, count, "RAND DRFT");
             add_row(rows, count, "SPD 64+ SYNCED");
+            break;
+        case kMixHelpPage:
+            add_row(rows, count, "THE MIXER SETTINGS");
+            add_row(rows, count, "LOCK OR SCENE THEM");
+            add_row(rows, count, "DCK IN PERCENT");
             break;
         default: break;
     }
@@ -1042,6 +1052,7 @@ const char *help_param_words(uint8_t machine, int index) {
                 return taps[slot];
             }
             return machine_reads_scn(machine) ? kScnWords[slot] : "";
+        case kMixHelpPage: return kMixWords[slot];
         default: return "";
     }
 }

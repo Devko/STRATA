@@ -119,6 +119,8 @@
                 return EditView::bars;
             case Page::scn:
                 return machine_reads_scn(id) ? EditView::wave_scan : EditView::bars;
+            case Page::mix:
+                return EditView::bars;
         }
         return EditView::bars;
     }
@@ -483,6 +485,11 @@
                 } else {
                     add("EACH NOTE: POS TO END");
                 }
+                break;
+            case Page::mix:
+                // The duck's source never ducks under itself, so its DCK does nothing.
+                if (int(engine_.project().kit.duck.source) == selected_) add("SOURCE: NO DCK");
+                add("ALSO ON MIXER");
                 break;
         }
         *out = 0;

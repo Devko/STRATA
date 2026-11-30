@@ -440,6 +440,7 @@
     // The same for any track: a macro's target names its parameter on its own track's machine.
     const char *track_param_name_on(int track, int index) const {
         if (!track_param_real(index)) return "---";
+        if (index >= kMixFirst) return kMixNames[index - kMixFirst];
         if (index >= kScnFirst) {
             if (machine_is_kick(engine_.machine_id(track))) return kKickTapNames[index - kScnFirst];
             if (!machine_reads_scn(engine_.machine_id(track))) return "---";
@@ -654,6 +655,23 @@
         if (index == 3 && engine_.machine_id(selected_) == uint8_t(MachineId::sample) &&
             slices_man(selected_)) {
             append(out, "MAN");
+            return;
+        }
+        // MIX: OFF at 0 for WID, CHO and SLP as MIXER shows them; WID on a POLY track with U
+        // from unison up; DCK the percent it is.
+        if (index >= kMixFirst && index < kMixEnd) {
+            if (index == kMixDuck) {
+                append_number(out, value);
+                *out++ = '%';
+            } else if (value == 0) {
+                append(out, "OFF");
+            } else {
+                if (index == kMixWidth && machine_is_poly(engine_.machine_id(selected_)) &&
+                    value >= kWidthUnison) {
+                    *out++ = 'U';
+                }
+                append_number(out, value);
+            }
             return;
         }
         if (machine_is_wave(engine_.machine_id(selected_)) && append_wave_value(out, index, value)) return;

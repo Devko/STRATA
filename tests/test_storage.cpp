@@ -854,8 +854,8 @@ TEST(storage_every_file_of_a_project_round_trips_through_the_card) {
     CHECK_EQ(project_bytes(), 1081u);
     CHECK_EQ(host.file_bytes(card_path("KIT.BIN")), 1614);
     CHECK_EQ(kit_bytes(engine().project().kit), 1614u);
-    CHECK_EQ(host.file_bytes(card_path("PERFORM.BIN")), 5773);
-    CHECK_EQ(perform_bytes(), 5773u);
+    CHECK_EQ(host.file_bytes(card_path("PERFORM.BIN")), 6425);
+    CHECK_EQ(perform_bytes(), 6425u);
     for (int b = 0; b < kBanks; b++) {
         char name[12];
         CHECK(bank_file_name(b, name, int(sizeof name)));
@@ -1766,7 +1766,7 @@ TEST(storage_an_autosave_writes_every_file_and_leaves_the_project_dirty) {
     }
     CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN", true)), 1081);
     CHECK_EQ(host.file_bytes(card_path("KIT.BIN", true)), 1614);
-    CHECK_EQ(host.file_bytes(card_path("PERFORM.BIN", true)), 5773);
+    CHECK_EQ(host.file_bytes(card_path("PERFORM.BIN", true)), 6425);
 
     // Eleven files and SETTINGS.TXT, which carries the counter a later start compares.
     CHECK_EQ(host.saves() - saves_before, kFileN + 1);

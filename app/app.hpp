@@ -560,6 +560,7 @@ const char *page_name(Page page) {
         case Page::asr:  return "ENV";      // the whole envelope (Roland, 2026-11-26)
         case Page::osc:  return "OSC";
         case Page::scn:  return "SCAN";
+        case Page::mix:  return "MIX";
         default:         return "?";
     }
 }
@@ -588,14 +589,16 @@ constexpr const char *kAsrNames[kAsrParams] = {"ATK", "SUS", "REL", "FSU"};
 constexpr const char *kOscNames[kOscParams] = {"WAV", "OS2", "SUB", "DRV"};
 // And the WAVE pair's SCN page (dsp/va.cpp): the scan's mode, speed, end frame and curve.
 constexpr const char *kScnNames[kScnParams] = {"MOD", "SPD", "END", "CRV"};
+// And every machine's MIX page (dsp/track.hpp): width, chorus send, slapback level, duck depth.
+constexpr const char *kMixNames[kMixParams] = {"WID", "CHO", "SLP", "DCK"};
 
 // EDIT's pages: the four of sound, then the track's LFO (dsp/lfo.hpp), its arpeggiator
 // (core/arp.hpp), the VA machines' note envelope, ASR, and their oscillators, OSC (dsp/va.cpp),
-// then the WAVE pair's scan, SCAN. Pages 8 and 9 are the hole between OSC and SCN
+// then the WAVE pair's scan, SCAN, and every machine's MIX. Pages 8 and 9 are the hole between OSC and SCN
 // (dsp/track.hpp): no knob on them is live on any machine, so the selection keys step over them
 // as they step over a drum's ENV. Everywhere else a page is still four encoders over four
 // parameters.
-constexpr int kEditPages = int(Page::scn) + 1;
+constexpr int kEditPages = int(Page::mix) + 1;
 constexpr bool edit_page_hole(int page) { return page * kParamsPerPage >= kOscEnd &&
                                                  page * kParamsPerPage < kScnFirst; }
 
