@@ -1718,6 +1718,13 @@ void Storage::service_section_kits() {
 
 void Storage::section_kit_landed(bool late) {
     if (late) sk_lates_++;
+    // "kit landed K2" or "kit late K2", for the emulator, which cannot hear it.
+    char line[20];
+    char *out = line;
+    append_text(out, late ? "kit late K" : "kit landed K", line + sizeof line - 2);
+    *out++ = char('0' + sk_slot_);
+    *out = '\0';
+    enaga::log(line);
     // As a recall from the browser (run_kit_load), after the fact: the audio side has the new
     // sounds, and a track whose files differ goes through the ordinary swap. Until its file is
     // in it plays nothing new, which is why a KIT that changes samples is not on the bar yet.
@@ -1929,6 +1936,8 @@ void Storage::run_kit_save() {
     KitSlot &shown = kit_slots_[slot];
     shown.state = SlotState::used;
     for (int t = 0; t < kTracks; t++) shown.machines[t] = kit.tracks[t].machine;
+    // For the emulator scenario (tests/scenario_sectionkit.sh), which cannot see the card.
+    if (song_kit_slot(slot)) enaga::log("song kit stored");
     finish_job(nullptr);
 }
 
