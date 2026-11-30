@@ -244,6 +244,10 @@ enum class Cmd : uint8_t {
     generate,          // track, a: density 0-100, b: range 1-3, c: leap 0-100, d: GenWhat
     // The track's GEN TYPE, PROJECT.BIN's (core/project.hpp): a: 1 + GenType, 0 the machine's.
     gen_type,          // track, a: the saved byte
+    // GEN ALL (FUNC menu): `generate` on every unmuted track with its own TYPE, the same knobs
+    // and the same variant, as ONE edit, so the UI's one mark makes it one undo level. A track
+    // a launched lane borrows is passed over, not refused (Engine::launch_refuses).
+    generate_all,      // a-d as `generate`; `track` is ignored
 
     // EVOLVE (core/evolve.hpp): RAM only, no undo level. `evolve_set` with a: 0 is a KEEP.
     evolve_set,        // track, a: period index 0-4

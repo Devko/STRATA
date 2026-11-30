@@ -11,6 +11,7 @@
 #include "generate.hpp"
 #include "pattern.hpp"
 #include "queue.hpp"
+#include "undo.hpp"
 
 using namespace strata;
 using strata::test::FakeHost;
@@ -74,6 +75,63 @@ TEST(engine_gen_writes_a_part_and_counts_one_that_cannot) {
     post_full(Cmd::generate, 0, 100, 1, 0, uint8_t(GenWhat::notes), 8);
     pump();
     CHECK_EQ(refused(), start + 1);
+}
+
+static int trigs(int track) {
+    int count = 0;
+    for (int i = 0; i < kStepsPerTrack; i++) count += (step_at(track, i).flags & kStepTrig) != 0;
+    return count;
+}
+
+// GEN ALL (app/ui_perfmix.hpp): every unmuted track gets a part of its own TYPE from one
+// command, a muted track keeps what it had, and the UI's one mark takes all of it back.
+TEST(engine_gen_all_writes_every_unmuted_track_as_one_undo_level) {
+    fresh();
+    const uint32_t start = refused();
+    post(Cmd::set_mute, 2, 0, 1, 0);                     // track 3 out
+    post(Cmd::undo_mark, 0, 0, uint8_t(GestureKind::paste), 1);
+    post_full(Cmd::generate_all, 0, 100, 1, 0, uint8_t(GenWhat::both), 7);
+    pump();
+    CHECK_EQ(refused(), start);
+    for (int t = 0; t < kTracks; t++) CHECK_EQ(trigs(t) > 0, t != 2);
+    // Each track of its own TYPE, as one GENERATE there would write it.
+    CHECK(eng().gen_type(0) == GenType::kick);
+    for (int i = 0; i < 16; i += 4) CHECK((step_at(0, i).flags & kStepTrig) != 0);
+
+    post(Cmd::undo);
+    pump();
+    for (int t = 0; t < kTracks; t++) CHECK_EQ(trigs(t), 0);
+}
+
+// The same knobs and variant on one track give the part GEN ALL wrote there: one seed, the
+// generator's own draws per track.
+TEST(engine_gen_all_matches_generate_track_by_track) {
+    fresh();
+    post_full(Cmd::generate_all, 0, 60, 2, 30, uint8_t(GenWhat::both), 11);
+    pump();
+    TrackPattern all[kTracks];
+    for (int t = 0; t < kTracks; t++) all[t] = eng().pattern().tracks[t];
+    for (int t = 0; t < kTracks; t++) {
+        fresh();
+        post_full(Cmd::generate, uint8_t(t), 60, 2, 30, uint8_t(GenWhat::both), 11);
+        pump();
+        for (int i = 0; i < kStepsPerTrack; i++) {
+            CHECK_EQ(eng().pattern().tracks[t].steps[i].flags, all[t].steps[i].flags);
+            CHECK_EQ(eng().pattern().tracks[t].steps[i].note, all[t].steps[i].note);
+        }
+    }
+}
+
+// Every track muted: nothing to write, and the refusal is counted.
+TEST(engine_gen_all_with_every_track_muted_changes_nothing) {
+    fresh();
+    for (int t = 0; t < kTracks; t++) post(Cmd::set_mute, uint8_t(t), 0, 1, 0);
+    pump();
+    const uint32_t start = refused();
+    post_full(Cmd::generate_all, 0, 100, 1, 0, uint8_t(GenWhat::both), 7);
+    pump();
+    CHECK_EQ(refused(), start + 1);
+    for (int t = 0; t < kTracks; t++) CHECK_EQ(trigs(t), 0);
 }
 
 TEST(engine_evolve_turns_on_the_pass_boundary) {

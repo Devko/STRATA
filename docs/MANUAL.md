@@ -464,6 +464,13 @@ four-note ones), LEAP how often the line jumps or the chords move, and WHAT whet
 the rhythm, the notes or both. On a drum type LEAP reads **FILL**: how often SNARE fills and HATS
 ratchet. Every press is a new part and one undo level.
 
+**GEN ALL** does this for every track at once: the FUNC menu's last row, **FUNC+HOME, UP, OK**.
+Each unmuted track gets a new part of its own TYPE, with the DENSITY, RANGE, LEAP and WHAT the
+track menu is set to, so an empty pattern becomes a whole idea in one press: a kick, a clap, hats,
+perc, a bass line and chords, all in the key. Mute a track first to keep what it has. The menu
+stays open, so OK again is the next idea; **FUNC+CLR** takes the whole press back at once, every
+track together.
+
 **EVOLVE** makes the track mutate on its own, every 1, 2, 4 or 8 loops, with the mutation and
 amount PERFORM's MUTATE uses. In **ORBIT** each change starts again from the part as it was when
 EVOLVE went on (its HOME), so it varies around itself and never wanders off; in **DRIFT** the
