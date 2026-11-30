@@ -27,7 +27,7 @@ and how sure we are of it. Update a row when its status changes.
 
 **In one line:** about 80 user-facing features, all host-tested. On the unit: boot, the
 default beat, the load readouts and a long stress session with no dropouts. Of
-UNIT_CHECKLIST.md's ~550 boxes, 4 are ticked.
+UNIT_CHECKLIST.md's ~650 boxes, 6 are ticked.
 
 ---
 

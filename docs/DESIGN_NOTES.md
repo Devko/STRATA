@@ -397,6 +397,11 @@ kit bumps `Status::section_kit_missed`; main then reads it late and it lands at 
 A held kit is dropped on a chain edit and a project load. Samples the kit names that differ from
 the loaded ones reload after the boundary (the kit-load path); preloading them is a later step.
 `tests/scenario_sectionkit.sh` stores K2, sets entry 2 to it and checks it lands on time.
+What SAVE stores (review 2026-11-30, B7; the design doc's "Saving"): a landed kit is RAM's kit and
+marks KIT.BIN dirty, so a save writes the kit that played last as KIT.BIN and never touches
+KIT_n.BIN. An edit made while a section's kit plays is in RAM's kit only; the next entry naming
+that kit reads KIT_n.BIN again and the edit is gone from what plays (a save before then keeps it
+in KIT.BIN). Writing edits back to the song kit is the review's proposal 9, not decided.
 
 **Song switching (2026-11-30).** NEXT is push A on PROJECTS, the knob that turns the cursor (push D there collects the open project's samples). RAM holds one project, so nothing is double-buffered: NEXT
 (`Storage::queue_next`) only remembers a name, and the transport's stop opens it through the
