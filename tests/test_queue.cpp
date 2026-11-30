@@ -1664,6 +1664,56 @@ TEST(chain_section_step_walks_each_field_and_clear_puts_it_back) {
     CHECK(!section_clear(g_project, 0, SectionField::count));
 }
 
+TEST(chain_section_kit_walks_the_eight_song_kits_and_clears) {
+    const Entry entries[] = {{0, 0, 1}, {0, 1, 1}};
+    set_chain(g_project, entries, 2);
+    SectionExtra &e = g_project.chain_extra[1];
+    CHECK(section_step(g_project, 1, SectionField::kit, 1, 0, 13000));
+    CHECK_EQ(int(e.kit), 1);
+    CHECK(!section_empty(e));                       // a KIT alone is a section field
+    CHECK(section_step(g_project, 1, SectionField::kit, 40, 0, 13000));
+    CHECK_EQ(int(e.kit), int(kSongKits));
+    CHECK(section_valid(e));
+    CHECK(section_step(g_project, 1, SectionField::kit, -3, 0, 13000));
+    CHECK_EQ(int(e.kit), 5);
+    CHECK(section_step(g_project, 1, SectionField::kit, -40, 0, 13000));
+    CHECK_EQ(int(e.kit), 0);                        // turning down reaches `--`, as SCN does
+    CHECK(section_step(g_project, 1, SectionField::kit, 2, 0, 13000));
+    CHECK(section_clear(g_project, 1, SectionField::kit));
+    CHECK(section_empty(e));
+    e.kit = uint8_t(kSongKits + 1);
+    CHECK(!section_valid(e));
+    e.kit = 0;
+    // The entry's KIT moves with it.
+    CHECK(section_step(g_project, 1, SectionField::kit, 3, 0, 13000));
+    CHECK(chain_insert(g_project, 0, 0, 2, 1));
+    CHECK_EQ(int(g_project.chain_extra[2].kit), 3);
+    CHECK(chain_remove(g_project, 0));
+    CHECK_EQ(int(g_project.chain_extra[1].kit), 3);
+}
+
+TEST(chain_next_entry_is_the_one_after_wrapping_and_a_removed_entrys_successor) {
+    const Entry entries[] = {{0, 0, 2}, {0, 1, 1}, {0, 2, 3}};
+    set_chain(g_project, entries, 3);
+    ChainPlayer player;
+    CHECK_EQ(chain_next_entry(g_project, player), -1);          // inactive
+    CHECK(chain_start(g_project, player));
+    CHECK_EQ(chain_next_entry(g_project, player), 1);           // whatever passes are left
+    player.played = 1;
+    CHECK_EQ(chain_next_entry(g_project, player), 1);
+    player.entry = 2;
+    player.played = 0;
+    CHECK_EQ(chain_next_entry(g_project, player), 0);           // the last goes back to the first
+    player.entry = 1;
+    player.orphaned = true;                                     // entry 1 removed: 2 moved up
+    CHECK_EQ(chain_next_entry(g_project, player), 1);
+    const Entry one[] = {{0, 0, 4}};
+    set_chain(g_project, one, 1);
+    player = ChainPlayer{};
+    CHECK(chain_start(g_project, player));
+    CHECK_EQ(chain_next_entry(g_project, player), 0);           // a one-entry chain: itself
+}
+
 // --- song position in -----------------------------------------------------
 
 namespace {

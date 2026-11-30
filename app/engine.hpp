@@ -331,6 +331,13 @@ public:
     // running pattern, which is what a kit change on stage needs.
     Kit &kit_for_recall() { return kit_inbox_; }
 
+    // A section's KIT read ahead (Cmd::section_kit): the main context writes it only while the
+    // audio side holds none (Status::section_kit_done equals the last `c` it posted), the audio
+    // side reads it only while it holds one -- when the entry it is for starts, or at once for a
+    // late one -- and lets go by answering `c`. After a kit landed, the main context reads its
+    // sample paths from here, so it is not written again before that.
+    Kit &section_kit_inbox() { return section_kit_; }
+
     // App::init() only, before the first audio block. The region and the SamplePool that carves
     // it up belong to the MAIN context (see `sample_region_` below); the audio side is handed the
     // base so `Cmd::set_sample` can turn the loader's byte offset into a pointer, and the size so
@@ -724,6 +731,17 @@ private:
 
     // See `kit_for_recall`. Written by the main context, read by `Cmd::kit_recall` only.
     Kit kit_inbox_;
+    // See `section_kit_inbox`. `section_kit_entry_` is the chain entry the held kit is for, -1
+    // when none is held; `section_kit_hand_` the command's `c`, answered on letting go.
+    Kit section_kit_;
+    int section_kit_entry_ = -1;
+    // The playing entry, when it started with a KIT and without that kit: what arrives for it
+    // lands at once. -1 otherwise.
+    int section_kit_wanted_ = -1;
+    uint8_t section_kit_hand_ = 0;
+    void take_kit(const Kit &from_kit);
+    // Apply the held kit (landed 1 on time, 2 late) or drop it (0), and answer the hand-off.
+    void section_kit_let_go(uint8_t landed);
 
     // The kit: a track's parameters as stored, with no locks applied.
     TrackParams params_[kTracks] = {};

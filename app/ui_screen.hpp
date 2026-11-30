@@ -115,6 +115,13 @@
             toast(kVerdictHint);
         } else if (live_strip(line)) {
             paint::small_text(px, 0, y2 + 1, line, 12);
+        } else if (storage_.next_name() != nullptr) {
+            // NEXT (push A on PROJECTS) says so on every screen until the stop opens it.
+            out = line;
+            append(out, "NEXT ");
+            append_shown(out, storage_.next_name(), kLineChars - 6);
+            *out = 0;
+            paint::small_text(px, 0, y2 + 1, line, 12);
         } else if (clock_refused_ && int(clock.source) == ENAGA_CLOCK_INTERNAL) {
             // Internal source and still refused: worth seeing rather than silently ignoring.
             paint::small_text(px, 0, y2 + 1, "CLOCK REFUSED", 10);

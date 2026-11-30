@@ -1047,7 +1047,8 @@
     }
 
     void move_kit_cursor_to(int slot) {
-        const int next = slot < 0 ? 0 : (slot >= Storage::kKitSlots ? Storage::kKitSlots - 1 : slot);
+        const int last = Storage::kKitBrowserSlots - 1;
+        const int next = slot < 0 ? 0 : (slot > last ? last : slot);
         if (next != kit_cursor_) kit_armed_ = KitAction::none;   // an arm is for one slot
         kit_cursor_ = next;
     }
@@ -1106,6 +1107,11 @@
                         storage_.kit_slot(kit_cursor_).state == Storage::SlotState::empty;
                     if (!storage_.card_usable()) {
                         notice("NO CARD");
+                    } else if (Storage::song_kit_slot(kit_cursor_) &&
+                               !storage_.song_kits_ready()) {
+                        // A song kit lives in the project's folder, which needs a save first.
+                        kit_armed_ = KitAction::none;
+                        notice("SAVE PROJECT FIRST");
                     } else if (empty || kit_second_press(KitAction::save)) {
                         kit_armed_ = KitAction::none;
                         storage_.request_kit_save(kit_cursor_);
@@ -1118,7 +1124,8 @@
 
             case ENAGA_KEY_LEFT:
             case ENAGA_KEY_RIGHT:
-                // The page of eight; F1 + LEFT / RIGHT are free here, and kept free.
+                // The page of eight (library 1-8, 9-16, then the song kits K1-K8); F1 + LEFT /
+                // RIGHT are free here, and kept free.
                 if (!shift_) move_kit_cursor_to(kit_cursor_ + (key == ENAGA_KEY_LEFT ? -8 : +8));
                 return true;
 

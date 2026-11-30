@@ -236,20 +236,28 @@ bool section_valid(const SectionExtra &extra);
 // project as it was, for an index outside the chain or fields `section_valid` refuses.
 bool chain_set_section(Project &project, int at, const SectionExtra &extra);
 
+// The entry that starts on the chain's next entry boundary, whatever passes of the current one
+// are still to play: the one after it, the first after the last (a song's end goes back there
+// too), or the current index when the entry playing was removed. -1 for an inactive player or an
+// empty chain. What a section's KIT is read ahead for (app/storage.cpp, service_section_kits).
+int chain_next_entry(const Project &project, const ChainPlayer &player);
+
 // The fields of the entry the chain is playing, or null when it plays none (inactive, or the
 // playing entry was removed). Read when an entry starts, as `chain_entry_mutes` is.
 const SectionExtra *chain_entry_section(const Project &project, const ChainPlayer &player);
 
 // The section fields a knob edits, in the order the detail view lays them out after PAT and REP.
-enum class SectionField : uint8_t { mut = 0, scn, mrp, nrg, bpm, trn, count };
+// KIT came last (2026-11-30), so the commands and pages that name the others keep their numbers.
+enum class SectionField : uint8_t { mut = 0, scn, mrp, nrg, bpm, trn, kit, count };
 
 // One knob turn of `field` on entry `at`, `delta` clicks:
 //   MUT walks --, M1-M8, CAP; arriving on CAP stores `live_mutes` as its mask.
 //   SCN walks --, 1-16 and MRP --, SNAP, RIDE, BACK, SNAP A, stopping at the ends.
 //   NRG and BPM leave `--` for a value on any turn (ENERGY 0; `tempo_centi`, the tempo playing),
 //   then walk -64..+64 and 20-300 BPM a whole BPM a click. TRN likewise leaves `--` for 0, then
-//   walks -12..+12 a step a click. Back to `--` is `section_clear`.
-// False for an index outside the chain or a field past the six.
+//   walks -12..+12 a step a click. KIT walks --, K1-K8, stopping at the ends. Back to `--` is
+//   `section_clear`.
+// False for an index outside the chain or a field past the seven.
 bool section_step(Project &project, int at, SectionField field, int delta, uint8_t live_mutes,
                   uint16_t tempo_centi);
 

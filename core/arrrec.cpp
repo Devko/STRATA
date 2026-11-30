@@ -10,7 +10,8 @@ namespace {
 
 bool same_fields(const SectionExtra &a, const SectionExtra &b) {
     return a.cap == b.cap && a.mask == b.mask && a.scene == b.scene && a.morph == b.morph &&
-           a.energy == b.energy && a.bpm == b.bpm && a.transpose == b.transpose;
+           a.energy == b.energy && a.bpm == b.bpm && a.transpose == b.transpose &&
+           a.kit == b.kit;
 }
 
 // Copy the chain into or out of a backup, whole (all 64, so the zeroed tail goes with it).

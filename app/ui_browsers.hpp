@@ -956,6 +956,7 @@
         project_cursor_ = index < 0 ? 0 : (index >= count ? (count > 0 ? count - 1 : 0) : index);
         open_armed_ = -1;
         delete_armed_ = -1;
+        next_armed_ = -1;
     }
 
     void settle_project_cursor() {
@@ -992,6 +993,7 @@
                         return true;
                     }
                     projects_op_reread_ = true;
+                    forget_next_named(name);
                     notice("DELETING");
                     return true;
                 }
@@ -1006,7 +1008,13 @@
                 return true;
             }
         }
+        if (key != ENAGA_KEY_PUSH_A) next_armed_ = -1;
         switch (key) {
+            case ENAGA_KEY_PUSH_A:
+                // Push A, the knob that moves the cursor: that project is the next song.
+                if (shift_) return false;
+                queue_next_song();
+                return true;
             case ENAGA_KEY_PUSH_D:
                 // Push D collects the OPEN project's samples into its folder and saves it, for a
                 // project from before collecting existed (SAVE AS collects on its own).
@@ -1113,6 +1121,105 @@
         }
     }
 
+    // Push A on PROJECTS: the project under the cursor is the NEXT song, opened when the
+    // transport stops (the end of a SONG chain, or STOP) while the tails ring, and started by
+    // itself under the internal clock once its samples are in. Push A on the queued one or on
+    // the open one takes the queue off. Stopped already, it opens at once. Opening throws away
+    // unsaved edits, so with any the push takes a second press within kSaveArmMs, as OK's open.
+    void queue_next_song() {
+        const SampleList &list = storage_.browse_list();
+        if (storage_.browsing() || list.count() == 0) return;
+        const char *name = list.name(project_cursor_);
+        const char *queued = storage_.next_name();
+        if (SampleList::same_name(name, storage_.project_name()) ||
+            (queued != nullptr && SampleList::same_name(name, queued))) {
+            next_armed_ = -1;
+            if (queued != nullptr) {
+                storage_.cancel_next();
+                notice("NEXT OFF");
+            } else {
+                notice("ALREADY OPEN");
+            }
+            return;
+        }
+        if (!list.is_folder(project_cursor_)) {
+            notice("NOT A PROJECT");
+            return;
+        }
+        if (!Storage::valid_name(name)) {
+            notice("NAME NOT USABLE");
+            return;
+        }
+        if (storage_.dirty() && !(next_armed_ == project_cursor_ &&
+                                  uint32_t(last_ms_ - next_armed_at_ms_) < kSaveArmMs)) {
+            next_armed_ = project_cursor_;
+            next_armed_at_ms_ = last_ms_;
+            notice("A AGAIN: LOSE EDITS");
+            return;
+        }
+        next_armed_ = -1;
+        storage_.queue_next(name);
+        char *out = notice_buffer_;
+        if (!enaga::clock::running()) {
+            // Nothing plays: there is no stop to wait for.
+            next_was_running_ = false;
+            next_autostart_ = false;
+            storage_.begin_next();
+            project_page_ = ProjectPage::slots;
+            notice("OPENING");
+            return;
+        }
+        next_was_running_ = true;          // the stop that opens it may come in this pass
+        if (enaga::clock::source() != ENAGA_CLOCK_INTERNAL) {
+            notice("NEXT WAITS FOR STOP");
+            return;
+        }
+        append(out, "NEXT ");
+        append_shown(out, name, kLineChars - 6);
+        *out = 0;
+        notice_logged(notice_buffer_);
+    }
+
+    // A queued NEXT whose folder is renamed or deleted would only fail at the stop.
+    void forget_next_named(const char *name) {
+        const char *queued = storage_.next_name();
+        if (queued != nullptr && SampleList::same_name(queued, name)) storage_.cancel_next();
+    }
+
+    // Every frame: the stop that opens NEXT, and the song it opened once it is in.
+    void service_next_song() {
+        const bool running = enaga::clock::running();
+        if (storage_.next_name() != nullptr && next_was_running_ && !running) {
+            next_autostart_ = enaga::clock::source() == ENAGA_CLOCK_INTERNAL;
+            storage_.begin_next();
+            notice_logged("NEXT SONG");
+        }
+        next_was_running_ = running;
+        switch (storage_.next_state()) {
+            case Storage::NextState::ready:
+                if (next_autostart_ && !running) {
+                    // From the top, as a PLAY after SONG END. The chain, if the song has one,
+                    // is on its first entry: the load put it there.
+                    enaga::clock::locate(0);
+                    clock_refused_ = !enaga::clock::start();
+                    if (!clock_refused_) {
+                        stop_armed_ = false;
+                        post(Cmd::play);
+                        notice_logged("NEXT PLAYS");
+                    }
+                }
+                next_autostart_ = false;
+                break;
+            case Storage::NextState::failed:
+                next_autostart_ = false;
+                notice_logged("NEXT NOT OPENED");
+                break;
+            case Storage::NextState::loading:
+            case Storage::NextState::none:
+                break;
+        }
+    }
+
     // OK on the name entry.
     void finish_save_as() {
         char name[Storage::kNameBytes];
@@ -1166,6 +1273,7 @@
             return;
         }
         projects_op_reread_ = true;
+        forget_next_named(rename_from_);
         notice("RENAMING");
     }
 
@@ -1274,16 +1382,21 @@
             const int y = 26 + i * 9;
             const bool open = SampleList::same_name(list.name(at), storage_.project_name());
             list_row(canvas, 0, y, line, at == project_cursor_, open ? 12 : (list.is_folder(at) ? 10 : 5));
-            // The open one says so at the row's right.
-            if (open) {
-                paint::small_text(px, 123 - paint::small_width("OPEN"), y + 1, "OPEN",
+            // The open one says so at the row's right, and the queued NEXT.
+            const char *mark = open ? "OPEN"
+                               : (storage_.next_name() != nullptr &&
+                                  SampleList::same_name(list.name(at), storage_.next_name()))
+                                   ? "NEXT"
+                                   : nullptr;
+            if (mark != nullptr) {
+                paint::small_text(px, 123 - paint::small_width(mark), y + 1, mark,
                                   at == project_cursor_ ? 0 : 9);
             }
         }
 
         // SAVE AS (FUNC+DOWN) is in the FUNC menu as well; the knobs' two jobs are only here.
         paint::small_text(px, 0, 105, asking ? "CLR KEEPS IT" : "PUSH B RENAME  C DELETE", 10);
-        paint::small_text(px, 0, 113, "OK OPEN  CLR BACK", 10);
+        paint::small_text(px, 0, 113, "OK OPEN  A NEXT  CLR BACK", 10);
     }
 
     // --- KIT: the kit library (FUNC+EDIT twice) ---------------------------
