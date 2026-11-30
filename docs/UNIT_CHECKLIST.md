@@ -3688,7 +3688,7 @@ hat track's OPN at about 60 (W111).
 
 ---
 
-**W116. The synthesis review's taste calls (5 min).** By ear, on headphones.
+**W117. The synthesis review's taste calls (5 min).** By ear, on headphones.
 - MNO with ACID, a 16th line with accents, RES up to about 118 and CUT swept: the resonance
   squelches and thickens when pushed instead of whistling at one level; no runaway, no
   dropouts. `____`
