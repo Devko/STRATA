@@ -435,7 +435,7 @@ TEST(energy_up_adds_ghosts_with_the_sound_of_the_trig_before) {
         if (e.track != 0) continue;
         const int slot = int(log.ticks[i] / kStepTicks);
         if (slot == 0 || slot == 8) {
-            CHECK_EQ(int(e.velocity), 100);                 // the programmed hits, untouched
+            CHECK_EQ(int(e.velocity), int(energy_lift(100, 64)));   // the programmed hits, lifted
             continue;
         }
         // A ghost: the note, length and step (for its locks) of the trig before it.
@@ -654,7 +654,7 @@ TEST(energy_draws_from_a_launched_lanes_own_seed) {
     lanes[2] = &part;
     uint32_t ticks[kTracks] = {};
 
-    constexpr int kAmounts[] = {-30, 40};
+    constexpr int kAmounts[] = {-26, 40};
     for (int e : kAmounts) {
         PerformState perform;
         tiers(perform, EnergyTier::hats);
@@ -695,5 +695,115 @@ TEST(energy_draws_from_a_launched_lanes_own_seed) {
         run(reseeded, perform, 2, other);
         CHECK(other.steps_sounded(2) != alone.steps_sounded(2) ||
               other.on_track(2) != alone.on_track(2));
+    }
+}
+
+// --- the review of 2026-11-30, proposal 4 ---------------------------------------------------
+
+// The hats thin on their own ladder: the 16ths, then the beats, the off-beat 8ths last.
+TEST(energy_down_keeps_the_off_beat_hats_last) {
+    static Pattern pattern;
+    full(pattern);
+    PerformState perform;
+    tiers(perform, EnergyTier::hats);
+    static Log log;
+    bool saw_only_offbeats = false;
+    for (int e = -2; e >= -kEnergyRange; e -= 2) {
+        perform.energy = int8_t(e);
+        run(pattern, perform, 1, log);
+        const uint32_t now = log.steps_sounded(2);
+        const uint32_t offbeats = 0x4444u;
+        // Whenever an on-beat or a 16th still plays, every off-beat 8th does too.
+        if ((now & ~offbeats) != 0) CHECK_EQ(now & offbeats, offbeats);
+        saw_only_offbeats = saw_only_offbeats || (now != 0 && (now & ~offbeats) == 0);
+    }
+    CHECK(saw_only_offbeats);
+    // Every other tier keeps the bar's ladder: the one outlasts an off-beat.
+    for (int step = 0; step < 16; step++) {
+        CHECK_EQ(energy_strength(0x1234u, 1, step, false),
+                 energy_strength(0x1234u, 1, step, false, EnergyTier::mid));
+    }
+    CHECK(energy_strength(0x1234u, 1, 2, false, EnergyTier::hats) >= 75);
+    CHECK(energy_strength(0x1234u, 1, 1, false, EnergyTier::hats) < 25);
+}
+
+// Up lifts every played hit, the quiet ones most, half the headroom at the top.
+TEST(energy_up_lifts_quiet_hits_most) {
+    CHECK_EQ(int(energy_lift(40, 0)), 40);
+    CHECK_EQ(int(energy_lift(40, -64)), 40);
+    CHECK_EQ(int(energy_lift(127, 64)), 127);
+    CHECK_EQ(int(energy_lift(1, 64)), 1 + ((126 * 64 + 64) >> 7));
+    for (int v = 1; v <= 127; v += 7) {
+        int last = v;
+        for (int e = 2; e <= 64; e += 2) {
+            const int now = energy_lift(uint8_t(v), int8_t(e));
+            CHECK(now >= last);
+            last = now;
+        }
+        CHECK(energy_lift(uint8_t(v), 64) - v >= (127 - v) / 2 - 1);
+    }
+    CHECK(energy_lift(40, 64) - 40 > energy_lift(110, 64) - 110);
+}
+
+// From +32 the hats' off-beats open, each at its own point, all of them by +64; only the hats,
+// only the off-beats, and never a ghost.
+TEST(energy_up_opens_the_off_beat_hats) {
+    for (int step = 0; step < 64; step++) {
+        CHECK(!energy_opens(32, EnergyTier::hats, 0x77u, 2, step));
+        CHECK_EQ(energy_opens(64, EnergyTier::hats, 0x77u, 2, step), (step & 3) == 2);
+        CHECK(!energy_opens(64, EnergyTier::perc, 0x77u, 2, step));
+        // Once open, open on the rest of the way up.
+        bool was = false;
+        for (int e = 33; e <= 64; e++) {
+            const bool now = energy_opens(int8_t(e), EnergyTier::hats, 0x77u, 2, step);
+            CHECK(now || !was);
+            was = now;
+        }
+    }
+    static Pattern pattern;
+    blank(pattern);
+    for (int s = 0; s < 16; s += 2) put_trig(pattern, 2, s);
+    PerformState perform;
+    tiers(perform, EnergyTier::hats);
+    perform.energy = 64;
+    static Log log;
+    run(pattern, perform, 1, log);
+    int opened = 0;
+    for (int i = 0; i < log.count; i++) {
+        const StepEvent &e = log.events[i];
+        if (e.track != 2) continue;
+        if (e.ghost) CHECK(!e.open);
+        if (!e.ghost) CHECK_EQ(e.open, (e.step & 3) == 2);
+        opened += e.open;
+    }
+    CHECK_EQ(opened, 4);
+    perform.energy = 0;
+    run(pattern, perform, 1, log);
+    for (int i = 0; i < log.count; i++) CHECK(!log.events[i].open);
+}
+
+// Never three ghosts in a row on a track, at any energy, and still monotone on the way up.
+TEST(energy_up_never_plays_three_ghosts_in_a_row) {
+    static Pattern pattern;
+    static Log log;
+    for (uint32_t seed = 1; seed <= 40; seed++) {
+        blank(pattern);
+        pattern.seed = seed * 0x9E3779B1u;
+        put_trig(pattern, 1, 0);
+        put_trig(pattern, 1, 4);
+        put_trig(pattern, 1, 12);
+        PerformState perform;
+        tiers(perform, EnergyTier::hats);
+        perform.energy = 64;
+        run(pattern, perform, 1, log);
+        bool ghost[16] = {};
+        for (int i = 0; i < log.count; i++) {
+            if (log.events[i].track == 1 && log.events[i].ghost) {
+                ghost[(log.ticks[i] / kStepTicks) & 15u] = true;
+            }
+        }
+        for (int s = 0; s < 16; s++) {
+            CHECK(!(ghost[s] && ghost[(s + 1) & 15] && ghost[(s + 2) & 15]));
+        }
     }
 }

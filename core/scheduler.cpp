@@ -460,6 +460,12 @@ int Scheduler::tick(const uint32_t lane_ticks[kTracks], uint32_t frame, const Pa
                                       velocity)) {
                         continue;
                     }
+                    // Never three ghosts in a row: two empty steps before that both draw a
+                    // ghost leave this one out (core/energy.hpp).
+                    if (energy_ghost_run(source, int(state.timing.length), perform.energy, tier,
+                                         seed, t, firing.step)) {
+                        continue;
+                    }
                     const int from =
                         energy_source_step(source, int(state.timing.length), firing.step);
                     if (from < 0) continue;    // a track that plays nothing stays silent
@@ -474,6 +480,7 @@ int Scheduler::tick(const uint32_t lane_ticks[kTracks], uint32_t frame, const Pa
                     event.slide = false;
                     event.trigless = false;
                     event.ghost = true;
+                    event.open = false;
                     event.frame = frame;
                     event.ratchet_index = 0;
                     event.ratchet_count = 1;
@@ -541,6 +548,7 @@ int Scheduler::tick(const uint32_t lane_ticks[kTracks], uint32_t frame, const Pa
                 event.slide = slide;
                 event.trigless = true;
                 event.ghost = false;
+                event.open = false;
                 event.frame = frame;
                 event.ratchet_index = 0;
                 event.ratchet_count = 1;
@@ -562,13 +570,15 @@ int Scheduler::tick(const uint32_t lane_ticks[kTracks], uint32_t frame, const Pa
                 event.track = uint8_t(t);
                 event.step = firing.step;
                 event.note = note;
-                event.velocity = span_velocity(step.velocity, 0, hits,
-                                               1.0f / float(hits), ramp);
+                event.velocity = energy_lift(span_velocity(step.velocity, 0, hits,
+                                                           1.0f / float(hits), ramp),
+                                             perform.energy);
                 event.length_index = step.length;
                 event.accent = accent;
                 event.slide = slide;
                 event.trigless = false;
                 event.ghost = false;
+                event.open = false;
                 event.frame = frame;
                 event.ratchet_index = 0;
                 event.ratchet_count = 1;
@@ -583,18 +593,23 @@ int Scheduler::tick(const uint32_t lane_ticks[kTracks], uint32_t frame, const Pa
             }
             const uint8_t hits = ratchet_hits(step.ratchet);
             const RatchetRamp ramp = ratchet_shape(step.ratchet);
+            // ENERGY up: the hit lifted, and a hat's off-beat opened (core/energy.hpp).
+            const bool opens = energy_opens(perform.energy, EnergyTier(perform.energy_tier[t]),
+                                            seed, t, firing.step);
             for (uint8_t hit = 0; hit < hits; hit++) {
                 if (written >= limit) break;
                 StepEvent &event = out[written++];
                 event.track = uint8_t(t);
                 event.step = firing.step;
                 event.note = note;
-                event.velocity = ratchet_velocity(step.velocity, hit, hits, ramp);
+                event.velocity =
+                    energy_lift(ratchet_velocity(step.velocity, hit, hits, ramp), perform.energy);
                 event.length_index = step.length;
                 event.accent = accent;
                 event.slide = slide;
                 event.trigless = false;
                 event.ghost = false;
+                event.open = hits == 1 && opens;
                 event.frame = frame + ratchet_frame(hit, hits, state.step_samples);
                 event.ratchet_index = hit;
                 event.ratchet_count = hits;
@@ -633,6 +648,7 @@ bool stutter_event(const Pattern &pattern, int track, int step, uint32_t frame, 
     out.slide = (played.flags & kStepSlide) != 0;
     out.trigless = !has_trig;
     out.ghost = false;
+    out.open = false;
     out.frame = frame;
     out.ratchet_index = 0;
     out.ratchet_count = 1;

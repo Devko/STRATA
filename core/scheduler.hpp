@@ -60,6 +60,8 @@ struct StepEvent {
     // locks and chord from, NOT where it plays, so nothing may light that step for it: a ghost
     // lights no step and no trig glow. On a track whose arp is on it plays one note, not a run.
     bool ghost = false;
+    // ENERGY up opens it (core/energy.hpp, energy_opens): HAT plays it open, as a long step.
+    bool open = false;
     uint32_t frame = 0;          // frame within the audio block: sample accuracy
     uint8_t ratchet_index = 0;   // 0 for the first hit of a step, then 1, 2, ...
     uint8_t ratchet_count = 1;   // how many hits this step produces in total

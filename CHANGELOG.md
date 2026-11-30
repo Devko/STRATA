@@ -8,6 +8,12 @@ the project file format or the controls.
 
 ### Added
 
+- **OPN: open hats from the step's length.** HAT's CYM page has a fourth knob, OPN. Above 0, a
+  step longer than one step plays open with OPN as its decay, and the next hit on the track cuts
+  it, so an open hat needs no locks. A roll's hits and ENERGY's ghosts stay closed. GENERATE's
+  HATS on such a track writes the off-beat 8ths open. 0, the default and what an older kit
+  loads as, plays every step as before.
+
 - **AUTO REC.** On RESAMPLE with an input as the source, knob D sets a threshold (OFF, then -60
   to -6 dB). OK then waits for the input (`WAITING`) instead of a bar, with the transport stopped
   or running, and the take starts on the first sound over the threshold, keeping the 20 ms before
@@ -97,6 +103,10 @@ the project file format or the controls.
   its hits over the slices in loop order (LEAP the chance of another slice), and over zones by
   a repeating figure; WHAT NOTES on such a track rewrites the slices only. A SNARE part on a clap
   (CLP 32 or more) has two ghost notes at most.
+- **ENERGY up is a peak, ENERGY down keeps the off-beat hat.** Up lifts every hit towards full
+  velocity (the quiet ones most), opens a HAT track's off-beat hats from +32 when its OPN is up,
+  and never puts three ghosts in a row on a track. Down thins a HAT track's 16ths, then its
+  beats, and the off-beat hats last.
 - **VA POLY and WAVE POLY: the filter follows the keys.** Above middle C the cutoff rises three
   quarters of an octave for each octave played, so the top notes of a chord keep their
   harmonics. Middle C and everything below it sound as before. Projects with high chords on

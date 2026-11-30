@@ -521,6 +521,11 @@ bool generate_track(Pattern &pattern, int track, GenType type, const GenSettings
         }
         changed |= put(step.velocity, uint8_t(clamp_int(v, 1, 127)));
 
+        if (type == GenType::hats && context.open_hats && settings.what != GenWhat::notes) {
+            // Open on the off-beat 8ths, two steps; closed elsewhere, one step.
+            changed |= put(step.length, uint8_t((i & 3) == 2 ? 10 : 8));
+        }
+
         if (type == GenType::hats && settings.leap > 0) {
             // FILL's ratchets, off the off-beats: at 100 a quarter of those hits roll, a third
             // of them in three.
@@ -586,6 +591,7 @@ GenContext gen_context(const Pattern &pattern, const GenTrackInfo (&info)[kTrack
         c.zones = me.zones;
     }
     c.clap = me.type == GenType::snare && me.clp >= kGenClapLevel;
+    c.open_hats = me.type == GenType::hats && me.opn > 0;
     if (me.type != GenType::mono) return c;
 
     const int bass = gen_bass_track(info);
