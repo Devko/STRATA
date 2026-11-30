@@ -159,6 +159,11 @@ public:
     // AS) or a project that still plays the originals (SAVE).
     bool request_save_as(const char *name);
 
+    // PROJECTS' push D: collect the open project into its own folder without a new name (a
+    // project saved before collecting existed), then save it. Says NOTHING TO COLLECT when every
+    // file is already there.
+    void request_collect();
+
     // Rename a project on the card: the folder PROJECTS/`from` becomes PROJECTS/`to`. Enaga has
     // no rename call (<enaga/files.hpp>: save, remove, make_folder), so it is a copy and a
     // delete, ordered so that a card pulled at any moment loses nothing:
@@ -762,6 +767,7 @@ private:
     CollectPlan collect_plan_;
     int collect_index_ = 0;
     bool collect_wanted_ = false;  // SAVE AS: everything not yet in the folder is copied
+    bool collect_asked_ = false;   // PROJECTS' push D: say so even when nothing was copied
     bool collect_done_ = false;    // the pending save's collect has run
     uint16_t collect_copied_ = 0;
     uint16_t collect_missing_ = 0;

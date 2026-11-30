@@ -621,8 +621,17 @@
         // the SmplTrek's sample pool on a card that has that and no /SAMPLES.
         const char *current = engine_.project().kit.tracks[selected_].sample;
         char folder[SampleList::kFolderBytes];
-        if (!SampleList::in_browsable_folder(current) ||
-            !SampleList::folder_of(current, folder, int(sizeof folder))) {
+        char own[SampleList::kFolderBytes];
+        const bool have_own = storage_.samples_folder(own, sizeof own);
+        if (have_own && (collect_track_local(engine_.project().kit.tracks[selected_]) ||
+                         collect_in_folder(current, own))) {
+            // A collected file: the open project's own folder (PROJECT at the top level), which
+            // is where it is found whatever folder its stored path still names.
+            int i = 0;
+            for (; own[i] != '\0'; i++) folder[i] = own[i];
+            folder[i] = '\0';
+        } else if (!SampleList::in_browsable_folder(current) ||
+                   !SampleList::folder_of(current, folder, int(sizeof folder))) {
             const char *top = SampleList::root(SampleList::kSamplesRoot).path;
             const char *pool = SampleList::root(SampleList::kPoolRoot).path;
             if (!storage_.folder_exists(top) && storage_.folder_exists(pool)) top = pool;
@@ -755,10 +764,16 @@
                     notice(mode_name(mode_));
                     return true;
                 }
-                // Up a folder, with the cursor on the one we left.
+                // Up a folder, with the cursor on the one we left. The project's own folder is
+                // a top-level entry (PROJECT): up from it is the top level, not the data folder.
                 char parent[SampleList::kFolderBytes];
+                char own[SampleList::kFolderBytes];
+                const bool from_own = storage_.samples_folder(own, sizeof own) &&
+                                      SampleList::same_name(list.folder(), own);
                 SampleList::parent_of(list.folder(), parent, int(sizeof parent));
-                const char *left = SampleList::name_of(list.folder());
+                if (from_own) parent[0] = '\0';
+                const char *left =
+                    from_own ? SampleList::kProjectLabel : SampleList::name_of(list.folder());
                 int i = 0;
                 for (; left[i] != '\0' && i < SampleList::kEntryNameBytes - 1; i++) {
                     sample_seek_name_[i] = left[i];
@@ -907,6 +922,18 @@
             }
         }
         switch (key) {
+            case ENAGA_KEY_PUSH_D:
+                // Push D collects the OPEN project's samples into its folder and saves it, for a
+                // project from before collecting existed (SAVE AS collects on its own).
+                if (shift_) return false;               // FUNC + push D: kill all bands
+                if (!storage_.card_usable()) {
+                    notice("NO CARD");
+                    return true;
+                }
+                storage_.request_collect();
+                projects_reread_ = true;
+                notice("COLLECTING");
+                return true;
             case ENAGA_KEY_PUSH_B:
             case ENAGA_KEY_PUSH_C: {
                 // Push B renames and push C deletes the project under the cursor: the two card

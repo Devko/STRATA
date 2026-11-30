@@ -1368,6 +1368,13 @@ own that plays two or more files, one of them a RESAMPLE take from `/RECORD`. Be
   PC, SAMPLES and all; the new one still plays. `____`
 - Time for the first SAVE AS of a project with about 30 MB of loops: `____ s`
 
+**W103. Collect without a new name, and PROJECT in the browser (3 min).** A project of your own
+saved before W102, that plays at least one file.
+- PROJECTS, push D: `COLLECTING`, then `SAVED 1 SAMPLE` (your count); the name stays. Push D
+  again: `NOTHING TO COLLECT`. `____`
+- EDIT on a track playing one of those files, OK: the browser opens in the project's folder.
+  CLR: the top level, `PROJECT/` first under the cursor. OK on a file there loads it. `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

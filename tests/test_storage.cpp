@@ -6055,3 +6055,67 @@ TEST(storage_a_collected_zone_track_loads_every_zone_from_the_renamed_folder) {
     CHECK(host.logged("zones 2"));
     CHECK_EQ(int(slot_of(kLoopTrack).state), int(SampleState::ready));
 }
+
+TEST(storage_collect_without_a_new_name_copies_an_older_project_and_saves_it) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    make_wav("/SAMPLES/OLD.WAV", 48000, 1, 16, 400);
+    kit_sample(0, "/SAMPLES/OLD.WAV");
+    storage().request_save();                            // saved before collecting existed
+    CHECK(settle());
+    CHECK(!collect_track_local(kit_track(0)));
+    char name[Storage::kNameBytes];
+    std::strcpy(name, storage().project_name());
+
+    storage().request_collect();
+    CHECK(settle());
+    CHECK_EQ(std::strcmp(storage().project_name(), name), 0);   // the same project
+    CHECK(collect_track_local(kit_track(0)));
+    CHECK(host.has_file(collected(name, "OLD.WAV")));
+    const char *said = storage().take_collect_message();
+    CHECK(said != nullptr && std::strcmp(said, "SAVED 1 SAMPLE") == 0);
+    CHECK(!storage().dirty());
+
+    // Again: nothing left to copy, and it says so.
+    storage().request_collect();
+    CHECK(settle());
+    said = storage().take_collect_message();
+    CHECK(said != nullptr && std::strcmp(said, "NOTHING TO COLLECT") == 0);
+    // A plain save after that says nothing at all.
+    storage().request_save();
+    CHECK(settle());
+    CHECK(storage().take_collect_message() == nullptr);
+}
+
+TEST(storage_a_file_picked_from_the_projects_folder_is_marked_at_the_next_save) {
+    clean();
+    make_wav("/SAMPLES/ONE.WAV", 48000, 1, 16, 400);
+    kit_sample(0, "/SAMPLES/ONE.WAV");
+    save_as_collecting("PICKS");
+    // The copy, picked by its full path for another track (the browser's PROJECT entry).
+    CHECK(storage().request_sample_file(1, collected("PICKS", "ONE.WAV")));
+    CHECK(settle());
+    CHECK(!collect_track_local(kit_track(1)));
+    storage().request_save();
+    CHECK(settle());
+    CHECK(collect_track_local(kit_track(1)));
+    CHECK(FakeHost::the().logged("collect 0 0 0"));
+    CHECK(!FakeHost::the().has_file(collected("PICKS", "ONE-2.WAV")));   // no second copy
+}
+
+TEST(storage_the_browser_top_level_shows_project_once_there_are_collected_files) {
+    clean();
+    CHECK(storage().request_browse(""));
+    CHECK_EQ(storage().browse_list().find("PROJECT"), -1);
+    make_wav("/SAMPLES/ONE.WAV", 48000, 1, 16, 400);
+    kit_sample(0, "/SAMPLES/ONE.WAV");
+    save_as_collecting("SHOWN");
+    CHECK(storage().request_browse(""));
+    const int at = storage().browse_list().find("PROJECT");
+    CHECK_EQ(at, 0);
+    char path[kSamplePathBytes];
+    CHECK(storage().browse_list().path_of(at, path, sizeof path));
+    char own[kSamplePathBytes];
+    CHECK(storage().samples_folder(own, sizeof own));
+    CHECK_EQ(std::strcmp(path, own), 0);
+}
