@@ -502,3 +502,38 @@ buffer, with the layout (each file's first frame and length, and its sound) in
 3. BAR repitches; no time-stretch.
 4. GRAIN keeps playing zone 1.
 5. 16 zones a track, the SLC cut table's size; the format already reads a longer list.
+
+## Collect
+
+Samples step, PR 1 (Roland, 2026-11-30; design doc "STRATA sample collect and on-box sample
+prep"). SAVE AS copies every file the kit plays into `PROJECTS/<NAME>/SAMPLES/` and the kit then
+plays the copies. Roland's answers to the doc's questions 2-4 and 8: SAVE AS always collects, a
+SAVE of a collected project copies the files added since, takes are copied never moved, no
+CLEAN UP for unused copies yet.
+
+- **The mark is the zone record's FLAGS bit 0** (`kZoneFlagLocal`). A plain track that is
+  collected becomes a one-zone track, which plays as the plain file bit for bit, so the bit has a
+  record to live in. The full path of the copy is stored as well, so an older build (or one that
+  ignores the flag) plays the copy while the project keeps its name. A build that knows the bit
+  looks for the file's name in the OPEN project's `SAMPLES` folder (`collect_resolve_path`, in the
+  loader's `start_sample_file`), so a renamed or copied project finds its files; the stored path
+  is rewritten to the current folder at the next deliberate save.
+- **Order.** The copies run as their own job (`Job::collect`) before the save, a 2 MiB chunk of
+  `raw_` per read and per write, one in flight. KIT.BIN, written after them, is what switches the
+  project to the copies: a card pulled during a SAVE AS leaves a folder with no PROJECT.BIN, during
+  a SAVE a project that still plays the originals. A copy counts only once `files::info` reports
+  the source's size for it; a part-copy is removed.
+- **Names.** The file keeps its name; a name already in the folder (another source, or an earlier
+  copy) takes `-2` ... `-99` before the extension. Names are cut in the stem to fit the 112-byte
+  path. A retry after a pulled card makes a `-2` copy rather than trusting a half file.
+- **What is skipped.** Local files, files already in the folder (marked without a copy: a later
+  PROJECT browser root and PREP's WRITE put files there), missing files (said, path kept). A full
+  card stops the collect, the save still runs, and the next save copies the rest.
+- **Leaving the folder.** SAVE AS first rewrites the old folder's marked files to full, unmarked
+  paths and then copies them into the new folder. A kit-library slot stores full, unmarked paths.
+- **Rename** copies `SAMPLES/` file by file (listed in rounds of 32) before the ten files, so
+  PROJECT.BIN still lands last; **delete** empties and removes `SAMPLES/` after PROJECT.BIN and
+  before the rest.
+- Still to build in the samples step: the COLLECT row on PROJECTS for a project without a new name
+  and the PROJECT root in the sample browser (next PR), then PREP (TRIM and NORM, SLICE, WRITE)
+  and AUTO REC.
