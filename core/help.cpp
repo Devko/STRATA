@@ -464,6 +464,18 @@ constexpr Text kTempoGuard = {"TEMPO GUARD:", {
     "SAVED WITH PROJECT",
 }};
 
+// GEN ALL, the FUNC menu's last row, one UP from SAVE (app/ui_perfmix.hpp, gen_all).
+constexpr Text kGenAll = {"GEN ALL:", {
+    "FUNC+HOME UP  THE ROW",
+    "OK  A NEW PART ON",
+    "EVERY UNMUTED TRACK",
+    "EACH OF ITS OWN TYPE",
+    "KNOBS AS TRACK MENU",
+    "OK AGAIN  ANOTHER",
+    "FUNC+CLR  UNDO ALL",
+    nullptr, nullptr, nullptr,
+}};
+
 // ARR REC and ARR UNDO, the FUNC menu's arrangement rows (core/arrrec.hpp).
 constexpr Text kArrRec = {"ARR REC:", {
     "THE ROW UNDER JAM REC",
@@ -849,6 +861,7 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
         case HelpScreen::resample:  list[listed++] = &kResample; break;
         case HelpScreen::menu:
             list[listed++] = &kMenu;
+            list[listed++] = &kGenAll;
             list[listed++] = &kArrRec;
             list[listed++] = &kTempoGuard;
             break;

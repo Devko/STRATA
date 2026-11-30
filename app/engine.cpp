@@ -1124,6 +1124,22 @@ bool Engine::apply_perform(const Command &command, int track, int step) {
             break;
         }
 
+        case Cmd::generate_all: {
+            // GEN ALL (Fable review, 2026-11-29, proposal 3): an idea on every track from one
+            // press. A muted track is left as it is -- muting is how a player says "not this
+            // one" -- and so is a lane playing another pattern's part, which takes no edit
+            // (launch_refuses); the rest of the pattern still gets its parts.
+            const GenSettings settings = GenSettings::make(int(command.a), int(command.b),
+                                                           int(command.c), int(command.d));
+            bool changed = false;
+            for (int t = 0; t < kTracks; t++) {
+                if (muted_[t] || lane_borrowed(project_, t)) continue;
+                if (generate_track(live(), t, gen_type(t), settings, command.u)) changed = true;
+            }
+            if (!changed) status_.bump_refused();
+            break;
+        }
+
         case Cmd::gen_type:
             project_.settings.gen_type[track] =
                 command.a <= uint8_t(GenType::count) ? command.a : kGenTypeMachine;

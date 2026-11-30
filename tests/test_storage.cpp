@@ -640,6 +640,7 @@ const Expect kTable[] = {
     // GEN writes steps, and HOME puts them back: the bank. EVOLVE's settings are PROJECT.BIN's
     // (core/project.hpp), and HOME stops EVOLVE too.
     {Cmd::generate, kDirtyBank, "generate"},
+    {Cmd::generate_all, kDirtyBank, "generate_all"},
     {Cmd::gen_type, kDirtyProject, "gen_type"},
     {Cmd::evolve_set, kDirtyProject, "evolve_set"},
     {Cmd::evolve_config, kDirtyProject, "evolve_config"},
