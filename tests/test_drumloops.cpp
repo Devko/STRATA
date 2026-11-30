@@ -144,3 +144,32 @@ TEST(drumloops_the_hat_squares_fold_back_less_than_naive_ones) {
     CHECK(folded < fundamental / 12.0);
     CHECK(folded > fundamental / 30.0);                         // band-limited, not band-free
 }
+
+TEST(drumloops_the_snare_pair_starts_sharp_and_settles) {
+    // With no snap the two phases are the plain accumulators they always were, bit for bit.
+    static float plain[4096], snapped[4096];
+    float pa = 0.0f, pb = 0.25f, snap = 0.0f;
+    strata_snare_pair(plain, 4096, 0.004f, 0.00588f, &pa, &pb, &snap, 0.9965f);
+    float ra = 0.0f, rb = 0.25f;
+    for (int i = 0; i < 4096; i++) {
+        ra += 0.004f;
+        ra -= ra >= 1.0f ? 1.0f : 0.0f;
+        rb += 0.00588f;
+        rb -= rb >= 1.0f ? 1.0f : 0.0f;
+    }
+    CHECK(snap == 0.0f);
+    CHECK(pa == ra);
+    CHECK(pb == rb);
+
+    // With it, the first samples advance 1.35 times as fast, and the extra phase the snap adds
+    // in all is dp x snap / (1 - decay): a geometric series.
+    float qa = 0.0f, qb = 0.25f, s = 0.35f;
+    strata_snare_pair(snapped, 16, 0.0001f, 0.0f, &qa, &qb, &s, 0.9965f);
+    CHECK(qa > 16.0f * 0.0001f * 1.33f && qa < 16.0f * 0.0001f * 1.35f);
+    CHECK(s < 0.35f && s > 0.33f);
+    qa = 0.0f;
+    s = 0.35f;
+    strata_snare_pair(snapped, 4096, 0.0001f, 0.0f, &qa, &qb, &s, 0.9965f);
+    CHECK(s == 0.0f);              // gone, and at rest in exactly 0 rather than a denormal
+    CHECK_NEAR(qa, 0.0001f * (4096.0f + 0.35f / 0.0035f), 2e-4f);
+}

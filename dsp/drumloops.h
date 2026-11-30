@@ -71,8 +71,14 @@ void strata_kick_click(float *out, int n, int gate, float *slew, float *high_pas
 /* ---- SNARE ---- */
 
 /* The tuned pair: two phase accumulators through the rational soft sine, with the reference's
- * -0.1 offset and its 0.60 / 0.25 weights. *phase_a and *phase_b carry on from the last block. */
-void strata_snare_pair(float *out, int n, float dp_a, float dp_b, float *phase_a, float *phase_b);
+ * -0.1 offset and its 0.60 / 0.25 weights. *phase_a and *phase_b carry on from the last block.
+ *
+ * The snap: a struck head starts sharp and settles, which is most of what makes a synthesised
+ * snare read as hit rather than switched on. Both increments are multiplied by 1 + *snap, and
+ * *snap is multiplied by `snap_decay` a sample (and dropped to 0 once it is inaudible, so it
+ * never idles in the denormals). The caller sets *snap at the hit. */
+void strata_snare_pair(float *out, int n, float dp_a, float dp_b, float *phase_a, float *phase_b,
+                       float *snap, float snap_decay);
 
 /* ---- HAT ---- */
 

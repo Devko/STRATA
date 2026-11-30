@@ -55,6 +55,10 @@ using enaga::dsp::tan_pi;
 // ln(100): EnvelopeShape::make wants the time to reach 1% of its target where the reference
 // gives time constants, and one is ln(100) of the other.
 constexpr float kToOnePercent = 4.60517019f;
+// The snap: the body starts a little under a fourth sharp (the 909's own bend is about that)
+// and is back in tune to within a few cents in 20 ms. drumloops.h has the loop.
+constexpr float kSnap = 0.35f;
+constexpr float kSnapSeconds = 0.006f;
 
 // The rational soft sine both oscillators run through -- a triangle folded by 2x/(1+|x|), whose
 // reciprocal is a short run of multiplies on the C674x, not a division -- is the hot loop, so it
@@ -96,6 +100,7 @@ inline float root(float x) { return x <= 0.0f ? 0.0f : exp2(0.5f * log2(x)); }
 void Snare::init(float sample_rate) {
     rate_ = sample_rate > 1.0f ? sample_rate : 48000.0f;
     inv_rate_ = reciprocal(rate_);
+    snap_decay_ = exp2(-1.442695f * inv_rate_ * reciprocal(kSnapSeconds));
     for (Voice &v : voices_) {
         v = Voice{};
         v.noise_band.reset();
@@ -224,6 +229,7 @@ void Snare::start(Voice &v) {
     v.trigger_level = 0.3f + 0.7f * accent;     // the reference's trigger level
     v.phase_a = 0.0f;
     v.phase_b = 0.25f;                          // a quarter turn apart, so the pair reads as one
+    v.snap = kSnap;
     v.drum_lp.reset();
     v.noise_hp.reset();
     v.noise_band.reset();
@@ -303,7 +309,7 @@ void Snare::run(Voice &v, float *out, int n) {
 
     // The drum: the tuned pair through the soft sine, with the reference's -0.1 offset and its
     // 0.60 / 0.25 weights, in one cl6x-built pass over the block.
-    strata_snare_pair(drum_, n, dp_a, dp_b, &v.phase_a, &v.phase_b);
+    strata_snare_pair(drum_, n, dp_a, dp_b, &v.phase_a, &v.phase_b, &v.snap, snap_decay_);
 
     v.drum.render(env_, n, drum_shape_);
     enaga_scale(env_, n, v.trigger_level * drum_gain_);

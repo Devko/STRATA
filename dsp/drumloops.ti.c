@@ -146,20 +146,25 @@ static inline float soft_sine(float phase) {
 }
 
 void strata_snare_pair(float *restrict out, int n, float dp_a, float dp_b, float *phase_a,
-                       float *phase_b) {
+                       float *phase_b, float *snap, float snap_decay) {
     float pa = *phase_a;
     float pb = *phase_b;
+    float s = *snap;
     int i;
     for (i = 0; i < n; i++) {
-        pa += dp_a;
+        /* The snap (drumloops.h): both oscillators sharp by `s`, which dies away. */
+        const float bend = 1.0f + s;
+        pa += dp_a * bend;
         pa -= pa >= 1.0f ? 1.0f : 0.0f;
-        pb += dp_b;
+        pb += dp_b * bend;
         pb -= pb >= 1.0f ? 1.0f : 0.0f;
         /* the reference's -0.1 offset and its 0.60 / 0.25 weights */
         out[i] = -0.1f + 0.60f * soft_sine(pa) + 0.25f * soft_sine(pb);
+        s = s > 1.0e-5f ? s * snap_decay : 0.0f;
     }
     *phase_a = pa;
     *phase_b = pb;
+    *snap = s;
 }
 
 /* ---- HAT ---- */
