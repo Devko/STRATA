@@ -495,6 +495,8 @@ private:
     // track's depth, with the source's forced to 0 so a track never ducks under itself. Called
     // at init, whenever a kit arrives (params_from_kit) and on every Cmd::set_duck.
     void apply_duck();
+    void apply_slices(int t);
+    void check_slice_man(int t, uint32_t file_frames);
 
     void build_placeholder_sample();
 

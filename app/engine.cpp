@@ -868,9 +868,27 @@ bool Engine::apply_sound(const Command &command, int track, int) {
             break;
 
         case Cmd::set_slice_mode: {
-            const uint8_t mode = command.a == kSliceAuto ? kSliceAuto : kSliceEqual;
+            const uint8_t mode = command.a == kSliceAuto || command.a == kSliceMan ? command.a
+                                                                                : kSliceEqual;
             project_.kit.tracks[track].slice_mode = mode;
-            pool_[track].sampler.set_auto_slices(mode == kSliceAuto);
+            apply_slices(track);
+            break;
+        }
+
+        case Cmd::slice_man_point: {
+            KitSliceMan &man = project_.kit.tracks[track].slice_man;
+            if (command.step >= kSliceManMax) break;
+            man.at[command.step] = command.u;
+            apply_slices(track);
+            break;
+        }
+
+        case Cmd::slice_man_count: {
+            KitSliceMan &man = project_.kit.tracks[track].slice_man;
+            man.count = command.a > kSliceManMax ? uint8_t(kSliceManMax) : command.a;
+            man.file_frames = command.u;
+            for (int i = man.count; i < kSliceManMax; i++) man.at[i] = 0;
+            apply_slices(track);
             break;
         }
 
@@ -2376,6 +2394,7 @@ void Engine::take_kit(const Kit &from_kit) {
         // choke group came back without them (app/storage.hpp: a kit is "exactly what
         // a project's KIT.BIN holds"). params_from_kit applies SLC below.
         to.slice_mode = from.slice_mode;
+        to.slice_man = from.slice_man;
         to.lfo_trig = from.lfo_trig;
         for (int s = 0; s < kModSlots; s++) to.mod[s] = from.mod[s];
         to.choke = from.choke;
@@ -2668,6 +2687,12 @@ bool Engine::apply_samples(const Command &command, int track, int) {
             } else {
                 pool_[track].grain.set_sample(data, frames, channels, rate_);
             }
+            // SLC MAN against the file's length: zone 1's when it is one zone. Two or more zones
+            // do not slice.
+            if (pool_[track].sampler.zone_count() < 2) {
+                check_slice_man(track, pool_[track].sampler.zone_count() == 1 ? zones.frames[0]
+                                                                              : frames);
+            }
             break;
         }
 
@@ -2949,9 +2974,30 @@ void Engine::params_from_kit() {
         // step, which is the same reason Cmd::set_param mirrors into effective_.
         effective_[t] = params_[t];
         mix_[t].level = track.level < 0.0f ? 0.0f : (track.level > 2.0f ? 2.0f : track.level);
-        pool_[t].sampler.set_auto_slices(track.slice_mode == kSliceAuto);
+        apply_slices(t);
     }
     apply_duck();
+}
+
+// SLC on the sampler as the kit says: AUTO's points came with the sample, MAN's are the kit's.
+void Engine::apply_slices(int t) {
+    const KitTrack &track = project_.kit.tracks[t];
+    Sampler &sampler = pool_[t].sampler;
+    sampler.set_auto_slices(track.slice_mode == kSliceAuto);
+    sampler.set_man_slices(track.slice_man.at, track.slice_man.count,
+                           track.slice_mode == kSliceMan);
+}
+
+// SLC MAN's points belong to the file they were placed on: a file of another length (swapped,
+// trimmed outside, or rewritten) drops them and the track slices AUTO, and the screen says so.
+// A stream does not slice, and its length is not the buffer's, so it keeps them.
+void Engine::check_slice_man(int t, uint32_t file_frames) {
+    KitTrack &track = project_.kit.tracks[t];
+    if (track.slice_mode != kSliceMan || track.slice_man.file_frames == file_frames) return;
+    track.slice_mode = kSliceAuto;
+    track.slice_man = KitSliceMan{};
+    apply_slices(t);
+    status_.bump_slices_reset(t);
 }
 
 void Engine::apply_duck() {

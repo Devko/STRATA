@@ -178,9 +178,10 @@ enum class Cmd : uint8_t {
     // --- kit and sound ---
     set_param,         // track, a: param index, b: value; or c = 1: b is an int8 delta
     set_track_level,   // track, f: level; or c = 1: f is a delta, the result clamped to 1.5
-    // SLC AUTO on a track (KitTrack::slice_mode): a: kSliceAuto or kSliceEqual. The points it
-    // cuts at came with the sample (Engine::slices_for_load).
-    set_slice_mode,    // track, a: 0 equal, 1 AUTO
+    // SLC on a track (KitTrack::slice_mode): a: kSliceEqual, kSliceAuto or kSliceMan. AUTO's
+    // points came with the sample (Engine::slices_for_load), MAN's are the kit's
+    // (Cmd::slice_man_point).
+    set_slice_mode,    // track, a: 0 equal, 1 AUTO, 2 MAN
     // LFO TRIG on a track (KitTrack::lfo_trig, dsp/lfo.hpp): a: kLfoTrigFree, Retrig or OneShot.
     set_lfo_trig,      // track, a: 0 FREE, 1 RETRIG, 2 ONE-SHOT
     // One mod slot (KitTrack::mod, core/modslot.hpp), whole: a: the slot (0, 1), b: the source
@@ -489,6 +490,14 @@ enum class Cmd : uint8_t {
     // setting, so the kit is unsaved after it.
     zone_set,          // track, step: zone, a: ZoneField, u: value
 
+    // SLC MAN (PREP SLICE, KitTrack::slice_man), the audio side's like slice_mode. One point:
+    // step: its index (under kSliceManMax), u: its frame from the file's start; the count stays.
+    // Then the count: a: how many, u: the file's length they were placed on. Points first, then
+    // the count, so the sampler never cuts at a point not yet written. Set slice_mode kSliceMan
+    // with set_slice_mode. A kit setting, so the kit is unsaved after it.
+    slice_man_point,   // track, step: index, u: frame
+    slice_man_count,   // track, a: count, u: file frames
+
     count
 };
 
@@ -690,6 +699,11 @@ struct Status {
     // The glue compressor's gain, thousandths (1000 = no reduction), for MIXER's master page.
     std::atomic<uint16_t> comp_gain_milli{1000};
     std::atomic<uint8_t> limit_seen{0};
+    // SLC MAN points dropped because the file they were placed on changed length (Cmd::
+    // set_sample): bumped once per reset, the track in slices_reset_track, so the screen can say
+    // SLICES RESET. Audio context writes, main reads.
+    std::atomic<uint8_t> slices_reset{0};
+    std::atomic<uint8_t> slices_reset_track{0};
     // Where the playing pattern is: ticks into its current pass, and the pass's length in ticks
     // (master length x 24). For the top line's bar.beat and the progress line under it.
     std::atomic<uint16_t> pattern_into{0};
@@ -981,6 +995,14 @@ struct Status {
     // Audio context only, so load-then-store is safe with one writer (see the note above).
     void bump_refused() {
         refused.store(refused.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+    }
+
+    // Audio context only, one writer: the track first, so a reader that sees the bump (acquire)
+    // sees which.
+    void bump_slices_reset(int track) {
+        slices_reset_track.store(uint8_t(track), std::memory_order_relaxed);
+        slices_reset.store(uint8_t(slices_reset.load(std::memory_order_relaxed) + 1),
+                           std::memory_order_release);
     }
 
     // Audio context only, one writer, as bump_song_end.

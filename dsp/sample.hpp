@@ -110,6 +110,13 @@ public:
     // worked out here and in prepare(), never per sample.
     void set_slice_points(const SlicePoints &points);
     void set_auto_slices(bool on);
+    // SLC MAN (PREP SLICE, docs/DESIGN_NOTES.md "Prep"): the window cut at every hand-placed
+    // point inside it, ascending frames from the file's start, whatever SLC says. With no point
+    // inside it the window is one slice. `count` 0 leaves MAN (back to equal or AUTO, as
+    // set_auto_slices last said). Points are the project's, so set_sample keeps them: the
+    // engine drops them itself when the file's length changed (Engine::check_slice_man).
+    void set_man_slices(const uint32_t *at, int count, bool on);
+    bool man_slices() const { return man_; }
 
     // ZONES (docs/DESIGN_NOTES.md, "Zones"): the buffer set_sample handed over holds up to 16
     // files one after another, and `layout` says where each is and how it plays. Called right
@@ -150,7 +157,9 @@ public:
     void advance_clock(int frames, bool running);
     bool auto_slices() const { return auto_; }
     // How many slices the next trigger chooses among, and whether they are the detected ones.
-    int slice_count() const { return zone_count_ >= 2 ? 1 : (cuts_ > 0 ? cuts_ : slices_); }
+    int slice_count() const {
+        return zone_count_ >= 2 ? 1 : (cuts_ > 0 ? cuts_ : (man_ ? 1 : slices_));
+    }
     bool slicing_by_points() const { return cuts_ > 0; }
     int point_count() const { return points_.count; }
     // The i-th slice's first frame, for tests and a later waveform display.
@@ -315,6 +324,10 @@ private:
     // slices; cuts_ is 0 when slicing is equal.
     SlicePoints points_{};
     bool auto_ = false;
+    // SLC MAN: the hand-placed points, and whether they cut instead of SLC.
+    bool man_ = false;
+    int man_count_ = 0;
+    int32_t man_at_[kSlicesMax - 1] = {};
     int cuts_ = 0;
     int32_t cut_[kSlicesMax + 1] = {};
     bool sustains_ = false;        // SUS up (the ASR page): a note holds while gated

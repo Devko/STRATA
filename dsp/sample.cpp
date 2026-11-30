@@ -278,10 +278,27 @@ void Sampler::recompute_window() {
     slice_frames_ = float(window_len_) * kInvSlices[slices_ - 1];
     play_len_ = clampi(int32_t(slice_frames_), 0, window_len_);
 
-    // SLC AUTO: the window cut at the strongest slices_ - 1 points inside it, in place order.
-    if (!auto_ || slices_ < 2 || points_.count == 0) return;
     const int32_t end = window_start_ + window_len_;
     int n = 0;
+    // SLC MAN: every hand-placed point inside the window, SLC aside. None inside: one slice.
+    if (man_) {
+        cut_[n++] = window_start_;
+        for (int i = 0; i < man_count_; i++) {
+            const int32_t at = man_at_[i];
+            if (at > cut_[n - 1] && at < end) cut_[n++] = at;
+        }
+        cut_[n] = end;
+        cuts_ = n;
+        if (n == 1) {
+            slice_frames_ = float(window_len_);
+            play_len_ = window_len_;
+            cuts_ = 0;
+        }
+        return;
+    }
+
+    // SLC AUTO: the window cut at the strongest slices_ - 1 points inside it, in place order.
+    if (!auto_ || slices_ < 2 || points_.count == 0) return;
     cut_[n++] = window_start_;
     for (int i = 0; i < points_.count; i++) {
         const int32_t at = int32_t(points_.at[i]);
@@ -441,8 +458,18 @@ void Sampler::set_auto_slices(bool on) {
     recompute_window();
 }
 
+void Sampler::set_man_slices(const uint32_t *at, int count, bool on) {
+    man_count_ = 0;
+    for (int i = 0; at != nullptr && i < count && i < kSlicesMax - 1; i++) {
+        man_at_[man_count_++] = at[i] > uint32_t(INT32_MAX) ? INT32_MAX : int32_t(at[i]);
+    }
+    man_ = on;
+    recompute_window();
+}
+
 int32_t Sampler::slice_start(int i) const {
     if (cuts_ > 0) return cut_[clampi(i, 0, cuts_ - 1)];
+    if (man_) return window_start_;
     return window_start_ + int32_t(float(clampi(i, 0, slices_ - 1)) * slice_frames_);
 }
 
@@ -695,7 +722,7 @@ void Sampler::start(Voice &v) {
         base = cut_[slice];
         len = cut_[slice + 1] - base;
         v.note_ratio = 1.0f;
-    } else if (slices_ > 1) {
+    } else if (slices_ > 1 && !man_) {
         // The note picks a slice. Clamped, not wrapped: notes past the last slice hold on it,
         // which keeps a chopped loop in order across the pads and needs no integer modulo.
         const int32_t slice = clampi(int32_t(t.note) - kRootNote, 0, slices_ - 1);
