@@ -1311,6 +1311,48 @@ TEST(mixer_reverb_duck_pulls_the_return_down_while_the_duck_is_down) {
     CHECK_EQ(reverb_tail_energy(1.0f, 22, 6), reverb_tail_energy(0.0f, 22, 6));
 }
 
+// RDK with the reverb idle: the duck running must not mix in what the shared wet buffer last
+// held (here the frozen delay's block, which then played twice and buzzed at the duck's rate).
+// With the reverb never running, RDK changes nothing at all.
+namespace {
+float idle_reverb_duck_energy(float rdk) {
+    SendSettings sends = silent_sends();
+    sends.delay_seconds = 0.1f;
+    sends.delay_feedback = 0.5f;
+    sends.delay_level = 1.0f;
+    sends.delay_to_reverb = 0.0f;
+    sends.reverb_level = 1.0f;
+    sends.reverb_duck = rdk;
+    const MasterSettings master = transparent_master();
+    TrackParams p = neutral_params();
+    p.set(kSna, 127);
+    p.set(kSnb, 0);
+    ChainMix mix;
+    static Mixer mixer;
+    mixer.init(kRate);
+    mixer.set_duck(0.001f, 0.1f, 0.05f);
+    static float out[2 * kFrames];
+    float mono[kFrames];
+    float sum = 0.0f;
+    for (int b = 0; b < 120; b++) {
+        fill_signal(Signal::sine, mono, kFrames, b, b < 40 ? 0.5f : 0.0f);
+        if (b == 60) mixer.freeze_delay(true);
+        if (b >= 60 && b % 8 == 0) mixer.trigger_duck(0);
+        mixer_block(mixer, sends, master, p, mix, mono, out);
+        if (b >= 60) sum += energy_of(out, 2 * kFrames);
+    }
+    mixer.freeze_delay(false);
+    return sum;
+}
+}  // namespace
+
+TEST(mixer_reverb_duck_adds_nothing_while_the_reverb_is_idle) {
+    const float open = idle_reverb_duck_energy(0.0f);
+    CHECK(open > 0.0f);
+    CHECK_EQ(idle_reverb_duck_energy(0.5f), open);
+    CHECK_EQ(idle_reverb_duck_energy(1.0f), open);
+}
+
 // PSH: gain into the limiter. Unity at 0 (bit-exact with no push), louder and denser above it,
 // and never past the ceiling.
 TEST(mixer_push_drives_the_limiter_without_passing_the_ceiling) {

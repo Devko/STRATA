@@ -1059,7 +1059,7 @@ void Mixer::finish_block(float *out, int frames) {
             enaga_add(mix_l_, scratch_, n);
             enaga_add(mix_r_, scratch_, n);
         }
-    } else if (duck_return && n > 0) {
+    } else if (duck_return && n > 0 && running_b) {
         strata_duck_mix(mix_l_, wet_l_, duck_curve_, reverb_duck_, n);
         strata_duck_mix(mix_r_, wet_r_, duck_curve_, reverb_duck_, n);
     }
