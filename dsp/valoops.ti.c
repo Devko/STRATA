@@ -106,6 +106,30 @@ void strata_va_drive_filter(float *restrict work, int n, int mode, enaga_svf *s1
         g += step;                                                             \
     }
 
+/* The saturating filter (valoops.h, strata_va_back_sat): the same steps, with the resonant
+ * stage's first integrator state put through the soft clip after each one. */
+#define VA_SAT(s) ((s).s1 = enaga_soft_clip((s).s1))
+#define VA_FILTER_LP24_SAT(x, y)                                               \
+    do {                                                                       \
+        VA_FILTER_LP24(x, y);                                                  \
+        VA_SAT(t2);                                                            \
+    } while (0)
+#define VA_FILTER_LP12_SAT(x, y)                                               \
+    do {                                                                       \
+        VA_FILTER_LP12(x, y);                                                  \
+        VA_SAT(t2);                                                            \
+    } while (0)
+#define VA_FILTER_BP12_SAT(x, y)                                               \
+    do {                                                                       \
+        VA_FILTER_BP12(x, y);                                                  \
+        VA_SAT(t2);                                                            \
+    } while (0)
+#define VA_FILTER_HP12_SAT(x, y)                                               \
+    do {                                                                       \
+        VA_FILTER_HP12(x, y);                                                  \
+        VA_SAT(t2);                                                            \
+    } while (0)
+
 /* One function per filter mode, each with the envelope's three cases: twelve specialised,
  * branch-free loops, as Enaga keeps its own loops specialised on the output. */
 #define VA_BACK_FUNCTION(NAME, FILTER)                                                         \
@@ -148,6 +172,10 @@ VA_BACK_FUNCTION(va_back_lp24, VA_FILTER_LP24)
 VA_BACK_FUNCTION(va_back_lp12, VA_FILTER_LP12)
 VA_BACK_FUNCTION(va_back_bp12, VA_FILTER_BP12)
 VA_BACK_FUNCTION(va_back_hp12, VA_FILTER_HP12)
+VA_BACK_FUNCTION(va_back_lp24_sat, VA_FILTER_LP24_SAT)
+VA_BACK_FUNCTION(va_back_lp12_sat, VA_FILTER_LP12_SAT)
+VA_BACK_FUNCTION(va_back_bp12_sat, VA_FILTER_BP12_SAT)
+VA_BACK_FUNCTION(va_back_hp12_sat, VA_FILTER_HP12_SAT)
 
 void strata_va_back(float *restrict out, const float *restrict work, int n, int mode, enaga_svf *s1,
                     const enaga_svf_coefficients *c1, enaga_svf *s2,
@@ -166,6 +194,28 @@ void strata_va_back(float *restrict out, const float *restrict work, int n, int 
         break;
     default:
         va_back_hp12(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step);
+        break;
+    }
+}
+
+void strata_va_back_sat(float *restrict out, const float *restrict work, int n, int mode,
+                        enaga_svf *s1, const enaga_svf_coefficients *c1, enaga_svf *s2,
+                        const enaga_svf_coefficients *c2, float pre, float inv_pre,
+                        enaga_envelope *amp, const enaga_envelope_shape *shape, float drive,
+                        float gain, float step) {
+    if (n <= 0) return;
+    switch (mode) {
+    case STRATA_VA_LP24:
+        va_back_lp24_sat(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step);
+        break;
+    case STRATA_VA_LP12:
+        va_back_lp12_sat(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step);
+        break;
+    case STRATA_VA_BP12:
+        va_back_bp12_sat(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step);
+        break;
+    default:
+        va_back_hp12_sat(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step);
         break;
     }
 }

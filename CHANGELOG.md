@@ -97,6 +97,14 @@ the project file format or the controls.
   original is never written over; slice points move with the trim.
 ### Changed
 
+- **VA MONO: the filter saturates.** Resonance compresses and thickens as it is driven, like a
+  ladder filter's, instead of keeping one shape at every level: acid lines squelch. Quiet and
+  unresonant sounds are unchanged; resonant ones come out a little lower (ACID by about 1 dB).
+  VA POLY and the WAVE machines keep the clean filter.
+- **HAT: less fizz on top.** The six metal oscillators are band-limited, so the hats lose the
+  fold-back grit above 8 kHz and keep their tone.
+- **SNARE: the body snaps.** It starts about a fourth sharp and settles within 20 ms, like a
+  struck head, on every snare sound.
 - **The demo's kick is TECHNO, and every SOUNDS list plays at one level.** The factory kit's
   kick is SOUNDS' TECHNO (first in the KCK list; a new KICK track gets it), its fader at 0.43 so
   A01's kick sits about 2 LU over the old 909's. In each list the sounds play about as loud as

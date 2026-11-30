@@ -79,6 +79,34 @@ separately.
 All eight pass with cl6x. The top of `stack`'s profile after it: `envelope_steps` 6.95%,
 `VaVoice::run` 6.71%, `strata_svf_inplace` 5.92%, `va_back_lp12` 5.30%, `reverb_chunk` 3.89%.
 GCC-only figures were not taken: the loop is the same C there, compiled by the same GCC.
+### The synthesis review's taste calls, #307 (2026-11-30, emulator, Enaga v0.4.0)
+
+VA MONO's saturating filter, HAT's band-limited squares and SNARE's snap, on the branch at
+`c3cc0e8` against `main` at `e392d2d` in the same session (`-j 2`, one emulator slot). With cl6x
+all 19 scenarios pass and the three changes together cost **0.55 to 0.82 points**; the worst case
+is `stack` at **46.93%**.
+
+| Scenario | cl6x, main | cl6x, branch | GCC-only, main | GCC-only, branch |
+| --- | --- | --- | --- | --- |
+| stack | 46.38% | 46.93% | 82.65% | 89.76% |
+| genload | 34.33% | 35.08% | 66.36% | 68.73% |
+| factory | 29.21% | 30.03% | 56.88% | 58.84% |
+| osc | 29.02% | 29.83% | 56.69% | 58.65% |
+
+`stack` with cl6x: mean 36.04% to 36.84%, p99 41.51% to 42.08%. `genload`: mean 20.92% to
+21.48%, p99 29.75% to 30.55%. The other scenarios on the branch, cl6x / GCC-only: energy
+37.77 / 72.51, varispeed 36.26 / 68.80, gen 32.51 / 64.68, wave 32.38 / 65.53, fm 31.82 / 62.56,
+width 31.57 / 64.43, cym 31.19 / 59.94, grain 31.18 / 64.77, drumbus 31.06 / 59.52, ambient
+30.58 / 68.03, wavescan 30.29 / 58.37, visuals 30.03 / 59.30, usersounds 29.92 / 58.40, asr
+29.83 / 58.65, m0 7.22 / 11.67.
+
+GCC-only, which is not what ships, pays about 2 points for the same code, and in `stack` that
+takes the peak past the CPU guard's second level: the guard sheds load, ENERGY stops at +62 and
+VariSpeed at +11.8, and the scenario's two checks on them fail where `main` passes. The other
+seven GCC-only failures (ambient, energy, fm, gen, grain, wave, width) fail on `main` too.
+
+After this run the hat loop was changed to fold each phase once a sample instead of twice
+(the same samples, bit for bit); that has not been measured on the device.
 
 ### The synthesis review pass, #303 (2026-11-30, emulator, Enaga v0.4.0)
 

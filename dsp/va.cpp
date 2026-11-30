@@ -850,6 +850,14 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
     // LP24's first stage only: the 12 dB modes never read c1, so they skip its reciprocal.
     const SvfCoefficients c1 =
         s.mode == VaMode::lp24 ? SvfCoefficients::from_g(g, kStageOneK) : c2;
+    if (s.filter_sat) {
+        // VA MONO: the fused loop with the saturating filter (valoops.h).
+        strata_va_back_sat(out, work, n, int(s.mode), &svf_a_.state_, &c1, &svf_b_.state_, &c2,
+                           s.pre_drive, s.inv_pre_drive, &amp_.state_,
+                           accent_ ? &s.amp_shape_accent : &s.amp_shape, s.drive, gain_,
+                           (target - gain_) * inv_n_);
+        (void)env;
+    } else {
 #if STRATA_VA_FUSED
     // The filter, the amplitude envelope and the tail in ONE loop (valoops.h): three recurrences
     // that each kept this core's units mostly idle, overlapped. Bit-exact against the passes
@@ -882,6 +890,7 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
     amp_.render(env, n, accent_ ? s.amp_shape_accent : s.amp_shape);
     strata_va_tail(out, work, env, n, s.drive, gain_, (target - gain_) * inv_n_);
 #endif
+    }
     gain_ = target;
 
     if (choke_left_ > 0) {
@@ -1000,6 +1009,9 @@ void VaMono::init(float sample_rate) {
 void VaMono::prepare(const TrackParams &params) {
     settings_ = wave_ ? VaSettings::make_wave(params, rate_, inv_rate_, true)
                       : VaSettings::make(params, rate_, inv_rate_);
+    // VA MONO's filter saturates, for the acid squelch (valoops.h); WAVE MONO's tables carry
+    // their own character and keep the linear one.
+    settings_.filter_sat = !wave_;
     settings_.vel_cut_semis = wave_ ? kVelCutWaveMono : kVelCutVaMono;
     settings_.pitch_mod = pitch_mod_;
 
