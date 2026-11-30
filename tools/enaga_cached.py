@@ -457,6 +457,82 @@ def wrap_emulate(emulate, paths):
     wrap_turn(emulate)
 
 
+BOOT_MARGIN = 20_000_000     # cycles between "strata ready" and the first key, at the least
+
+
+def _boot_cycles(emulate, args):
+    """The cycle "strata ready" is logged at, for this app, compiler and card, cached by them."""
+    import argparse
+    ap = argparse.ArgumentParser(add_help=False)
+    ap.add_argument("app_dir", type=Path)
+    ap.add_argument("--card-mib", type=int, default=4)
+    ap.add_argument("--file", action="append", default=[])
+    known, _ = ap.parse_known_args(args)
+    h = hashlib.sha256(b"boot 1\n")
+    _hash_tree(h, known.app_dir, "app")
+    _hash_tree(h, ENAGA / "firmware", "firmware")
+    h.update(f"ti {os.environ.get('ENAGA_TI_CGT', '')}\ncard {known.card_mib}\n".encode())
+    for item in known.file:
+        card_path, local = item.split("=", 1)
+        h.update(f"file {card_path}\n".encode())
+        h.update(hashlib.sha256(Path(local).read_bytes()).digest())
+    key = h.hexdigest()
+    root = cache_root()
+    if root is not None and (root / "boot" / key / "cycles").is_file():
+        return int((root / "boot" / key / "cycles").read_text())
+    import card
+    emu = emulate.Emulation(known.app_dir, card_files=card.file_args(known.file),
+                            card_mib=known.card_mib, keep_audio=False)
+    ready = None
+    with emu:
+        while ready is None and emu.cpu.state()["cycles"] < 3_000_000_000:
+            result = emu.run(10_000_000)
+            if result["error"]:
+                break
+            if "strata ready" in emu.log():
+                ready = emu.cpu.state()["cycles"]
+    if ready is not None and root is not None:
+        _store("boot", key, lambda folder: (folder / "cycles").write_text(str(ready)))
+    return ready
+
+
+def _after_boot(emulate, args):
+    """--key, --turn, --power-off and --cycles moved later by however much boot outgrew them.
+
+    Scenarios press their first key at a fixed cycle, PLAY at 300 M mostly, and a key pressed
+    before the app listens is lost. Boot grows with the factory project: about 320 M cycles at
+    #283 and more at #290, when 51 scenarios lost their PLAY at once (2026-11-30). So the boot is
+    measured, once per app, compiler and card (cached), and when the first key would come less
+    than BOOT_MARGIN after "strata ready", every event and the run's end move later by the same
+    amount. Nothing moves otherwise, so a scenario that already waits long enough runs exactly
+    as before. STRATA_BOOT_SHIFT=off turns it off.
+    """
+    if os.environ.get("STRATA_BOOT_SHIFT", "on") == "off":
+        return args
+    firsts = [int(args[i + 1].split("@")[1], 0) for i in range(len(args) - 1)
+              if args[i] in ("--key", "--turn")]
+    if not firsts:
+        return args
+    ready = _boot_cycles(emulate, args)
+    if ready is None:
+        return args                 # the app never got ready: the scenario reports that itself
+    shift = ready + BOOT_MARGIN - min(firsts)
+    if shift <= 0:
+        return args
+    shift = -(-shift // 10_000_000) * 10_000_000      # in whole 10 M steps
+    _say(f"boot_shift: strata ready at {ready // 1_000_000} M, every key {shift // 1_000_000} M later")
+    out = list(args)
+    if "--cycles" not in out:
+        out += ["--cycles", str(400_000_000)]      # emulate.py's default, moved below
+    for i in range(len(out) - 1):
+        if out[i] in ("--key", "--turn"):
+            what, at = out[i + 1].split("@")
+            out[i + 1] = f"{what}@{int(at, 0) + shift}"
+        elif out[i] in ("--power-off", "--cycles"):
+            out[i + 1] = str(int(out[i + 1], 0) + shift)
+    return out
+
+
 def main(argv):
     if len(argv) < 1 or argv[0] not in ("build_app", "emulate"):
         print(__doc__, file=sys.stderr)
@@ -470,6 +546,7 @@ def main(argv):
     if tool == "emulate":
         module = importlib.import_module("emulate")
         wrap_emulate(module, paths)
+        args = _after_boot(module, args)
     sys.argv = [str(ENAGA / "tools" / f"{tool}.py"), *args]
     return module.main(args)
 
