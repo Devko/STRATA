@@ -39,9 +39,16 @@ bool zone_set_path(KitTrack &track, int index, const char *path);
 // (SAMPLES' OK, a resample into the track).
 void zones_clear(KitTrack &track);
 
-// True when the two tracks would load the same files: the same zone count and the same paths in
-// the same order, or both with no zones and the same `sample`. Per-zone settings are not files,
-// so a kit recall that only changes them reloads nothing.
+// True when the track is one zone that plays its whole file as is: START 0, END 0, no level,
+// tune, choke or gain, ONE. A collected plain track is such a zone (core/collect.hpp), and the
+// loader reads it as the plain file it plays as, so a file too long for RAM still streams (a
+// zone never does). Only the FLAGS may be set.
+bool zone_plays_as_file(const KitTrack &track);
+
+// True when the two tracks would load the same files the same way: the same zone count and the
+// same paths in the same order, or both with no zones and the same `sample`, and both or neither
+// loaded as the plain file (zone_plays_as_file). Other per-zone settings are not files, so a kit
+// recall that only changes them reloads nothing.
 bool zones_same_files(const KitTrack &a, const KitTrack &b);
 
 // Copies the zone list (and with it `sample`) from `from` to `to`: what a kit recall does with

@@ -144,7 +144,20 @@
     // One field of the zone under the cursor: the record in the kit and the sampler's copy.
     void zone_write(ZoneField field, uint32_t value) {
         KitTrack &kit = engine_.project_for_load().kit.tracks[selected_];
+        const bool as_file = zone_plays_as_file(kit);
+        if (as_file && storage_.streaming(selected_)) {
+            // A file too long for RAM streams, and a zone must fit in RAM: it stays the file.
+            KitTrack trial = kit;
+            if (zone_set_field(trial, zone_cursor_, field, value) && !zone_plays_as_file(trial)) {
+                notice("FILE STREAMS: NO EDIT");
+                return;
+            }
+        }
         if (!zone_set_field(kit, zone_cursor_, field, value)) return;
+        // A one-zone track that played its file as is was loaded as the plain file, with no zone
+        // in the sampler to take the field: the first edit that makes it a zone loads it as one.
+        const bool reload = as_file && !zone_plays_as_file(kit) &&
+                            engine_.zones_for_load(selected_).count == 0;
         Command command;
         command.cmd = Cmd::zone_set;
         command.track = uint8_t(selected_);
@@ -152,6 +165,7 @@
         command.a = uint8_t(field);
         command.u = zone_field(zone_sound(kit.zones[zone_cursor_]), field);
         post_command(command);
+        if (reload) storage_.request_sample(selected_);
     }
 
     // A sound edit on a track with no zones has nothing to edit: says how to make one.

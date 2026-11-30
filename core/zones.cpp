@@ -91,8 +91,16 @@ void zones_clear(KitTrack &track) {
     track.zone_count = 0;
 }
 
+bool zone_plays_as_file(const KitTrack &track) {
+    if (track.zone_count != 1) return false;
+    const ZoneSound sound = zone_sound(track.zones[0]);
+    return sound.start == 0 && sound.end == 0 && sound.level == 0 && sound.tune == 0 &&
+           sound.mode == kZoneModeOne && sound.choke == 0 && sound.gain == 0;
+}
+
 bool zones_same_files(const KitTrack &a, const KitTrack &b) {
     if (a.zone_count != b.zone_count) return false;
+    if (zone_plays_as_file(a) != zone_plays_as_file(b)) return false;
     if (a.zone_count == 0) return same_path(a.sample, b.sample);
     for (int z = 0; z < a.zone_count && z < kZonesMax; z++) {
         if (!same_path(a.zones[z].path, b.zones[z].path)) return false;

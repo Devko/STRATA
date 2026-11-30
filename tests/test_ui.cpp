@@ -15385,6 +15385,24 @@ TEST(ui_zones_the_sampler_takes_a_sound_edit_on_a_loaded_zone) {
     sampler.set_sample(nullptr, 0, 1, 48000.0f);
 }
 
+TEST(ui_zones_the_first_edit_of_a_track_loaded_as_its_file_loads_it_as_a_zone) {
+    // One zone that plays its file as is loads as the plain file (a collected track), so the
+    // sampler has no zone to take an edit: the first that makes it a zone loads it as one.
+    Strata &app = fresh();
+    zone_track(1);
+    CHECK(zone_plays_as_file(app_engine().project().kit.tracks[0]));
+    CHECK_EQ(int(app_engine().zones_for_load(0).count), 0);
+    zones_open();
+    app.on_encoder(2, 1);                                // LVL +1
+    pump(40);
+    CHECK_EQ(int(zone_in_kit(0).level), 1);
+    // A zone load of the track began: A.WAV is not on this card, so it ends as a FAIL.
+    CHECK(FakeHost::the().last_log() != nullptr &&
+          std::strcmp(FakeHost::the().last_log(), "zones 0 NOT FOUND") == 0);
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_CLR);
+}
+
 TEST(ui_zones_clr_twice_removes_and_func_up_down_moves) {
     Strata &app = fresh();
     zone_track(3);

@@ -6173,6 +6173,46 @@ TEST(storage_the_browser_top_level_shows_project_once_there_are_collected_files)
     CHECK_EQ(std::strcmp(path, own), 0);
 }
 
+TEST(storage_a_collected_file_too_long_for_ram_still_streams) {
+    // Collecting makes a plain track one zone, to carry the local mark. A zone never streams, so
+    // one that plays its file as is loads as that plain file: a long take keeps streaming.
+    clean();
+    make_huge("/SAMPLES/HUGE.WAV");
+    kit_sample(kLoopTrack, "/SAMPLES/HUGE.WAV");
+    Kit &kit = engine().project_for_load().kit;
+    CHECK_EQ(collect_mark(kit, "/SAMPLES/HUGE.WAV", "/SAMPLES/HUGE.WAV"), 1);
+    kit.tracks[kLoopTrack].zones[0].flags = 0;      // here, not in a project's folder
+    CHECK(zone_plays_as_file(kit.tracks[kLoopTrack]));
+    CHECK(storage().request_sample(kLoopTrack));
+    CHECK(settle_long());
+    CHECK(storage().last_error() == nullptr);
+    CHECK(storage().streaming(kLoopTrack));
+    CHECK_EQ(int(engine().zones_for_load(kLoopTrack).count), 0);
+
+    // With a sound of its own it is a zone, which must fit in RAM.
+    kit.tracks[kLoopTrack].zones[0].start = 4800;
+    CHECK(!zone_plays_as_file(kit.tracks[kLoopTrack]));
+    CHECK(storage().request_sample(kLoopTrack));
+    CHECK(settle_long());
+    CHECK(!storage().streaming(kLoopTrack));
+    CHECK_EQ(int(slot_of(kLoopTrack).state), int(SampleState::failed));
+}
+
+TEST(storage_a_one_zone_track_with_a_sound_of_its_own_loads_as_a_zone) {
+    clean();
+    make_wav("/SAMPLES/HIT.WAV", 48000, 1, 16, 3000);
+    kit_sample(kLoopTrack, "/SAMPLES/HIT.WAV");
+    Kit &kit = engine().project_for_load().kit;
+    CHECK_EQ(collect_mark(kit, "/SAMPLES/HIT.WAV", "/SAMPLES/HIT.WAV"), 1);
+    kit.tracks[kLoopTrack].zones[0].flags = 0;
+    CHECK(load_sample(kLoopTrack));
+    CHECK_EQ(int(engine().zones_for_load(kLoopTrack).count), 0);     // the plain file
+    kit.tracks[kLoopTrack].zones[0].gain = 12;
+    CHECK(load_sample(kLoopTrack));
+    CHECK_EQ(int(engine().zones_for_load(kLoopTrack).count), 1);
+    CHECK_EQ(int(engine().zones_for_load(kLoopTrack).sound[0].gain), 12);
+}
+
 // --- a section's KIT ---------------------------------------------------------------
 
 namespace {
