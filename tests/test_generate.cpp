@@ -585,3 +585,168 @@ TEST(gen_settings_edges) {
     CHECK(GenSettings::make(50, 1, 0, int(GenWhat::count)).what == GenWhat::both);
     CHECK(GenSettings::make(50, 1, 0, int(GenWhat::count) - 1).what == GenWhat(int(GenWhat::count) - 1));
 }
+
+// --- the ensemble (review of 2026-11-30, proposal 2) ------------------------------------------
+
+namespace {
+
+// The factory kit's shape: kick, clap, hats, perc, acid (no SUB), bass (SUB 80), chord, a loop
+// of eight slices.
+void band(GenTrackInfo (&info)[kTracks]) {
+    const GenType types[kTracks] = {GenType::kick, GenType::snare, GenType::hats, GenType::perc,
+                                    GenType::mono, GenType::mono, GenType::poly, GenType::perc};
+    for (int t = 0; t < kTracks; t++) info[t] = GenTrackInfo{false, types[t], 0, 0, 0, false};
+    info[1].clp = 64;
+    info[5].sub = 80;
+    info[7].slices = 8;
+}
+
+int lowest_note(const Pattern &p, int track) {
+    int low = 128;
+    const TrackPattern &t = p.tracks[track];
+    for (int i = 0; i < int(t.length); i++) {
+        if ((t.steps[i].flags & kStepTrig) != 0 && t.steps[i].note < low) low = t.steps[i].note;
+    }
+    return low;
+}
+
+}  // namespace
+
+TEST(gen_bass_is_the_mono_track_with_the_most_sub) {
+    GenTrackInfo info[kTracks];
+    band(info);
+    CHECK_EQ(gen_bass_track(info), 5);
+    info[5].sub = 0;
+    CHECK_EQ(gen_bass_track(info), 4);           // a tie: the lower track
+    info[5].skip = true;                         // one MONO left, no SUB: no bass
+    CHECK_EQ(gen_bass_track(info), -1);
+    info[4].sub = kGenBassSub;
+    CHECK_EQ(gen_bass_track(info), 4);
+    info[4].type = GenType::poly;
+    CHECK_EQ(gen_bass_track(info), -1);
+}
+
+TEST(gen_all_writes_a_band) {
+    GenTrackInfo info[kTracks];
+    band(info);
+    const GenSettings s = GenSettings::make(50, 1, 30, 0);
+    int answered = 0;
+    for (uint32_t v = 0; v < 24; v++) {
+        fresh(g_a, v < 12 ? 16 : 64, 0, Scale::minor);
+        g_a.seed = 0x9E3779B9u * (v + 1);
+        CHECK(generate_all(g_a, info, s, v) >= 7);
+        const int length = int(g_a.tracks[5].length);
+        const uint64_t kick = gen_hits_over(g_a, 0, length);
+        const uint64_t bass = gen_hits_over(g_a, 5, length);
+        const uint64_t acid = gen_hits_over(g_a, 4, length);
+        CHECK(bass != 0);
+        CHECK((bass & kick) == 0);          // the bass keeps off the kick
+        CHECK((acid & bass) == 0);          // the answer plays in its gaps
+        answered += acid != 0;
+        // The bass from C2, the answer at least an octave over it.
+        CHECK(lowest_note(g_a, 5) >= 36 && lowest_note(g_a, 5) < 48);
+        if (acid != 0) CHECK(lowest_note(g_a, 4) >= lowest_note(g_a, 5) + 12);
+        // A clap: two ghosts at most (its FILL, the last beat's roll, is not a ghost).
+        int ghosts = 0;
+        for (int i = 0; i < int(g_a.tracks[1].length) - 4; i++) {
+            const int in_bar = i & 15;
+            ghosts += (g_a.tracks[1].steps[i].flags & kStepTrig) != 0 && in_bar != 4 && in_bar != 12;
+        }
+        CHECK(ghosts <= kGenClapGhosts);
+        // The loop: its hits on more than one slice, every note a slice.
+        int seen = 0;
+        for (int i = 0; i < int(g_a.tracks[7].length); i++) {
+            const Step &st = g_a.tracks[7].steps[i];
+            if ((st.flags & kStepTrig) == 0) continue;
+            CHECK(st.note >= 60 && st.note < 68);
+            seen |= 1 << (st.note - 60);
+        }
+        CHECK(__builtin_popcount(unsigned(seen)) >= 2);
+    }
+    CHECK(answered >= 20);
+
+    // The same press twice is the same band.
+    fresh(g_a, 32, 0, Scale::minor);
+    fresh(g_b, 32, 0, Scale::minor);
+    generate_all(g_a, info, s, 5);
+    generate_all(g_b, info, s, 5);
+    for (int t = 0; t < kTracks; t++) CHECK(same_track(g_a, g_b, t));
+}
+
+TEST(gen_all_leaves_skipped_tracks_and_ignores_them) {
+    GenTrackInfo info[kTracks];
+    band(info);
+    info[0].skip = true;                             // the kick muted
+    fresh(g_a, 16, 0, Scale::minor);
+    for (int i = 0; i < 16; i += 4) g_a.tracks[0].steps[i].flags |= kStepTrig;
+    fresh(g_b, 16, 0, Scale::minor);
+    for (int i = 0; i < 16; i += 4) g_b.tracks[0].steps[i].flags |= kStepTrig;
+    generate_all(g_a, info, GenSettings::make(50, 1, 30, 0), 2);
+    CHECK(same_track(g_a, g_b, 0));
+    // A muted kick does not push the bass off its steps: some variant puts a bass note on one.
+    bool on_a_beat = false;
+    for (uint32_t v = 0; v < 16 && !on_a_beat; v++) {
+        fresh(g_a, 16, 0, Scale::minor);
+        for (int i = 0; i < 16; i += 4) g_a.tracks[0].steps[i].flags |= kStepTrig;
+        generate_all(g_a, info, GenSettings::make(80, 1, 30, 0), v);
+        on_a_beat = (gen_hits_over(g_a, 5, 16) & gen_hits_over(g_a, 0, 16)) != 0;
+    }
+    CHECK(on_a_beat);
+}
+
+TEST(gen_single_track_reads_the_others) {
+    GenTrackInfo info[kTracks];
+    band(info);
+    fresh(g_a, 16, 0, Scale::minor);
+    for (int i = 0; i < 16; i += 4) g_a.tracks[0].steps[i].flags |= kStepTrig;   // four on the floor
+    for (uint32_t v = 0; v < 8; v++) {
+        const GenContext c = gen_context(g_a, info, 5);
+        CHECK(c.role == GenRole::bass);
+        CHECK(generate_track(g_a, 5, GenType::mono, GenSettings::make(90, 1, 30, 0), v, c));
+        CHECK((gen_hits_over(g_a, 5, 16) & 0x1111u) == (uint64_t(0)));
+    }
+    const GenContext answer = gen_context(g_a, info, 4);
+    CHECK(answer.role == GenRole::answer);
+    CHECK(answer.avoid == gen_hits_over(g_a, 5, 16));
+    CHECK_EQ(answer.floor_note, lowest_note(g_a, 5) + 12);
+    // A drum track has no role, a clap has its cap, a loop its slices.
+    CHECK(gen_context(g_a, info, 0).role == GenRole::plain);
+    CHECK(gen_context(g_a, info, 1).clap);
+    CHECK(!gen_context(g_a, info, 3).clap);
+    CHECK_EQ(int(gen_context(g_a, info, 7).slices), 8);
+}
+
+TEST(gen_zones_repeat_a_figure) {
+    GenTrackInfo info[kTracks];
+    band(info);
+    info[7].zones = true;
+    info[7].slices = 3;
+    fresh(g_a, 32, 0, Scale::minor);
+    const GenContext c = gen_context(g_a, info, 7);
+    CHECK(c.zones);
+    CHECK(generate_track(g_a, 7, GenType::perc, GenSettings::make(80, 1, 30, 0), 4, c));
+    // The same place in the half bar picks the same zone, every note one of the three.
+    for (int i = 0; i < 32; i++) {
+        const Step &st = g_a.tracks[7].steps[i];
+        if ((st.flags & kStepTrig) == 0) continue;
+        CHECK(st.note >= 60 && st.note < 63);
+        for (int j = i + 8; j < 32; j += 8) {
+            const Step &other = g_a.tracks[7].steps[j];
+            if ((other.flags & kStepTrig) != 0) CHECK_EQ(int(other.note), int(st.note));
+        }
+    }
+    // NOTES on a sliced PERC part rewrites the slices and keeps the rhythm.
+    const uint64_t rhythm = gen_hits_over(g_a, 7, 32);
+    generate_track(g_a, 7, GenType::perc, GenSettings::make(80, 1, 30, int(GenWhat::notes)), 9, c);
+    CHECK((gen_hits_over(g_a, 7, 32)) == (rhythm));
+}
+
+TEST(gen_hits_over_repeats_a_short_track) {
+    fresh(g_a, 4, 0, Scale::minor);
+    g_a.tracks[0].steps[0].flags |= kStepTrig;
+    CHECK((gen_hits_over(g_a, 0, 16)) == (uint64_t(0x1111)));
+    CHECK((gen_hits_over(g_a, 0, 0)) == (uint64_t(0)));
+    g_a.tracks[1].length = 64;
+    g_a.tracks[1].steps[63].flags |= kStepTrig;
+    CHECK((gen_hits_over(g_a, 1, 64)) == (uint64_t(1) << 63));
+}

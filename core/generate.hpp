@@ -165,9 +165,75 @@ struct GenSettings {
 // a 16-step bar. Exposed for the tests and for nothing else.
 int gen_hit_chance(int index, int density);
 
+// ## The ensemble (review of 2026-11-30, proposal 2)
+//
+// Generated alone, every track shares the key and nothing else: two MONO lines walk from the same
+// C3, the bass leans on the beats under the kick, a sliced loop plays one slice and a clap gets
+// a snare's ghosts. So GEN and GEN ALL hand each track a GenContext read off the rest of the
+// pattern, and the part takes a ROLE in it:
+//
+//   BASS    the MONO track with the most SUB (the lower track on a tie), when there are two MONO
+//           tracks or it has a SUB of kGenBassSub or more. It starts from C2 (kGenBassBase) on an
+//           empty track, its anchors are the off-beat 8ths from kGenFloorDensity, its weights
+//           favour the off-beats and the 16ths, and it keeps off every step the kick plays.
+//   ANSWER  every other MONO track while there is a bass: the walk at least an octave over the
+//           bass's bottom note (C3 on an empty track), its hits only in the bass's gaps.
+//   PLAIN   the rest, as GEN always wrote them.
+//
+// A PERC part on a track of slices or zones spreads its hits over them through the note (note
+// 60 is slice or zone 1): slices play in their place in the loop (a hit at a quarter of the bar
+// takes the slice a quarter in) with LEAP the chance of another one, zones by a figure drawn per
+// place in the half bar, so the part repeats as a groove rather than at random. A SNARE part on
+// a clap (CLP of kGenClapLevel or more) writes at most kGenClapGhosts ghosts.
+//
+// GEN ALL writes the kicks first, then the bass against them, then the answers against the bass,
+// then the rest; GEN on one track reads the others as they stand.
+
+enum class GenRole : uint8_t { plain = 0, bass, answer };
+
+constexpr uint8_t kGenBassBase = 36;         // C2: where a BASS part with no notes starts
+constexpr uint8_t kGenBassSub = 40;          // a lone MONO track with this much SUB is a bass
+constexpr uint8_t kGenClapLevel = 32;        // SNARE's CLP from here is a clap
+constexpr int kGenClapGhosts = 2;
+constexpr uint8_t kGenSliceNote = 60;        // the note of slice and zone 1
+
+struct GenContext {
+    GenRole role = GenRole::plain;
+    uint64_t avoid = 0;          // bit i: step i of the part takes no hit (the kick's or the bass's)
+    int floor_note = -1;         // ANSWER: the lowest note the walk may start from
+    uint8_t slices = 0;          // 2 or more: a PERC part spreads its hits over them
+    bool zones = false;          // and they are zones rather than slices of one file
+    bool clap = false;           // SNARE: at most kGenClapGhosts ghosts
+};
+
+// What GEN knows of each track: the engine fills one a track.
+struct GenTrackInfo {
+    bool skip = false;           // muted or playing another pattern's lane: GEN ALL leaves it,
+                                 // and its hits do not count for the others
+    GenType type = GenType::mono;
+    uint8_t sub = 0;             // the OSC page's SUB (0 on a machine without one)
+    uint8_t clp = 0;             // SNARE's CLP (0 on any other machine)
+    uint8_t slices = 0;          // the sampler's slice or zone count
+    bool zones = false;
+};
+
+// The bass among `info`'s tracks, or -1.
+int gen_bass_track(const GenTrackInfo (&info)[kTracks]);
+
+// `track`'s hits as a mask over `length` steps, its own pattern repeated when it is shorter.
+uint64_t gen_hits_over(const Pattern &pattern, int track, int length);
+
+// The context `track` is written in, read off the pattern as it stands.
+GenContext gen_context(const Pattern &pattern, const GenTrackInfo (&info)[kTracks], int track);
+
 // Writes a new part of `type` on `track` (the steps of its own length) and reports whether
-// anything changed. A drum type leaves the notes as they are.
+// anything changed. A drum type leaves the notes as they are (a PERC part over slices or zones
+// writes the notes that pick them).
 bool generate_track(Pattern &pattern, int track, GenType type, const GenSettings &settings,
-                    uint32_t variant);
+                    uint32_t variant, const GenContext &context = GenContext{});
+
+// GEN ALL: every track not skipped, in the order above. Returns how many changed.
+int generate_all(Pattern &pattern, const GenTrackInfo (&info)[kTracks], const GenSettings &settings,
+                 uint32_t variant);
 
 }  // namespace strata

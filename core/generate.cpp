@@ -26,7 +26,7 @@ inline uint32_t mix32(uint32_t h) {
 // same number read twice. Append only: a new value changes no existing draw.
 enum Draw : uint32_t {
     d_hit = 1, d_velocity, d_move, d_size, d_gate, d_direction, d_root, d_slide,
-    d_fill, d_ratchet, d_accent, d_octave, d_figure, d_progression, d_anchor
+    d_fill, d_ratchet, d_accent, d_octave, d_figure, d_progression, d_anchor, d_slice, d_shuffle
 };
 
 // A number in 0..n-1 for this identity: multiply-shift from the high bits, no divide.
@@ -121,6 +121,19 @@ int type_chance(GenType type, int index, int density) {
     return chance > 100 ? 100 : chance;
 }
 
+// BASS's anchors and chances: the off-beat 8ths, the oldest techno bass there is, certain from
+// kGenFloorDensity; then the 16ths between, and the beats least (the kick has them).
+bool bass_anchor(int index, int density) {
+    return density >= kGenFloorDensity && (index & 3) == 2;
+}
+
+int bass_chance(int index, int density) {
+    const int cls = position_class(index);
+    const int w = cls == 2 ? 80 : cls == 3 ? 35 : 10;
+    const int chance = (w * clamp_int(density, 0, 100) + 30) / 60;
+    return chance > 100 ? 100 : chance;
+}
+
 // Velocity ranges, {low, high}: an anchor, then by position class off the anchors.
 struct VelocityRange {
     int low, high;
@@ -194,14 +207,16 @@ int base_note(int from, uint8_t root, int octaves) {
 
 // MONO's notes: the walk through the key the header describes.
 bool write_mono(Pattern &pattern, int track, int length, const GenSettings &settings,
-                uint32_t variant, int from) {
+                uint32_t variant, int from, int floor_note) {
     TrackPattern &t = pattern.tracks[track];
     const uint32_t seed = pattern.seed;
     const int scale = int(pattern.scale);
     const uint8_t root = uint8_t(pattern.root % 12);
     const int per_octave = scale_size(scale);
     const int top = per_octave * int(settings.range);
-    const int base = base_note(from, root, int(settings.range));
+    int base = base_note(from, root, int(settings.range));
+    // An ANSWER sits at least an octave over the bass: up by octaves while there is room.
+    while (base < floor_note && base + 12 + 12 * int(settings.range) <= 127) base += 12;
     bool changed = false;
 
     int degree = 0;
@@ -328,6 +343,35 @@ bool write_poly(Pattern &pattern, int track, int length, const GenSettings &sett
     return changed;
 }
 
+// A PERC part over slices or zones: the note of each hit picks one (the header says how).
+bool write_slices(Pattern &pattern, int track, int length, const GenSettings &settings,
+                  uint32_t variant, const GenContext &context) {
+    TrackPattern &t = pattern.tracks[track];
+    const uint32_t seed = pattern.seed;
+    const int n = context.slices;
+    bool changed = false;
+    for (int i = 0; i < length; i++) {
+        Step &step = t.steps[i];
+        if ((step.flags & kStepTrig) == 0) continue;
+        int k;
+        if (context.zones) {
+            k = roll(seed, track, i & 7, d_slice, variant, n);
+        } else {
+            k = ((i & 15) * n) >> 4;
+            if (roll(seed, track, i, d_shuffle, variant, 100) < int(settings.leap)) {
+                k = roll(seed, track, i, d_slice, variant, n);
+            }
+        }
+        const uint8_t note = uint8_t(clamp_int(int(kGenSliceNote) + k, 0, 127));
+        if (step.note != note) {
+            step_shift_extra_notes(pattern, track, i, int(note) - int(step.note));
+            step.note = note;
+            changed = true;
+        }
+    }
+    return changed;
+}
+
 }  // namespace
 
 const char *gen_what_name(GenWhat what) {
@@ -387,11 +431,14 @@ int gen_hit_chance(int index, int density) {
 }
 
 bool generate_track(Pattern &pattern, int track, GenType type, const GenSettings &settings,
-                    uint32_t variant) {
+                    uint32_t variant, const GenContext &context) {
     if (track < 0 || track >= kTracks) return false;
     if (int(type) >= int(GenType::count)) type = GenType::mono;
     const bool melodic = gen_type_melodic(type);
-    if (!melodic && settings.what == GenWhat::notes) return false;
+    const bool sliced = type == GenType::perc && context.slices >= 2;
+    if (!melodic && !sliced && settings.what == GenWhat::notes) return false;
+    const bool bass = type == GenType::mono && context.role == GenRole::bass;
+    const bool clap = type == GenType::snare && context.clap;
 
     TrackPattern &t = pattern.tracks[track];
     const int length = clamp_int(int(t.length), 1, kStepsPerTrack);
@@ -421,14 +468,30 @@ bool generate_track(Pattern &pattern, int track, GenType type, const GenSettings
 
     bool changed = false;
 
+    // The part's anchors and chances, in its role.
+    auto anchored_at = [&](int i) {
+        if (((context.avoid >> i) & 1u) != 0) return false;
+        return bass ? bass_anchor(i, settings.density)
+                    : type_anchor(type, i, settings.density, figure, anchor);
+    };
+    auto chance_at = [&](int i) {
+        if (((context.avoid >> i) & 1u) != 0) return 0;
+        return bass ? bass_chance(i, settings.density) : type_chance(type, i, settings.density);
+    };
+
     // --- the rhythm ---
     if (settings.what != GenWhat::notes) {
+        int ghosts = 0;
         for (int i = 0; i < length; i++) {
             Step &step = t.steps[i];
-            const bool forced = type_anchor(type, i, settings.density, figure, anchor) ||
-                                (fill && i >= fill_from && i < last_bar + 16);
-            const bool want = forced || roll(seed, track, i, d_hit, variant, 100) <
-                                            type_chance(type, i, settings.density);
+            const bool filled = fill && i >= fill_from && i < last_bar + 16;
+            const bool forced = anchored_at(i) || filled;
+            bool want = forced || roll(seed, track, i, d_hit, variant, 100) < chance_at(i);
+            if (want && clap && !forced && (i & 15) != 4 && (i & 15) != 12) {
+                // A clap's ghost: two a part at most.
+                want = ghosts < kGenClapGhosts;
+                ghosts += want ? 1 : 0;
+            }
             const bool have = (step.flags & kStepTrig) != 0;
             if (want == have) continue;
             if (want) {
@@ -449,7 +512,7 @@ bool generate_track(Pattern &pattern, int track, GenType type, const GenSettings
     for (int i = 0; i < length; i++) {
         Step &step = t.steps[i];
         if ((step.flags & kStepTrig) == 0) continue;
-        const bool anchored = type_anchor(type, i, settings.density, figure, anchor);
+        const bool anchored = anchored_at(i);
         const VelocityRange range = type_velocity(type, i, anchored);
         int v = range.low + roll(seed, track, i, d_velocity, variant, range.high - range.low + 1);
         if (fill && i >= fill_from) {
@@ -475,11 +538,101 @@ bool generate_track(Pattern &pattern, int track, GenType type, const GenSettings
             changed |= write_poly(pattern, track, length, settings, variant,
                                   inherit ? int(donated.note) : int(kGenPolyBase));
         } else {
+            const int empty = bass ? int(kGenBassBase) : int(kGenDefaultBase);
             changed |= write_mono(pattern, track, length, settings, variant,
-                                  inherit ? int(donated.note) : int(kGenDefaultBase));
+                                  inherit ? int(donated.note) : empty,
+                                  context.role == GenRole::answer ? context.floor_note : -1);
         }
     }
+    if (sliced && settings.what != GenWhat::rhythm) {
+        changed |= write_slices(pattern, track, length, settings, variant, context);
+    }
 
+    return changed;
+}
+
+int gen_bass_track(const GenTrackInfo (&info)[kTracks]) {
+    int best = -1;
+    int monos = 0;
+    for (int t = 0; t < kTracks; t++) {
+        if (info[t].skip || info[t].type != GenType::mono) continue;
+        monos++;
+        if (best < 0 || info[t].sub > info[best].sub) best = t;
+    }
+    if (monos >= 2) return best;
+    return best >= 0 && info[best].sub >= kGenBassSub ? best : -1;
+}
+
+uint64_t gen_hits_over(const Pattern &pattern, int track, int length) {
+    if (track < 0 || track >= kTracks) return 0;
+    const TrackPattern &t = pattern.tracks[track];
+    const int own = clamp_int(int(t.length), 1, kStepsPerTrack);
+    length = clamp_int(length, 0, kStepsPerTrack);
+    uint64_t mask = 0;
+    for (int i = 0, j = 0; i < length; i++) {
+        if ((t.steps[j].flags & kStepTrig) != 0) mask |= uint64_t(1) << i;
+        j = j + 1 == own ? 0 : j + 1;
+    }
+    return mask;
+}
+
+GenContext gen_context(const Pattern &pattern, const GenTrackInfo (&info)[kTracks], int track) {
+    GenContext c;
+    if (track < 0 || track >= kTracks) return c;
+    const GenTrackInfo &me = info[track];
+    const int length = clamp_int(int(pattern.tracks[track].length), 1, kStepsPerTrack);
+    if (me.slices >= 2) {
+        c.slices = me.slices;
+        c.zones = me.zones;
+    }
+    c.clap = me.type == GenType::snare && me.clp >= kGenClapLevel;
+    if (me.type != GenType::mono) return c;
+
+    const int bass = gen_bass_track(info);
+    if (bass < 0) return c;
+    if (bass == track) {
+        c.role = GenRole::bass;
+        for (int t = 0; t < kTracks; t++) {
+            if (t != track && !info[t].skip && info[t].type == GenType::kick) {
+                c.avoid |= gen_hits_over(pattern, t, length);
+            }
+        }
+        return c;
+    }
+    c.role = GenRole::answer;
+    c.avoid = gen_hits_over(pattern, bass, length);
+    int lowest = 128;
+    const TrackPattern &b = pattern.tracks[bass];
+    const int blen = clamp_int(int(b.length), 1, kStepsPerTrack);
+    for (int i = 0; i < blen; i++) {
+        if ((b.steps[i].flags & kStepTrig) != 0 && b.steps[i].note < lowest) lowest = b.steps[i].note;
+    }
+    c.floor_note = (lowest < 128 ? lowest : int(kGenBassBase)) + 12;
+    // An answer with every step taken would be silent: keep it to the gaps only while there are
+    // some.
+    const uint64_t all = length >= 64 ? ~uint64_t(0) : (uint64_t(1) << length) - 1;
+    if ((c.avoid & all) == all) c.avoid = 0;
+    return c;
+}
+
+int generate_all(Pattern &pattern, const GenTrackInfo (&info)[kTracks], const GenSettings &settings,
+                 uint32_t variant) {
+    const int bass = gen_bass_track(info);
+    int changed = 0;
+    // The kicks, the bass, the answers, the rest.
+    for (int pass = 0; pass < 4; pass++) {
+        for (int t = 0; t < kTracks; t++) {
+            if (info[t].skip) continue;
+            const bool kick = info[t].type == GenType::kick;
+            const bool mono = info[t].type == GenType::mono;
+            const int mine = kick ? 0 : t == bass ? 1 : mono && bass >= 0 ? 2 : 3;
+            if (mine != pass) continue;
+            if (generate_track(pattern, t, info[t].type, settings, variant,
+                               gen_context(pattern, info, t))) {
+                changed++;
+            }
+        }
+    }
     return changed;
 }
 
