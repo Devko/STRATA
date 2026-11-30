@@ -136,8 +136,13 @@
 // **No reverse grains.** Not in the SPEC's GRAIN row, and a negative stride doubles every case in
 // the bounds argument above for a sound that SPR and SIZ already reach past recognition.
 //
-// **Machines are MONO** (dsp/track.hpp): pan and stereo spread are the insert chain's, which is
-// what lets this machine sum a stereo source to mono for free in the tap gather.
+// **A grain is mono, and so is the cloud at WID 0** (dsp/track.hpp): a stereo source is summed
+// for free in the tap gather. With the track's WID up (core/width.hpp) each grain is born at its
+// own place between the speakers and the cloud renders as a pair (render_add_stereo) into a
+// stereo insert chain: the grain positions, pitches and levels are the ones the mono cloud
+// plays, from the same random draws, and the places come from a second generator, so WID never
+// changes WHAT the cloud plays, only where. A two-channel source is still summed: the place is
+// the grain's, not the file's.
 //
 // It reads the SRC page (0-3), the AMP page (8-11), ATK SUS REL on the ASR page and SCN PSP on
 // the OSC page; FLTR and FX belong to the insert chain.
@@ -150,6 +155,7 @@
 #include "grainloops.h"
 #include "overview.hpp"
 #include "track.hpp"
+#include "width.hpp"
 
 namespace strata {
 
@@ -179,6 +185,15 @@ public:
     void release(uint8_t note) override;
     void kill_all() override;
     void render_add(float *out, int frames) override;
+    // WID: the grains' reach from the middle (core/width.hpp, width_grain_pan), read at each
+    // grain's onset, so a grain in the air keeps its place. 0 is the mono cloud, to the bit.
+    void set_width(uint8_t width) override { width_ = width; }
+    bool stereo() const override { return width_stereo(width_); }
+    void render_add_stereo(float *left, float *right, int frames) override;
+    // The i-th grain's place, -1 left ... +1 right, for tests.
+    float grain_pan(int index) const {
+        return index >= 0 && index < kGrains ? grains_[index].pan : 0.0f;
+    }
     bool active() const override { return active_; }
     const char *param_name(int index) const override;
     // VariSpeed (Machine::set_pitch_mod): the read step is built at control rate in prepare, so
@@ -310,6 +325,8 @@ private:
         strata_grain s{};   // the per-sample state dsp/grainloops.h's loops work on
         int32_t left = 0;   // output samples still to render
         bool live = false;
+        float pan = 0.0f;   // its place, and the two gains of it (width_gains), latched at onset
+        float gl = 1.0f, gr = 1.0f;
     };
 
     void recompute_position();
@@ -317,8 +334,10 @@ private:
     void start_voice();
     void spawn();
     void advance_scan(int n);
-    void render_slice(float *out, int n);
-    void run(float *out, int n);
+    void render(float *out, float *right, int frames);
+    // `right` is nullptr for the mono cloud; otherwise out is the left side.
+    void render_slice(float *out, float *right, int n);
+    void run(float *out, float *right, int n);
     bool scheduling() const { return voice_on_ && playable_; }
     // The largest length, in output samples, whose every read from `start` stays inside the
     // buffer. Exact: see "how a grain is bounded" above.
@@ -338,6 +357,11 @@ private:
     enaga::dsp::Envelope amp_;
     enaga::dsp::EnvelopeShape amp_shape_{};
     enaga::dsp::Random random_{0x9E3779B9u};   // spray and hop jitter; fixed seed, so tests repeat
+    // The grains' places (WID). Its own generator, so a wide cloud draws the positions and
+    // pitches the mono cloud draws.
+    enaga::dsp::Random pan_random_{0x51ED270Bu};
+    uint8_t width_ = 0;
+    bool pan_right_ = false;       // the side the next grain goes to: they alternate
 
     // The resident PCM, owned by the caller.
     const int16_t *data_ = nullptr;
@@ -395,6 +419,7 @@ private:
 
     float window_[kWindowSize + kWindowGuard] = {};
     float scratch_[kBlock] = {};
+    float scratch_right_[kBlock] = {};
     float env_[kBlock] = {};
 };
 

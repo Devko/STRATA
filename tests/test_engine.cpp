@@ -3933,6 +3933,34 @@ TEST(engine_width_on_a_mono_track_makes_its_two_sides_differ) {
     pump();
 }
 
+// WID on a GRAIN track is the grains' (2026-11-30): the machine goes stereo and renders as a
+// pair, where a drum on the same track with the same WID stays a mono machine whose highs the
+// chain widens.
+TEST(engine_width_on_a_grain_track_makes_the_machine_stereo) {
+    Engine &engine = clean();
+    const uint8_t was = engine.project().kit.tracks[2].machine;
+    post(Cmd::set_machine, 2, 0, uint8_t(MachineId::grain));
+    pump();
+    CHECK(!engine.machine(2)->stereo());
+    strata::test::post_delta(Cmd::set_width, 2, 0, 0, 90);
+    pump(2);
+    CHECK_EQ(int(engine.project().kit.tracks[2].width), 90);
+    CHECK(engine.machine(2)->stereo());
+    // The same WID under a HAT: the kit byte stays, the machine is mono.
+    post(Cmd::set_machine, 2, 0, uint8_t(MachineId::hat));
+    pump(2);
+    CHECK(!engine.machine(2)->stereo());
+    // And back on GRAIN it is the grains' again, with no new command: every block hands it over.
+    post(Cmd::set_machine, 2, 0, uint8_t(MachineId::grain));
+    pump(2);
+    CHECK(engine.machine(2)->stereo());
+    strata::test::post_delta(Cmd::set_width, 2, 0, 0, -127);
+    pump(2);
+    CHECK(!engine.machine(2)->stereo());
+    post(Cmd::set_machine, 2, 0, was);
+    pump();
+}
+
 // SLAP (2026-11-29): a short hat with its echo on. Its echoes go on sounding after the hat's
 // voice is spent and its machine idle, and stop once the tail is over.
 TEST(engine_slap_echoes_ring_on_after_the_machine_stops) {

@@ -56,6 +56,20 @@ constexpr float width_unison_semis(uint8_t width) {
                : 0.0f;
 }
 
+// GRAIN's WID has one zone: each grain is born at its own place, and 1-127 is how far from the
+// middle the places reach, 0-1. The sides alternate grain by grain so a thin cloud stays
+// balanced, and `unit` (0-1, a random draw) is where between kGrainPanNear of the reach and all
+// of it this grain sits: none in the exact middle, where a pan would be wasted.
+constexpr float kGrainPanNear = 0.35f;
+constexpr float width_grain_reach(uint8_t width) {
+    return width == 0 || width > 127 ? 0.0f : float(width) * (1.0f / 127.0f);
+}
+constexpr float width_grain_pan(uint8_t width, bool right, float unit) {
+    const float u = unit < 0.0f ? 0.0f : (unit > 1.0f ? 1.0f : unit);
+    const float p = width_grain_reach(width) * (kGrainPanNear + (1.0f - kGrainPanNear) * u);
+    return right ? p : -p;
+}
+
 // Whether a track with this width renders in stereo.
 constexpr bool width_stereo(uint8_t width) { return width != 0 && width <= 127; }
 

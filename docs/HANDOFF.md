@@ -204,7 +204,9 @@ file-scope, never locals), `fresh()`, `pump()`, `pump_until_idle()`, `settle()`,
   length. A KEYS key-up posts `Cmd::release_note`, which releases by note, so it also lets go of
   the sequencer's same note on that track (decided 2026-11-22).
 - **Machines are mono and the insert chain spreads them**; a stereo machine would double its
-  track's insert work.
+  track's insert work. The exceptions are opt-in by WID: a POLY track's voices and a GRAIN
+  track's grains take places and the track runs a stereo chain (`Machine::render_add_stereo`);
+  at WID 0 both are mono to the bit.
 - **`VaFilterCache` is keyed on a float by exact equality**, on purpose: the question is "the same
   bits", and `VaPoly::prepare` clearing it is what makes a stale coefficient impossible.
 - **The shared voice budget** (PR #30): past 12 VA POLY voices across all tracks, a new note

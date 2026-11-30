@@ -24,11 +24,12 @@
 // written mono: VA POLY spreads by voice DETUNE rather than stereo width, and GRAIN spreads
 // position and pitch.
 //
-// It came on 2026-11-27 for the POLY machines only, and not here: PolyMachine::render_add_stereo
-// (dsp/polypool.hpp), used while a track's WID is up (core/width.hpp), into a stereo insert
-// chain (InsertChain::process_pair) that runs only on such a track. Every other machine, and
-// every POLY track at WID 0, is mono as this file says; docs/BUDGET.md "Stereo width" has what
-// the stereo path costs.
+// It came on 2026-11-27 for the POLY machines (PolyMachine::render_add_stereo,
+// dsp/polypool.hpp) and on 2026-11-30 for GRAIN, whose grains each take a place (dsp/grain.hpp):
+// Machine::render_add_stereo below, used while such a track's WID is up (core/width.hpp), into
+// a stereo insert chain (InsertChain::process_pair) that runs only on such a track. Every other
+// machine, and every POLY or GRAIN track at WID 0, is mono as this file says; docs/BUDGET.md
+// "Stereo width" has what the stereo path costs.
 #pragma once
 
 #include <cstdint>
@@ -227,6 +228,19 @@ public:
 
     // Add this block's mono output into out[0..frames).
     virtual void render_add(float *out, int frames) = 0;
+
+    // WID (KitTrack::width, core/width.hpp), for the machines that play it themselves: the POLY
+    // machines (dsp/polypool.hpp) and GRAIN (dsp/grain.hpp). The engine hands every machine its
+    // track's width at control rate and renders one that says `stereo()` through
+    // render_add_stereo, which ADDS into both sides, into a stereo insert chain. Every other
+    // machine ignores the width, stays mono, and has its highs widened by the chain instead.
+    virtual void set_width(uint8_t width) { (void)width; }
+    virtual bool stereo() const { return false; }
+    virtual void render_add_stereo(float *left, float *right, int frames) {
+        (void)left;
+        (void)right;
+        (void)frames;
+    }
 
     // True while anything is sounding, so the mixer can skip silent tracks and the UI can show
     // activity. Must be cheap.

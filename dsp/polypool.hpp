@@ -53,16 +53,16 @@ public:
 
     // WID (KitTrack::width, core/width.hpp): set by the engine each block, read at each note's
     // start. A note already sounding keeps the place and the tuning it started with.
-    void set_width(uint8_t width) { width_ = width; }
+    void set_width(uint8_t width) override { width_ = width; }
     uint8_t width() const { return width_; }
-    bool stereo() const { return width_stereo(width_); }
+    bool stereo() const override { return width_stereo(width_); }
     // How many voices one note takes: 2 in unison. The engine makes room for this many.
     int voices_per_note() const { return width_unison(width_) ? 2 : 1; }
 
     // The stereo render, for a track whose width is not 0: each voice into `left` and `right`
     // at its own place (width_gains), ADDED as render_add adds. At the middle both sides get
     // what render_add would have given the one.
-    virtual void render_add_stereo(float *left, float *right, int frames) = 0;
+    void render_add_stereo(float *left, float *right, int frames) override = 0;
 
 protected:
     uint8_t width_ = 0;

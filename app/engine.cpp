@@ -443,7 +443,7 @@ bool Engine::make_room_for_poly_voice(int track, uint8_t note) {
 
 void Engine::sync_widths() {
     for (int t = 0; t < kTracks; t++) {
-        if (polys_[t] != nullptr) polys_[t]->set_width(width_sanitized(project_.kit.tracks[t].width));
+        if (machines_[t] != nullptr) machines_[t]->set_width(width_sanitized(project_.kit.tracks[t].width));
     }
 }
 
@@ -530,8 +530,9 @@ void Engine::prepare_chain(int track) {
     // Send C, the chorus: a kit byte read here, at control rate, so nothing else has to copy it.
     mix.chorus = float(chorus_send_sanitized(project_.kit.tracks[track].chorus)) *
                  (1.0f / float(kChorusSendMax));
-    // WID on a mono track widens its highs in the chain; a POLY track's WID is its voices'.
-    mix.width = polys_[track] != nullptr
+    // WID on a mono track widens its highs in the chain; a POLY track's WID is its voices' and
+    // a GRAIN track's its grains' (machine_plays_width).
+    mix.width = machine_plays_width(machine_id_[track])
                     ? 0.0f
                     : float(width_sanitized(project_.kit.tracks[track].width)) * (1.0f / float(kWidthMax));
     // SLAP: the kit's four bytes, the division at the tempo. Off, the chain reads none of the
@@ -876,7 +877,7 @@ bool Engine::apply_sound(const Command &command, int track, int) {
                 const int next = int(width) + int(int8_t(command.b));
                 width = uint8_t(next < 0 ? 0 : (next > int(kWidthMax) ? int(kWidthMax) : next));
             }
-            if (polys_[track] != nullptr) polys_[track]->set_width(width);
+            if (machines_[track] != nullptr) machines_[track]->set_width(width);
             break;
         }
 
@@ -5147,9 +5148,10 @@ void Engine::process(const float *in, float *out, uint32_t frames) {
 
         float *mono = mixer_.scratch();
         enaga_clear(mono, int(frames));
-        // A POLY track with a width renders in stereo (core/width.hpp): its voices each at their
-        // place, through a stereo chain. Everything after the chain is as a mono track's.
-        PolyMachine *wide = polys_[t] != nullptr && polys_[t]->stereo() ? polys_[t] : nullptr;
+        // A POLY or GRAIN track with a width renders in stereo (core/width.hpp): its voices or
+        // grains each at their place, through a stereo chain. Everything after the chain is as
+        // a mono track's.
+        Machine *wide = machine->stereo() ? machine : nullptr;
         float *right = wide != nullptr ? mixer_.scratch_right() : nullptr;
         if (wide != nullptr) {
             enaga_clear(right, int(frames));

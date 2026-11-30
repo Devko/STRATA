@@ -18,6 +18,7 @@
 #include "check.hpp"
 
 #include <cstdlib>
+#include <initializer_list>
 
 #include <enaga/abi.h>
 #include <enaga/dsp.hpp>
@@ -2415,4 +2416,216 @@ TEST(grain_wave_view_brackets_pos_and_marks_each_grain_in_the_air) {
     }
     CHECK_EQ(marks, g.live_grains());
     CHECK(marks > 1);
+}
+
+// --- WID: each grain at its own place (core/width.hpp) ------------------------------------------
+
+namespace {
+
+float g_left[kCapture];
+float g_right[kCapture];
+
+int render_pair(Granular &m, const TrackParams &p, float *left, float *right, int blocks) {
+    for (int b = 0; b < blocks; b++) {
+        m.prepare(p);
+        m.render_add_stereo(left + b * kBlk, right + b * kBlk, kBlk);
+    }
+    return blocks * kBlk;
+}
+
+}  // namespace
+
+// The pair loops with both gains at 1 add to each side exactly what the mono loops add to one:
+// the same reads, the same window, the same advance.
+TEST(grain_pair_loops_at_the_middle_are_the_mono_loops_on_both_sides) {
+    fill_sine(g_mono, kSrcFrames, 1, 330.0f, kRate, 0.8f);
+    fill_sine(g_stereo, kSrcFrames, 2, 330.0f, kRate, 0.8f);
+    float window[STRATA_GRAIN_WINDOW + 2];
+    for (int i = 0; i < STRATA_GRAIN_WINDOW + 2; i++) {
+        window[i] = 0.5f - 0.5f * enaga::dsp::cos_turns(float(i % STRATA_GRAIN_WINDOW) *
+                                                         (1.0f / float(STRATA_GRAIN_WINDOW)));
+    }
+    for (int channels = 1; channels <= 2; channels++) {
+        strata_grain start{};
+        start.pos = 1000;
+        start.istep = 1;
+        start.fstep = 12345;
+        start.dq = 1.0f / 400.0f;
+        start.peak = 0.3f;
+        start.rise = 0.5f / 0.3f;
+        start.fall = 0.5f / 0.7f;
+        start.gain = 0.6f;
+        strata_grain a = start, b = start, c = start;
+        float mono[256] = {}, left[256] = {}, right[256] = {}, hard_l[256] = {}, hard_r[256] = {};
+        if (channels == 2) {
+            strata_grain_add_stereo(mono, 256, g_stereo, window, &a);
+            strata_grain_add_stereo_pair(left, right, 256, g_stereo, window, &b, 1.0f, 1.0f);
+            strata_grain_add_stereo_pair(hard_l, hard_r, 256, g_stereo, window, &c, 1.0f, 0.0f);
+        } else {
+            strata_grain_add_mono(mono, 256, g_mono, window, &a);
+            strata_grain_add_mono_pair(left, right, 256, g_mono, window, &b, 1.0f, 1.0f);
+            strata_grain_add_mono_pair(hard_l, hard_r, 256, g_mono, window, &c, 1.0f, 0.0f);
+        }
+        CHECK(peak(mono, 256) > 1000.0f);   // int16 scale: the caller's gain is not in the loop
+        for (int i = 0; i < 256; i++) {
+            CHECK_NEAR(left[i], mono[i], 0.02);   // int16 scale: an ulp is 0.002
+            CHECK_EQ(right[i], left[i]);
+            CHECK_EQ(hard_l[i], left[i]);
+            CHECK_EQ(hard_r[i], 0.0f);
+        }
+        CHECK_EQ(a.pos, b.pos);
+        CHECK_EQ(a.frac, b.frac);
+        CHECK_EQ(a.q, b.q);
+    }
+}
+
+// WID never changes WHAT the cloud plays: the wide machine's grains read the frames, at the
+// steps and gains, the mono machine's read, block after block, spray and pitch spray included.
+// Only their places differ: within the knob's reach, off the middle, sides in turn.
+TEST(grain_a_wide_cloud_plays_the_mono_clouds_grains_each_at_its_own_place) {
+    fill_sine(g_mono, kSrcFrames, 1, 440.0f, kRate, 0.7f);
+    TrackParams p = plain();
+    p.set(2, 110);    // DEN: a crowd
+    p.set(3, 90);     // SPR
+    Granular mono, wide;
+    for (Granular *g : {&mono, &wide}) {
+        g->init(kRate);
+        g->set_sample(g_mono, uint32_t(kSrcFrames), 1, kRate);
+        g->prepare(p);
+    }
+    CHECK(!mono.stereo());
+    wide.set_width(80);
+    CHECK(wide.stereo());
+    mono.trigger(hit());
+    wide.trigger(hit());
+
+    const float reach = width_grain_reach(80);
+    int lefts = 0, rights = 0;
+    for (int b = 0; b < 300; b++) {
+        float out[kBlk] = {}, l[kBlk] = {}, r[kBlk] = {};
+        mono.prepare(p);
+        mono.render_add(out, kBlk);
+        wide.prepare(p);
+        wide.render_add_stereo(l, r, kBlk);
+        for (int i = 0; i < Granular::kGrains; i++) {
+            CHECK_EQ(mono.grain_live(i), wide.grain_live(i));
+            if (!wide.grain_live(i)) continue;
+            CHECK_EQ(mono.grain_state(i).pos, wide.grain_state(i).pos);
+            CHECK_EQ(mono.grain_state(i).frac, wide.grain_state(i).frac);
+            CHECK_EQ(mono.grain_state(i).gain, wide.grain_state(i).gain);
+            CHECK_EQ(mono.grain_pan(i), 0.0f);
+            const float pan = wide.grain_pan(i);
+            const float away = pan < 0.0f ? -pan : pan;
+            CHECK(away >= kGrainPanNear * reach - 1e-6f && away <= reach + 1e-6f);
+            if (pan < 0.0f) lefts++;
+            else rights++;
+        }
+    }
+    // Sides in turn: over many grains neither side holds more than a little over half.
+    CHECK(lefts > 0 && rights > 0);
+    CHECK(lefts * 10 < (lefts + rights) * 6 && rights * 10 < (lefts + rights) * 6);
+}
+
+// The two sides of a wide cloud differ, carry about the same energy, and together hold what the
+// mono cloud held (the pan law is constant power, 1 and 1 in the middle).
+TEST(grain_a_wide_clouds_sides_differ_and_balance) {
+    fill_sine(g_mono, kSrcFrames, 1, 440.0f, kRate, 0.7f);
+    TrackParams p = plain();
+    p.set(2, 100);
+    p.set(3, 100);
+    Granular mono, wide;
+    for (Granular *g : {&mono, &wide}) {
+        g->init(kRate);
+        g->set_sample(g_mono, uint32_t(kSrcFrames), 1, kRate);
+        g->prepare(p);
+    }
+    wide.set_width(127);
+    mono.trigger(hit());
+    wide.trigger(hit());
+    clear(g_out, kCapture);
+    clear(g_left, kCapture);
+    clear(g_right, kCapture);
+    const int n = render_blocks(mono, p, g_out, 700);
+    render_pair(wide, p, g_left, g_right, 700);
+    double em = 0.0, el = 0.0, er = 0.0, diff = 0.0;
+    for (int i = 0; i < n; i++) {
+        em += double(g_out[i]) * g_out[i];
+        el += double(g_left[i]) * g_left[i];
+        er += double(g_right[i]) * g_right[i];
+        diff += double(g_left[i] - g_right[i]) * (g_left[i] - g_right[i]);
+    }
+    CHECK(em > 1.0);
+    CHECK(diff > 0.2 * em);                       // wide: the sides are far from the same
+    CHECK(el > 0.6 * er && er > 0.6 * el);        // balanced
+    CHECK(el + er > 1.2 * em && el + er < 3.0 * em);   // 2x for grains that do not correlate
+    CHECK(finite_within(g_left, n, 4.0f) && finite_within(g_right, n, 4.0f));
+}
+
+// WID back to 0 under a sounding cloud: the machine is mono again from the next block, grains in
+// the air included, and a machine that never went wide is unchanged by all of this.
+TEST(grain_width_zero_is_the_mono_render_and_adds_like_it) {
+    fill_sine(g_mono, kSrcFrames, 1, 440.0f, kRate, 0.7f);
+    const TrackParams p = plain();
+    Granular a, b;
+    for (Granular *g : {&a, &b}) {
+        g->init(kRate);
+        g->set_sample(g_mono, uint32_t(kSrcFrames), 1, kRate);
+        g->prepare(p);
+        g->trigger(hit());
+    }
+    b.set_width(100);
+    clear(g_left, kCapture);
+    clear(g_right, kCapture);
+    render_pair(b, p, g_left, g_right, 40);
+    b.set_width(0);
+    CHECK(!b.stereo());
+    clear(g_out, kCapture);
+    clear(g_other, kCapture);
+    render_blocks(a, p, g_out, 80);
+    render_blocks(b, p, g_other, 40);
+    // No spray: both machines spawn the same grains, so b's mono blocks are a's blocks 40-79.
+    for (int i = 0; i < 40 * kBlk; i++) CHECK_EQ(g_other[i], g_out[40 * kBlk + i]);
+
+    // render_add_stereo ADDS, and an idle machine touches neither side.
+    Granular idle;
+    idle.init(kRate);
+    idle.set_sample(g_mono, uint32_t(kSrcFrames), 1, kRate);
+    idle.set_width(127);
+    fill(g_left, 8 * kBlk, 0.5f);
+    fill(g_right, 8 * kBlk, -0.5f);
+    render_pair(idle, p, g_left, g_right, 8);
+    for (int i = 0; i < 8 * kBlk; i++) {
+        CHECK_EQ(g_left[i], 0.5f);
+        CHECK_EQ(g_right[i], -0.5f);
+    }
+}
+
+// The bounds oracle of grain_never_reads_outside_the_buffer, through the pair loops: a silent
+// sample between full-scale guards, both channel layouts, the extremes of every knob.
+TEST(grain_a_wide_cloud_never_reads_outside_the_buffer) {
+    for (int i = 0; i < kGuard + kTinyMax + kGuard; i++) g_guarded[i] = 32767;
+    for (int i = 0; i < (kGuard + kTinyMax + kGuard) * 2; i++) g_guarded_st[i] = 32767;
+    const int lengths[] = {4, 5, 17, 64, kTinyMax};
+    for (int channels = 1; channels <= 2; channels++) {
+        for (int frames : lengths) {
+            int16_t *data = channels == 2 ? g_tiny_st : g_tiny;
+            for (int i = 0; i < frames * channels; i++) data[i] = 0;
+            for (uint8_t value : {uint8_t(0), uint8_t(64), uint8_t(127)}) {
+                Granular g;
+                g.init(kRate);
+                g.set_sample(data, uint32_t(frames), channels, kRate);
+                g.set_width(127);
+                TrackParams p = uniform(value);
+                p.set(11, 127);
+                g.prepare(p);
+                g.trigger(hit(value < 64 ? 36 : (value == 64 ? 60 : 96)));
+                clear(g_left, 200 * kBlk);
+                clear(g_right, 200 * kBlk);
+                const int n = render_pair(g, p, g_left, g_right, 200);
+                CHECK(all_zero(g_left, n));
+                CHECK(all_zero(g_right, n));
+            }
+            for (int i = 0; i < frames * channels; i++) data[i] = 32767;
+        }
+    }
 }

@@ -3,11 +3,13 @@
 #include "check.hpp"
 
 #include <cstring>
+#include <initializer_list>
 
 #include <enaga/abi.h>
 
 #include "chain.hpp"
 #include "fmpoly.hpp"
+#include "project.hpp"
 #include "vapoly.hpp"
 #include "width.hpp"
 
@@ -70,6 +72,34 @@ float energy(const float *x, int n) {
 }  // namespace
 
 // --- the zones --------------------------------------------------------------------------------
+
+// GRAIN's WID: one zone, the grains' reach; a place is never in the exact middle, never past
+// the reach, and on the side asked for.
+TEST(width_grain_places_are_inside_the_reach_and_off_the_middle) {
+    CHECK_EQ(width_grain_reach(0), 0.0f);
+    CHECK_EQ(width_grain_reach(127), 1.0f);
+    CHECK_EQ(width_grain_reach(200), 0.0f);
+    for (uint8_t w = 1; w <= 127; w++) {
+        CHECK(width_grain_reach(w) > width_grain_reach(uint8_t(w - 1)));
+        for (float unit : {-1.0f, 0.0f, 0.5f, 1.0f, 2.0f}) {
+            const float left = width_grain_pan(w, false, unit);
+            const float right = width_grain_pan(w, true, unit);
+            CHECK_EQ(left, -right);
+            CHECK(right >= kGrainPanNear * width_grain_reach(w) - 1e-6f);
+            CHECK(right <= width_grain_reach(w) + 1e-6f);
+        }
+    }
+    CHECK_EQ(width_grain_pan(0, true, 1.0f), 0.0f);
+    CHECK_EQ(width_grain_pan(127, true, 1.0f), 1.0f);
+    CHECK_EQ(width_grain_pan(127, false, 1.0f), -1.0f);
+    // The POLY machines and GRAIN play WID themselves; a drum or a mono synth does not.
+    CHECK(machine_plays_width(uint8_t(MachineId::grain)));
+    CHECK(machine_plays_width(uint8_t(MachineId::va_poly)));
+    CHECK(machine_plays_width(uint8_t(MachineId::fm)));
+    CHECK(!machine_plays_width(uint8_t(MachineId::hat)));
+    CHECK(!machine_plays_width(uint8_t(MachineId::sample)));
+    CHECK(!machine_plays_width(uint8_t(MachineId::va_mono)));
+}
 
 TEST(width_zones_are_mono_spread_and_unison) {
     CHECK(!width_stereo(0));

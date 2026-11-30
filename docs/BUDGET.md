@@ -463,6 +463,12 @@ with cl6x. Its ceiling is the shared budget: unison counts two voices a note aga
 loses notes sooner. All 50 scenarios pass with cl6x with it on top of the chorus (2026-11-27);
 worst 34.20%, `genload`.
 
+**GRAIN (2026-11-30).** A GRAIN track's WID pans each grain at its onset and renders the cloud
+as a pair (`strata_grain_add_mono_pair`: one more multiply-add a sample a grain) into the stereo
+chain. `scenario_grainwide` is `scenario_grain` (SHIMMR on track 8) with track 8's WID at 48.
+**Not measured yet**: cl6x and the emulator run on Roland's PC. The estimate is the review's, 1 to
+1.5 points with cl6x, most of it the second chain.
+
 ### The line input (2026-11-28, emulator, Enaga v0.4.0)
 
 The INPUT jacks as a mixer strip (MIXER IN / IN+, `Engine::run_input`): one more insert chain,

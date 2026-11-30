@@ -756,3 +756,18 @@ are not that big, so lets go with it", 2026-11-30); each is the milder of the va
 Measured and left alone: free-running oscillator phases on VA POLY (a stab's level then varies
 1.7 dB from hit to hit), oversampling anywhere, and anti-aliasing the insert chain's DRV and the
 drum bus clip (their fold-over is at -40 dB or lower).
+
+- **GRAIN in stereo (item 6).** `Machine` carries the stereo interface the POLY machines had
+  (`set_width`, `stereo`, `render_add_stereo`), and the engine renders any machine that says
+  `stereo()` as a pair into `InsertChain::process_pair`; `machine_plays_width` (core/project.hpp)
+  is what keeps the mono chain's widening of the highs off such a track. A grain's place is
+  drawn at its onset by `width_grain_pan` (core/width.hpp): sides in turn, so a thin cloud does
+  not lean, and 35-100% of the knob's reach, because a grain in the exact middle spends a pan on
+  nothing. The places come from a generator of their own, so the positions, pitches and levels
+  are the mono cloud's draw for draw (`grain_a_wide_cloud_plays_the_mono_clouds_grains_...`),
+  and at WID 0 the mono loops run untouched. The pair loops (dsp/grainloops.ti.c) are the mono
+  loops with a second multiply-add; a two-channel source is still summed, since reading both
+  channels per grain would double the loads of a loop that is already load-bound. One zone and
+  no unison: a cloud is already many voices. On GRAIN this replaces the highs widening of
+  2026-11-29, which no release carried. Not measured with cl6x yet: `scenario_grainwide` against
+  `scenario_grain`.
