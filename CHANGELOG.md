@@ -113,6 +113,23 @@ the project file format or the controls.
   and A01 a quiet murmur of it. Macros B and D and the DUB, DARK and TENSION scenes take the
   acid track in. The demo sounds different; saved projects open and sound as they did.
 
+### Fixed
+
+- **CLR out of PREP no longer removes a zone.** Leaving PREP with CLR lands on ZONES, where CLR
+  twice removes the zone under the cursor; a run of CLRs to get out removed one, with no undo.
+  CLRs that follow the one that left PREP, each within 2 s of the last, say `OK GOES BACK` and
+  remove nothing.
+- **PREP's confirmations last 2 s**, as every other one: `CLR AGAIN: REMOVE` on SLICE and
+  `OK AGAIN: WRITE` on WRITE no longer wait for the next key.
+- **FUNC help on the track menu and on ZONES** shows their own keys. It showed GRID's, which
+  says A-D turn the EDIT page.
+- **ENERGY's ghosts after an open hat are closed hats.** A ghost copies the hit before it; it
+  passes over a hit with locks while the track has one without, so an open hat's locks are no
+  longer copied onto every ghost that follows it.
+- Docs: SLICE's OK chops at the playhead while push C plays the slice (the pattern playing the
+  track adds halfway); MIXER has twenty-three pages; what SAVE stores while a section's kit
+  plays.
+
 ## [0.7.0] - {{RELEASE_DATE}}
 
 Everything merged since 0.6.0 (#265 to #283), the techno sound work of 2026-11-29: new kick

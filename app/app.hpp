@@ -1179,6 +1179,10 @@ private:
     int zone_cursor_ = 0;
     int zone_remove_armed_ = -1;       // CLR on this zone; again within kSaveArmMs removes it
     uint32_t zone_remove_at_ms_ = 0;
+    // CLR out of PREP onto ZONES: CLRs that follow within kSaveArmMs of each other are the same
+    // "get me out" run and arm no removal (review 2026-11-30, B1).
+    bool zone_clr_guard_ = false;
+    uint32_t zone_clr_guard_ms_ = 0;
     int zone_preview_note_ = -1;       // the zone UP / DOWN is playing, held, or -1
     int zone_preview_track_ = 0;
     // SAMPLES opened from ZONES (push D): CLR at the top goes back, and OK puts its file on
@@ -1202,6 +1206,7 @@ private:
     int prep_point_ = -1;              // SLICE's selected point, or -1
     bool prep_clear_armed_ = false;    // SLICE: CLR once, CLR AGAIN: REMOVE
     bool prep_write_armed_ = false;    // WRITE: OK once, OK AGAIN: WRITE
+    uint32_t prep_armed_at_ms_ = 0;    // when either was armed: they lapse after kSaveArmMs
     bool prep_write_local_ = false;    // WRITE goes to the project's SAMPLES (else /RECORD)
     uint8_t slices_reset_seen_ = 0;    // Status::slices_reset last said
     int8_t prep_lo_[120] = {};

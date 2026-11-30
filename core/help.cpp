@@ -854,7 +854,7 @@ constexpr Text kPrepSlice = {"PREP SLICE:", {
     "PUSH A  ONTO A HIT",
     "C ZOOM",
     "PUSH C  HEAR SLICE",
-    "OK  ADD AT PLAYHEAD",
+    "OK ADD  HEARING: CHOP",
     "CLR TWICE  REMOVE",
 }};
 
@@ -944,6 +944,11 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
             list[listed++] = &kPrepSlice;
             list[listed++] = &kPrepWrite;
             break;
+        case HelpScreen::track_menu:
+            list[listed++] = &kTrackMenu;
+            list[listed++] = &kZones;
+            break;
+        case HelpScreen::zones:     list[listed++] = &kZones; break;
         case HelpScreen::count:     break;
     }
 

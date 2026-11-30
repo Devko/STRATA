@@ -98,6 +98,7 @@
         }
         zones_view_ = true;
         zone_remove_armed_ = -1;
+        zone_clr_guard_ = false;
         if (!keep || zone_cursor_ >= zone_count_now()) zone_cursor_ = 0;
         char *out = notice_buffer_;
         append(out, "ZONES T");
@@ -324,7 +325,17 @@
         // FUNC + LEFT / RIGHT are free everywhere.
         if (shift_ && key != ENAGA_KEY_UP && key != ENAGA_KEY_DOWN) return false;
         if (!down) return true;
-        if (key != ENAGA_KEY_CLR) zone_remove_armed_ = -1;
+        if (key != ENAGA_KEY_CLR) {
+            zone_remove_armed_ = -1;
+            zone_clr_guard_ = false;
+        } else if (zone_clr_guard_ && uint32_t(last_ms_ - zone_clr_guard_ms_) < kSaveArmMs) {
+            // Still the run of CLRs that left PREP: no removal armed, and the run goes on.
+            zone_clr_guard_ms_ = last_ms_;
+            notice_logged("OK GOES BACK");
+            return true;
+        } else {
+            zone_clr_guard_ = false;
+        }
         const int count = zone_count_now();
         switch (key) {
             case ENAGA_KEY_OK:

@@ -198,6 +198,11 @@ TEST(help_starts_on_the_screens_own_page) {
     CHECK(first_page_has(place_of(HelpScreen::prep, 0, 0), "PUSH D  NORM -1DB"));
     CHECK(page_has(place_of(HelpScreen::prep, 0, 0), "PUSH D  EVEN AUTO MAN"));
     CHECK(page_has(place_of(HelpScreen::prep, 0, 0), "OK TWICE  NEW FILE"));
+    // The track menu and ZONES: their own keys, not GRID's EDIT page (review 2026-11-30, B4).
+    CHECK(first_page_has(place_of(HelpScreen::track_menu, 0, 0), "UP/DN A ROW  LR B SET"));
+    CHECK(page_has(place_of(HelpScreen::track_menu, 0, 0), "CLR TWICE  REMOVE"));
+    CHECK(first_page_has(place_of(HelpScreen::zones, 0, 0), "A STA  B END  C LVL"));
+    CHECK(!page_has(place_of(HelpScreen::zones, 0, 0), "A-D  THE EDIT PAGE:"));
 }
 
 TEST(help_covers_the_gestures_added_on_2026_11_23) {
