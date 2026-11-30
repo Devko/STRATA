@@ -13,6 +13,8 @@
 #ifndef STRATA_MASTERLOOPS_H
 #define STRATA_MASTERLOOPS_H
 
+#include <stdint.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -49,6 +51,14 @@ void strata_kill_eq(float *left, float *right, int n, float *state_l, float *sta
 
 /* The planes into audio()'s interleaved L R L R buffer, and silence in any frames past n. */
 void strata_interleave(float *out, const float *left, const float *right, int n, int frames);
+
+/* STEMS (app/storage.hpp, "stems"): one track's planes into the 16-channel file's frames as
+ * 16-bit PCM, little-endian as both the C674x and the host store an int16: out[i * stride] is
+ * left[i], out[i * stride + 1] right[i]. Rounded to nearest (ties to even), clamped to
+ * +-1 full scale (32768 a unit, as Enaga's wav::Writer), NaN as 0. Branch-free. Done here rather
+ * than through Writer::write, whose per-sample conversion costs several times more on 16
+ * channels a block. */
+void strata_stem_pack16(int16_t *out, const float *left, const float *right, int stride, int n);
 
 /* dst[i] += src[i] * (1 - depth * duck[i]): a return ducked by the sidechain curve (0 open,
  * 1 fully down), as the reverb's RDK uses it (dsp/buses.cpp). */

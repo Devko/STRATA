@@ -212,13 +212,14 @@ RELOAD PROJECT, NEW PROJECT and LOAD DEMO are in the FUNC menu (FUNC+HOME), the 
 the track menu (hold OK in GRID); the last
 three throw away unsaved work, so each needs OK twice within 2 s (OK AGAIN: RELOAD, OK AGAIN:
 NEW, OK AGAIN: DEMO). NEW is empty; LOAD DEMO is the factory demo a first start plays.
-**FUNC menu (FUNC+HOME):** DO: SAVE, GEN ALL, JAM REC, ARR REC, ARR UNDO, SAVE AS, OPEN PROJECT,
+**FUNC menu (FUNC+HOME):** DO: SAVE, GEN ALL, JAM REC, ARR REC, CATCH (what you played with REC off, the last two passes, into the
+pattern), STEMS (every track to the card at once; STOP ends it), ARR UNDO, SAVE AS, OPEN PROJECT,
 KITS, NEW PROJECT, RELOAD PROJECT, CLEAR PATTERN, LOAD DEMO. SET: CLICK, COUNT-IN, REC MODE,
 QUANTIZE, AUTO-FILL, FX GLIDE, TRANSPOSE (SCALE or SEMI), LOOP LEN, CHAIN, CHAIN END, PROG CHG
 OUT, TEMPO GUARD (ON: VALUE's turn is ENERGY and its tap shows the tempo; saved), KEYS LAYOUT (PIANO
 or SCALE: the pads as the key's degrees, chords on a chord track's lower pads; saved). It always opens on SAVE:
 DOWN once is GEN ALL (GENERATE on every unmuted track, each of its own TYPE, one undo level; OK
-again for another), twice JAM REC, three times ARR REC. The right screen key jumps to SET (CLICK),
+again for another), twice JAM REC, three times ARR REC, four CATCH, five STEMS. The right screen key jumps to SET (CLICK),
 the left one back to SAVE. UP/DOWN or A
 scroll, OK runs the row (NEW, RELOAD, CLEAR PATTERN and LOAD DEMO need OK twice), LEFT/RIGHT or B change a
 setting row (OK steps it too), CLR or FUNC+HOME close it. **Track menu (hold OK in GRID):**

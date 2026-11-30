@@ -359,6 +359,29 @@ public:
     // The three sends, the master chain, and the interleaved L R L R result for audio().
     void finish_block(float *out, int frames);
 
+    // STEMS (the second review's proposal 12, option A): while on, every track's dry sound after
+    // its insert chain, fader and pan -- what it adds to the mix, before the drum bus and the
+    // master -- is also kept in a plane pair of its own, and the three send returns together in
+    // a ninth (kStemReturns): the mix after the returns less the mix before them, so the nine
+    // add up to what the master is fed. Off, nothing is kept and nothing costs.
+    static constexpr int kStemReturns = kTracks;
+    static constexpr int kStems = kTracks + 1;
+    // Cleared on the way on, so a stem never starts with what an earlier take left in it,
+    // whichever side of begin_block this lands on.
+    void set_stems(bool on) {
+        if (on && !stems_on_) {
+            for (int s = 0; s < kStems; s++)
+                for (int side = 0; side < 2; side++)
+                    for (int i = 0; i < kMaxFrames; i++) stems_[s][side][i] = 0.0f;
+        }
+        stems_on_ = on;
+        stems_added_ = 0;
+        stems_to_bus_ = 0;
+    }
+    bool stems_on() const { return stems_on_; }
+    // Stem `stem`'s left (side 0) or right (side 1) plane for the block finish_block made.
+    const float *stem(int stem, int side) const { return stems_[stem][side]; }
+
     // Introspection for the UI and the tests.
     float compressor_gain() const { return compressor_gain_; }
     float peak() const { return peak_; }
@@ -463,6 +486,10 @@ private:
 
     float mix_l_[kMaxFrames] = {};
     float mix_r_[kMaxFrames] = {};
+    bool stems_on_ = false;
+    float stems_[kStems][2][kMaxFrames] = {};
+    uint8_t stems_added_ = 0;            // the tracks that added to their stems this block
+    uint8_t stems_to_bus_ = 0;           // ... and of those, the ones going to the drum bus
     float send_a_[kMaxFrames] = {};
     float send_a_right_[kMaxFrames] = {};
     float send_b_[kMaxFrames] = {};
