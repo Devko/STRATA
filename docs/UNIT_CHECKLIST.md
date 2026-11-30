@@ -3705,3 +3705,13 @@ DEMO), A01 playing.
 - HAT, CLOSED and OPEN and RIDE: the tone is the same, with less harsh fizz at the very top. `____`
 - SNR, 909SN and 808SN: each hit has a short downward bend at its start, more "struck"; TUN
   still sets the pitch it settles on. `____`
+
+**W118. GRAIN in stereo (4 min).** Track 8 on GRN with a sample, SOUNDS: SHIMMR, a held note or a
+looping step. Headphones.
+- MIXER, WID 5-8, knob D at 0: the cloud sits in the middle, as it always did. `____`
+- Knob D up to about 64, then 127: the grains scatter left and right, wider as the knob rises;
+  the cloud's pitch, density and level stay what they were. `____`
+- Push D steps OFF, 48, 96 and the notice reads `T8 WIDTH 48`, never UNISON. `____`
+- PAN on the track's FX page still leans the whole cloud; no clicks when WID moves under a
+  sounding cloud. `____`
+- CPU with WID at 127 against WID 0 on the same cloud (the readout): `____` / `____`
