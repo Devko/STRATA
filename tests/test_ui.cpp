@@ -10152,6 +10152,11 @@ TEST(ui_screenshots) {
         key(ENAGA_KEY_LEFT);
         pump(2);
         write_shot(folder, "prep_slice", 2000);
+        key(ENAGA_KEY_SELECT_RIGHT);
+        key(ENAGA_KEY_OK);
+        write_shot(folder, "prep_write", 2000);
+        key(ENAGA_KEY_CLR);
+        key(ENAGA_KEY_SELECT_LEFT);
         key(ENAGA_KEY_SELECT_LEFT);
         key(ENAGA_KEY_OK);
         key(ENAGA_KEY_CLR);

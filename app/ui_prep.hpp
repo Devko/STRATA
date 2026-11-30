@@ -924,12 +924,7 @@
         canvas.text(0, 20, line, 12);
 
         out = line;
-        const char *leaf = zone.path;
-        for (const char *p = zone.path; *p != '\0'; p++) {
-            if (*p == '/') leaf = p + 1;
-        }
-        int n = 0;
-        while (leaf[n] != '\0' && n < 21) *out++ = leaf[n++];
+        append_shown(out, SampleList::name_of(zone.path), 21);
         *out = 0;
         canvas.text(0, 34, line, 9);
 

@@ -858,6 +858,20 @@ constexpr Text kPrepSlice = {"PREP SLICE:", {
     "CLR TWICE  REMOVE",
 }};
 
+// PREP's WRITE page, the last screen key on (app/ui_prep.hpp).
+constexpr Text kPrepWrite = {"PREP WRITE:", {
+    "OK TWICE  NEW FILE",
+    "STA TO END WITH GAIN",
+    "NAME-E1.WAV  E2 NEXT",
+    "SAVED PROJECT: ITS",
+    " SAMPLES FOLDER",
+    "ELSE  /RECORD",
+    "THE TRACK PLAYS IT",
+    "THE ORIGINAL STAYS",
+    "CLR  TAKES OK BACK",
+    "CLR AGAIN  BACK",
+}};
+
 bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
               char rows[kHelpRows][kHelpChars + 1], int &count) {
     const Text *list[8] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
@@ -928,6 +942,7 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
         case HelpScreen::prep:
             list[listed++] = &kPrep;
             list[listed++] = &kPrepSlice;
+            list[listed++] = &kPrepWrite;
             break;
         case HelpScreen::count:     break;
     }

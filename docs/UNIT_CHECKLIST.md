@@ -1440,6 +1440,15 @@ OK), SLC about halfway. PLAY with a trig on track 8.
 - SAVE, reload: MAN and the points are kept. Copy a longer file over the loop's name on a PC,
   reload: `T8 SLICES RESET`, SLC back to AUTO. `____`
 
+**W109. PREP WRITE: the prep as a new file (4 min).** The W107 take, trimmed and with GAIN, on
+track 8, in a project saved at least once. PLAY.
+- PREP, screen key RIGHT twice: `PREP WRITE`, the file, `LEN` the trimmed length, the GAIN,
+  `TO PROJECT SAMPLES`. OK: `OK AGAIN: WRITE`; CLR: `WRITE CANCELLED`. `____`
+- OK, OK: `WRITING`, then `WROTE <NAME>-E1.WAV`. The beat never stops; the hit sounds the same
+  (no gap before it, the same loudness). TRIM reads `STA 0.000`, GAIN `+0.0`. `____`
+- On a PC, the new file is in the project's SAMPLES folder and the original is unchanged. A new,
+  never-saved project: WRITE says `TO /RECORD` and writes there. `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

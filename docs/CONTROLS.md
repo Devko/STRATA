@@ -512,7 +512,7 @@ redo, so FUNC + OK is free there. A plain OK on a track of two or more zones ask
 
 ## PREP (the track menu's PREP row, or push C on ZONES)
 
-Samples step, PREP PR 1 and 2 (Roland, 2026-11-30), `app/ui_prep.hpp`, docs/DESIGN_NOTES.md "Prep".
+Samples step, PREP PRs 1-3 (Roland, 2026-11-30), `app/ui_prep.hpp`, docs/DESIGN_NOTES.md "Prep".
 Trims and normalizes one file of a SAMPLE track: the track's file (zone 1) from the track menu,
 or the zone under the cursor from ZONES. The waveform fills the screen, bright between START and
 END, with START and END in seconds above it and GAIN and ZOOM under it. Nothing is written to the
@@ -536,8 +536,9 @@ FUNC + OK / CLR stay redo and undo, FUNC + a push the kill switches, FUNC + the 
 While the file is loading the markers wait (`PREP: NOT LOADED`); GAIN still turns. NORM never
 cuts: a window already at or over -1 dBFS keeps GAIN 0. FUNC held shows PREP's own help pages.
 
-The screen keys are PREP's pages: LEFT TRIM (above), RIGHT **SLICE** (`PREP SLICE`, `PREP TRIM`).
-SLICE is for a track's one file: on a track of two or more zones it says `ZONES DO NOT SLICE`.
+The screen keys step PREP's pages: TRIM (above), **SLICE** and **WRITE** (below), `PREP TRIM`,
+`PREP SLICE`, `PREP WRITE`. SLICE is for a track's one file: on a track of two or more zones the
+screen keys go from TRIM straight to WRITE.
 It shows the slices the track cuts now: SLC's even ones, AUTO's hits, or MAN's points placed by
 hand (KIT.BIN section 20). The waveform is dim, each point a dotted line, the selected one bright,
 and a mark under the waveform where the track plays. Samples step, PREP PR 2 (SLICE).
@@ -560,6 +561,21 @@ the points decide the slices, up to 15 points and 16 slices, C4 slice 1 as alway
 SRC page reads `MAN`, and its turn or push says `SLICES SET IN PREP` and changes nothing. Points
 are kept in frames with the file's length: a file of another length at the next load drops them
 and the track slices AUTO (`T8 SLICES RESET`). An older build reads a MAN track as AUTO.
+
+**WRITE** (samples step, PREP PR 3) makes the prep a file: START..END with GAIN, rendered from what
+is in RAM (48 kHz 16-bit, mono or stereo as loaded, clamped) into a new file named after the
+source with `-E1`, `-E2` (an earlier `-E<n>` is replaced, not added to). It goes in the open
+project's `SAMPLES` folder, marked as the project's own, once the project has been saved, and in
+`/RECORD` before that. The page shows the zone's file, the window's length, GAIN and where the
+file goes. Once the card holds the whole file the zone plays it: START 0, END its end, GAIN 0,
+SLC MAN's points moved with the window. The file on the card is never written over.
+
+| Key | Does | Says |
+| --- | --- | --- |
+| OK, OK | Write it | `OK AGAIN: WRITE`, `WRITING`, then `WROTE KICK-E1.WAV`, or `NOT WRITTEN: CARD FULL` (the part written is removed and the track stays on its file), `PREP: NOT LOADED`, `WRITE REFUSED` |
+| CLR | Takes an OK back; again, back to the track menu or ZONES | `WRITE CANCELLED`, `TRACK MENU`, `ZONES` |
+| UP / DOWN | The zone before or after | `PREP Z2`, `ONE ZONE ONLY` |
+| A-D turns and pushes, LEFT / RIGHT | Nothing here | `WRITE: OK TWICE` |
 
 ## FEEL (the PATTERN page)
 
