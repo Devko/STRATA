@@ -331,7 +331,7 @@
         } else if (zone_clr_guard_ && uint32_t(last_ms_ - zone_clr_guard_ms_) < kSaveArmMs) {
             // Still the run of CLRs that left PREP: no removal armed, and the run goes on.
             zone_clr_guard_ms_ = last_ms_;
-            notice("OK GOES BACK");
+            notice_logged("OK GOES BACK");
             return true;
         } else {
             zone_clr_guard_ = false;
