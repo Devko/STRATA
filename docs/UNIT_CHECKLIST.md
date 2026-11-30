@@ -3662,14 +3662,6 @@ headphones in, the transport STOPPED.
   OK again while it waits: `WAITING FOR INPUT`; CLR: `CANCELLED`. D to the floor's value or
   under, OK: the take starts at once. MIXER IN with the strip on: peak hold and `CLIP`. `____`
 
-**W114. The synthesis review's taste calls (5 min).** By ear, on headphones.
-- MNO with ACID, a 16th line with accents, RES up to about 118 and CUT swept: the resonance
-  squelches and thickens when pushed instead of whistling at one level; no runaway, no
-  dropouts. `____`
-- The same line on FAT and LEAD at their own RES: as before, to the ear. `____`
-- HAT, CLOSED and OPEN and RIDE: the tone is the same, with less harsh fizz at the very top. `____`
-- SNR, 909SN and 808SN: each hit has a short downward bend at its start, more "struck"; TUN
-  still sets the pitch it settles on. `____`
 **W114. Open hats from the step's length (4 min).** A HAT track with the kit's CLOSED sound, a
 hit on every 16th, PLAY.
 - EDIT, the CYM page: D reads `OPN`, at 0. On GRID hold step 3 and press step 4 (`LEN 2 STP`);
@@ -3691,3 +3683,12 @@ hat track's OPN at about 60 (W111).
 `W14: MAX 61.2`.
 
 ---
+
+**W116. The synthesis review's taste calls (5 min).** By ear, on headphones.
+- MNO with ACID, a 16th line with accents, RES up to about 118 and CUT swept: the resonance
+  squelches and thickens when pushed instead of whistling at one level; no runaway, no
+  dropouts. `____`
+- The same line on FAT and LEAD at their own RES: as before, to the ear. `____`
+- HAT, CLOSED and OPEN and RIDE: the tone is the same, with less harsh fizz at the very top. `____`
+- SNR, 909SN and 808SN: each hit has a short downward bend at its start, more "struck"; TUN
+  still sets the pitch it settles on. `____`
