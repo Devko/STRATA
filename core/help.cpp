@@ -452,6 +452,18 @@ constexpr Text kMenu = {"FUNC MENU:", {
     "FUNC+REC TWICE  JAM",
 }};
 
+// TEMPO GUARD, the FUNC menu's row that keeps VALUE off the tempo during a set.
+constexpr Text kTempoGuard = {"TEMPO GUARD:", {
+    "ON: VALUE TURN OR TAP",
+    "SHOWS THE TEMPO AND",
+    "LEAVES IT",
+    "OFF TO CHANGE TEMPO",
+    "STILL PLAY: NUDGE",
+    "VARISPEED AND SWING",
+    "AND SECTION BPMS",
+    "SAVED WITH PROJECT",
+}};
+
 // ARR REC and ARR UNDO, the FUNC menu's arrangement rows (core/arrrec.hpp).
 constexpr Text kArrRec = {"ARR REC:", {
     "THE ROW UNDER JAM REC",
@@ -835,7 +847,11 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
         case HelpScreen::samples:   list[listed++] = &kSamples; break;
         case HelpScreen::sounds:    list[listed++] = &kSounds; break;
         case HelpScreen::resample:  list[listed++] = &kResample; break;
-        case HelpScreen::menu:      list[listed++] = &kMenu; list[listed++] = &kArrRec; break;
+        case HelpScreen::menu:
+            list[listed++] = &kMenu;
+            list[listed++] = &kArrRec;
+            list[listed++] = &kTempoGuard;
+            break;
         case HelpScreen::count:     break;
     }
 

@@ -17,7 +17,7 @@
     // RELOAD SAMPLE) are in GRID's track menu (app/ui_trackmenu.hpp).
     enum class MenuItem : uint8_t { save, jam, arr, click, count_in, rec_mode, quantize,
                                     autofill, glide, transpose, loop_len, chain, song, arr_undo,
-                                    prog_out, save_as, open, kits, fresh, reload, clear, demo,
+                                    prog_out, tempo_guard, save_as, open, kits, fresh, reload, clear, demo,
                                     count };
     static constexpr int kMenuItems = int(MenuItem::count);
     static constexpr int kMenuRows = 9;
@@ -34,6 +34,7 @@
             case MenuItem::chain:    return "CHAIN";
             case MenuItem::song:     return "CHAIN END";
             case MenuItem::prog_out: return "PROG CHG OUT";
+            case MenuItem::tempo_guard: return "TEMPO GUARD";
             case MenuItem::autofill: return "AUTO-FILL";
             case MenuItem::quantize: return "QUANTIZE";
             case MenuItem::rec_mode: return "REC MODE";
@@ -61,6 +62,9 @@
                 break;
             case MenuItem::prog_out:
                 append(out, engine_.project().settings.program_out ? "ON" : "OFF");
+                break;
+            case MenuItem::tempo_guard:
+                append(out, tempo_guarded() ? "ON" : "OFF");
                 break;
             case MenuItem::autofill:
                 append(out, auto_fill_name(engine_.auto_fill()));
@@ -681,6 +685,7 @@
             notice("EXT CLOCK");
             return;
         }
+        if (tempo_guard_refuses()) return;
         const uint32_t tenths = tap_tempo(tap_, value_down_ms_);
         if (tenths == 0) {
             notice_logged("TAP TEMPO");
@@ -786,6 +791,14 @@
                 if (on) append_number(out, uint32_t((enaga::midi::channel() & 0x0F) + 1));
                 *out = 0;
                 notice(notice_buffer_);
+                break;
+            }
+            case MenuItem::tempo_guard: {
+                // A switch: either arrow, B or OK flips it. On, VALUE's plain turn and tap
+                // leave the tempo (tempo_guard_refuses, app/ui_gestures.hpp).
+                const bool on = !tempo_guarded();
+                post(Cmd::set_tempo_guard, 0, 0, on ? 1 : 0);
+                notice_logged(on ? "TEMPO GUARD ON" : "TEMPO GUARD OFF");
                 break;
             }
             case MenuItem::autofill: {
