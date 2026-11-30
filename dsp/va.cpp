@@ -172,6 +172,8 @@ constexpr float kFilterReleaseRatio = kFilterReleaseS / kReleaseS;
 
 // --- accent ---------------------------------------------------------------------------------
 constexpr float kAccentGain = 1.40f;           // louder, but that is the least of it
+// tan(pi x 0.45): g at the cutoff's ceiling, which a key-tracked g is held to as well.
+constexpr float kMaxG = 6.3137515f;
 constexpr float kAccentCutSemis = 10.0f;       // the base cutoff opens
 constexpr float kAccentEnvScale = 1.5f;        // and the sweep above it reaches further
 // But never more than this far above where the plain note's sweep is at that moment. Uncapped,
@@ -734,14 +736,15 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
     const float inv2 = inv2_;
 
     // Accent opens the filter two ways: the base cutoff lifts, and the sweep above it reaches
-    // further. No key tracking, deliberately -- the machine this follows has a fixed-frequency
-    // filter, and a bass line wants the same squelch at every note of a pattern.
+    // further. No key tracking on the monos, deliberately -- the machine this follows has a
+    // fixed-frequency filter, and a bass line wants the same squelch at every note of a pattern.
     //
-    // That is also what lets `shared` work: nothing below depends on the NOTE, so the voices of
-    // a chord -- whose filter envelopes run bit-identically, being gated together with the same
-    // shapes -- all arrive at the same `g` and `k`. The first of them computes the `semitones`
-    // and the `tan_pi`; the rest read them back (va.hpp, VaFilterCache). A hit is bit-exact by
-    // construction: same inputs, same outputs.
+    // That is also what lets `shared` work: nothing in the cached pair depends on the NOTE, so
+    // the voices of a chord -- whose filter envelopes run bit-identically, being gated together
+    // with the same shapes -- all arrive at the same `g` and `k`. The first of them computes the
+    // `semitones` and the `tan_pi`; the rest read them back (va.hpp, VaFilterCache). A hit is
+    // bit-exact by construction: same inputs, same outputs. The POLY pair's key tracking is
+    // applied AFTER the lookup, as each voice's own factor on that shared `g` (below).
     float g;
     float k;
     // Velocity opens the filter (D15), around 100 so the default note is bit-exact: there the
@@ -765,6 +768,24 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
         // and pushed its weight back, where an accent wants it forward (tests/test_va.cpp).
         k = s.k_res;
         if (shared != nullptr) shared->add(fenv, accent_, vel, g, k);
+    }
+
+    // Key tracking (VaSettings::key_track): a chord's top notes keep their harmonics instead of
+    // losing them to a cutoff set for its bottom ones. The factor is worked out when the note
+    // changes -- one `semitones` a note, since a chord does not glide -- and multiplies the
+    // shared `g`, so the cache above still serves every voice. Scaling g rather than the cutoff
+    // is exact while g is small and opens a little further than asked near the top, where the
+    // ceiling is the same 0.45 x rate the cutoff has. At 0 nothing here runs: the monos' filter
+    // is the number it was.
+    if (pitch_ != track_pitch_ || s.key_track != track_amount_) {
+        track_pitch_ = pitch_;
+        track_amount_ = s.key_track;
+        const float above = pitch_ - kVaKeyTrackPivot;
+        track_ = s.key_track > 0.0f && above > 0.0f ? semitones(s.key_track * above) : 1.0f;
+    }
+    if (track_ != 1.0f) {
+        g *= track_;
+        if (g > kMaxG) g = kMaxG;
     }
 
     // Not cached: `from_g` is one reciprocal and three multiplies, which is not worth a lookup,

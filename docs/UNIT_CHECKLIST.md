@@ -3639,3 +3639,14 @@ sends), rim -35.6, blips -37.7; the mix -17.0 RMS with peaks at the limiter.
       only, the bare groove without rim and blips.
 - [ ] Anything that sounds wrong, say which and how: each value has its arithmetic in a comment
       in core/factory.cpp, so a change is one number.
+
+**W111. The synthesis review pass (5 min).** By ear, on headphones.
+- PLY with the KEYS sound, KEYS screen: play C2, C4, C5, C6. The top notes keep their edge
+  instead of turning into sines; C4 and below sound as they did. `____`
+- The same on a WPL track. A MNO track is unchanged: its filter does not follow the keys. `____`
+- FM4, EPIANO: a step at VEL 40, one at 100, one at 127 and one at 100 with an accent. Four
+  clearly different levels, the accent the loudest. `____`
+- FM4 on `A8`, FBK to 127 at C2, C4 and C6: a buzz to noise, with no whistle or grit on top
+  that stays when IDX is at 0. `____`
+- KCK with TAP up, TDV 1/16, a short DEC: the ghosts thud in without a tick, at several TUN
+  settings and tempos. `____`

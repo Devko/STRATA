@@ -20,6 +20,10 @@ constexpr float kDetuneMaxCents = 25.0f;
 constexpr float kDecayLowS = 0.015f;
 constexpr float kDecayOctaves = 9.0589f;    // log2(8 / 0.015): DEC, 15 ms to 8 s
 constexpr float kIndexDecayShare = 0.35f;   // the index envelope falls in about a third the time
+// Velocity to level, around velocity 100 (run() has the figures); the accent is VA's.
+constexpr float kVelocityRef = 100.0f * (1.0f / 127.0f);
+constexpr float kVelocityLevel = 0.75f / (0.25f + 0.75f * (100.0f / 127.0f));
+constexpr float kAccentGain = 1.40f;
 constexpr float kLevelMax = 0.25f;          // LVL 127: a chord sits with VA POLY's (tests/test_fm_machine.cpp)
 
 // Yamaha's eight 4-operator algorithms as link masks (m12 m13 m14 m23 m24 m34) and output
@@ -277,8 +281,13 @@ void FmVoice::run(const FmSettings &s, float *out, int n, float *env) {
     fb_ = s.feedback;
 
     // --- the amplitude envelope at the sample rate, with the level and any choke in it ---
+    // Velocity and accent reach the level as well as the index (VEL): a part played softly is
+    // quieter, not only duller. Around 100, the sequencer's default, where the factor is exactly
+    // 1 -- so a pattern at the default velocity plays at the level it always did -- and with the
+    // VA voice's slope and accent: velocity 127 is 1.5 dB up, 40 is 4.8 dB down, 1 is 10 dB down.
     amp_.render(env, n, s.amp_shape);
-    const float level = s.out_gain;
+    const float level = s.out_gain * (1.0f + kVelocityLevel * (velocity_ - kVelocityRef)) *
+                        (accent_ ? kAccentGain : 1.0f);
     if (choke_left_ <= 0) {
         for (int i = 0; i < n; i++) env[i] *= level;
     } else {
