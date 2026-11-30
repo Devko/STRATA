@@ -229,6 +229,45 @@ TEST(golden_sample_machines) {
     }
 }
 
+// A zone kit (dsp/sample.hpp, set_zones): four zones cut from the same source, each with a
+// different window, level, tune and mode, two in a choke group, one BAR loop at 120 BPM.
+TEST(golden_sample_zones) {
+    make_sample();
+    ZoneLayout layout;
+    layout.count = 4;
+    for (int z = 0; z < 4; z++) {
+        layout.base[z] = uint32_t(z * 12000);
+        layout.frames[z] = 12000u;
+    }
+    layout.sound[0].start = 200;
+    layout.sound[0].end = 6000;
+    layout.sound[1].level = -6;
+    layout.sound[1].tune = 7;
+    layout.sound[1].choke = 1;
+    layout.sound[2].gain = 6;
+    layout.sound[2].tune = -5;
+    layout.sound[2].mode = kZoneModeLoop;
+    layout.sound[2].choke = 1;
+    layout.sound[3].mode = kZoneModeBar1;
+    layout.sound[3].start = 1000;
+    const Trig hits[] = {trig(60, 100, 0),     trig(61, 120, 3000, true),
+                         trig(62, 90, 6000, false, 5000), trig(63, 110, 9000),
+                         trig(64, 100, 15000), trig(63, 100, 18000)};
+    for (int which = 0; which < 2; which++) {
+        static Sampler sampler;
+        sampler.init(kRate);
+        sampler.set_sample(g_sample, 48000, 1, kRate);
+        sampler.set_zones(layout);
+        sampler.set_tick_frames(125.0f);
+        TrackParams p = patch(which);
+        if (which == 0) p.set(2, 127);     // LEN to the end, the rest at the centre
+        render(sampler, p, hits, 6, 24000);
+        char name[32];
+        std::snprintf(name, sizeof name, "sample-zones/%d", which);
+        check_golden(name, g_out, 24000);
+    }
+}
+
 TEST(golden_insert_chain) {
     // Every filter mode, with drive, lo-fi and both sends, on a sine-plus-click source.
     for (int mode = 0; mode < 7; mode++) {
