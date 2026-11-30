@@ -740,6 +740,12 @@ struct ProjectSettings {
     // Cabling, so in the project with the channels above, saved on the end of their section.
     bool program_out = false;
 
+    // TEMPO GUARD (FUNC menu): on, a plain turn or tap of VALUE shows the tempo and leaves it,
+    // so a brushed knob cannot move the BPM during a set (review 2026-11-29, proposal 9). The
+    // nudge, VariSpeed and a section's BPM still play. Saved on the end of the MIDI section,
+    // after PROG CHG OUT: a set setting, like it. Off by default and in an older file.
+    bool tempo_guard = false;
+
     // EVOLVE (core/evolve.hpp), saved so a set comes back evolving (Roland, 2026-11-27). Each
     // track's period as kEvolvePeriod's index (0 OFF, then 1, 2, 4 or 8 loops), and the mode,
     // mutation and amount every track shares. The mutation and amount are also PERFORM's MUTATE
