@@ -53,6 +53,32 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### PERC's FM loop in cl6x, and the per-block compares (2026-11-30, emulator, Enaga v0.4.0)
+
+A cl6x profile of `stack` (main at `e392d2d`, the guest PC sampler over 600 M cycles after its
+moves) put `Perc::run` first, at 7.95% of samples: PERC's FM pair was a C++ loop GCC compiled.
+It is `strata_perc_fm` in `dsp/drumloops.ti.c` now, moved unchanged (bit-exact against the old
+loop on the host). cl6x pipelines it at ii 20 (recurrence 13, resources 13: register pressure
+from the two inlined sines), and it falls to 1.88% of samples. The cl6x emulator render of the
+factory beat is the same, bit for bit, over 16 s; it starts two blocks later after PLAY, a
+timing shift of the boot, not of the sound. The prepare skips' `__builtin_memcmp` (1.2% of
+samples, the runtime's byte loop) became a four-byte compare in the same PR; it was not run
+separately.
+
+| Scenario, cl6x | before | after |
+| --- | --- | --- |
+| stack, peak / mean / p99 | 46.38 / 36.04 / 41.51% | **42.74 / 31.92 / 37.40%** |
+| genload, peak / mean / p99 | 34.33 / 20.92 / 29.75% | 32.87 / 20.40 / 27.89% |
+| energy | 37.12% | 35.62% |
+| fm | 31.05% | 29.26% |
+| shaping | 30.22% | 28.79% |
+| factory | 29.21% | 27.70% |
+| chorus | 29.02% | 27.70% |
+| drumbus | 29.66% | 30.78% (one block's peak; the means fell everywhere else) |
+
+All eight pass with cl6x. The top of `stack`'s profile after it: `envelope_steps` 6.95%,
+`VaVoice::run` 6.71%, `strata_svf_inplace` 5.92%, `va_back_lp12` 5.30%, `reverb_chunk` 3.89%.
+GCC-only figures were not taken: the loop is the same C there, compiled by the same GCC.
 ### The synthesis review's taste calls, #307 (2026-11-30, emulator, Enaga v0.4.0)
 
 VA MONO's saturating filter, HAT's band-limited squares and SNARE's snap, on the branch at
@@ -2261,3 +2287,17 @@ uncached build with cl6x and GCC-only):
 | `make -C host test` (8 shards, the default) | 3.2 s |
 | full pass, cl6x, `tools/scenarios.sh -j 8` | **309 s**, 66 of 66 (`gen` 59 s, `genload` 62 s, `visuals` 121 s) |
 | full pass, GCC-only, 4-core cloud session, `-j 4` | 474 s |
+
+**The tests at -O1** (2026-11-30, 4-core cloud session, `host/Makefile` `TEST_OPT`). `tests/test_ui.cpp`
+compiles the whole App, since `app/` is header-only, and alone took 24 s of a fresh build's 43 s
+wall: the last object to finish however many cores there were, and rebuilt by every change to an
+`app/` header. The tests' own objects now build at -O1; `core/`, `dsp/` and `app/`'s `.cpp` stay
+at -O2, as on the device. Splitting `test_ui.cpp` into parts was tried first and does not help:
+each part still compiles the App's methods its tests call, 16 s a part of six.
+
+| | -O2 (before) | -O1 |
+| --- | --- | --- |
+| `tests/test_ui.cpp` alone | 24.0 s | 14.5 s |
+| `make -C host build -j4`, fresh | 43 s | 26 s |
+| the suite, one process | 45.1 s | 44.7 s (the same 4,997,899 checks) |
+| `make -C host warn -j4`, fresh | | 4 s (tests/ left out: the build is already -O1) |

@@ -9,7 +9,7 @@
 #                         (tools/test_shards.sh); JOBS=1 runs them in one process
 #   make -C host list     print the test names
 #   make -C host build    build the test binary without running it
-#   make -C host warn -j8   compile everything at -O1 to catch the warnings only CI's -O1
+#   make -C host warn -j8   compile core/, dsp/ and app/ at -O1 to catch the warnings only CI's -O1
 #                         sanitizer build sees (a stamp per file, nothing linked or run)
 #   make -C host clean
 #
@@ -87,9 +87,10 @@ BIN := $(OUT)/strata-tests
 # and -O2, so a tree that is clean here at -O2 can still fail CI (PR #183's ui_pickview.hpp,
 # 2026-11-26: clean at -O2, an error at -O1 with or without the sanitizers). Plain -O1 catches
 # it in a third of the time a sanitizer build takes. Incremental, like the build; Enaga's own C
-# is left out, since a warning there is not ours to fix.
+# is left out, since a warning there is not ours to fix. tests/ is left out too: the build
+# compiles it at -O1 already (TEST_OPT below), and test_ui.cpp is where app/'s headers are.
 WARN_OUT   := $(OUT)/warn-O1
-WARN_STAMP := $(patsubst $(ROOT)/%.cpp,$(WARN_OUT)/%.ok,$(CORE_SRC) $(DSP_SRC) $(APP_SRC) $(TEST_SRC)) \
+WARN_STAMP := $(patsubst $(ROOT)/%.cpp,$(WARN_OUT)/%.ok,$(CORE_SRC) $(DSP_SRC) $(APP_SRC)) \
               $(patsubst $(ROOT)/%.c,$(WARN_OUT)/%.ok,$(DSP_C_SRC))
 
 .PHONY: test list build clean render probe warn starter
@@ -126,6 +127,16 @@ list: $(BIN)
 $(BIN): $(OBJ)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(OBJ) -o $@
+
+# The tests themselves at -O1: core/, dsp/ and app/'s .cpp files, which are what the suite spends
+# its time in, stay at -O2 like the device build. tests/test_ui.cpp carries the whole App (app/
+# is header-only), and compiled alone it held up every fresh build: 24 s at -O2, 14.5 s at -O1
+# (4-core cloud session, 2026-11-30). Measured there: a fresh `make build -j4` 43 s -> 27 s, the
+# suite in one process 45.1 s -> 44.7 s, the same 4,997,899 checks. -O1 also keeps identical
+# string literals apart, which -O2 pools (the SANITIZE note above), so a test comparing
+# pointers instead of strings fails here too. TEST_OPT= gives the tests the library's -O2 again.
+TEST_OPT ?= -O1
+$(OUT)/tests/%.o: CXXFLAGS += $(TEST_OPT)
 
 $(OUT)/%.o: $(ROOT)/%.cpp
 	@mkdir -p $(dir $@)

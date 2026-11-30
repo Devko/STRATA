@@ -24,6 +24,23 @@ namespace strata {
 
 namespace {
 
+// Whether two runs of bytes are equal, four at a time. The per-block prepare skips below compare
+// a track's parameters every block on every track; `__builtin_memcmp` became a call to the
+// runtime's byte loop on the C674x, 1.2% of the guest's samples on scenario_stack (cl6x profile,
+// 2026-11-30). Equality only: no order, so the words need no byte swap.
+bool same_bytes(const uint8_t *a, const uint8_t *b, int n) {
+    uint32_t diff = 0;
+    int i = 0;
+    for (; i + 4 <= n; i += 4) {
+        uint32_t x, y;
+        __builtin_memcpy(&x, a + i, 4);
+        __builtin_memcpy(&y, b + i, 4);
+        diff |= x ^ y;
+    }
+    for (; i < n; i++) diff |= uint32_t(a[i] ^ b[i]);
+    return diff == 0;
+}
+
 // How many of a step's locks can change a parameter before a trig. Locks are applied to the
 // track's working parameters just before the machine is prepared, then reverted, so a lock never
 // leaks into the next step.
@@ -493,11 +510,10 @@ void Engine::prepare_machine(int track) {
     static_assert(kOscFirst == kAsrFirst + kAsrParams && kTrackParams == kScnFirst + kScnParams,
                   "ASR and OSC are eight bytes compared as one run, SCN the last four");
     if (prepare_memo_ && machine_prepared_for_[track] == machine &&
-        __builtin_memcmp(machine_prepared_[track].v, params.v, kParams) == 0 &&
-        __builtin_memcmp(machine_prepared_[track].v + kAsrFirst, params.v + kAsrFirst,
-                         kAsrParams + kOscParams) == 0 &&
-        __builtin_memcmp(machine_prepared_[track].v + kScnFirst, params.v + kScnFirst,
-                         kScnParams) == 0) {
+        same_bytes(machine_prepared_[track].v, params.v, kParams) &&
+        same_bytes(machine_prepared_[track].v + kAsrFirst, params.v + kAsrFirst,
+                   kAsrParams + kOscParams) &&
+        same_bytes(machine_prepared_[track].v + kScnFirst, params.v + kScnFirst, kScnParams)) {
         return;
     }
     machine->prepare(params);
@@ -541,7 +557,7 @@ void Engine::prepare_chain(int track) {
         chain_prepared_mix_[track].slap_frames == mix.slap_frames &&
         chain_prepared_mix_[track].slap_feedback == mix.slap_feedback &&
         chain_prepared_mix_[track].slap_tone_hz == mix.slap_tone_hz &&
-        __builtin_memcmp(chain_prepared_[track].v, params.v, kParams) == 0) {
+        same_bytes(chain_prepared_[track].v, params.v, kParams)) {
         return;
     }
     mixer_.chain(track).prepare(params, mix, tone);
@@ -559,7 +575,7 @@ void Engine::prepare_input(bool on) {
     const uint8_t *bytes = project_.settings.input;
     const float scale = on ? perf_plan_.tracks : 0.0f;
     if (prepare_memo_ && input_prepared_on_ == on && input_prepared_scale_ == scale &&
-        __builtin_memcmp(input_prepared_, bytes, sizeof input_prepared_) == 0) {
+        same_bytes(input_prepared_, bytes, int(sizeof input_prepared_))) {
         return;
     }
     TrackParams params{};
@@ -4737,7 +4753,7 @@ void Engine::run_lfos(uint32_t frames, bool running, uint32_t position, float fr
     for (int t = 0; t < kTracks; t++) {
         const uint8_t *bytes = &effective_[t].v[kParams];
         const uint8_t slow = lfo_slow_sanitized(project_.kit.tracks[t].lfo_slow);
-        if (__builtin_memcmp(lfo_bytes_[t], bytes, kLfoParams) != 0 || lfo_slow_made_[t] != slow) {
+        if (!same_bytes(lfo_bytes_[t], bytes, kLfoParams) || lfo_slow_made_[t] != slow) {
             for (int i = 0; i < kLfoParams; i++) lfo_bytes_[t][i] = bytes[i];
             lfo_slow_made_[t] = slow;
             lfo_settings_[t] = LfoSettings::make(bytes, kLfoSlowFactor[slow]);
