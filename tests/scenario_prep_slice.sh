@@ -13,7 +13,7 @@
 #   OK                               -> `prep slice add <frame>`: halfway to the next point
 #   push C, OK                       -> the slice plays, and OK chops at the playhead:
 #                                       `prep slice add <frame> chop`
-#   CLR, CLR                         -> `POINT <n> REMOVED`
+#   push B, push B                   -> `POINT <n> REMOVED`
 #   screen key LEFT, OK, OK          -> TRIM, `ZONES`, `TRACK MENU`
 #
 # The menu opens on OK held 500 ms, longer than emulate.py's --key holds, so this drives the
@@ -163,11 +163,11 @@ d.check(chop is not None and chop.endswith("chop"), "OK while it played chopped 
         f"log={d.log[-12:]}")
 d.tap(PUSH_C)
 d.go(30 * M)
-d.tap(CLR)
+d.tap(PUSH_B)
 d.go(30 * M)
-d.tap(CLR)
+d.tap(PUSH_B)
 d.check(wait_prefix("POINT ", limit=60 * M) is not None and
-        any(line.endswith(" REMOVED") for line in d.log), "CLR twice removed a point",
+        any(line.endswith(" REMOVED") for line in d.log), "push B twice removed a point",
         f"log={d.log[-12:]}")
 d.go(1000 * M)                       # the beat plays the sliced loop
 

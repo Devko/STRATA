@@ -58,8 +58,14 @@ enum class SampleState : uint8_t { empty = 0, loading, ready, failed, count };
 // Slots 0-7 are the tracks' samples. Slots 8-15 (2026-11-23) are the tracks' FROZEN loops
 // (app/engine.hpp, "Freeze"): a second range per track, so freezing a SAMPLE or GRAIN track
 // keeps its own sample loaded and unfreezing is instant. The budget is shared by both.
-constexpr int kPoolSlots = 2 * kTracks;
+// Slots 16-23 (review 2026-11-30, proposal 9) are the tracks' STAGED samples: the file a
+// section's KIT names, loaded during the section before so it plays from the boundary. Nothing
+// plays a staged range until the audio side takes it at the boundary; then `swap` makes it the
+// track's own and the range it replaced waits in the staging slot until the audio side has let
+// it go (app/storage.cpp, "preload").
+constexpr int kPoolSlots = 3 * kTracks;
 constexpr int freeze_slot(int track) { return kTracks + track; }
+constexpr int staging_slot(int track) { return 2 * kTracks + track; }
 
 const char *sample_state_name(SampleState state);   // "", "LOAD", "OK", "FAIL"
 
@@ -110,6 +116,10 @@ public:
     void release(int slot);
 
     const SampleSlot &slot(int index) const;
+
+    // Trade two slots' records, ranges and states, moving no bytes: a staged sample becomes the
+    // track's own and the track's old range sits in the staging slot until it is released.
+    void swap(int a, int b);
 
     uint32_t budget() const { return budget_; }
     uint32_t used() const;

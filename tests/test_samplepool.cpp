@@ -876,7 +876,8 @@ TEST(samplepool_a_freeze_slot_shares_the_budget_and_not_the_tracks_count) {
     SamplePool pool;
     pool.init(16 * kMib);
     CHECK_EQ(freeze_slot(0), kTracks);
-    CHECK_EQ(freeze_slot(kTracks - 1), kPoolSlots - 1);
+    CHECK_EQ(freeze_slot(kTracks - 1), 2 * kTracks - 1);
+    CHECK_EQ(staging_slot(kTracks - 1), kPoolSlots - 1);
     CHECK(pool.reserve(3, 6 * kMib));                    // track 4's sample
     CHECK(pool.reserve(freeze_slot(3), 6 * kMib));       // and its frozen loop, both held
     CHECK(pool.finish(freeze_slot(3), 1000, 1, 48000));
@@ -936,4 +937,30 @@ TEST(samplepool_trim_between_two_ranges_leaves_a_usable_hole) {
     CHECK(pool.reserve(2, 6 * kMib));
     CHECK_EQ(pool.slot(2).offset, 2u * kMib);
     CHECK(sane(pool));
+}
+
+// Review 2026-11-30, proposal 9: a section's sample is staged beside the track's own and swapped
+// in at the boundary, no bytes moved; the old range is then the staging slot's, released later.
+TEST(samplepool_a_staged_sample_swaps_in_and_the_old_range_waits_to_be_released) {
+    SamplePool pool;
+    pool.init(16 * kMib);
+    CHECK(pool.reserve(2, 4 * kMib));
+    CHECK(pool.finish(2, 1000, 1, 48000));
+    const uint32_t old_offset = pool.slot(2).offset;
+    CHECK(pool.reserve(staging_slot(2), 3 * kMib));
+    CHECK(pool.finish(staging_slot(2), 700, 2, 48000));
+    const uint32_t new_offset = pool.slot(staging_slot(2)).offset;
+    CHECK(new_offset != old_offset);
+    CHECK_EQ(pool.count_in(SampleState::ready), 1);      // the screen counts tracks only
+    pool.swap(2, staging_slot(2));
+    CHECK_EQ(pool.slot(2).offset, new_offset);
+    CHECK_EQ(pool.slot(2).frames, 700u);
+    CHECK_EQ(int(pool.slot(2).channels), 2);
+    CHECK_EQ(pool.slot(staging_slot(2)).offset, old_offset);
+    CHECK_EQ(pool.used(), 7u * kMib);
+    pool.release(staging_slot(2));
+    CHECK_EQ(pool.used(), 3u * kMib);
+    CHECK(pool.slot(staging_slot(2)).state == SampleState::empty);
+    pool.swap(2, kPoolSlots);                            // out of range: nothing
+    CHECK_EQ(pool.slot(2).offset, new_offset);
 }

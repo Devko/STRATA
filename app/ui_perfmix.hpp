@@ -901,7 +901,19 @@
             case MenuItem::save:
                 storage_.request_save();
                 close_menu(false);
-                notice("SAVING");
+                // Edits made while a section's song kit plays are saved with the project, and
+                // the song kit stays as stored, so the section brings it back without them
+                // (review 2026-11-30, proposal 9): said, not guessed at.
+                if (storage_.live_kit_edited()) {
+                    char *out = notice_buffer_;
+                    append(out, "SAVING  K");
+                    *out++ = char('0' + storage_.live_song_kit());
+                    append(out, " UNCHANGED");
+                    *out = 0;
+                    notice(notice_buffer_);
+                } else {
+                    notice("SAVING");
+                }
                 break;
             case MenuItem::save_as:
                 if (!storage_.card_usable()) {

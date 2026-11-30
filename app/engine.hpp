@@ -378,6 +378,9 @@ public:
     // And its zones (core/zones.hpp, ZoneLayout): where each file sits in the buffer and how it
     // plays, count 0 for a plain file. The same inbox rule as the slice points.
     ZoneLayout &zones_for_load(int track) { return zone_inbox_[track]; }
+    // A staged sample's slice points (Cmd::stage_sample), written by the main context before
+    // the post and read by the audio side when the kit it was staged for lands.
+    SlicePoints &staged_slices_for_load(int track) { return staged_slice_inbox_[track]; }
 
     // The track's stream. The MAIN context opens and closes it, the AUDIO context reads it, and
     // never both at once: the audio side reads only between a Cmd::stream_attach and its own
@@ -625,6 +628,17 @@ private:
     StreamInfo stream_inbox_[kTracks]{};
     SlicePoints slice_inbox_[kTracks]{};
     ZoneLayout zone_inbox_[kTracks]{};
+    SlicePoints staged_slice_inbox_[kTracks]{};
+    // Cmd::stage_sample's fields, per track, while the kit they are for is held.
+    struct StagedSample {
+        uint32_t offset = 0;
+        uint32_t frames = 0;
+        uint8_t channels = 1;
+        bool valid = false;
+    };
+    StagedSample staged_[kTracks]{};
+    // set_sample's body, for set_sample and for a staged sample taken at a section boundary.
+    void apply_set_sample(int track, uint32_t offset, uint32_t frames, int channels);
     StreamState stream_state_[kTracks]{};
     StreamFifo fifos_[kTracks];
     enaga::files::Stream streams_[kTracks];

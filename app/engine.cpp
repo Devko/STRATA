@@ -2383,6 +2383,10 @@ bool Engine::apply_arrangement(const Command &command, int, int) {
                 // Stopping a chain leaves the pattern it reached playing, rather than jumping
                 // back: a performer turning the chain off wants to stay where they are.
                 chain_.active = false;
+                // And a kit held for its next entry goes, with a file staged for it (review
+                // 2026-11-30, proposal 9): that memory is the playing samples' until the chain
+                // runs again and asks anew.
+                if (section_kit_entry_ >= 0) section_kit_let_go(0);
             }
             song_over_ = false;
             // And record it, which nothing did: `ProjectSettings::chain_enabled` round-tripped
@@ -2636,6 +2640,51 @@ bool Engine::apply_project(const Command &command, int, int) {
     return true;
 }
 
+
+// Cmd::set_sample's body: a range of the region to both of the track's readers, with the slice
+// points and zones of its inboxes.
+void Engine::apply_set_sample(int track, uint32_t offset, uint32_t frames, int channels) {
+    // At most 2^26 int16, so the product cannot overflow a uint32_t.
+    const uint32_t bytes = frames * uint32_t(channels) * uint32_t(sizeof(int16_t));
+
+    // Every field is checked against the region BEFORE a pointer is formed. The offset
+    // comes from the other side of the ring, and one past the end would be a read into
+    // whatever follows 64 MiB of DDR. The subtraction is written to avoid a wrap, as
+    // core/project.cpp's section bounds are. The even-offset test is not pedantry: a
+    // misaligned 16-bit read on the C674x does not fault, it silently reads the wrong
+    // address (core/pattern.hpp).
+    const bool usable = sample_region_ != nullptr && frames != 0 &&
+                        offset % sizeof(int16_t) == 0 &&
+                        offset <= sample_region_bytes_ &&
+                        bytes <= sample_region_bytes_ - offset;
+    if (!usable) {
+        status_.bump_refused();
+        return;
+    }
+    const int16_t *data = sample_region_ + offset / sizeof(int16_t);
+    stop_stream(track);
+    pool_[track].sampler.set_sample(data, frames, channels, rate_);
+    pool_[track].sampler.set_slice_points(slice_inbox_[track]);
+    status_.slice_points[track].store(uint8_t(pool_[track].sampler.point_count()),
+                                      std::memory_order_relaxed);
+    // Zones (core/zones.hpp): the sampler checks the layout against the buffer itself.
+    // GRAIN plays zone 1, the track's `sample`, so a zone track hands it that file alone.
+    pool_[track].sampler.set_zones(zone_inbox_[track]);
+    const ZoneLayout &zones = zone_inbox_[track];
+    if (pool_[track].sampler.zone_count() > 0 && zones.frames[0] >= 4u) {
+        pool_[track].grain.set_sample(data + size_t(zones.base[0]) * size_t(channels),
+                                      zones.frames[0], channels, rate_);
+    } else {
+        pool_[track].grain.set_sample(data, frames, channels, rate_);
+    }
+    // SLC MAN against the file's length: zone 1's when it is one zone. Two or more zones
+    // do not slice.
+    if (pool_[track].sampler.zone_count() < 2) {
+        check_slice_man(track, pool_[track].sampler.zone_count() == 1 ? zones.frames[0]
+                                                                      : frames);
+    }
+}
+
 // Samples, streams and the audition.
 bool Engine::apply_samples(const Command &command, int track, int) {
     switch (command.cmd) {
@@ -2662,62 +2711,38 @@ bool Engine::apply_samples(const Command &command, int track, int) {
             // A streamed sample stops being read here too, BEFORE the epoch: the card side closes
             // the track's stream once it sees the bump.
             stop_stream(track);
+            staged_[track].valid = false;     // a staged sample is the old file's successor no more
             // Bumped even for a track that hosts no Sampler. The loader waits for this change
             // before it releases the range, so a track that was never reading anything must
             // still report that it has stopped, or the wait never ends.
             status_.bump_sample_epoch(track);
             break;
 
-        case Cmd::set_sample: {
+        case Cmd::set_sample:
             // To both readers, for the reason in clear_sample: the track's sample belongs to the
             // track, and SAMPLE and GRAIN are two ways of playing it. Refusing a track that did
             // not host a Sampler is why GRAIN never got a card sample.
             // 24 bits of frames: 16.7 M frames, which is 349 s of mono at 48 kHz and well past
             // the 30 s above which docs/SPEC.md streams from the card instead.
-            const uint32_t frames = uint32_t(command.c) | uint32_t(command.d) << 8 |
-                                    uint32_t(command.e) << 16;
-            const int channels = command.a == 2 ? 2 : 1;
-            // At most 2^26 int16, so the product cannot overflow a uint32_t.
-            const uint32_t bytes = frames * uint32_t(channels) * uint32_t(sizeof(int16_t));
+            apply_set_sample(track, command.u,
+                             uint32_t(command.c) | uint32_t(command.d) << 8 |
+                                 uint32_t(command.e) << 16,
+                             command.a == 2 ? 2 : 1);
+            break;
 
-            // Every field is checked against the region BEFORE a pointer is formed. The offset
-            // comes from the other side of the ring, and one past the end would be a read into
-            // whatever follows 64 MiB of DDR. The subtraction is written to avoid a wrap, as
-            // core/project.cpp's section bounds are. The even-offset test is not pedantry: a
-            // misaligned 16-bit read on the C674x does not fault, it silently reads the wrong
-            // address (core/pattern.hpp).
-            const bool usable = sample_region_ != nullptr && frames != 0 &&
-                                command.u % sizeof(int16_t) == 0 &&
-                                command.u <= sample_region_bytes_ &&
-                                bytes <= sample_region_bytes_ - command.u;
-            if (!usable) {
-                status_.bump_refused();
-                break;
-            }
-            const int16_t *data = sample_region_ + command.u / sizeof(int16_t);
-            stop_stream(track);
-            pool_[track].sampler.set_sample(data, frames, channels, rate_);
-            pool_[track].sampler.set_slice_points(slice_inbox_[track]);
-            status_.slice_points[track].store(uint8_t(pool_[track].sampler.point_count()),
-                                              std::memory_order_relaxed);
-            // Zones (core/zones.hpp): the sampler checks the layout against the buffer itself.
-            // GRAIN plays zone 1, the track's `sample`, so a zone track hands it that file alone.
-            pool_[track].sampler.set_zones(zone_inbox_[track]);
-            const ZoneLayout &zones = zone_inbox_[track];
-            if (pool_[track].sampler.zone_count() > 0 && zones.frames[0] >= 4u) {
-                pool_[track].grain.set_sample(data + size_t(zones.base[0]) * size_t(channels),
-                                              zones.frames[0], channels, rate_);
-            } else {
-                pool_[track].grain.set_sample(data, frames, channels, rate_);
-            }
-            // SLC MAN against the file's length: zone 1's when it is one zone. Two or more zones
-            // do not slice.
-            if (pool_[track].sampler.zone_count() < 2) {
-                check_slice_man(track, pool_[track].sampler.zone_count() == 1 ? zones.frames[0]
-                                                                              : frames);
+        case Cmd::stage_sample:
+            // Kept for the held kit it was staged for, and only that one: one for a kit since
+            // dropped is let go here, and the main context releases its range when it sees the
+            // kit was not taken (Status::section_kit_staged).
+            if (section_kit_entry_ >= 0 && command.b == section_kit_hand_) {
+                StagedSample &staged = staged_[track];
+                staged.offset = command.u;
+                staged.frames = uint32_t(command.c) | uint32_t(command.d) << 8 |
+                                uint32_t(command.e) << 16;
+                staged.channels = command.a == 2 ? 2 : 1;
+                staged.valid = true;
             }
             break;
-        }
 
         case Cmd::set_stream: {
             // The head is checked against the region exactly as set_sample's buffer is.
@@ -3579,13 +3604,25 @@ void Engine::chain_entry_started() {
 }
 
 void Engine::section_kit_let_go(uint8_t landed) {
+    uint8_t staged = 0;
     if (landed != 0) {
         section_kit_wanted_ = -1;
         take_kit(section_kit_);
         params_from_kit();
         perform_dirty_ = true;      // as Cmd::kit_recall: else the old kit goes on playing
+        // The samples the main context loaded during the section before (Cmd::stage_sample),
+        // so the section's first hit plays its own file; the rest reload after the boundary.
+        for (int t = 0; t < kTracks; t++) {
+            if (!staged_[t].valid) continue;
+            slice_inbox_[t] = staged_slice_inbox_[t];
+            zone_inbox_[t].count = 0;
+            apply_set_sample(t, staged_[t].offset, staged_[t].frames, staged_[t].channels);
+            staged = uint8_t(staged | (1u << t));
+        }
     }
+    for (int t = 0; t < kTracks; t++) staged_[t].valid = false;
     section_kit_entry_ = -1;
+    status_.section_kit_staged.store(staged, std::memory_order_relaxed);
     status_.section_kit_landed.store(landed, std::memory_order_relaxed);
     status_.section_kit_done.store(section_kit_hand_, std::memory_order_release);
 }

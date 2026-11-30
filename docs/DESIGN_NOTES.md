@@ -394,14 +394,26 @@ context (`Storage::service_section_kits`) reads the kit of `chain_next_entry` in
 holds it and applies it in `chain_entry_started` before SCN and the morph (`take_kit`, the
 kit_recall body), so the section's scene morphs from the new kit. An entry that starts without its
 kit bumps `Status::section_kit_missed`; main then reads it late and it lands at once (`KIT LATE`).
-A held kit is dropped on a chain edit and a project load. Samples the kit names that differ from
-the loaded ones reload after the boundary (the kit-load path); preloading them is a later step.
+A held kit is dropped on a chain edit, the chain turned off and a project load. Samples the kit
+names that differ from the loaded ones are staged (review 2026-11-30, proposal 9): once the kit is
+read ahead, `Storage::start_stage` loads each plain file into the track's staging slot
+(core/samplepool.hpp, `staging_slot`, slots 16-23 in the same 64 MiB budget) and posts
+`Cmd::stage_sample`; the engine keeps it with the held kit and applies it in
+`section_kit_let_go` after `take_kit`, reporting the tracks in `Status::section_kit_staged`. The
+main context then swaps the pool records and releases the replaced range, which nothing reads
+since the audio side changed pointers before it answered. A staged slice-point inbox keeps the
+playing file's points and picture untouched until then. Not staged, and loaded after the boundary
+as before: a zone track, a file that would stream, one that does not fit beside the playing one,
+and anything when the kit is dropped (its ranges go back at once). A sample job on a staged track
+(clear_sample) lets the staged file go on both sides.
 `tests/scenario_sectionkit.sh` stores K2, sets entry 2 to it and checks it lands on time.
 What SAVE stores (review 2026-11-30, B7; the design doc's "Saving"): a landed kit is RAM's kit and
 marks KIT.BIN dirty, so a save writes the kit that played last as KIT.BIN and never touches
 KIT_n.BIN. An edit made while a section's kit plays is in RAM's kit only; the next entry naming
 that kit reads KIT_n.BIN again and the edit is gone from what plays (a save before then keeps it
-in KIT.BIN). Writing edits back to the song kit is the review's proposal 9, not decided.
+in KIT.BIN). SAVE says it when the live song kit was edited since it landed
+(`SAVING  K2 UNCHANGED`, `Storage::live_kit_edited`). Roland chose 2026-11-30 to keep song kits
+as stored: SAVE never writes KIT_n.BIN; KIT's third page stores one on purpose.
 
 **Song switching (2026-11-30).** NEXT is push A on PROJECTS, the knob that turns the cursor (push D there collects the open project's samples). RAM holds one project, so nothing is double-buffered: NEXT
 (`Storage::queue_next`) only remembers a name, and the transport's stop opens it through the
