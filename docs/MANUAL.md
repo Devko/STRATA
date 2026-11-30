@@ -802,6 +802,28 @@ hit in the window (`NO HITS`, or a window between two hits), it cuts evenly. Pus
 again for even slices (`SLICES EVEN`). AUTO is saved with the kit. A streamed file has no
 slices either way.
 
+**Zones.** A SAMPLE track can hold up to 16 files, its zones, and then the **note picks the
+zone**: C4 plays zone 1, C#4 zone 2, and so on; a note past the last zone starts again at zone 1,
+and B3 is the last zone. A drum kit or a set of loops lives on one track this way. SLC reads
+`ZON` and does nothing. Each zone has its own settings, saved with the kit:
+
+| Setting | Range | What it does |
+| --- | --- | --- |
+| START, END | frames of the file; END 0 = to its end | the part of the file the zone plays; END at or before START plays nothing |
+| LVL | -24 to +6 dB | the zone's level, so hits from different packs sit together |
+| TUN | -24 to +24 semitones | the zone's pitch (the note picks, so it no longer transposes) |
+| MODE | ONE, LOOP, BAR 1, 2, 4, 8 | ONE plays once; LOOP repeats until the step's LEN ends or the pad is let go; BAR repeats, sped up or slowed down so it lasts that many bars at the tempo, like a turntable (no time-stretch) |
+| CHK | 0-4 | zones sharing a group cut each other, as a closed hat cuts an open one; 0 is none |
+
+STA and LEN work inside each zone's START..END, and PIT, PLY, the envelope, the filter and the
+inserts act on every zone. A BAR zone is ended only by STOP, its group, or the next hit of the same
+zone, which restarts it. All the zones share the track's four voices.
+
+The zones load one after another into the track's memory. If one is stereo, the mono ones are
+made stereo too, which doubles their memory. A zone that cannot load (the file is gone, or
+`NO ROOM`) is skipped with the ones after it, and the zones before it play. GRAIN on a zone track
+plays zone 1. A track with one zone is that file, with the zone's settings.
+
 **The waveform.** The SRC page draws the sample across the screen: the STA..LEN window bright with
 a line at each end, the rest dim, a dotted line at each slice (even or AUTO), and a column
 running through it for each voice that plays. A track with no file shows the placeholder it plays
