@@ -96,6 +96,7 @@ bool mutates_pattern(Cmd cmd) {
         // GEN writes steps as the generator above does; EVOLVE's HOME puts steps back. An
         // EVOLVE turn is no command at all: the UI marks the bank on Status::evolve_turns.
         case Cmd::generate:
+        case Cmd::generate_all:
         case Cmd::evolve_home:
         // And these two write BOTH stores. `project_.settings` holds the key and scale for
         // PROJECT.BIN, but `Engine` also writes `live().root` and `live().scale`, which
