@@ -1449,45 +1449,20 @@ track 8, in a project saved at least once. PLAY.
 - On a PC, the new file is in the project's SAMPLES folder and the original is unchanged. A new,
   never-saved project: WRITE says `TO /RECORD` and writes there. `____`
 
-**W110. GEN ALL as a band (4 min).** NEW PROJECT (FUNC menu), PLAY.
-- FUNC+HOME, UP, OK, then OK four more times, a few bars each: track 6 (the bass) low, from C2,
-  on the off-beats and never on a kick; track 5 (the acid) an octave or more over it, only where
-  the bass rests. Do the two lines sound like one part answering the other? `____`
-- Track 2 (the clap): two and four and at most two extra claps a press. Track 8 (the loop, SLC
-  above 1): its hits on different slices, the loop's own order heard. `____`
-- Mute track 1, GEN ALL again: the bass may land on the beats now. Unmute, hold OK on track 6,
-  GENERATE: the new bass still keeps off the kick. `____`
-
-**W111. Open hats from the step's length (4 min).** A HAT track with the kit's CLOSED sound, a
-hit on every 16th, PLAY.
-- EDIT, the CYM page: D reads `OPN`, at 0. On GRID hold step 3 and press step 4 (`LEN 2 STP`);
-  the same on 7, 11 and 15: nothing changes while OPN is 0. `____`
-- Turn OPN to about 60: the off-beats ring open and each is cut by the 16th after it, as a 909's
-  open hat by its closed one. MAX on the CPU page: `________ %` `____`
-- SOUNDS, step through the hat presets: OPN stays where it was. Hold OK, GENERATE with TYPE
-  HATS: the off-beats come back open, with no locks on them (the step page shows none). `____`
-
-**W112. ENERGY as a peak (4 min).** Load the demo (FUNC menu, LOAD DEMO), A04 PEAK playing; the
-hat track's OPN at about 60 (W111).
-- FUNC + turn VALUE up from 0 to +64 slowly: the beat gets harder all the way, not only to +32;
-  from about +34 the off-beat hats start to open, all of them by +64. `____`
-- A01, FUNC + VALUE to +64: the clap's extra hits never come three in a row. `____`
-- FUNC + tap VALUE, then down to -32: the off-beat hats still play when the on-beat ones are
-  gone. Does the breakdown keep its pulse? Loudness at +64 against 0, by ear: `____` `____`
-
-**W113. The TECHNO kick and level-matched SOUNDS (4 min).** Load the demo (FUNC menu, LOAD
-DEMO), A01 playing.
-- The kick is TECHNO: SOUNDS on track 1 shows NOW on TECHNO, the first row after AS WAS. Is the
-  kick on top of the mix without burying the bass? `____`
-- SOUNDS on track 2, then on track 6 and 7: walk each list with OK. The level stays about the
-  same from sound to sound (PAD, STRING and SWELL on track 7 are quieter). Biggest jump by ear:
-  `____`
-- A03 BREAK against A04 PEAK: BREAK is the quieter of the two. `____`
-
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 
 ---
+**W110. The second review's fixes (4 min).** A SAMPLE track with three zones (W103), PLAY.
+- ZONES, push C on zone 2 (PREP), then CLR three times quickly: `ZONES`, then `OK GOES BACK`;
+  all three zones are still listed. Wait 3 s, CLR twice: `CLR AGAIN: REMOVE 2`, then it goes.
+  `____`
+- PREP WRITE: OK once (`OK AGAIN: WRITE`), wait 3 s; the line is gone, and OK asks again rather
+  than writing. `____`
+- Hold FUNC on the track menu, then on ZONES: the help names the menu's and the zones' keys, not
+  `A-D  THE EDIT PAGE`. `____`
+- The demo's A03 BREAK, FUNC + turn VALUE to +64: the ghost hats after the open hat at the end
+  of the bar are short closed ones, not more open ones. `____`
 
 # The full walkthrough (first written 2026-11-22)
 
@@ -3655,3 +3630,69 @@ sends), rim -35.6, blips -37.7; the mix -17.0 RMS with peaks at the limiter.
       only, the bare groove without rim and blips.
 - [ ] Anything that sounds wrong, say which and how: each value has its arithmetic in a comment
       in core/factory.cpp, so a change is one number.
+
+**W111. The synthesis review pass (5 min).** By ear, on headphones.
+- PLY with the KEYS sound, KEYS screen: play C2, C4, C5, C6. The top notes keep their edge
+  instead of turning into sines; C4 and below sound as they did. `____`
+- The same on a WPL track. A MNO track is unchanged: its filter does not follow the keys. `____`
+- FM4, EPIANO: a step at VEL 40, one at 100, one at 127 and one at 100 with an accent. Four
+  clearly different levels, the accent the loudest. `____`
+- FM4 on `A8`, FBK to 127 at C2, C4 and C6: a buzz to noise, with no whistle or grit on top
+  that stays when IDX is at 0. `____`
+- KCK with TAP up, TDV 1/16, a short DEC: the ghosts thud in without a tick, at several TUN
+  settings and tempos. `____`
+
+**W112. GEN ALL as a band (4 min).** NEW PROJECT (FUNC menu), PLAY.
+- FUNC+HOME, UP, OK, then OK four more times, a few bars each: track 6 (the bass) low, from C2,
+  on the off-beats and never on a kick; track 5 (the acid) an octave or more over it, only where
+  the bass rests. Do the two lines sound like one part answering the other? `____`
+- Track 2 (the clap): two and four and at most two extra claps a press. Track 8 (the loop, SLC
+  above 1): its hits on different slices, the loop's own order heard. `____`
+- Mute track 1, GEN ALL again: the bass may land on the beats now. Unmute, hold OK on track 6,
+  GENERATE: the new bass still keeps off the kick. `____`
+**W113. AUTO REC: a take that starts on the input (5 min).** A synth or a phone on LINE IN,
+headphones in, the transport STOPPED.
+- FUNC+REC (RESAMPLE). On MASTER, turn D: `AUTO REC: INPUT ONLY`, `D AUTO ---`. B to `LINE`, D
+  to `-36DB`: a tick on the meter and two dotted lines across the picture; `FLOOR -nn` reads the
+  quiet input, dim while under the threshold. Play a note: the meter's last peak stays lit about a
+  second; drive it into `CLIP` and the badge stays about 2 s. `____`
+- A down past 1 BAR: `FREE`, `UP TO 30S`. OK: `WAITING`, `STARTS ON THE INPUT`. Wait 5 s
+  without playing: nothing starts. Play a short phrase, stop: `REC n.nS` from the first note,
+  and about 2 s after the last note it stops by itself and writes (`LAST STRATA_n`). `____`
+- Load the take on a SAMPLE track and listen: the first attack is whole (not clipped by the
+  start), and the file ends about half a second after the phrase. Another FREE take, OK while
+  playing: `TAKE STOPPED`, the take ends there. `____`
+- A to 1 BAR, OK, play a note: the take is exactly a bar at the tempo (SAMPLE loops it in time).
+  OK again while it waits: `WAITING FOR INPUT`; CLR: `CANCELLED`. D to the floor's value or
+  under, OK: the take starts at once. MIXER IN with the strip on: peak hold and `CLIP`. `____`
+
+**W114. Open hats from the step's length (4 min).** A HAT track with the kit's CLOSED sound, a
+hit on every 16th, PLAY.
+- EDIT, the CYM page: D reads `OPN`, at 0. On GRID hold step 3 and press step 4 (`LEN 2 STP`);
+  the same on 7, 11 and 15: nothing changes while OPN is 0. `____`
+- Turn OPN to about 60: the off-beats ring open and each is cut by the 16th after it, as a 909's
+  open hat by its closed one. MAX on the CPU page: `________ %` `____`
+- SOUNDS, step through the hat presets: OPN stays where it was. Hold OK, GENERATE with TYPE
+  HATS: the off-beats come back open, with no locks on them (the step page shows none). `____`
+
+**W115. ENERGY as a peak (4 min).** Load the demo (FUNC menu, LOAD DEMO), A04 PEAK playing; the
+hat track's OPN at about 60 (W111).
+- FUNC + turn VALUE up from 0 to +64 slowly: the beat gets harder all the way, not only to +32;
+  from about +34 the off-beat hats start to open, all of them by +64. `____`
+- A01, FUNC + VALUE to +64: the clap's extra hits never come three in a row. `____`
+- FUNC + tap VALUE, then down to -32: the off-beat hats still play when the on-beat ones are
+  gone. Does the breakdown keep its pulse? Loudness at +64 against 0, by ear: `____` `____`
+
+**Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
+`W14: MAX 61.2`.
+
+---
+
+**W116. The TECHNO kick and level-matched SOUNDS (4 min).** Load the demo (FUNC menu, LOAD
+DEMO), A01 playing.
+- The kick is TECHNO: SOUNDS on track 1 shows NOW on TECHNO, the first row after AS WAS. Is the
+  kick on top of the mix without burying the bass? `____`
+- SOUNDS on track 2, then on track 6 and 7: walk each list with OK. The level stays about the
+  same from sound to sound (PAD, STRING and SWELL on track 7 are quieter). Biggest jump by ear:
+  `____`
+- A03 BREAK against A04 PEAK: BREAK is the quieter of the two. `____`

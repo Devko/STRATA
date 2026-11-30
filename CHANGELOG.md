@@ -14,6 +14,12 @@ the project file format or the controls.
   HATS on such a track writes the off-beat 8ths open. 0, the default and what an older kit
   loads as, plays every step as before.
 
+- **AUTO REC.** On RESAMPLE with an input as the source, knob D sets a threshold (OFF, then -60
+  to -6 dB). OK then waits for the input (`WAITING`) instead of a bar, with the transport stopped
+  or running, and the take starts on the first sound over the threshold, keeping the 20 ms before
+  it. A sets 1, 2, 4 or 8 bars, or FREE: until OK, 2 s of quiet or 30 s, with the quiet end cut.
+  The meter marks the threshold, holds the last second's peak and keeps CLIP lit for 2 s (MIXER IN
+  too), and `FLOOR` shows the input's noise before OK.
 - **Next song.** On PROJECTS, push A queues the project under the cursor as the next song
   (`NEXT FIRST`, shown on every screen). When the transport stops, at the end of a SONG chain or
   on STOP, it opens while the last song's delay and reverb ring out, and under the internal clock
@@ -109,6 +115,16 @@ the project file format or the controls.
   velocity (the quiet ones most), opens a HAT track's off-beat hats from +32 when its OPN is up,
   and never puts three ghosts in a row on a track. Down thins a HAT track's 16ths, then its
   beats, and the off-beat hats last.
+- **VA POLY and WAVE POLY: the filter follows the keys.** Above middle C the cutoff rises three
+  quarters of an octave for each octave played, so the top notes of a chord keep their
+  harmonics. Middle C and everything below it sound as before. Projects with high chords on
+  these machines get brighter there. VA MONO and WAVE MONO keep the fixed filter.
+- **FM4: velocity and accent reach the level.** A softer note is quieter as well as duller:
+  velocity 127 is 1.5 dB above velocity 100, velocity 40 is 4.8 dB below it, and an accent adds
+  3 dB. Notes at velocity 100, the default, keep their level.
+- **FM4: FBK is clean to the top.** Above about 108 operator 4 rang at half the sample rate,
+  which put a hard edge on the note. The feedback path averages two samples, as Yamaha's
+  operators do. Sounds with FBK under 60 are all but unchanged.
 - **ENERGY is FUNC + turn VALUE, on every screen.** The one knob from breakdown to peak no
   longer needs PERFORM: hold FUNC and turn VALUE on GRID, EDIT, the MIXER or anywhere else, an
   effect picked or not. FUNC + tap VALUE (no effect picked) drops it straight back to 0. A turn
@@ -130,6 +146,25 @@ the project file format or the controls.
   VA MONO with SOUNDS' ACID: A04 PEAK plays its acid line there with an offbeat bass under it,
   and A01 a quiet murmur of it. Macros B and D and the DUB, DARK and TENSION scenes take the
   acid track in. The demo sounds different; saved projects open and sound as they did.
+
+### Fixed
+
+- **KICK TAPS: no click on the ghost hits.** Each ghost starts its sine at zero; it used to
+  start wherever the run's phase had got to, which stepped the output.
+- **CLR out of PREP no longer removes a zone.** Leaving PREP with CLR lands on ZONES, where CLR
+  twice removes the zone under the cursor; a run of CLRs to get out removed one, with no undo.
+  CLRs that follow the one that left PREP, each within 2 s of the last, say `OK GOES BACK` and
+  remove nothing.
+- **PREP's confirmations last 2 s**, as every other one: `CLR AGAIN: REMOVE` on SLICE and
+  `OK AGAIN: WRITE` on WRITE no longer wait for the next key.
+- **FUNC help on the track menu and on ZONES** shows their own keys. It showed GRID's, which
+  says A-D turn the EDIT page.
+- **ENERGY's ghosts after an open hat are closed hats.** A ghost copies the hit before it; it
+  passes over a hit with locks while the track has one without, so an open hat's locks are no
+  longer copied onto every ghost that follows it.
+- Docs: SLICE's OK chops at the playhead while push C plays the slice (the pattern playing the
+  track adds halfway); MIXER has twenty-three pages; what SAVE stores while a section's kit
+  plays.
 
 ## [0.7.0] - {{RELEASE_DATE}}
 

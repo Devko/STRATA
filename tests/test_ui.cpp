@@ -129,6 +129,8 @@ struct UiProbe {
 
     static int pressure_pad(const Strata &app) { return app.pressure_pad_; }
     static int take_bars_index(const Strata &app) { return app.take_bars_index_; }
+    static int take_threshold(const Strata &app) { return app.take_threshold_; }
+    static int take_source(const Strata &app) { return app.take_source_; }
     static int resample_track(const Strata &app) { return app.resample_track_; }
     static int take_offer(const Strata &app) { return app.take_offer_; }
     static void set_take_source(Strata &app, int index) { app.take_source_ = index; }
@@ -3014,6 +3016,56 @@ TEST(ui_f1_f2_opens_resample_setup_and_ok_arms_a_take) {
     pump();
     CHECK_EQ(int(app_engine().status().resample_state.load(std::memory_order_relaxed)), 0);
     CHECK_EQ(UiProbe::notice(app), "CANCELLED");
+}
+
+// AUTO REC (core/autorec.hpp): D is the threshold of an input source, A gains FREE with it, and
+// OK arms a take that waits for the input with the transport stopped.
+TEST(ui_resample_auto_rec_threshold_free_and_waiting) {
+    Strata &app = fresh();
+    shift_key(ENAGA_KEY_F2);
+    CHECK_EQ(UiProbe::mode(app), int(Mode::resample));
+
+    // From the master D sets nothing, and says why.
+    app.on_encoder(3, +1);
+    CHECK_EQ(UiProbe::take_threshold(app), 0);
+    CHECK_EQ(UiProbe::notice(app), "AUTO REC: INPUT ONLY");
+    app.on_encoder(0, -1);
+    CHECK_EQ(UiProbe::take_bars_index(app), 3);          // no FREE without AUTO REC
+
+    app.on_encoder(1, +1);                               // LINE
+    CHECK_EQ(UiProbe::take_source(app), 1);
+    for (int i = 0; i < kAutoRecDefault; i++) app.on_encoder(3, +1);
+    CHECK_EQ(UiProbe::take_threshold(app), kAutoRecDefault);
+    CHECK_EQ(UiProbe::notice(app), "AUTO REC -36DB");
+    app.on_encoder(0, +1);
+    CHECK_EQ(UiProbe::take_bars_index(app), kTakeBarChoices);   // FREE, the fifth
+    CHECK(screen_has(app, "FREE"));
+    CHECK(screen_has(app, "D AUTO -36DB"));
+    CHECK(screen_has(app, "FLOOR"));
+
+    key(ENAGA_KEY_OK);
+    pump();
+    CHECK_EQ(int(app_engine().status().resample_state.load(std::memory_order_relaxed)), 4);
+    CHECK_EQ(UiProbe::notice(app), "WAITING FOR INPUT");
+    CHECK(screen_has(app, "WAITING"));
+    // D keeps the take's threshold while it waits.
+    app.on_encoder(3, +1);
+    CHECK_EQ(UiProbe::take_threshold(app), kAutoRecDefault);
+    key(ENAGA_KEY_OK);
+    CHECK_EQ(UiProbe::notice(app), "WAITING FOR INPUT");
+    key(ENAGA_KEY_CLR);
+    pump();
+    CHECK_EQ(int(app_engine().status().resample_state.load(std::memory_order_relaxed)), 0);
+
+    // Back to the master: FREE goes back to 8 bars, and D shows ---.
+    app.on_encoder(1, -1);
+    CHECK_EQ(UiProbe::take_bars_index(app), kTakeBarChoices - 1);
+    CHECK(screen_has(app, "D AUTO ---"));
+    // Off again on the input: OFF.
+    app.on_encoder(1, +1);
+    for (int i = 0; i < kAutoRecSteps; i++) app.on_encoder(3, -1);
+    CHECK(screen_has(app, "D AUTO OFF"));
+    app.on_encoder(1, -1);
 }
 
 TEST(ui_the_resample_gesture_records_and_writes_through_the_panel_alone) {
@@ -9129,7 +9181,6 @@ const char *quiet_reason(int s, const Probe &p, bool func) {
         {s_project, false, "D+", "PROJECT uses A to C"}, {s_project, true, "D+", "ditto"},
         {s_chain, false, "C+", "CHAIN uses A and B"}, {s_chain, false, "D+", "ditto"},
         {s_chain, true, "C+", "ditto"}, {s_chain, true, "D+", "ditto"},
-        {s_resample, false, "D+", "RESAMPLE uses A to C"}, {s_resample, true, "D+", "ditto"},
         {s_kit, false, "B+", "KIT uses A"}, {s_kit, false, "C+", "ditto"},
         {s_kit, false, "D+", "ditto"}, {s_kit, true, "B+", "ditto"},
         {s_kit, true, "C+", "ditto"}, {s_kit, true, "D+", "ditto"},
@@ -9951,6 +10002,12 @@ TEST(ui_screenshots) {
     shift_key(ENAGA_KEY_F2);                    // FUNC + REC: RESAMPLE
     write_shot(folder, "resample");
     CHECK_EQ(UiProbe::mode(app), int(Mode::resample));
+    // AUTO REC: from LINE, D at -36 dB, A on FREE.
+    app.on_encoder(1, +1);
+    for (int i = 0; i < kAutoRecDefault; i++) app.on_encoder(3, +1);
+    app.on_encoder(0, -1);
+    write_shot(folder, "resample_auto");
+    app.on_encoder(1, -1);
 
     key(ENAGA_KEY_F3);
     write_shot(folder, "project");
@@ -15396,6 +15453,7 @@ TEST(ui_zones_says_sample_only_on_another_machine) {
     Strata &app = fresh();
     track_menu_to(kTrackZones);                          // track 1: the kick
     CHECK(screen_has(app, ">ZONES"));
+    CHECK_EQ(UiProbe::help_screen(app), int(HelpScreen::track_menu));
     key(ENAGA_KEY_OK);
     CHECK_EQ(UiProbe::notice(app), "ZONES: SAMPLE ONLY");
     CHECK(!UiProbe::zones_view(app));
@@ -15408,6 +15466,7 @@ TEST(ui_zones_lists_the_zones_and_edits_the_sound_of_the_one_under_the_cursor) {
     zone_track(3);
     zones_open();
     CHECK(UiProbe::zones_view(app));
+    CHECK_EQ(UiProbe::help_screen(app), int(HelpScreen::zones));    // FUNC's help is ZONES'
     CHECK(screen_has(app, "> 1 ONE  A.WAV"));
     CHECK(screen_has(app, "  2 ONE  B.WAV"));
     check_layout(app, "ZONES, three zones");
@@ -15867,6 +15926,114 @@ TEST(ui_prep_opens_on_the_zone_under_zones_cursor_and_clr_goes_back) {
     CHECK_EQ(UiProbe::zone_cursor(app), 0);           // where PREP was last
     key(ENAGA_KEY_OK);
     key(ENAGA_KEY_CLR);
+}
+
+TEST(ui_prep_clr_presses_on_the_way_out_never_remove_a_zone) {
+    // Review 2026-11-30, B1: CLR out of PREP lands on ZONES, where CLR twice removes the zone
+    // under the cursor. A run of CLR presses to get out removed a zone, with no undo.
+    Strata &app = fresh();
+    zone_track(3);
+    zones_open();
+    key(ENAGA_KEY_DOWN);
+    key(ENAGA_KEY_PUSH_C);
+    CHECK(UiProbe::prep_view(app));
+    key(ENAGA_KEY_CLR);                               // out of PREP, onto ZONES
+    CHECK(UiProbe::zones_view(app));
+    key(ENAGA_KEY_CLR);
+    key(ENAGA_KEY_CLR);
+    pump(2);
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 3);
+    CHECK(notice_is(app, "OK GOES BACK"));
+    // The run goes on as long as the presses come within 2 s of each other.
+    g_ms += 1500;
+    pump(1);
+    key(ENAGA_KEY_CLR);
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 3);
+    // After a pause, CLR twice removes as ever.
+    g_ms += 2500;
+    pump(1);
+    key(ENAGA_KEY_CLR);
+    CHECK(notice_is(app, "CLR AGAIN: REMOVE 2"));
+    key(ENAGA_KEY_CLR);
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 2);
+    // OK out of PREP arms nothing: CLR twice straight after it removes.
+    key(ENAGA_KEY_PUSH_C);
+    CHECK(UiProbe::prep_view(app));
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_CLR);
+    CHECK(notice_is(app, "CLR AGAIN: REMOVE 2"));
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_CLR);
+}
+
+TEST(ui_prep_confirmations_lapse_after_two_seconds) {
+    // Review 2026-11-30, B2: CLR AGAIN: REMOVE on SLICE and OK AGAIN: WRITE stayed armed until
+    // another key; every confirmation lasts 2 s (docs/CONTROLS.md, rule 5).
+    Strata &app = fresh();
+    prep_take();
+    post_cmd_track_param(0, kSlcParam, 0);
+    pump(2);
+    track_menu_to(kTrackPrep);
+    key(ENAGA_KEY_OK);
+    pump(2);
+    key(ENAGA_KEY_SELECT_RIGHT);                      // SLICE
+    key(ENAGA_KEY_OK);
+    pump(1);
+    CHECK_EQ(int(prep_kit().slice_man.count), 1);
+    key(ENAGA_KEY_CLR);
+    CHECK(notice_is(app, "CLR AGAIN: REMOVE"));
+    g_ms += 2500;
+    pump(2);
+    key(ENAGA_KEY_CLR);
+    pump(1);
+    CHECK_EQ(int(prep_kit().slice_man.count), 1);     // asked again, not removed
+    CHECK(notice_is(app, "CLR AGAIN: REMOVE"));
+    key(ENAGA_KEY_CLR);
+    pump(1);
+    CHECK_EQ(int(prep_kit().slice_man.count), 0);
+    key(ENAGA_KEY_SELECT_RIGHT);                      // WRITE
+    key(ENAGA_KEY_OK);
+    CHECK(notice_is(app, "OK AGAIN: WRITE"));
+    CHECK(screen_has(app, "OK AGAIN: WRITE"));
+    g_ms += 2500;
+    pump(2);
+    CHECK(!screen_has(app, "OK AGAIN: WRITE"));
+    key(ENAGA_KEY_OK);
+    CHECK(notice_is(app, "OK AGAIN: WRITE"));         // asked again, nothing written
+    CHECK(!app_storage().prep_writing());
+    key(ENAGA_KEY_CLR);                               // takes the OK back
+    key(ENAGA_KEY_CLR);                               // and leaves
+    CHECK(!UiProbe::prep_view(app));
+    key(ENAGA_KEY_CLR);
+    post_track(Cmd::set_slice_mode, 0, kSliceEqual);
+    pump(2);
+}
+
+TEST(ui_prep_slice_ok_chops_only_while_push_c_plays_the_slice) {
+    // Review 2026-11-30, B3: the playhead mark shows whenever the track plays, but OK chops only
+    // while push C's slice sounds (docs/DESIGN_NOTES.md, "Chop"). With the pattern playing the
+    // track and no push C, OK adds halfway, so points can be placed while the beat runs.
+    Strata &app = fresh();
+    prep_take();
+    post_cmd_track_param(0, kSlcParam, 0);
+    pump(2);
+    track_menu_to(kTrackPrep);
+    key(ENAGA_KEY_OK);
+    pump(2);
+    key(ENAGA_KEY_SELECT_RIGHT);                      // SLICE, no push C
+    note_on_track_1();                                // as the pattern or a pad plays it
+    pump(8);
+    CHECK(app_engine().status().wave[0].read().frame > 0);
+    key(ENAGA_KEY_OK);
+    pump(1);
+    CHECK(notice_is(app, "POINT 1 ADDED"));
+    CHECK_EQ(int(prep_kit().slice_man.at[0]), 1999);  // halfway, onto its crossing
+    CHECK(FakeHost::the().last_log() == nullptr ||
+          std::strstr(FakeHost::the().last_log(), " chop") == nullptr);
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_CLR);
+    post_track(Cmd::set_slice_mode, 0, kSliceEqual);
+    pump(2);
 }
 
 TEST(ui_prep_slice_places_moves_snaps_and_removes_points_by_hand) {

@@ -53,6 +53,42 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### The synthesis review pass, #303 (2026-11-30, emulator, Enaga v0.4.0)
+
+`main` at `9abb799`: key tracking on the POLY pair's filter, FM4's two-sample feedback and its
+velocity to level, KICK TAPS' phase reset. The scenarios `--changed` picks for those files, plus
+`stack` and `varispeed` as the worst cases, at `-j 2` on one emulator slot. cl6x built all 19 loop
+files clean. **Worst case with cl6x: 47.74% (`stack`)**, against 46.75% at v0.7.0 and 47.99% on
+the full pass of 2026-11-30 (`3db9456`). Every scenario passes with cl6x.
+
+| Scenario | cl6x | GCC-only | v0.7.0, cl6x / GCC-only |
+| --- | --- | --- | --- |
+| stack | 47.74% | 82.78% | 46.75 / 83.26 |
+| energy | 37.56% | 70.08% | 38.99 / 74.95 |
+| genload | 35.50% | 66.98% | 34.48 / 67.15 |
+| varispeed | 35.15% | 69.34% | 37.74 / 69.46 |
+| wave | 32.21% | 63.26% | |
+| fm | 31.05% | 60.18% | 29.57 / 59.19 |
+| width | 30.97% | 63.01% | |
+| grain | 30.36% | 63.34% | 29.07 / 62.79 |
+| ambient | 30.00% | 66.63% | 30.10 / 66.03 |
+| wavescan | 30.00% | 56.50% | |
+| visuals | 29.71% | 57.38% | |
+| drumbus | 29.65% | 59.43% | 30.05 / 60.08 |
+| factory, asr, osc | 29.01-29.20% | 56.23-56.42% | 27.71 / 56.06 |
+| m0 | 7.22% | 11.60% | 7.15 / 11.60 |
+
+`stack` with cl6x: mean 36.02%, p99 41.43%. `genload`: mean 21.71%, p99 30.58%.
+
+What this does and does not show. `fm` is +1.5 points with cl6x and the factory beat +1.3 to
++1.5, but the comparison is against v0.7.0, and the merges between it and #303 are in that
+difference too: `main` just before #303 was not run in the same session, so the PR's own cost is
+not separated. FM4's feedback path is the one change here inside a loop-carried chain (one add
+between a sample's sine and the next), and `fm` is where a cost would show.
+
+GCC-only, which is not what ships: `fm` crosses its target line for the first time (59.19% to
+60.18%); `energy`, `ambient` and `grain` were over it at v0.7.0; `drumbus` is back under.
+
 ### The owed figures, from one full pass (2026-11-28, emulator, Enaga v0.4.0)
 
 `main` at `db96b69` (#228, Track Launch merged), every scenario with cl6x and GCC-only; the

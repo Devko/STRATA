@@ -48,7 +48,7 @@ HOME "system", PLAY "◀◀", STOP "▶▶", MIXER "fx", EDIT "rec src".
      goes back (or clears, where there is something selected to clear).
    - **Screen keys:** the screen's pages; FUNC + a screen key is **TRANSPOSE** (below), on every
      screen. EDIT SRC FLTR AMP FX LFO ARP ENV OSC SCAN (SCAN on
-     the WAVE machines only; a page a machine lacks is stepped over); MIXER's nineteen;
+     the WAVE machines only; a page a machine lacks is stepped over); MIXER's twenty-three;
      PROJECT, CHAIN, PATTERN, SETUP, PROJECTS; the step page's field pages; SAMPLES' and KIT's pages of
      eight. On GRID and KEYS, where A-D turn the current EDIT page, they turn that page. The
      one-page screens give them their one sideways setting: MACHINE and SOUNDS the track,
@@ -497,7 +497,7 @@ move) loads the track again.
 | Push B | CHK: OFF, 1, 2, 3, 4 | `Z3 CHK 1` |
 | Push C | PREP for this zone (below, "PREP"); OK or CLR there comes back here | `PREP T8 Z3` |
 | Push D | SAMPLES for this zone: OK there puts the file on it, its settings kept (`ZONE 3 LOADING`); CLR at the top comes back here | |
-| CLR twice | Removes the zone (within 2 s); the ones after it move a note down | `CLR AGAIN: REMOVE 3`, `Z3 REMOVED` |
+| CLR twice | Removes the zone (within 2 s); the ones after it move a note down. CLRs that follow the CLR that left PREP, each within 2 s of the last, are the way out and remove nothing | `CLR AGAIN: REMOVE 3`, `Z3 REMOVED`, `OK GOES BACK` |
 | OK | Back to the track menu's rows | `TRACK MENU` |
 
 FUNC + OK / CLR stay redo and undo, FUNC + push A / B / C / D the kill switches, FUNC + LEFT /
@@ -551,7 +551,7 @@ and a mark under the waveform where the track plays. Samples step, PREP PR 2 (SL
 | Push A | The point onto the nearest hit the loader found | `SNAP TO HIT`, `NO HITS FOUND` |
 | Turn C | ZOOM, as on TRIM | `ZOOM X16` |
 | Push C | Hear the slice that starts at the point (C4 is slice 1), held; again stops | `HEARING`, `HEAR OFF` |
-| OK | A point at the playhead while the track plays (chop while it plays), else halfway from the point to the next | `POINT 4 ADDED`, `15 POINTS: FULL`, `A POINT IS THERE`, `NO ROOM HERE` |
+| OK | A point at the playhead while push C plays the slice (chop while you hear it), else halfway from the point to the next, even while the pattern plays the track | `POINT 4 ADDED`, `15 POINTS: FULL`, `A POINT IS THERE`, `NO ROOM HERE` |
 | CLR, CLR | The point removed | `CLR AGAIN: REMOVE`, `POINT 4 REMOVED`, `NO POINT TO REMOVE` |
 | Turn B / D, push B | Nothing here: they are TRIM's | `ON TRIM: B AND D` |
 | UP / DOWN | As on TRIM (back to TRIM on another zone) | `ONE ZONE ONLY` |
@@ -842,6 +842,21 @@ The step plays as written, its locks included; its condition, probability and ra
 drawn (the stutter is the ratchet now). While a stutter or the rate is under the hand, the live
 strip starts with `ST5` and `R1/16`. STEP first still edits: hold STEP, then REPEAT, and the
 ratchet steps (D6). VALUE pushed first keeps the mixer's STEP keys.
+
+## AUTO REC: a take that starts on the input (RESAMPLE, knob D)
+
+| Control | Does | Says |
+| --- | --- | --- |
+| D (input sources) | The threshold: OFF, then -60 to -6 dB in 3 dB steps | `AUTO REC -36DB`, `D AUTO -36DB` over the picture |
+| D (MASTER, TRK n) | Nothing: AUTO REC is for the inputs | `AUTO REC: INPUT ONLY`, `D AUTO ---` |
+| A, UP/DOWN | 1, 2, 4, 8 bars, and FREE while AUTO REC is on | `FREE`, `UP TO 30S` |
+| OK | Waits for the input, with or without the transport; the take starts on the first block over the threshold, with 20 ms before it | `WAITING FOR INPUT`, `WAITING`, `STARTS ON THE INPUT` |
+| OK (FREE take recording) | Ends the take there, its quiet end cut | `TAKE STOPPED` |
+| OK (waiting) | Nothing; CLR cancels | `WAITING FOR INPUT` |
+| D (a take waiting or running) | Nothing: the take keeps its threshold | `TAKE RUNNING` |
+
+A FREE take also ends after 2 s 6 dB under the threshold, or at 30 s. `FLOOR -nn` shows the
+input's noise while idle or waiting.
 
 ## Bounce to track: one OK after a take (RESAMPLE)
 

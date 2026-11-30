@@ -5,6 +5,7 @@
 #include "liverand.hpp"    // LIVE RND: the unit held to its range
 #include "energy.hpp"      // ENERGY: the amount held to its range, the tiers
 #include "transpose.hpp"   // TRANSPOSE: which tracks move, and the note moved
+#include "autorec.hpp"     // AUTO REC: the threshold steps
 #include "chainloops.h"    // strata_choke_fade, a choke group's fade
 #include "masterloops.h"   // strata_master_peak, for the input meter
 #include "pcm.hpp"         // a streamed file's bytes to int16, in top_up_streams
@@ -1428,7 +1429,8 @@ bool Engine::apply_perform(const Command &command, int track, int step) {
                 looper_mix_ = command.b > kPerfAmountMax ? kPerfAmountMax : command.b;
             } else if (command.a == 1) {
                 // The buffer is RESAMPLE's: not while a take is armed, running or waiting.
-                if (capture_.armed() || capture_.recording() || capture_.done()) {
+                if (capture_.armed() || capture_.waiting() || capture_.recording() ||
+                    capture_.done()) {
                     status_.bump_refused();
                     break;
                 }
@@ -2811,6 +2813,22 @@ bool Engine::apply_capture(const Command &command, int track, int) {
             // TIME, not a number of passes, so a 7-step pattern still gives bars you can loop.
             const int bars = command.a < 1 ? 1 : (command.a > 8 ? 8 : int(command.a));
             const float frames = float(bars) * float(kTicksPerBar) * samples_per_tick_;
+            // AUTO REC: the input only, with a threshold (core/autorec.hpp). It waits for the
+            // input rather than a bar, so it needs no transport; `a` 0 is FREE.
+            const float threshold = command.b == 1 ? auto_rec_gain(command.c) : 0.0f;
+            if (threshold > 0.0f) {
+                const bool free = command.a == 0;
+                if (looper_.holding() || (!free && frames < 1.0f) ||
+                    !capture_.arm_auto(free ? 0u : uint32_t(frames), threshold, free)) {
+                    status_.bump_refused();
+                    break;
+                }
+                resample_bars_ = uint8_t(free ? 0 : bars);
+                capture_input_ = true;
+                capture_track_ = -1;
+                capture_prechain_ = false;
+                break;
+            }
             // A freeze's take (b 3) refused says so on a counter of its own, which the main
             // context watches rather than waiting for the take (Status::freeze_refused).
             const bool freeze = command.b == 3;
@@ -2890,6 +2908,10 @@ bool Engine::apply_capture(const Command &command, int track, int) {
         case Cmd::resample_cancel:
             capture_.cancel();
             resample_bars_ = 0;
+            break;
+
+        case Cmd::resample_finish:
+            capture_.finish();
             break;
 
         case Cmd::resample_release:
@@ -5235,6 +5257,7 @@ void Engine::process(const float *in, float *out, uint32_t frames) {
     status_.resample_state.store(capture_.done()        ? 3u
                                  : capture_.recording() ? 2u
                                  : capture_.armed()     ? 1u
+                                 : capture_.waiting()   ? 4u
                                                         : 0u,
                                  std::memory_order_relaxed);
     status_.resample_frames.store(capture_.frames(), std::memory_order_relaxed);

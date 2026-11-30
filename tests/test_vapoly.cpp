@@ -1480,3 +1480,78 @@ TEST(vapoly_a_pitch_mod_moves_every_held_voice) {
     CHECK_EQ(va.settings().pitch_mod, 12.0f);
     CHECK(periodicity(out + from, window, period_of(72)) > 0.85f);
 }
+
+// One note through a closed-down LP24 with a static cutoff and no sub: what is left of a note
+// two octaves above middle C, as a fraction of middle C's energy.
+template <typename M>
+float high_note_share(M &m) {
+    TrackParams p = patch();
+    p.set(kMod, kLp24);
+    p.set(kCut, 64);                  // about 650 Hz: above middle C, below C6's fundamental
+    p.set(kOscFirst + 2, 0);          // no sub: it would sit under the cutoff and hide the loss
+    const int blocks = blocks_for(0.3f);
+    const int n = blocks * kBlk;
+    m.init(kRate);
+    m.prepare(p);
+    m.trigger(hit(60));
+    clear(g_a, n);
+    render(m, p, g_a, blocks);
+    m.kill_all();
+    m.prepare(p);
+    m.trigger(hit(84));
+    clear(g_b, n);
+    render(m, p, g_b, blocks);
+    CHECK(energy(g_a, n) > 0.0f);
+    return energy(g_b, n) / energy(g_a, n);
+}
+
+TEST(vapoly_the_filter_follows_the_keys_above_middle_c) {
+    // A cutoff set for the bottom of a chord used to take the top's harmonics, and by C6 most of
+    // its fundamental (KEYS: harmonics 2-5 at -8 dB against the fundamental up to C4, -30 dB at
+    // C6). The POLY pair's cutoff rises three quarters of an octave per octave above middle C.
+    VaPoly poly;
+    const float tracked = high_note_share(poly);
+    CHECK_EQ(poly.settings().key_track, 0.75f);
+    CHECK(tracked > 0.5f);
+
+    // The mono keeps the fixed filter: a bass line wants the same squelch at every note.
+    VaMono mono;
+    const float fixed = high_note_share(mono);
+    CHECK_EQ(mono.settings().key_track, 0.0f);
+    CHECK(fixed < 0.2f);
+    CHECK(tracked > 4.0f * fixed);
+}
+
+TEST(vapoly_key_tracking_leaves_middle_c_and_below_alone) {
+    // Below the pivot the factor is exactly 1, so the low notes a patch was tuned on are the
+    // numbers they were: a note under middle C renders the same bits whether its voice played
+    // a high note before it or a low one.
+    TrackParams p = patch();
+    p.set(kMod, kLp24);
+    p.set(kCut, 40);
+    const int blocks = blocks_for(0.2f);
+    const int n = blocks * kBlk;
+    VaPoly low, high;
+    low.init(kRate);
+    high.init(kRate);
+    low.prepare(p);
+    high.prepare(p);
+    low.trigger(hit(36));             // the same history on both, but for the first note:
+    high.trigger(hit(96));            // this voice works out a factor well above 1 ...
+    clear(g_a, n);
+    clear(g_b, n);
+    render(low, p, g_a, blocks);
+    render(high, p, g_b, blocks);
+    low.kill_all();
+    high.kill_all();
+    low.prepare(p);
+    high.prepare(p);
+    low.trigger(hit(48));
+    high.trigger(hit(48));            // ... and must drop it for the next, low note
+    clear(g_a, n);
+    clear(g_b, n);
+    render(low, p, g_a, blocks);
+    render(high, p, g_b, blocks);
+    CHECK(energy(g_a, n) > 0.0f);
+    CHECK(std::memcmp(g_a, g_b, sizeof(float) * size_t(n)) == 0);
+}

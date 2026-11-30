@@ -271,6 +271,9 @@ void strata_kick_taps(float *restrict out, int n, float *phase, float inc, float
     int i;
     for (i = 0; i < n; i++) {
         const int fire = c <= 0;
+        /* Each ghost starts its sine at zero: at the phase the last one happened to leave, the
+         * envelope's jump was a step in the output of up to the ghost's whole level. */
+        p = fire ? 0.0f : p;
         e = fire ? l : e;
         l = fire ? l * feedback : l;
         c = fire ? period : c;

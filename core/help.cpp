@@ -452,6 +452,19 @@ constexpr Text kResample = {"RESAMPLE:", {
     "DONE: CLR KEEPS FILE",
 }};
 
+constexpr Text kAutoRec = {"AUTO REC:", {
+    "D  THRESHOLD  INPUTS",
+    " OFF -60 TO -6 DB",
+    "OK  WAITS FOR INPUT",
+    " NO BAR NO PLAY",
+    "20 MS BEFORE KEPT",
+    "A  BARS OR FREE",
+    "FREE ENDS ON OK",
+    " 2 S QUIET  OR 30 S",
+    "FLOOR  INPUT NOISE",
+    "CLR  CANCEL",
+}};
+
 constexpr Text kMenu = {"FUNC MENU:", {
     "UP/DOWN/A  ROW",
     "OK         RUN",
@@ -854,7 +867,7 @@ constexpr Text kPrepSlice = {"PREP SLICE:", {
     "PUSH A  ONTO A HIT",
     "C ZOOM",
     "PUSH C  HEAR SLICE",
-    "OK  ADD AT PLAYHEAD",
+    "OK ADD  HEARING: CHOP",
     "CLR TWICE  REMOVE",
 }};
 
@@ -932,7 +945,10 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
             list[listed++] = &kSamplesZones;
             break;
         case HelpScreen::sounds:    list[listed++] = &kSounds; break;
-        case HelpScreen::resample:  list[listed++] = &kResample; break;
+        case HelpScreen::resample:
+            list[listed++] = &kResample;
+            list[listed++] = &kAutoRec;
+            break;
         case HelpScreen::menu:
             list[listed++] = &kMenu;
             list[listed++] = &kGenAll;
@@ -944,6 +960,11 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
             list[listed++] = &kPrepSlice;
             list[listed++] = &kPrepWrite;
             break;
+        case HelpScreen::track_menu:
+            list[listed++] = &kTrackMenu;
+            list[listed++] = &kZones;
+            break;
+        case HelpScreen::zones:     list[listed++] = &kZones; break;
         case HelpScreen::count:     break;
     }
 

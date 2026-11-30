@@ -182,7 +182,9 @@ TEST(memory_init_is_what_the_budget_says) {
     // app/engine: the beat-repeat ring (stereo float) and the resample take (stereo int16 plus
     // a WAV header, dsp/capture.hpp).
     const uint64_t repeat = uint64_t(48000.0f * kRepeatSeconds) * 2u * 4u;
-    const uint64_t capture = Capture::kHeaderBytes + uint64_t(48000.0f * kCaptureSeconds) * 2u * 2u;
+    // Beside it AUTO REC's pre-roll ring, 20 ms of stereo int16 (3.75 KiB).
+    const uint64_t capture = Capture::kHeaderBytes + uint64_t(48000.0f * kCaptureSeconds) * 2u * 2u +
+                             uint64_t(kCapturePrerollFrames) * 2u * 2u;
 
     // The delay freeze's loop (two delay times of stereo float, dsp/freeze.hpp) and the tape
     // stop's ring (dsp/tapestop.hpp).

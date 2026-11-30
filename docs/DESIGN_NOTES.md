@@ -397,6 +397,11 @@ kit bumps `Status::section_kit_missed`; main then reads it late and it lands at 
 A held kit is dropped on a chain edit and a project load. Samples the kit names that differ from
 the loaded ones reload after the boundary (the kit-load path); preloading them is a later step.
 `tests/scenario_sectionkit.sh` stores K2, sets entry 2 to it and checks it lands on time.
+What SAVE stores (review 2026-11-30, B7; the design doc's "Saving"): a landed kit is RAM's kit and
+marks KIT.BIN dirty, so a save writes the kit that played last as KIT.BIN and never touches
+KIT_n.BIN. An edit made while a section's kit plays is in RAM's kit only; the next entry naming
+that kit reads KIT_n.BIN again and the edit is gone from what plays (a save before then keeps it
+in KIT.BIN). Writing edits back to the song kit is the review's proposal 9, not decided.
 
 **Song switching (2026-11-30).** NEXT is push A on PROJECTS, the knob that turns the cursor (push D there collects the open project's samples). RAM holds one project, so nothing is double-buffered: NEXT
 (`Storage::queue_next`) only remembers a name, and the transport's stop opens it through the
@@ -678,3 +683,60 @@ PREP PR 3: WRITE (same design doc, "WRITE page"; question 5 left as proposed).
   LVL, TUN, MODE and CHK kept. Zone 1 of a one-zone track keeps the plays-as-file rule, so a long
   written file may stream. SLC MAN's points shift by START and drop outside the window
   (`prep_slices_after_write`), posted before the reload, so `check_slice_man` finds the new length.
+
+## AUTO REC
+
+Samples step, the last PR (Roland, 2026-11-30: "Yes, as designed" for the defaults: inputs only,
+FREE ends on OK, 2 s of silence or 30 s). `dsp/capture` waits and records, `core/autorec` holds the
+threshold steps and the meters' memory, `app/ui_listview.hpp` draws RESAMPLE.
+
+- **Knob D** on RESAMPLE: OFF, then -60 to -6 dB in 3 dB steps (`Cmd::resample_arm` `c`, 1-19).
+  Only for an input source: MASTER and TRK show `D AUTO ---` and a turn says `AUTO REC: INPUT ONLY`
+  (the master is never silent while the beat plays). OFF is the bar-aligned take as it was.
+- **The wait** (`Capture::arm_auto`, state 4 in `Status::resample_state`) needs no bar and no
+  transport, so it is the same under an external clock. Each block goes into a 20 ms ring
+  (960 frames of stereo int16, 3.75 KiB in init) while its peak stays under the threshold; the
+  first block whose peak reaches it starts the take with the ring, oldest frame first, then that
+  block whole. Peak, not RMS: the block peak is what the meter shows, and a hit's first block is
+  what must not be missed.
+- **BARS** takes are exactly that many bars of frames at the tempo, pre-roll included, so they
+  loop. **FREE** (A's fifth length, there only with AUTO REC on; it falls back to 8 bars when D
+  goes OFF or B leaves the inputs) asks for the whole buffer and ends on OK (`Cmd::resample_finish`),
+  after 2 s with every block 6 dB or more under the threshold, or at 30 s (`SHORTENED TO 30S`). Its
+  tail is cut half a second after the last block over that -6 dB line, in the buffer, before the
+  card sees it; PREP trims the rest.
+- **Meters.** `MeterHold` keeps the last second's peak (a bright segment), CLIP for 2 s after a
+  reading at 990 thousandths, and a noise floor that follows a falling reading at once and a rising
+  one a sixteenth a frame (20 a second). RESAMPLE draws the threshold as a tick on the meter and two
+  dotted lines across the picture, and `FLOOR -nn` while idle or waiting, bright once the floor is
+  at or over the threshold (the take would start at once). MIXER IN keeps the peak and CLIP.
+- **Left for later:** "OK PREPS" on the offer after a take, and a threshold on a TRK source.
+
+## Synthesis review pass
+
+From the review of 2026-11-30 (the doc is linked from the PR; probe sources in the project's
+files under `synthesis-review/`). Roland took all twelve proposals: these four are built, the
+rest are on the backlog with what each needs first.
+
+- **Key tracking, VA POLY and WAVE POLY.** `VaSettings::key_track` is octaves of cutoff per octave
+  above `kVaKeyTrackPivot` (middle C), 0.75 on the POLY pair and 0 on the monos. Each voice works
+  its factor out when its note changes and multiplies the shared `g` by it, so `VaFilterCache`
+  still serves a chord with one `tan_pi`. Upward only: a patch's low notes are the ones it was
+  tuned on, and a bidirectional track would have darkened every bass note of every saved chord.
+  0.75 rather than 1: at full tracking a high note has the same harmonic balance as a low one and
+  reads brighter, because its harmonics sit where the ear is keener. KEYS, harmonics 2-5 against
+  the fundamental: -7.8 dB at C4 either way; at C5 and C6 -15.5 and -30.1 fixed, -10.5 and -15.7
+  at 0.5, -8.8 and -10.8 at 0.75, -7.8 and -7.9 at 1. A knob would need a fifth OSC slot, and
+  `kTrackParams` is the full 32-bit lock mask.
+- **FM4 feedback.** `sin(p4 + fb (o4' + o4'') / 2)`. With one sample the loop has gain at half the
+  sample rate and above FBK 108 settles into a tone there (9 to 32% of operator 4's power at
+  FBK 112-127). The two-sample mean has a zero at that frequency. The chain from one sample's
+  sine to the next gains one add (`half * prev4` is ready an iteration early).
+- **FM4 velocity.** The level is `1 + 0.893 (v - 100/127)`: exactly 1 at the sequencer's default,
+  so saved patterns keep their balance, and the VA voice's slope either side. An accent is the
+  VA's 1.4. VEL still sets how much velocity moves the index.
+- **KICK TAPS.** The ghost's phase resets where its envelope fires (`strata_kick_taps`).
+
+Measured and left alone: free-running oscillator phases on VA POLY (a stab's level then varies
+1.7 dB from hit to hit), oversampling anywhere, and anti-aliasing the insert chain's DRV and the
+drum bus clip (their fold-over is at -40 dB or lower).

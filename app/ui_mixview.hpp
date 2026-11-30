@@ -530,10 +530,14 @@
         constexpr int kTop = 32, kRows = 64, kX = 6;
         const int bottom = kTop + kRows - 1;
         // The meter, every other row, lit up to the input's level when the strip is on.
+        // The last second's peak stays lit, as on RESAMPLE (core/autorec.hpp, MeterHold).
         const uint32_t milli = engine_.status().input_peak.load(std::memory_order_relaxed);
+        input_meter_.update(on ? milli : 0u, last_ms_);
         const int lit = on ? paint::level_rows(milli, kRows / 2, 36) : 0;
+        const int held = on ? paint::level_rows(input_meter_.hold, kRows / 2, 36) : 0;
         for (int r = 0; r < kRows / 2; r++) {
-            canvas.rect(kX, bottom - 2 * r, 6, 1, uint8_t(r < lit ? (r >= kRows / 2 - 3 ? 15 : 11) : 2));
+            canvas.rect(kX, bottom - 2 * r, 6, 1,
+                        uint8_t(r < lit ? (r >= kRows / 2 - 3 ? 15 : 11) : (r == held - 1 ? 13 : 2)));
         }
         // The fader's slot and its cap: 127 at the top, 0 at the bottom.
         canvas.rect(kX + 10, kTop, 1, kRows, 4);
@@ -556,6 +560,10 @@
         *out = 0;
         paint::small_text(px, tx, kTop, line, text);
         paint::small_text(px, tx, kTop + 10, on ? "ON" : "OFF", text);
+        // CLIP, for 2 s after one.
+        if (on && (milli >= kMeterClipMilli || input_meter_.clip(last_ms_))) {
+            paint::small_badge(px, tx + 20, kTop + 10, "CLIP");
+        }
 
         // The pan, a tick on a line.
         const int pan_y = kTop + 24;

@@ -808,6 +808,13 @@
                     put_take_on_track();
                     break;
                 }
+                if (mode_ == Mode::resample && take_free_ &&
+                    engine_.status().resample_state.load(std::memory_order_relaxed) == 2u) {
+                    // AUTO REC FREE: OK ends the take here, its silent tail cut.
+                    post(Cmd::resample_finish);
+                    notice("TAKE STOPPED");
+                    break;
+                }
                 if (mode_ == Mode::resample) {
                     // Not while a take is armed, recording or still going to the card: the
                     // engine would refuse the arm anyway, but the write request below would
@@ -817,6 +824,7 @@
                         engine_.status().resample_state.load(std::memory_order_relaxed);
                     if (state != 0u || storage_.take_busy()) {
                         notice(state == 3u || storage_.take_busy() ? "TAKE STILL WRITING"
+                               : state == 4u                       ? "WAITING FOR INPUT"
                                                                    : "TAKE RUNNING");
                         break;
                     }
@@ -832,14 +840,30 @@
                     {
                         const TakeSource &source = kTakeSources[take_source_];
                         take_from_track_ = source.track;
+                        settle_take_bars();
+                        // AUTO REC: the threshold rides in c, and FREE is 0 bars.
+                        take_auto_ = take_auto_on();
+                        take_free_ = take_auto_ && take_free();
                         post(Cmd::resample_arm, uint8_t(source.track >= 0 ? source.track : 0), 0,
-                             kTakeBars[take_bars_index_],
-                             source.input >= 0 ? 1 : (source.track >= 0 ? 2 : 0));
+                             take_free_ ? uint8_t(0) : kTakeBars[take_bars_index_],
+                             uint8_t(source.input >= 0 ? 1 : (source.track >= 0 ? 2 : 0)),
+                             uint8_t(take_auto_ ? take_threshold_ : 0));
                     }
                     // And the card side, asked for now so the write happens the moment the take
                     // finishes rather than needing a second press at exactly the right time.
                     storage_.request_resample_write(resample_track_);
-                    notice(enaga::clock::running() ? "ARMED" : "ARMED: PRESS PLAY");
+                    if (take_auto_) {
+                        // The emulator cannot read the screen: the arm, in the log.
+                        char *out = notice_buffer_;
+                        append(out, "auto rec ");
+                        append_auto_rec(out, take_threshold_);
+                        append(out, take_free_ ? " FREE" : " BARS");
+                        *out = 0;
+                        enaga::log(notice_buffer_);
+                        notice("WAITING FOR INPUT");
+                    } else {
+                        notice(enaga::clock::running() ? "ARMED" : "ARMED: PRESS PLAY");
+                    }
                     break;
                 }
                 if (held_step_ >= 0) {
@@ -900,7 +924,7 @@
                     // In RESAMPLE, CLR cancels the take rather than erasing a step: there is no
                     // selection in this mode and a take is the only thing there is to cancel.
                     post(Cmd::resample_cancel);
-                    notice("CANCELLED");
+                    notice_logged("CANCELLED");
                 } else {
                     erase_selection();
                 }
@@ -993,7 +1017,7 @@
                 break;
             case Mode::resample:
                 // The take's length, A's other way in.
-                take_bars_index_ = (take_bars_index_ + delta + kTakeBarChoices) % kTakeBarChoices;
+                walk_take_bars(delta);
                 break;
             case Mode::mixer:
                 // Nothing is selected by row on the mixer, so UP/DOWN jump a group of pages: the
