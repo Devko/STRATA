@@ -1591,6 +1591,10 @@ bool Engine::apply_notes(const Command &command, int track, int) {
             project_.settings.tempo_guard = command.a != 0;
             break;
 
+        case Cmd::set_keys_layout:
+            project_.settings.keys_scale = command.a != 0;
+            break;
+
         case Cmd::set_midi_channel:
             midi_channel_ = uint8_t(command.a & 0x0Fu);
             break;

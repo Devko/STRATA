@@ -49,8 +49,8 @@ using namespace strata;
 // (12), a layout byte and 8 bytes per chain entry (513). 998 since PROG CHG OUT:
 // one byte on the end of the MIDI section. 999 since the reverb's duck: one send byte on the end
 // of the mixer section. 1008 since GEN TYPE: one byte per track on the end of
-// the EVOLVE section. 1012 since RDR RLP CLP MNO: four on the end of the mixer section. 1015 since the drum bus: three more. 1016 since its OTT. 1017 since TEMPO GUARD, on the end of the MIDI section. 1081 since a section's KIT: 64 on the end of section 10.
-constexpr uint32_t kProjectFileBytes = 1081;
+// the EVOLVE section. 1012 since RDR RLP CLP MNO: four on the end of the mixer section. 1015 since the drum bus: three more. 1016 since its OTT. 1017 since TEMPO GUARD, on the end of the MIDI section. 1081 since a section's KIT: 64 on the end of section 10. 1082 since KEYS LAYOUT, on the end of the MIDI section.
+constexpr uint32_t kProjectFileBytes = 1082;
 constexpr uint32_t kKitFileBytes = 1614;   // 1594 before LFO SLOW (12 + 8), 1550 before SLAP (12 + 32), 1506 before the SCN page (12 + 32), 1486 before the widths (12 + 8), 1466 before the chorus sends (12 + 8), 1453 before the LFO layout (12 + 1), 1409 before the arp settings (12 + 32), 1389 before the choke groups (12 + 8), 1329 before the mod slots (12 + 48), 1309 before LFO TRIG (12 + 8), 1296 before the filter layout (12 + 1), 1076 before the LFO and arp (12 + 8 x 4 each), 1164 before SLC AUTO (12 + 8), 1184 before ASR (12 + 32), 1228 before the duck (12 + 12), 1252 before OSC (12 + 32)
 
 // Room past the end of every file, filled with a sentinel, so that a writer going one byte long
@@ -1114,6 +1114,48 @@ TEST(project_a_damaged_tempo_guard_byte_is_off) {
     CHECK(!g_loaded.settings.tempo_guard);
 }
 
+// KEYS LAYOUT rides after TEMPO GUARD on the end of the MIDI section: it round-trips, a section
+// from before it (ten bytes) loads PIANO, and only a 1 is SCALE.
+TEST(project_keys_layout_round_trips_and_an_older_file_plays_a_piano) {
+    for (const bool scale : {true, false}) {
+        fill_project(g_source, 0);
+        g_source.settings.keys_scale = scale;
+        g_source.settings.tempo_guard = !scale;
+        uint32_t written = 0;
+        CHECK_EQ(int(project_write(g_source, g_project, uint32_t(sizeof(g_project)), &written)),
+                 int(SerializeResult::ok));
+        CHECK_EQ(int(g_project[section_at(g_project, kSectionProjectMidi) + kTracks + 2]),
+                 scale ? 1 : 0);
+        project_init(g_loaded);
+        g_loaded.settings.keys_scale = !scale;
+        CHECK_EQ(int(project_read(g_loaded, g_project, written)), int(SerializeResult::ok));
+        CHECK_EQ(g_loaded.settings.keys_scale, scale);
+        CHECK_EQ(g_loaded.settings.tempo_guard, !scale);
+    }
+
+    fill_project(g_source, 0);
+    g_source.settings.keys_scale = true;
+    g_source.settings.tempo_guard = true;
+    uint32_t written = 0;
+    CHECK_EQ(int(project_write(g_source, g_project, uint32_t(sizeof(g_project)), &written)),
+             int(SerializeResult::ok));
+    const uint32_t midi = section_at(g_project, kSectionProjectMidi);
+    g_project[midi + kTracks + 2] = 0x7F;                 // damage: PIANO
+    refresh_crc(g_project);
+    project_init(g_loaded);
+    CHECK_EQ(int(project_read(g_loaded, g_project, written)), int(SerializeResult::ok));
+    CHECK(!g_loaded.settings.keys_scale);
+    CHECK(g_loaded.settings.tempo_guard);
+
+    poke_u32(g_project, section_entry_at(g_project, kSectionProjectMidi) + 8, uint32_t(kTracks) + 2u);
+    refresh_crc(g_project);
+    project_init(g_loaded);
+    g_loaded.settings.keys_scale = true;                  // a previous project's
+    CHECK_EQ(int(project_read(g_loaded, g_project, written)), int(SerializeResult::ok));
+    CHECK(!g_loaded.settings.keys_scale);
+    CHECK(g_loaded.settings.tempo_guard);
+}
+
 TEST(project_refuses_a_midi_section_that_is_short) {
     fill_project(g_source, 0);
     uint32_t written = 0;
@@ -1170,7 +1212,7 @@ TEST(project_a_file_from_before_song_mode_loops_and_recalls_no_mutes) {
     old_size = drop_last_section(g_project_alt, g_project_alt);
     old_size = drop_last_section(g_project_alt, g_project_alt);
     old_size = drop_last_section(g_project_alt, g_project_alt);
-    CHECK_EQ(old_size, kProjectFileBytes - 12 - 577 - 12 - 10 - 12 - 9 - 12 - 19 - 12 - 10 - 12 - 65);
+    CHECK_EQ(old_size, kProjectFileBytes - 12 - 577 - 12 - 10 - 12 - 9 - 12 - 19 - 12 - 11 - 12 - 65);
     // A previous project's song settings, which must not survive into this one.
     project_init(g_loaded);
     g_loaded.settings.chain_song = true;
@@ -1747,7 +1789,7 @@ TEST(project_the_header_says_strata_and_the_version) {
     CHECK_EQ(song, live + 3);
     CHECK_EQ(midi, song + 1 + 64);
     const uint32_t evolve = section_at(g_project, kSectionProjectEvolve);
-    CHECK_EQ(evolve, midi + 10);   // eight channels, PROG CHG OUT and TEMPO GUARD
+    CHECK_EQ(evolve, midi + 11);   // eight channels, PROG CHG OUT, TEMPO GUARD and KEYS LAYOUT
     const uint32_t launch = section_at(g_project, kSectionProjectLaunch);
     CHECK_EQ(launch, evolve + 11 + 8);   // and GEN TYPE per track
     const uint32_t input = section_at(g_project, kSectionProjectInput);

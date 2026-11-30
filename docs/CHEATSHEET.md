@@ -38,7 +38,7 @@ pads and the performance mixer.
 | --- | --- | --- |
 | GRID | HOME (from anywhere) | All 8 tracks; STEP keys edit the selected track |
 | KEYS | HOME twice quickly (double-tap) | The pads are a piano (lower white, upper black keys), the STEP keys steps, on the selected track |
-| FUNC menu | FUNC+HOME ("system") | The project-wide rows: save, JAM REC, ARR REC, click, count-in, REC MODE, quantize, auto-fill, FX glide, TRANSPOSE (scale or semitones), loop length, chain, song, ARR UNDO, PROG CHG OUT, TEMPO GUARD, save as, open, kits, new, reload, clear pattern, load demo, GEN ALL (a part on every unmuted track, one undo level) |
+| FUNC menu | FUNC+HOME ("system") | The project-wide rows: save, JAM REC, ARR REC, click, count-in, REC MODE, quantize, auto-fill, FX glide, TRANSPOSE (scale or semitones), loop length, chain, song, ARR UNDO, PROG CHG OUT, TEMPO GUARD, KEYS LAYOUT, save as, open, kits, new, reload, clear pattern, load demo, GEN ALL (a part on every unmuted track, one undo level) |
 | EDIT | EDIT | The selected track's sound: pages SRC, FLTR, AMP, FX, LFO, ARP, and on the VA, WAVE, FM4 and GRAIN machines ENV and OSC, and SCAN on the WAVE machines |
 | MACHINE | FUNC+EDIT | Pick the machine on each track, and its MIDI OUT channel |
 | KIT | FUNC+EDIT twice, or the menu's KITS | Save and recall whole kits: 16 slots on the card, shared by all projects |
@@ -202,7 +202,7 @@ Page 1 NOTE VEL LEN MICR, page 2 PROB COND RTCH RAMP, page 3 ACNT SLID CHRD.
 | FUNC menu | Row | Change a setting row | — | — | A: row, B: change | Run the row / close | — |
 
 **STEP lights:** a trig is green as bright as its velocity (soft, medium, loud, accent), blinks with a condition or probability, is amber with locks; red = trigless, bright red = the playhead.
-**KEYS:** the pads are a piano: lower 1-8 C D E F G A B C, upper C# D# (octave down) F# G# A# (octave up), at the pad's velocity, held while down, pressure bends macro A; lit as a keyboard (root bright, scale dim, held white); FUNC + pad keeps its usual job. The STEP keys are the track's steps, as on GRID, and the pad-row keys their step page; LEFT/RIGHT or the two octave pads change the octave. Letting go of a pad also releases that note if the sequencer is playing it on the same track.
+**KEYS:** the pads are a piano: lower 1-8 C D E F G A B C, upper C# D# (octave down) F# G# A# (octave up), at the pad's velocity, held while down, pressure bends macro A; lit as a keyboard (root bright, scale dim, held white); FUNC + pad keeps its usual job. The STEP keys are the track's steps, as on GRID, and the pad-row keys their step page; LEFT/RIGHT or the two octave pads change the octave. Letting go of a pad also releases that note if the sequencer is playing it on the same track. FUNC menu KEYS LAYOUT SCALE: lower pads the key's degrees, upper pads the same an octave up, a chord track's lower pads its triads.
 **PROJECT:** STEP 1-16 queue that slot of the shown bank; the pad-row keys change the shown
 bank. On the slots a tap on OK queues the one under the cursor and a hold (0.5 s) opens the
 pattern menu: COPY, PASTE, CLEAR, DOUBLE (doubles every track up to 64 steps, copying the steps).
@@ -214,7 +214,8 @@ three throw away unsaved work, so each needs OK twice within 2 s (OK AGAIN: RELO
 NEW, OK AGAIN: DEMO). NEW is empty; LOAD DEMO is the factory demo a first start plays.
 **FUNC menu (FUNC+HOME):** SAVE, JAM REC, ARR REC, CLICK, COUNT-IN, REC MODE, QUANTIZE, AUTO-FILL,
 FX GLIDE, TRANSPOSE (SCALE or SEMI), LOOP LEN, CHAIN, CHAIN END, ARR UNDO, PROG CHG OUT,
-TEMPO GUARD (ON: VALUE's turn and tap leave the tempo; saved), SAVE AS,
+TEMPO GUARD (ON: VALUE's turn and tap leave the tempo; saved), KEYS LAYOUT (PIANO or SCALE:
+the pads as the key's degrees, chords on a chord track's lower pads; saved), SAVE AS,
 OPEN PROJECT, KITS, NEW PROJECT, RELOAD PROJECT, CLEAR PATTERN, LOAD DEMO, GEN ALL. It always opens on SAVE:
 DOWN once is JAM REC, twice ARR REC, three times CLICK; the list wraps, so
 UP once is GEN ALL (GENERATE on every unmuted track, each of its own TYPE, one undo level; OK again

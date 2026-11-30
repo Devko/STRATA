@@ -625,7 +625,15 @@ the track's colour, the root brightest; the screen draws the same keyboard. LEFT
 octave, UP/DOWN the track, and FUNC + a pad still mutes on the bar. **Hold OK** for the track menu
 (GENERATE and EVOLVE, below), as in GRID; the pads stay the piano while it is open. The STEP keys are the track's
 steps, as on GRID, with the pad-row keys for the step page, so you can play a line on the pads and
-place or fix steps at the same time. Press **REC** (it lights red) while playing and what you play is
+place or fix steps at the same time.
+
+**KEYS LAYOUT** (FUNC menu, `PIANO` or `SCALE`) changes what the pads play. On `SCALE` every pad
+is in the key: the lower pads are the key's degrees from its root, left to right, the eighth the
+octave, and each upper pad plays the degree to its left an octave higher. On a chord track (VA
+POLY, WAVE POLY, FM4 or MID) a lower pad plays the triad on its degree, the key's own chord, and
+the screen names it (`T7 A3 MIN`); the upper pads stay single notes for a melody on top. The
+octave pads and LEFT/RIGHT move the octave as on the piano. It is `PIANO` in a new project and
+saved with the project. Press **REC** (it lights red) while playing and what you play is
 recorded onto the selected track, quantized by the SETUP page's QUANTIZE amount (100% by
 default). Pads record too, with their velocity. REC again stops. Turning A-D while recording
 writes locks onto the steps as they pass (motion recording).

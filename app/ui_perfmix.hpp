@@ -18,7 +18,7 @@
     // RELOAD SAMPLE) are in GRID's track menu (app/ui_trackmenu.hpp).
     enum class MenuItem : uint8_t { save, jam, arr, click, count_in, rec_mode, quantize,
                                     autofill, glide, transpose, loop_len, chain, song, arr_undo,
-                                    prog_out, tempo_guard, save_as, open, kits, fresh, reload, clear, demo, gen_all,
+                                    prog_out, tempo_guard, keys_layout, save_as, open, kits, fresh, reload, clear, demo, gen_all,
                                     count };
     static constexpr int kMenuItems = int(MenuItem::count);
     static constexpr int kMenuRows = 9;
@@ -37,6 +37,7 @@
             case MenuItem::song:     return "CHAIN END";
             case MenuItem::prog_out: return "PROG CHG OUT";
             case MenuItem::tempo_guard: return "TEMPO GUARD";
+            case MenuItem::keys_layout: return "KEYS LAYOUT";
             case MenuItem::autofill: return "AUTO-FILL";
             case MenuItem::quantize: return "QUANTIZE";
             case MenuItem::rec_mode: return "REC MODE";
@@ -67,6 +68,9 @@
                 break;
             case MenuItem::tempo_guard:
                 append(out, tempo_guarded() ? "ON" : "OFF");
+                break;
+            case MenuItem::keys_layout:
+                append(out, keys_scale() ? "SCALE" : "PIANO");
                 break;
             case MenuItem::autofill:
                 append(out, auto_fill_name(engine_.auto_fill()));
@@ -804,6 +808,13 @@
                 const bool on = !tempo_guarded();
                 post(Cmd::set_tempo_guard, 0, 0, on ? 1 : 0);
                 notice_logged(on ? "TEMPO GUARD ON" : "TEMPO GUARD OFF");
+                break;
+            }
+            case MenuItem::keys_layout: {
+                // A switch, as TEMPO GUARD: PIANO or SCALE (app/ui_browsers.hpp, pad_note).
+                const bool scale = !keys_scale();
+                post(Cmd::set_keys_layout, 0, 0, scale ? 1 : 0);
+                notice_logged(scale ? "KEYS SCALE" : "KEYS PIANO");
                 break;
             }
             case MenuItem::autofill: {

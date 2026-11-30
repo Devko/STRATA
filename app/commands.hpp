@@ -384,6 +384,9 @@ enum class Cmd : uint8_t {
     // TEMPO GUARD (core/project.hpp, `tempo_guard`): a: 1 on, 0 off. On, a plain turn or tap of
     // VALUE leaves the tempo alone (app/ui_gestures.hpp). Saved with the project.
     set_tempo_guard,
+    // KEYS LAYOUT (core/project.hpp, `keys_scale`): a: 1 SCALE, 0 PIANO. Only the pads read it
+    // (app/ui_browsers.hpp); the engine keeps it so it is saved with the project.
+    set_keys_layout,
     // The user's MIDI CH (Enaga's setting, 0-15), which only the main context reads: posted at
     // start and whenever it changes. a: the channel. Live state, not saved.
     set_midi_channel,

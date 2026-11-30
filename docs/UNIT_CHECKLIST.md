@@ -3667,3 +3667,15 @@ headphones in, the transport STOPPED.
 - A to 1 BAR, OK, play a note: the take is exactly a bar at the tempo (SAMPLE loops it in time).
   OK again while it waits: `WAITING FOR INPUT`; CLR: `CANCELLED`. D to the floor's value or
   under, OK: the take starts at once. MIXER IN with the strip on: peak hold and `CLIP`. `____`
+
+**W114. KEYS LAYOUT: the pads in the key (4 min).** A01, a VA POLY track and a VA MONO track,
+the key A minor (PROJECT page, B to A, C to MINOR), PLAY.
+- FUNC menu, DOWN to KEYS LAYOUT (under TEMPO GUARD), RIGHT: `KEYS SCALE`, the row reads `SCALE`.
+  HOME twice for KEYS: every pad lights as a scale note, the A pads bright. `____`
+- On the VA MONO track, lower pads left to right: A B C D E F G A, each in key; the upper pads
+  above them the same an octave up; the two octave pads still walk the octave. `____`
+- On the VA POLY track, a lower pad plays a three-note chord and says it (`T7 A3 MIN`, the C pad
+  `MAJ`, the B pad `DIM`); the chord stops when the pad comes up. The upper pads play one note. With
+  REC on, a pad's chord lands on one step. `____`
+- SAVE, NEW PROJECT, reopen it: the row still reads `SCALE`. Back to `PIANO` (OK on the row,
+  `KEYS PIANO`): the pads are a keyboard again. `____`

@@ -450,7 +450,7 @@ void open_keys() {
 // The FUNC menu's rows, in order (app/ui_perfmix.hpp, MenuItem).
 enum MenuRow : int { kMenuSave, kMenuJam, kMenuArr, kMenuClick, kMenuCountIn, kMenuRecMode,
                      kMenuQuantize, kMenuAutofill, kMenuGlide, kMenuTranspose, kMenuLoopLen,
-                     kMenuChain, kMenuSong, kMenuArrUndo, kMenuProgOut, kMenuTempoGuard,
+                     kMenuChain, kMenuSong, kMenuArrUndo, kMenuProgOut, kMenuTempoGuard, kMenuKeysLayout,
                      kMenuSaveAs, kMenuOpen,
                      kMenuKits, kMenuNew, kMenuReload, kMenuClear, kMenuDemo, kMenuGenAll,
                      kMenuRowCount };
@@ -10281,6 +10281,92 @@ TEST(ui_keys_plays_the_pads_as_a_piano) {
     CHECK_EQ(UiProbe::pad_held_note(app, 1), -1);
     app.on_pad_release(1);
     pump(2);
+}
+
+// KEYS LAYOUT SCALE (FUNC menu; review 2026-11-29, proposal 5): the lower pads are the key's
+// degrees and the octave, an upper pad the lower one to its left an octave up, the octave pads
+// stay; on a chord track a lower pad plays its degree's triad, recorded onto one step.
+TEST(ui_keys_scale_layout_plays_the_key_and_chords_on_a_poly_track) {
+    Strata &app = fresh();
+    post_cmd(Cmd::set_root, 9);                            // A
+    post_cmd(Cmd::set_scale, uint8_t(Scale::minor));
+    post_track(Cmd::set_machine, 6, uint8_t(MachineId::va_poly));
+    pump(4);
+    CHECK(!app_engine().project().settings.keys_scale);
+    menu_toggle(kMenuKeysLayout);
+    pump(2);
+    CHECK(app_engine().project().settings.keys_scale);
+    open_keys();
+    pump(2);
+    check_layout(app, "KEYS, SCALE");
+
+    // A minor from the A of the current octave: A B C D E F G A.
+    const int a = UiProbe::pad_note(app, 0);
+    CHECK_EQ(a % 12, 9);
+    const int degrees[8] = {0, 2, 3, 5, 7, 8, 10, 12};
+    for (int i = 0; i < 8; i++) CHECK_EQ(UiProbe::pad_note(app, 2 * i) - a, degrees[i]);
+    // The upper pads: the lower pad to their left an octave up; 5 and 13 still walk the octave.
+    for (int k : {0, 1, 3, 4, 5}) CHECK_EQ(UiProbe::pad_note(app, 2 * k + 1), UiProbe::pad_note(app, 2 * k) + 12);
+    CHECK_EQ(UiProbe::pad_note(app, 5), -1);
+    CHECK_EQ(UiProbe::pad_note(app, 13), -1);
+    // Every pad is in the key: none of them dark.
+    for (int pad = 0; pad < 15; pad++) {
+        const int sum = UiProbe::pad_r(app, pad) + UiProbe::pad_g(app, pad) + UiProbe::pad_b(app, pad);
+        CHECK(sum > 0);
+    }
+
+    // On a mono track a pad is one note.
+    app.on_pad_press(0, 100);
+    CHECK_EQ(UiProbe::pad_held_note(app, 0), a);
+    CHECK(std::strncmp(UiProbe::notice(app), "T1 A", 4) == 0);
+    app.on_pad_release(0);
+
+    // On the POLY track the lower pads are the key's triads: i is A minor, III C major, ii dim.
+    while (UiProbe::selected(app) != 6) key(ENAGA_KEY_DOWN);
+    app.on_pad_press(0, 100);
+    pump(2);
+    CHECK(std::strstr(UiProbe::notice(app), " MIN") != nullptr);
+    app.on_pad_release(0);
+    app.on_pad_press(4, 100);
+    CHECK(std::strstr(UiProbe::notice(app), " MAJ") != nullptr);
+    app.on_pad_release(4);
+    app.on_pad_press(2, 100);
+    CHECK(std::strstr(UiProbe::notice(app), " DIM") != nullptr);
+    app.on_pad_release(2);
+    app.on_pad_press(1, 100);                              // upper: one note, a melody over them
+    CHECK(std::strstr(UiProbe::notice(app), " MIN") == nullptr);
+    CHECK(std::strstr(UiProbe::notice(app), " MAJ") == nullptr);
+    app.on_pad_release(1);
+    pump(4);
+    check_layout(app, "KEYS, SCALE, a chord played");
+
+    // Recorded, the chord is one step of three notes.
+    FakeHost &host = FakeHost::the();
+    host.set_running(true);
+    host.set_position(96);
+    key(ENAGA_KEY_F2);                                     // REC on
+    app.on_pad_press(8, 90);                               // v: E minor
+    pump(2);
+    app.on_pad_release(8);
+    pump(2);
+    key(ENAGA_KEY_F2);
+    host.set_running(false);
+    int where = -1;
+    for (int st = 0; st < kStepsPerTrack; st++) {
+        if (trig_at(6, st)) where = st;
+    }
+    CHECK(where >= 0);
+    if (where >= 0) {
+        uint8_t notes[1 + kStepExtraNotes];
+        notes[0] = step_of(6, where).note;
+        const int count = 1 + step_extra_notes(app_engine().pattern(), 6, where, notes + 1);
+        CHECK_EQ(count, 3);
+        CHECK_EQ(int(notes[0]), a + 7);
+    }
+
+    menu_toggle(kMenuKeysLayout);                          // back to the piano
+    pump(2);
+    CHECK(!app_engine().project().settings.keys_scale);
 }
 
 TEST(ui_keys_pads_record_at_their_own_velocity) {

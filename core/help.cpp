@@ -478,6 +478,18 @@ constexpr Text kMenu = {"FUNC MENU:", {
     "FUNC+REC TWICE  JAM",
 }};
 
+// KEYS LAYOUT, the FUNC menu's row that turns the KEYS pads from a piano into the key's scale.
+constexpr Text kKeysLayout = {"KEYS LAYOUT:", {
+    "FUNC MENU KEYS LAYOUT",
+    "PIANO  A KEYBOARD",
+    "SCALE  LOWER PADS ARE",
+    "DEGREES OF THE KEY",
+    "UPPER PADS OCTAVE UP",
+    "POLY OR MID TRACK:",
+    "LOWER PAD PLAYS CHORD",
+    "SAVED WITH PROJECT",
+}};
+
 // TEMPO GUARD, the FUNC menu's row that keeps VALUE off the tempo during a set.
 constexpr Text kTempoGuard = {"TEMPO GUARD:", {
     "ON: VALUE TURN OR TAP",
@@ -918,6 +930,7 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
             list[listed++] = &kKeysPads;
             knobs = true;
             list[listed++] = &kKeysLights;
+            list[listed++] = &kKeysLayout;
             list[listed++] = &kTrackMenu;
             list[listed++] = &kZones;
             break;
@@ -954,6 +967,7 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
             list[listed++] = &kGenAll;
             list[listed++] = &kArrRec;
             list[listed++] = &kTempoGuard;
+            list[listed++] = &kKeysLayout;
             break;
         case HelpScreen::prep:
             list[listed++] = &kPrep;

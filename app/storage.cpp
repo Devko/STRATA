@@ -203,6 +203,8 @@ bool mutates_project(Cmd cmd) {
         case Cmd::set_program_out:
         // And TEMPO GUARD, after it.
         case Cmd::set_tempo_guard:
+        // And KEYS LAYOUT, after that.
+        case Cmd::set_keys_layout:
         // A LOCK tap puts the send and master bytes and the live mutes back.
         case Cmd::lock_tap:
         // Track Launch: the lane sources and pins are PROJECT.BIN's section 8, and CAPTURE moves

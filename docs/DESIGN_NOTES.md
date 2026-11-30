@@ -740,3 +740,24 @@ rest are on the backlog with what each needs first.
 Measured and left alone: free-running oscillator phases on VA POLY (a stab's level then varies
 1.7 dB from hit to hit), oversampling anywhere, and anti-aliasing the insert chain's DRV and the
 drum bus clip (their fold-over is at -40 dB or lower).
+
+## KEYS LAYOUT
+
+The second review's proposal 12 (from 2026-11-29's proposal 5): a pad layout where nothing is out
+of key, for playing chords and lines without a keyboard player's hands.
+
+- **A FUNC menu row, not a gesture.** It is a setting a player picks once for a project, as
+  TEMPO GUARD is, and a row is named on the screen. One byte on the end of PROJECT.BIN's MIDI
+  section; an older file reads as `PIANO`.
+- **Lower pads the degrees, upper pads an octave up.** Eight lower pads hold a scale's seven
+  degrees and the octave. The upper pad between two lower pads plays the left one an octave up,
+  so the hand that plays a chord below finds the melody above it. The two pads that are octave
+  down and up on the piano keep that job, so pads 3 and 7 of the upper row are not notes here
+  either. CHROMATIC has a semitone per degree.
+- **Chords only on lower pads of chord tracks.** A chord track (`records_chords`: the POLY three
+  and MID) plays the diatonic triad, `chord_expand` with a major stack folded into the key, as the
+  step chords do. A mono track plays single notes, because a triad there would retrigger one
+  voice. The notice names the quality from the intervals (MIN, MAJ, DIM) so a player learns
+  where the minor chords sit.
+- **Release by what was played.** A pad keeps the notes it started (`pad_chord_notes_`), so a
+  key or octave change while it is held cannot strand a note.

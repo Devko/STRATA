@@ -1018,6 +1018,10 @@ private:
     int16_t pad_held_note_[kPianoPads] = {-1, -1, -1, -1, -1, -1, -1, -1,
                                           -1, -1, -1, -1, -1, -1, -1};   // KEYS: piano pads
     uint8_t pad_held_track_[kPianoPads] = {};
+    // A SCALE chord pad's notes (pad_chord), so the release lets each go; 0 or 1 is one note,
+    // pad_held_note_'s.
+    uint8_t pad_chord_notes_[kPianoPads][kChordMaxNotes] = {};
+    uint8_t pad_chord_count_[kPianoPads] = {};
     int macro_learn_ = -1;                      // MACRO LEARN: the macro EDIT's pushes assign to
     bool learn_ended_ = false;                  // and when it ended, for the CLR guard
     uint32_t learn_ended_at_ms_ = 0;

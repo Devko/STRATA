@@ -6,19 +6,47 @@
 
     // --- KEYS: the pads as a piano ---------------------------------------
 
-    // The note a piano pad plays: C of the current octave plus its semitone, -1 for the two
-    // octave pads. Chromatic, as a keyboard is; the LEDs show which notes are in the scale.
+    // KEYS LAYOUT (FUNC menu): the pads as a piano, or as the key's scale.
+    bool keys_scale() const { return engine_.project().settings.keys_scale; }
+
+    // The note a piano pad plays, -1 for the two octave pads. PIANO: C of the current octave
+    // plus its semitone, chromatic as a keyboard is; the LEDs show which notes are in the scale.
+    // SCALE: the lower pads are the key's degrees from the root of the current octave, the eighth
+    // the octave, and an upper pad plays the lower pad to its left an octave up, so every pad is
+    // in the key (review 2026-11-29, proposal 5). Under CHROMATIC a degree is a semitone.
     int pad_note(int pad) const {
         if (pad < 0 || pad >= kPianoPads || kPianoSemitone[pad] < 0) return -1;
-        return clamp_int(kPadOctaveNote + keys_octave_ * 12 + kPianoSemitone[pad], 0, 127);
+        const int c = kPadOctaveNote + keys_octave_ * 12;
+        if (!keys_scale()) return clamp_int(c + kPianoSemitone[pad], 0, 127);
+        const int root = clamp_int(c + int(engine_.key_root() % 12), 0, 127);
+        const int note = int(scale_step(uint8_t(root), engine_.key_root(),
+                                         int(engine_.key_scale()), pad / 2));
+        return clamp_int(note + (pad % 2 == 1 ? 12 : 0), 0, 127);
+    }
+
+    // SCALE on a chord track (the POLY three, MID): a lower pad plays its degree's triad, the
+    // key's own (core/chord.hpp: a major stack folded into the key is the diatonic triad on
+    // every degree). The upper pads stay single notes, a melody over the chords. Writes the
+    // notes into `notes` and returns how many: 1 where a pad plays one note.
+    int pad_chord(int pad, uint8_t note, uint8_t *notes) const {
+        notes[0] = note;
+        if (!keys_scale() || pad % 2 == 1 || !records_chords(selected_)) return 1;
+        const int n = chord_expand(note, chord_pack(ChordType::major, 0), engine_.key_root(),
+                                   int(engine_.key_scale()), notes, 3);
+        return n < 1 ? 1 : n;
     }
 
     void release_pad(int pad) {
         if (pad < 0 || pad >= kPianoPads || pad_held_note_[pad] < 0) return;
-        post(Cmd::release_note, uint8_t(pad_held_track_[pad]), 0, uint8_t(pad_held_note_[pad]));
+        const int count = pad_chord_count_[pad] < 1 ? 1 : int(pad_chord_count_[pad]);
+        for (int i = 0; i < count; i++) {
+            const uint8_t note = count == 1 ? uint8_t(pad_held_note_[pad]) : pad_chord_notes_[pad][i];
+            post(Cmd::release_note, uint8_t(pad_held_track_[pad]), 0, note);
+            record_note_up(pad_held_track_[pad], note);
+        }
         mod_pressure_release(pad_held_track_[pad]);
-        record_note_up(pad_held_track_[pad], uint8_t(pad_held_note_[pad]));
         pad_held_note_[pad] = -1;
+        pad_chord_count_[pad] = 0;
         // The macro bend this pad's pressure made goes back to where the knob left it.
         if (pressure_pad_ == pad) {
             pressure_pad_ = -1;
@@ -26,9 +54,9 @@
         }
     }
 
-    // A piano pad played: the note held until the pad comes up, at the pad's own velocity, on
-    // the selected track, recorded like a STEP key in KEYS. The two pads with no black key walk
-    // the octave.
+    // A piano pad played: the note (or SCALE's chord) held until the pad comes up, at the pad's
+    // own velocity, on the selected track, recorded like a STEP key in KEYS: a chord's notes
+    // join on one step (record_note). The two pads with no black key walk the octave.
     void play_pad(int pad, int velocity) {
         if (kPianoSemitone[pad] == kPadOctaveDown || kPianoSemitone[pad] == kPadOctaveUp) {
             walk_keys_octave(kPianoSemitone[pad] == kPadOctaveDown ? -1 : +1);
@@ -37,22 +65,35 @@
         const uint8_t note = uint8_t(pad_note(pad));
         const uint8_t vel = uint8_t(velocity < 1 ? 1 : (velocity > 127 ? 127 : velocity));
         release_pad(pad);
-        pad_held_note_[pad] = int16_t(note);
+        uint8_t notes[kChordMaxNotes];
+        const int count = pad_chord(pad, note, notes);
+        pad_held_note_[pad] = int16_t(notes[0]);
         pad_held_track_[pad] = uint8_t(selected_);
-        post(Cmd::trigger_note, uint8_t(selected_), 0, note, vel, 1);
-        record_note(selected_, note, vel);
+        pad_chord_count_[pad] = uint8_t(count);
+        for (int i = 0; i < count; i++) {
+            pad_chord_notes_[pad][i] = notes[i];
+            post(Cmd::trigger_note, uint8_t(selected_), 0, notes[i], vel, 1);
+            record_note(selected_, notes[i], vel);
+        }
         char *out = notice_buffer_;
         append(out, "T");
         append_number(out, uint32_t(selected_) + 1);
         append(out, " ");
-        append(out, note_name(note));
-        append_number(out, uint32_t(note_octave(note) < 0 ? 0 : note_octave(note)));
+        append(out, note_name(notes[0]));
+        append_number(out, uint32_t(note_octave(notes[0]) < 0 ? 0 : note_octave(notes[0])));
+        // A chord says its quality from its third and fifth: MIN, MAJ or DIM.
+        if (count >= 3) {
+            const int third = int(notes[1]) - int(notes[0]);
+            const int fifth = int(notes[2]) - int(notes[0]);
+            append(out, fifth == 6 ? " DIM" : (third == 3 ? " MIN" : (third == 4 ? " MAJ" : " CHD")));
+        }
         *out = 0;
         notice(notice_buffer_);
     }
 
     // KEYS lights the pads as a keyboard: the root bright, the scale's other notes dim in the
     // selected track's colour, the rest dark, a held pad white; the two octave pads dim white.
+    // In SCALE every pad is in the key, so the roots are bright and the rest dim.
     void light_piano_pads() {
         const uint8_t root = engine_.key_root();
         const int scale = int(engine_.key_scale());
@@ -61,7 +102,7 @@
             const int note = pad_note(pad);
             if (note < 0) { leds_.pad(pad, 2, 2, 2); continue; }
             if (pad_held_note_[pad] >= 0) { leds_.pad(pad, 10, 10, 10); continue; }
-            const bool at_root = note % 12 == root;
+            const bool at_root = note % 12 == root % 12;
             const bool in_scale = scale_fold(uint8_t(note), root, scale) == uint8_t(note);
             const uint8_t level = at_root ? 10 : (in_scale ? 2 : 0);
             leds_.pad(pad, uint8_t(colour.r * level / 10), uint8_t(colour.g * level / 10),
