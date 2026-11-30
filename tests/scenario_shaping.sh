@@ -2,7 +2,7 @@
 # The techno shaping in the emulator (2026-11-29): MIXER's CLIP page (CLP the master's soft
 # clipper, MNO mono lows) and RUMBLE page (RDR the reverb return's drive, RLP its 24 dB
 # low-pass) draw on the C674x, and the factory beat with all four turned up stays inside the
-# target. The factory kit sends its clap, open hat, perc, chord and loop to the reverb, so the
+# target. The factory kit sends its clap, open hats, perc, chord and loop to the reverb, so the
 # return runs and the rumble stage with it; CLP and MNO run on every block.
 #
 # RUMBLE is five SELECT_LEFT presses from TRK 1-4 going round (EQ, MST, DRUMS, CLIP, RUMBLE)
