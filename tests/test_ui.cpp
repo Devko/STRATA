@@ -5098,6 +5098,37 @@ TEST(ui_section_view_edits_an_entrys_section_fields) {
     close_section_view();
 }
 
+TEST(ui_section_view_kit_page_picks_a_song_kit) {
+    Strata &app = fresh();
+    const Project &project = app_engine().project();
+    open_section_view(app, 2);
+    // Two pages on: KIT, whose A walks --, K1-K8 and whose push puts it back.
+    key(ENAGA_KEY_SELECT_RIGHT);
+    key(ENAGA_KEY_SELECT_RIGHT);
+    CHECK_EQ(UiProbe::notice(app), "KIT PAGE");
+    app.on_encoder(0, +3);
+    pump(2);
+    CHECK_EQ(int(project.chain_extra[0].kit), 3);
+    CHECK_EQ(UiProbe::notice(app), "KIT");
+    CHECK(screen_has(app, "K3"));
+    check_layout(app, "SECTION, KIT, K3");
+    // B-D have no field here: nothing changes.
+    app.on_encoder(1, +3);
+    pump(2);
+    CHECK_EQ(int(project.chain_extra[0].kit), 3);
+    key(ENAGA_KEY_PUSH_A);
+    pump(2);
+    CHECK_EQ(int(project.chain_extra[0].kit), 0);
+    CHECK_EQ(UiProbe::notice(app), "KIT --");
+    // And round: SEL RIGHT from KIT is SECT again, SEL LEFT from SECT is KIT.
+    key(ENAGA_KEY_SELECT_RIGHT);
+    CHECK_EQ(UiProbe::notice(app), "SECT PAGE");
+    key(ENAGA_KEY_SELECT_LEFT);
+    CHECK_EQ(UiProbe::notice(app), "KIT PAGE");
+    key(ENAGA_KEY_SELECT_RIGHT);
+    close_section_view();
+}
+
 TEST(ui_section_view_hold_ok_fills_from_what_plays) {
     Strata &app = fresh();
     const Project &project = app_engine().project();
@@ -6237,13 +6268,20 @@ TEST(ui_the_kit_cursor_follows_the_arrows_the_step_keys_and_encoder_a) {
     CHECK_EQ(UiProbe::kit_cursor(app), 2);
     key(ENAGA_KEY_RIGHT);                          // the page of eight
     CHECK_EQ(UiProbe::kit_cursor(app), 10);
+    key(ENAGA_KEY_RIGHT);                          // the third page: the song kits
+    CHECK_EQ(UiProbe::kit_cursor(app), 18);
+    CHECK(screen_has(app, "SONG KITS"));
     key(ENAGA_KEY_RIGHT);
-    CHECK_EQ(UiProbe::kit_cursor(app), 15);
+    CHECK_EQ(UiProbe::kit_cursor(app), 23);        // K8, the last
     key(ENAGA_KEY_LEFT);
-    CHECK_EQ(UiProbe::kit_cursor(app), 7);
-    key(ENAGA_KEY_SELECT_RIGHT);                   // the selection keys flip the page too
     CHECK_EQ(UiProbe::kit_cursor(app), 15);
+    key(ENAGA_KEY_SELECT_RIGHT);                   // the selection keys flip the page too
+    CHECK_EQ(UiProbe::kit_cursor(app), 23);
     app.on_encoder(0, -3);
+    CHECK_EQ(UiProbe::kit_cursor(app), 20);
+    key(ENAGA_KEY_STEP1 + 4);                      // on the song page, STEP 5 is K5
+    CHECK_EQ(UiProbe::kit_cursor(app), Storage::kSongKitFirst + 4);
+    key(ENAGA_KEY_STEP1 + 12);                     // and 9-16 the library's
     CHECK_EQ(UiProbe::kit_cursor(app), 12);
     key(ENAGA_KEY_STEP1 + 4);                      // a STEP key is that slot, and loads nothing
     CHECK_EQ(UiProbe::kit_cursor(app), 4);
@@ -6254,6 +6292,43 @@ TEST(ui_the_kit_cursor_follows_the_arrows_the_step_keys_and_encoder_a) {
     app.on_encoder(1, +5);
     pump(2);
     CHECK_EQ(int(app_engine().params(UiProbe::selected(app)).v[1]), int(before));
+    key(ENAGA_KEY_F4);
+}
+
+TEST(ui_a_song_kit_is_stored_into_the_projects_folder_once_it_has_one) {
+    Strata &app = fresh();
+    app_storage().request_new(true);                // a project never saved: no folder yet
+    CHECK(pump_until_idle());
+    shift_key(ENAGA_KEY_F8);
+    shift_key(ENAGA_KEY_F8);
+    CHECK(pump_until_idle());
+    key(ENAGA_KEY_RIGHT);
+    key(ENAGA_KEY_RIGHT);
+    key(ENAGA_KEY_STEP1 + 1);                       // K2
+    CHECK_EQ(UiProbe::kit_cursor(app), Storage::kSongKitFirst + 1);
+    for (int i = 0; i < 400 && app_storage().kit_slot(Storage::kSongKitFirst + 1).state ==
+                                   Storage::SlotState::unknown; i++) {
+        pump();
+    }
+    check_layout(app, "KIT, the song kits of a project never saved");
+    shift_key(ENAGA_KEY_DOWN);
+    CHECK_EQ(UiProbe::notice(app), "SAVE PROJECT FIRST");
+    app_storage().request_save();
+    CHECK(pump_until_idle());
+    for (int i = 0; i < 400 && !app_storage().song_kits_ready(); i++) pump();
+    shift_key(ENAGA_KEY_DOWN);
+    CHECK_EQ(UiProbe::notice(app), "SAVING KIT");
+    for (int i = 0; i < 4000 && app_storage().kit_slot(Storage::kSongKitFirst + 1).state !=
+                                    Storage::SlotState::used; i++) {
+        pump();
+    }
+    CHECK_EQ(int(app_storage().kit_slot(Storage::kSongKitFirst + 1).state),
+             int(Storage::SlotState::used));
+    char path[96];
+    std::snprintf(path, sizeof path, "/ENAGA/DATA/STRATA/PROJECTS/%s/KIT_2.BIN",
+                  app_storage().project_name());
+    CHECK(FakeHost::the().has_file(path));
+    check_layout(app, "KIT, a stored song kit");
     key(ENAGA_KEY_F4);
 }
 
@@ -8636,7 +8711,7 @@ void settle_screen(int s) {
     pump(2);
     // KIT reads its sixteen slots and the eight song kits from the card a pass at a time, and
     // says READING KITS until all are in, not only the eight on its first page.
-    for (int i = 0; s == s_kit && i < 2000; i++) {
+    for (int i = 0; (s == s_kit || s == s_section) && i < 2000; i++) {
         bool reading = false;
         for (int k = 0; k < Storage::kKitBrowserSlots; k++) {
             reading = reading || app_storage().kit_slot(k).state == Storage::SlotState::unknown;

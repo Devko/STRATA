@@ -903,6 +903,9 @@ private:
     // Song sections: Status::section_event and Status::tempo_due as last acted on, and whether
     // this run of the transport has already said a section's BPM was refused (once a song).
     uint8_t section_event_seen_ = 0;
+    // A section's KIT: Storage's late and failed counts as last said.
+    uint8_t section_kit_lates_seen_ = 0;
+    uint8_t section_kit_errors_seen_ = 0;
     uint8_t tempo_due_seen_ = 0;
     // Status::project_loads as last acted on: a change is a load, whose tempo the clock takes.
     uint8_t project_loads_seen_ = 0;

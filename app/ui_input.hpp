@@ -544,9 +544,12 @@
 
         // In KIT mode the sixteen STEP keys are the sixteen kit slots: a press puts the cursor
         // there, and OK (twice) recalls it. Only the cursor -- a slot key that loaded at once
-        // would throw the sound away on a stray press.
+        // would throw the sound away on a stray press. On the song kits' page, STEP 1-8 are
+        // K1-K8 and 9-16 the library's 9-16.
         if (mode_ == Mode::kit && key >= ENAGA_KEY_STEP1 && key < ENAGA_KEY_STEP1 + 16) {
-            if (down) move_kit_cursor_to(key - ENAGA_KEY_STEP1);
+            const int step = key - ENAGA_KEY_STEP1;
+            const bool song = Storage::song_kit_slot(kit_cursor_) && step < int(kSongKits);
+            if (down) move_kit_cursor_to(song ? Storage::kSongKitFirst + step : step);
             return;
         }
 
@@ -1345,7 +1348,7 @@
                 }
                 break;
             case Mode::kit:
-                // The selection keys flip the browser's two pages of eight, like LEFT and RIGHT.
+                // The selection keys flip the browser's three pages of eight, like LEFT and RIGHT.
                 move_kit_cursor_to(kit_cursor_ + delta * 8);
                 break;
             case Mode::samples:

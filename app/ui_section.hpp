@@ -5,8 +5,8 @@
 // section, so it is not a header of its own: no #pragma once and no includes, and it sees
 // every member the class has.
 //
-// The view edits the entry under CHAIN's cursor: two pages of four fields, SECT (PAT REP MUT
-// SCN) and MOVE (MRP NRG BPM TRN), on the screen keys. A knob turns its field, a push puts it
+// The view edits the entry under CHAIN's cursor: three pages on the screen keys, SECT (PAT REP
+// MUT SCN), MOVE (MRP NRG BPM TRN) and KIT (the song kit on A; B-D have no field). A knob turns its field, a push puts it
 // back to `--`, UP/DOWN walk the entries, OK's tap or CLR go back to the list and a held OK fills
 // the fields from what plays. Every edit is a command the audio side applies to the authoritative
 // record (Cmd::chain_edit, ChainEdit::section_delta and friends), a delta and never a value read
@@ -17,14 +17,20 @@
     }
 
     // The field a knob edits on a page: PAT and REP are the entry's own, the rest SectionFields.
-    // -1 PAT, -2 REP (-3, none, is no knob's since TRN took MOVE's D).
+    // -1 PAT, -2 REP, -3 none (KIT's B-D).
+    static constexpr int kSectionPages = 3;
     static int section_knob_field(int page, int knob) {
-        static const int kFields[2][4] = {
+        static const int kFields[kSectionPages][4] = {
             {-1, -2, int(SectionField::mut), int(SectionField::scn)},
             {int(SectionField::mrp), int(SectionField::nrg), int(SectionField::bpm),
              int(SectionField::trn)},
+            {int(SectionField::kit), -3, -3, -3},
         };
-        return kFields[page & 1][knob & 3];
+        return kFields[page >= 0 && page < kSectionPages ? page : 0][knob & 3];
+    }
+
+    static const char *section_page_name(int page) {
+        return page == 0 ? "SECT" : (page == 1 ? "MOVE" : "KIT");
     }
 
     static const char *section_field_name(int field) {
@@ -37,6 +43,7 @@
             case int(SectionField::nrg): return "NRG";
             case int(SectionField::bpm): return "BPM";
             case int(SectionField::trn): return "TRN";
+            case int(SectionField::kit): return "KIT";
             default: return "---";
         }
     }
@@ -96,6 +103,14 @@
                     append_signed(out, section_transpose(e.transpose));
                 }
                 break;
+            case int(SectionField::kit):
+                if (e.kit == 0) {
+                    append(out, "--");
+                } else {
+                    *out++ = 'K';
+                    append_number(out, uint32_t(e.kit));
+                }
+                break;
             default:
                 append(out, "---");
                 break;
@@ -112,6 +127,8 @@
         section_open_ = true;
         section_page_ = 0;
         section_ok_held_ = false;
+        // The KIT page lists what each song kit holds: read them, as KIT does when it opens.
+        storage_.request_kit_scan();
         section_say_entry();
     }
 
@@ -141,7 +158,7 @@
     void section_turn(int knob, int delta) {
         if (chain_entries() == 0) return;
         const int field = section_knob_field(section_page_, knob);
-        if (field == -3) return;                  // no field (none since TRN took MOVE's D)
+        if (field == -3) return;                  // KIT's B-D (quiet_reason)
         if (field == -1) {
             chain_delta(ChainEdit::pattern_delta, delta);
             return;
@@ -210,8 +227,13 @@
             case ENAGA_KEY_SELECT_LEFT:
             case ENAGA_KEY_SELECT_RIGHT:
                 if (down) {
-                    section_page_ ^= 1;
-                    notice_logged(section_page_ == 0 ? "SECT PAGE" : "MOVE PAGE");
+                    const int step = key == ENAGA_KEY_SELECT_RIGHT ? 1 : kSectionPages - 1;
+                    section_page_ = uint8_t((section_page_ + step) % kSectionPages);
+                    char *out = notice_buffer_;
+                    append(out, section_page_name(section_page_));
+                    append(out, " PAGE");
+                    *out = 0;
+                    notice_logged(notice_buffer_);
                 }
                 return true;
             case ENAGA_KEY_PUSH_A:
@@ -268,9 +290,11 @@
         } else {
             paint::small_text(px, 0, 18, line, 13);
         }
-        const char *page = section_page_ == 0 ? "SECT" : "MOVE";
+        const char *page = section_page_name(section_page_);
         paint::small_text(px, 125 - paint::small_width(page), 18, page, 10);
-        for (int p = 0; p < 2; p++) canvas.rect(p * 64 + 2, 26, 60, 2, p == section_page_ ? 14 : 4);
+        for (int p = 0; p < kSectionPages; p++) {
+            canvas.rect(p * 42 + 2, 26, 40, 2, p == section_page_ ? 14 : 4);
+        }
 
         for (int knob = 0; knob < 4; knob++) {
             const int field = section_knob_field(section_page_, knob);
@@ -286,6 +310,22 @@
             section_field_text(field, entry, e, text);
             const bool left_alone = text[0] == '-';
             canvas.text(44, y, text, uint8_t(left_alone ? 6 : 15));
+        }
+
+        // KIT: what the song kit holds, as the KIT browser lists it, or that it is empty.
+        if (section_page_ == 2 && e.kit != 0) {
+            const Storage::KitSlot &info = storage_.kit_slot(Storage::kSongKitFirst + e.kit - 1);
+            const char *what = info.state == Storage::SlotState::empty    ? "EMPTY SONG KIT"
+                               : info.state == Storage::SlotState::bad    ? "UNREADABLE"
+                               : info.state == Storage::SlotState::unknown ? "READING"
+                                                                           : nullptr;
+            if (what != nullptr) {
+                paint::small_text(px, 4, 93, what, 8);
+            } else {
+                for (int t = 0; t < kTracks; t++) {
+                    paint::small_text(px, 4 + t * 15, 93, machine_name(info.machines[t]), 10);
+                }
+            }
         }
 
         // The mutes the entry sets, as CHAIN draws them: a frame muted, a block playing.
@@ -338,6 +378,11 @@
             gap();
             append_number(out, uint32_t(e.bpm) / 100);
             append(out, "BPM");
+        }
+        if (e.kit != 0) {
+            gap();
+            *out++ = 'K';
+            append_number(out, uint32_t(e.kit));
         }
         *out = 0;
     }
