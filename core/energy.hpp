@@ -32,6 +32,19 @@
 // different set), and turning back brings each one back where it was. Not saved and not undone;
 // a LOCK holds it, as it holds REL ALL.
 //
+// **By role** (review of 2026-11-30, proposal 4). The hats thin on their own ladder: the 16ths
+// first, then the beats, the off-beat 8ths last, since in techno the off-beat hat is the anchor
+// and the last hat to go (GEN HATS writes it as the anchor too). Every other tier keeps the bar's
+// ladder.
+//
+// **Up is a peak even when a part is full.** A full hat track has no empty step for a ghost, so
+// ghosts alone left the top half of the knob doing nearly nothing (+0.1 LU from +32 to +64). On
+// the way up every played hit is also LIFTED towards full velocity, a quiet hit most (`energy_
+// lift`: half its headroom at +64), and from +32 the hats' off-beat 8ths start to play OPEN
+// (StepEvent::open, HAT's OPN; nothing on a hat with OPN at 0), all of them by +64. And ghosts
+// never run three in a row on a track: in every three empty steps in a row, the one that would
+// take its ghost last never does, so the clap's 8-9-10 run reads as fills and not as a mistake.
+//
 // What is never touched: trigless steps (their locks are the sweep someone programmed),
 // conditions and the PRE/NEI chain (a thinned hit still counts as a pass: thinning comes after
 // the probability stage, as a failed roll does), ratchets (a kept step keeps its roll, a thinned
@@ -78,10 +91,21 @@ int energy_cut(int8_t energy, EnergyTier tier);
 // A step's strength, 0..99: its metric weight band (the one 75-99, a beat 50-74, an 8th 25-49, a
 // 16th 0-24), a fixed draw inside the band, and +15 for an accent (at most 99).
 int energy_strength(uint32_t seed, int track, int step, bool accent);
+// The same on `tier`'s own ladder: the hats' (the 16ths, the one, the other beats, the off-beat
+// 8ths last), every other tier the bar's above.
+int energy_strength(uint32_t seed, int track, int step, bool accent, EnergyTier tier);
 
 // Does the trig on `step` play at `energy`? Always true at energy >= 0.
 bool energy_keeps(int8_t energy, EnergyTier tier, uint32_t seed, int track, int step,
                   bool accent);
+
+// A played hit's velocity at `energy`: lifted towards 127 by up to half its headroom at +64,
+// so the quiet hits rise most. Unchanged at or below rest.
+uint8_t energy_lift(uint8_t velocity, int8_t energy);
+
+// Does the hit on `step` of a track of `tier` play OPEN at `energy`: the hats' off-beat 8ths,
+// from +32, each at its own fixed point, all of them by +64.
+bool energy_opens(int8_t energy, EnergyTier tier, uint32_t seed, int track, int step);
 
 // The probability a step plays with at `energy`: `probability` lifted towards 100 by the amount
 // above rest (100 at +64), unchanged at or below rest. 0 stays 0: a step someone switched off
@@ -97,6 +121,12 @@ int energy_ghost_chance(int8_t energy, EnergyTier tier, int step);
 // melodic parts carry no ghosts). The draw is fixed per step, like the thinning's.
 bool energy_ghost(int8_t energy, EnergyTier tier, uint32_t seed, int track, int step,
                   uint8_t &velocity);
+
+// Is empty `step` the one left out so that no three ghosts play in a row: in a window of three
+// empty steps that holds it (wrapping round the track's `length`), it is the last to take a
+// ghost on the way up. Fixed per step, so a ghost never goes away as the energy climbs.
+bool energy_ghost_run(const TrackPattern &track, int length, int8_t energy, EnergyTier tier,
+                      uint32_t seed, int track_index, int step);
 
 // The step a ghost on `step` borrows its note, length and locks from: the nearest trig before it
 // on the track, wrapping round the track's `length`, that plays every pass (no condition, and a

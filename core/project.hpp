@@ -247,8 +247,8 @@ constexpr bool machine_reads_osc(uint8_t id) {
 constexpr bool machine_is_kick(uint8_t id) { return id == uint8_t(MachineId::kick); }
 // SNARE and HAT read the ASR page's slots as a page of their own too (2026-11-29): SNARE's CLAP
 // (BRS HUM VBR: bursts, unevenness, velocity to brightness, dsp/snare.hpp) and HAT's CYM (TLV TDC
-// THP: a high-passed tail band with its own decay, dsp/hat.hpp). Three knobs each; 0 is the
-// machine as it always was.
+// THP: a high-passed tail band with its own decay, dsp/hat.hpp), with OPN on HAT's fourth slot
+// (the open hit's decay, 2026-11-30). 0 is the machine as it always was.
 constexpr bool machine_is_snare(uint8_t id) { return id == uint8_t(MachineId::snare); }
 constexpr bool machine_is_hat(uint8_t id) { return id == uint8_t(MachineId::hat); }
 constexpr bool machine_has_drum_page(uint8_t id) { return machine_is_snare(id) || machine_is_hat(id); }
@@ -263,7 +263,7 @@ constexpr bool machine_has_osc_page(uint8_t id) {
 }
 // SAMPLE's ASR page is SUS and REL alone: ATK is AMP's, and there is no fourth.
 constexpr bool machine_reads_asr_slot(uint8_t id, int slot) {
-    return machine_is_kick(id) || (machine_has_drum_page(id) && slot < 3) ||
+    return machine_is_kick(id) || machine_is_hat(id) || (machine_has_drum_page(id) && slot < 3) ||
            (machine_reads_asr(id) && (id != uint8_t(MachineId::sample) || slot == 1 || slot == 2));
 }
 

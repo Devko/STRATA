@@ -111,6 +111,7 @@ private:
         int wait = 0;
         bool pending = false;
         bool choked = false;
+        bool open = false;         // started open (OPN up and a trig longer than a step)
         Trig next{};
 
         // Sustain is 0, so a finished envelope sits in the `sustain` stage rather than `idle`:
@@ -153,6 +154,10 @@ private:
     float tail_[kBlock] = {};
     float tail_env_[kBlock] = {};
     int choke_group_ = 0;                     // CHK
+    // OPN (slot 27): off at 0; the open hit's decay and envelope.
+    bool open_on_ = false;
+    float open_decay_ = 0.0f;
+    enaga::dsp::EnvelopeShape open_shape_{};
     bool active_ = false;
 
     float mix_[kBlock] = {};

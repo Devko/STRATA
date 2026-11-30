@@ -107,6 +107,11 @@ static_assert(Hat::kOscillators == STRATA_HAT_OSCILLATORS,
 //  24  TLV  the tail's level, square law, 0 off (nothing runs)
 //  25  TDC  the tail's decay, 0.2-6 s exponential, time to 1%
 //  26  THP  the tail's high-pass, 1.5-12 kHz exponential
+// OPN (the CYM page's fourth slot, kAsrFirst + 3; review of 2026-11-30, proposal 3): the open
+// hat as a property of the step's length rather than of four locks. 0 is off: every hit plays
+// as it always did. Above 0, a trig longer than one step (Trig::open) plays open, its decay on
+// OPN's scale (DEC's: 7 ms-0.9 s), and the next hit on the track chokes it at CHO's speed.
+//  27  OPN  the open hit's decay; 0 off
 
 void Hat::init(float sample_rate) {
     rate_ = sample_rate > 1.0f ? sample_rate : 48000.0f;
@@ -148,6 +153,10 @@ void Hat::prepare(const TrackParams &params) {
     const float choke_tau = 0.002f * exp2(5.9068906f * params.unit(9));   // 2-120 ms
     choke_shape_ = EnvelopeShape::make(0.0003f, choke_tau * kToOnePercent, 0.0f, 0.001f, rate_);
     choke_group_ = (int(params.get(10)) * 5) / 128;
+    open_on_ = params.get(kAsrFirst + 3) > 0;
+    open_decay_ = params.unit(kAsrFirst + 3);
+    const float open_tau = 0.007f * exp2(7.0063466f * open_decay_);
+    open_shape_ = EnvelopeShape::make(0.0003f, open_tau * kToOnePercent, 0.0f, 0.001f, rate_);
     const float level = params.unit(11);
     out_gain_ = level * level * kMakeup;
 
@@ -167,6 +176,12 @@ void Hat::trigger(const Trig &trig) {
     // A closed hat cuts the open one it is wired to. The app owns that wiring; this only fires
     // it, and it happens before the voice is picked so the two hats never fight over a block.
     if (choke_target_ != nullptr) choke_target_->choke();
+    // OPN: an open hit on this track is cut by the next hit, as a closed hat cuts an open one.
+    if (open_on_) {
+        for (Voice &v : voices_) {
+            if (v.open && v.sounding()) v.choked = true;
+        }
+    }
 
     int pick = -1;
     for (int i = 0; i < kVoices; i++) {
@@ -243,12 +258,14 @@ void Hat::start(Voice &v) {
     v.fade = 0;
     v.gain = 1.0f;
     v.choked = false;
+    v.open = open_on_ && t.open;
+    const float decay = v.open ? open_decay_ : decay_;
     v.note_ratio = clamp(semitones(float(t.note) - 60.0f), 0.05f, 8.0f);
     const float velocity = float(t.velocity) * (1.0f / 127.0f);
     const float accent = clamp(velocity * (t.accent ? 1.25f : 1.0f), 0.0f, 1.0f);
     // The reference's trigger level. It feeds the asymmetric VCA, so a harder hit saturates it
     // further: an accent brightens as well as lifts.
-    v.trigger_level = (1.5f + 0.5f * (1.0f - decay_)) * (0.3f + 0.7f * accent);
+    v.trigger_level = (1.5f + 0.5f * (1.0f - decay)) * (0.3f + 0.7f * accent);
     // Spread around the cycle rather than all starting together, so the attack is the filter's
     // step response and not six squares flipping on the same sample.
     for (int i = 0; i < kOscillators; i++) v.phase[i] = kStartPhase[i];
@@ -275,6 +292,7 @@ void Hat::silence(Voice &v) {
     v.fade = 0;
     v.gain = 1.0f;
     v.choked = false;
+    v.open = false;
 }
 
 void Hat::render_voice(Voice &v, float *out, int n) {
@@ -333,7 +351,7 @@ void Hat::run(Voice &v, float *out, int n) {
     // The ping, while it sounds. Once it is spent under a long tail its filters are skipped: the
     // tail alone is what such a voice costs.
     if (!tail || !Voice::done(v.amp)) {
-        v.amp.render(env_, n, v.choked ? choke_shape_ : amp_shape_);
+        v.amp.render(env_, n, v.choked ? choke_shape_ : v.open ? open_shape_ : amp_shape_);
         strata_hat_back(mix_, env_, n, &v.band.state_, &band_, &v.high.state_, &high_, v.trigger_level);
     } else {
         enaga_clear(mix_, n);
