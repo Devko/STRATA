@@ -5989,7 +5989,7 @@ TEST(ui_the_arp_is_edits_sixth_page_and_keys_play_it) {
 
 TEST(ui_asr_is_edits_seventh_page_and_speaks_for_the_vas_only) {
     Strata &app = fresh();
-    post_track(Cmd::set_machine, 0, uint8_t(MachineId::perc));    // a drum with no ASR page
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::midi));    // the one machine with no ASR page
     pump(4);
     key(ENAGA_KEY_F8);                                // EDIT, track 1
     goto_edit_page(app, Page::asr);
@@ -12214,8 +12214,8 @@ TEST(ui_envelope_on_asr_holds_when_sus_is_up) {
     for (int x = 0; x < kWaveColumns; x++) plateau += pixel_at(x, 67) >= 9 ? 1 : 0;
     CHECK(plateau >= 15);
     check_layout(app, "EDIT ASR, VA POLY holding");
-    // PERC has no ASR: the page says so and draws nothing.
-    post_track(Cmd::set_machine, 0, uint8_t(MachineId::perc));
+    // MID has no ASR: the page says so and draws nothing.
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::midi));
     pump(4);
     CHECK(screen_has(app, "NOT ON THIS MACHINE"));
     key(ENAGA_KEY_F4);
@@ -12258,6 +12258,40 @@ TEST(ui_a_kicks_asr_page_is_pnch) {
     pump();
     CHECK(app_engine().params(0).v[kAsrFirst + 0] > 0);
     CHECK(app_engine().params(0).v[kAsrFirst + 3] > 0);
+    key(ENAGA_KEY_F4);
+}
+
+TEST(ui_a_percs_asr_page_is_nois) {
+    // PERC reads the ASR page's first three slots as NOIS (dsp/perc.hpp): NSE NDC NCL, with
+    // OFF at NSE 0, NDC in time with HOLD at the top and NCL in Hz; the fourth slot is not read.
+    Strata &app = fresh();
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::perc));
+    pump(4);
+    key(ENAGA_KEY_F8);                                // EDIT, track 1
+    goto_edit_page(app, Page::asr);
+    CHECK_EQ(UiProbe::param_page(app), int(Page::asr));
+    check_layout(app, "EDIT NOIS, PERC at rest");
+    CHECK(screen_has(app, "NOIS"));
+    CHECK(screen_has(app, "NSE"));
+    CHECK(screen_has(app, "NDC"));
+    CHECK(screen_has(app, "NCL"));
+    CHECK(screen_has(app, "OFF"));
+    CHECK(screen_has(app, "NSE 0: NO NOISE"));
+    CHECK(!screen_has(app, "NOT ON THIS MACHINE"));
+    CHECK(!screen_has(app, "ATK"));
+    app.on_encoder(0, +30);
+    pump();
+    CHECK(app_engine().params(0).v[kAsrFirst + 0] > 0);
+    CHECK(screen_has(app, "NOISE BESIDE THE FM"));
+    post_cmd_track_param(0, kAsrFirst + 1, 127);
+    post_cmd_track_param(0, kAsrFirst + 2, 127);
+    pump(4);
+    CHECK(screen_has(app, "HOLD"));
+    CHECK(screen_has(app, "12.0K"));
+    check_layout(app, "EDIT NOIS, PERC with noise");
+    post_cmd_track_param(0, kAsrFirst + 2, 0);
+    pump(4);
+    CHECK(screen_has(app, "400"));
     key(ENAGA_KEY_F4);
 }
 
