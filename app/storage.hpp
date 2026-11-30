@@ -894,6 +894,7 @@ private:
     static constexpr uint32_t kSrcFrames = kMaxSampleSeconds * kMaxSampleSourceRate;
     static constexpr uint32_t kSrcBytes = kSrcFrames * 2u * sizeof(int16_t);      // stereo s16
     static constexpr uint32_t kFileBytes = kBankMaxBytes;
+    static_assert(kKitMaxBytes <= kBankMaxBytes, "a KIT.BIN with 16 zones a track fits file_");
 
     // How much of a conversion or a resample one pass does. 48,000 frames is a second of audio
     // and a few hundred microseconds of work, so the UI's 20 fps is never at risk and a 30 s
