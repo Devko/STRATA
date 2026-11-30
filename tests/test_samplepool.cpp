@@ -889,3 +889,51 @@ TEST(samplepool_a_freeze_slot_shares_the_budget_and_not_the_tracks_count) {
     CHECK_EQ(pool.used(), 6u * kMib);
     CHECK(sane(pool));
 }
+
+// Zones (app/storage.cpp): the largest free range is taken, the files go in one after another,
+// and the end they did not need comes back -- merged with the free space above it.
+TEST(samplepool_trim_gives_back_the_end_of_a_loading_range) {
+    SamplePool pool;
+    pool.init(32 * kMib);
+    CHECK(pool.reserve(0, pool.largest_free()));
+    CHECK_EQ(pool.free_bytes(), 0u);
+    CHECK(pool.trim(0, 3 * kMib));
+    CHECK_EQ(pool.slot(0).bytes, 3u * kMib);
+    CHECK_EQ(pool.free_bytes(), 29u * kMib);
+    CHECK_EQ(pool.largest_free(), 29u * kMib);      // one hole, the tail
+    CHECK(sane(pool));
+    CHECK(pool.reserve(1, 29 * kMib));             // and all of it can be used
+    CHECK(sane(pool));
+    CHECK(pool.finish(0, 1000, 1, 48000));
+    CHECK_EQ(pool.slot(0).bytes, 3u * kMib);
+}
+
+TEST(samplepool_trim_refuses_what_it_cannot_do) {
+    SamplePool pool;
+    pool.init(8 * kMib);
+    CHECK(!pool.trim(0, 2));                        // not loading
+    CHECK(pool.reserve(0, 4 * kMib));
+    CHECK(!pool.trim(0, 0));
+    CHECK(!pool.trim(0, 3));                        // odd: no int16 boundary
+    CHECK(!pool.trim(0, 4 * kMib + 2));             // larger than the range
+    CHECK(!pool.trim(kPoolSlots, 2));
+    CHECK_EQ(pool.slot(0).bytes, 4u * kMib);
+    CHECK(pool.trim(0, 4 * kMib));                  // the whole range: nothing comes back
+    CHECK_EQ(pool.free_bytes(), 4u * kMib);
+    CHECK(pool.finish(0, 10, 2, 48000));
+    CHECK(!pool.trim(0, 2));                        // ready, no longer loading
+    CHECK(sane(pool));
+}
+
+TEST(samplepool_trim_between_two_ranges_leaves_a_usable_hole) {
+    SamplePool pool;
+    pool.init(16 * kMib);
+    CHECK(pool.reserve(0, 8 * kMib));
+    CHECK(pool.reserve(1, 8 * kMib));
+    CHECK(pool.trim(0, 2 * kMib));
+    CHECK_EQ(pool.largest_free(), 6u * kMib);
+    CHECK(sane(pool));
+    CHECK(pool.reserve(2, 6 * kMib));
+    CHECK_EQ(pool.slot(2).offset, 2u * kMib);
+    CHECK(sane(pool));
+}

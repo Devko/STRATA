@@ -97,6 +97,12 @@ public:
     // False for a slot that was not `loading`.
     bool finish(int slot, uint32_t frames, int channels, uint32_t rate);
 
+    // Give back the end of a `loading` slot's range, keeping its first `bytes` (even, and not
+    // zero): a zone track reserves the largest free range, loads its files one after another
+    // and keeps only what they took (app/storage.cpp). False, changing nothing, for a slot that
+    // is not loading or a size that is zero, odd or larger than the range.
+    bool trim(int slot, uint32_t bytes);
+
     // A load failed. The range is released and the slot becomes `failed`, so the UI can say so.
     void fail(int slot);
 

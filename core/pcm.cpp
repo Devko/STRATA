@@ -511,4 +511,13 @@ void pcm_antialias(int16_t *samples, uint32_t frames, int channels, Antialias &f
     }
 }
 
+void pcm_widen_backward(const int16_t *mono, int16_t *stereo, uint32_t first, uint32_t n) {
+    for (uint32_t k = n; k > 0; k--) {
+        const uint32_t i = first + k - 1;
+        const int16_t v = mono[i];
+        stereo[2 * i + 1] = v;
+        stereo[2 * i] = v;
+    }
+}
+
 }  // namespace strata
