@@ -960,7 +960,8 @@ constexpr uint16_t kSectionKitWidth = 15;
 constexpr uint16_t kSectionKitScn = 16;
 // SLAP, four bytes per track (KitTrack::slap, slap_time, slap_feedback, slap_tone). Optional on
 // read: a KIT.BIN from before it loads every track's SLAP off, at the default time, feedback and
-// tone. An older build ignores it.
+// tone. An older build ignores it. Also the mark of a kit written after v0.6.0: without it,
+// kit_read zeroes the drum pages and a mono track's WID, which v0.6.0 never read.
 constexpr uint16_t kSectionKitSlap = 17;
 // LFO SLOW, one byte per track (KitTrack::lfo_slow). Optional on read: a KIT.BIN from before it
 // runs every LFO at x1. An older build ignores it.
