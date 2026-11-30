@@ -104,7 +104,8 @@ TEST(engine_gen_all_writes_every_unmuted_track_as_one_undo_level) {
 }
 
 // The same knobs and variant on one track give the part GEN ALL wrote there: one seed, the
-// generator's own draws per track.
+// generator's own draws per track. (On this kit no track has a role in the ensemble: no SUB and
+// no clap, so GEN reads nothing off the others.)
 TEST(engine_gen_all_matches_generate_track_by_track) {
     fresh();
     post_full(Cmd::generate_all, 0, 60, 2, 30, uint8_t(GenWhat::both), 11);
@@ -119,6 +120,41 @@ TEST(engine_gen_all_matches_generate_track_by_track) {
             CHECK_EQ(eng().pattern().tracks[t].steps[i].flags, all[t].steps[i].flags);
             CHECK_EQ(eng().pattern().tracks[t].steps[i].note, all[t].steps[i].note);
         }
+    }
+}
+
+// GEN ALL on the factory kit writes a band (core/generate.hpp, the ensemble): the bass (track 6,
+// the VA MONO with SUB) keeps off the kick's steps and sits under the acid on track 5, which plays
+// in the bass's gaps; the clap (track 2) writes two ghosts at most.
+TEST(engine_gen_all_on_the_factory_kit_writes_an_ensemble) {
+    for (uint8_t v = 1; v <= 6; v++) {
+        fresh();
+        eng().project_for_load() = strata::test::factory();
+        post(Cmd::project_loaded);
+        pump();
+        post_full(Cmd::generate_all, 0, 50, 1, 0, uint8_t(GenWhat::both), v);
+        pump();
+        const Pattern &p = eng().pattern();
+        const int length = int(p.tracks[5].length);
+        const uint64_t kick = gen_hits_over(p, 0, length);
+        const uint64_t bass = gen_hits_over(p, 5, length);
+        const uint64_t acid = gen_hits_over(p, 4, length);
+        CHECK(bass != 0);
+        CHECK((bass & kick) == 0);
+        CHECK((acid & bass) == 0);
+        int low_bass = 128, low_acid = 128;
+        for (int i = 0; i < length; i++) {
+            const Step &b = p.tracks[5].steps[i];
+            const Step &a = p.tracks[4].steps[i];
+            if ((b.flags & kStepTrig) != 0 && b.note < low_bass) low_bass = b.note;
+            if ((a.flags & kStepTrig) != 0 && a.note < low_acid) low_acid = a.note;
+        }
+        if (acid != 0) CHECK(low_acid >= low_bass + 12);
+        int ghosts = 0;
+        for (int i = 0; i < int(p.tracks[1].length) - 4; i++) {
+            ghosts += (p.tracks[1].steps[i].flags & kStepTrig) != 0 && (i & 15) != 4 && (i & 15) != 12;
+        }
+        CHECK(ghosts <= kGenClapGhosts);
     }
 }
 

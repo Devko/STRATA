@@ -3642,3 +3642,12 @@ sends), rim -35.6, blips -37.7; the mix -17.0 RMS with peaks at the limiter.
   that stays when IDX is at 0. `____`
 - KCK with TAP up, TDV 1/16, a short DEC: the ghosts thud in without a tick, at several TUN
   settings and tempos. `____`
+
+**W112. GEN ALL as a band (4 min).** NEW PROJECT (FUNC menu), PLAY.
+- FUNC+HOME, UP, OK, then OK four more times, a few bars each: track 6 (the bass) low, from C2,
+  on the off-beats and never on a kick; track 5 (the acid) an octave or more over it, only where
+  the bass rests. Do the two lines sound like one part answering the other? `____`
+- Track 2 (the clap): two and four and at most two extra claps a press. Track 8 (the loop, SLC
+  above 1): its hits on different slices, the loop's own order heard. `____`
+- Mute track 1, GEN ALL again: the bass may land on the beats now. Unmute, hold OK on track 6,
+  GENERATE: the new bass still keeps off the kick. `____`
