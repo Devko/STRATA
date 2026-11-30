@@ -474,6 +474,12 @@ bool Storage::request_save_as(const char *name) {
     return true;
 }
 
+void Storage::request_collect() {
+    collect_wanted_ = true;
+    collect_asked_ = true;
+    request_save();
+}
+
 bool Storage::samples_folder(char *out, uint32_t max) const {
     return named_path(out, max, name_, "SAMPLES");
 }
@@ -1046,7 +1052,10 @@ void Storage::end_collect(const char *error) {
         append_text(out, "SAVED ", end);
         append_number(out, collect_copied_, end);
         append_text(out, collect_copied_ == 1 ? " SAMPLE" : " SAMPLES", end);
+    } else if (collect_asked_) {
+        append_text(out, "NOTHING TO COLLECT", end);
     }
+    collect_asked_ = false;
     *out = '\0';
     collect_report_ = collect_text_[0] != '\0';
     // Done for this project once nothing was left behind for the card's sake: a missing file
@@ -1353,6 +1362,7 @@ void Storage::on_card(bool usable) {
     }
     collect_done_ = false;
     collect_report_ = false;
+    collect_asked_ = false;
     if (job_ == Job::sample_epoch || job_ == Job::sample_read || job_ == Job::sample_convert ||
         job_ == Job::sample_resample || job_ == Job::sample_chunk || job_ == Job::sample_widen) {
         if (sample_track_ >= 0) pool_.fail(sample_track_);
@@ -1713,6 +1723,15 @@ void Storage::service() {
         // A deliberate save collects first (request_save_as): after a SAVE AS, or whenever the
         // project has collected files and may have gained new ones. Its own job, so the copies
         // need no empty ring, and the save after it waits for one as always.
+        // A file picked from the project's own folder (the browser's PROJECT) counts as
+        // collected: marked here, so the save after it collects what else was added.
+        if (save_pending_ && !collect_done_) {
+            char own[kSamplePathBytes];
+            if (samples_folder(own, sizeof own) &&
+                collect_adopt(engine_->project_for_load().kit, own) > 0) {
+                kit_dirty_ = true;
+            }
+        }
         if (save_pending_ && !collect_done_ &&
             (collect_wanted_ || collect_any_local(engine_->project().kit))) {
             if (read_in_flight_) return;   // raw_ is still Enaga's from a job the card cut off
@@ -2489,9 +2508,13 @@ void Storage::start_browse() {
     if (browse_wanted_[0] == '\0') {
         // The virtual root needs no card; POOL and SMPLTREK join it when the card has the stock
         // firmware's /SmplTrek folder (one immediate files::info, milliseconds).
-        list_.open_root(folder_exists("/SmplTrek"));
-        // For the emulator scenario: 4 on a card with /SmplTrek, else 2.
-        enaga::log(list_.count() > 2 ? "browse root 4" : "browse root 2");
+        // PROJECT joins them first when the open project has collected files.
+        const bool smpltrek = folder_exists("/SmplTrek");
+        char own[kSamplePathBytes];
+        const bool project = samples_folder(own, sizeof own) && folder_exists(own);
+        list_.open_root(smpltrek, project ? own : nullptr);
+        // For the emulator scenario: 4 on a card with /SmplTrek, else 2 (PROJECT not counted).
+        enaga::log(smpltrek ? "browse root 4" : "browse root 2");
         return;
     }
     if (!list_.open(browse_wanted_)) {

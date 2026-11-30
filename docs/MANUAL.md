@@ -2330,7 +2330,10 @@ of eight at a time.
   room). Two different files with one name become `KICK.WAV` and `KICK-2.WAV`, and a name too
   long is shortened. SAVE on a collected project copies only the files added since; the autosave
   never copies. A kit stored in the kit library keeps the full paths of the copies, so deleting
-  the project leaves that kit's tracks without their files.
+  the project leaves that kit's tracks without their files. **Push D** collects the open project
+  without a new name (`COLLECTING`, then the count, or `NOTHING TO COLLECT`): for a project saved
+  before it had a SAMPLES folder. The copies are under `PROJECT/` at the top of the sample
+  browser.
 - **Rename:** push B on a project opens the same name entry, titled RENAME and starting from
   that project's name. OK renames it (`RENAMING`), CLR leaves it (`NAME KEPT`); a name another
   project has is refused (`NAME TAKEN`). The open project can be renamed too: it carries on under
@@ -2455,6 +2458,9 @@ browser opens in the folder of the file the track plays, with the cursor on it, 
   heard says why (`NOT A WAV`, `BAD RATE` for rates outside 8-96 kHz, `NOT FOUND`).
 - OK on a folder (shown with a `/`) opens it. **CLR goes up a folder**; at the top are `SAMPLES/`
   and `RECORD/` (your resampled takes), and CLR from there goes back to where you came from.
+  Once the open project has collected files (PROJECTS, SAVE AS), `PROJECT/` comes first: the
+  project's own `SAMPLES` folder, which is also where the browser opens on a track that plays a
+  collected file. A file picked there counts as collected at the next SAVE.
 - **The SmplTrek's own folders.** On a card the stock firmware has used, the top also shows
   `POOL/`, the stock sample pool (`/SmplTrek/Pool/Audio`, where the SmplTrek manual says to copy
   WAVs), and `SMPLTREK/`, the stock firmware's whole tree: `Project/<name>/Audio` holds each stock

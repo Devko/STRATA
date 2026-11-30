@@ -572,6 +572,12 @@ CLEAN UP for unused copies yet.
 - **Rename** copies `SAMPLES/` file by file (listed in rounds of 32) before the ten files, so
   PROJECT.BIN still lands last; **delete** empties and removes `SAMPLES/` after PROJECT.BIN and
   before the rest.
-- Still to build in the samples step: the COLLECT row on PROJECTS for a project without a new name
-  and the PROJECT root in the sample browser (next PR), then PREP (TRIM and NORM, SLICE, WRITE)
-  and AUTO REC.
+- **Collect without a new name** is PROJECTS' push D (`Storage::request_collect`), a save that
+  always collects and says `NOTHING TO COLLECT` when it copied nothing. Push, not a row: the page
+  is a list of projects and push D was its free knob.
+- **PROJECT in the browser.** The top level starts with `PROJECT` once the open project's
+  `SAMPLES` folder exists (`SampleList::open_root`'s `project`); CLR from it goes to the top level,
+  not up into the data folder, and a track playing a collected file opens the browser there. A
+  file picked there is stored by its full path and marked at the next deliberate save
+  (`collect_adopt`, before the save decides whether to collect).
+- Still to build in the samples step: PREP (TRIM and NORM, SLICE, WRITE) and AUTO REC.
