@@ -452,7 +452,7 @@ GENERATE reaches them. **GENERATE** writes a new part on the selected track, of 
 | KICK | Four on the floor from DENSITY 40, the one and the three below it, pickups into the beats |
 | SNARE | Two and four, ghost notes on the 16ths, and a rising 16th fill at the end of the part (FILL) |
 | HATS | The off-beat 8ths, the 16ths filled in by DENSITY, strong and weak hits, ratchets (FILL) |
-| PERC | A 3+3+2 figure off the beats, where the kick is not, and hits around it |
+| PERC | A 3+3+2 figure off the beats, where the kick is not, and hits around it; on slices or zones, each hit picks one |
 | MONO | A line in the pattern's key and scale, starting on the root, with octave jumps, slides and accents |
 | POLY | Stabs on the off-beats, each a chord of the key, through a short progression, voiced close |
 
@@ -470,6 +470,18 @@ track menu is set to, so an empty pattern becomes a whole idea in one press: a k
 perc, a bass line and chords, all in the key. Mute a track first to keep what it has. The menu
 stays open, so OK again is the next idea; **FUNC+CLR** takes the whole press back at once, every
 track together.
+
+GENERATE and GEN ALL write the tracks as a band rather than one by one. The MONO track with the
+most SUB on its OSC page is the **bass** (with two MONO tracks the one with more SUB, the lower
+track on a tie; a lone MONO track only with SUB 40 or more): it starts from C2 on an empty track,
+plays the off-beat 8ths and the 16ths between, and keeps off every step a KICK part plays. Every
+other MONO track then **answers** it: an octave or more above the bass, on the steps the bass
+leaves free. GEN ALL writes the kicks first, then the bass, then the answers, then the rest;
+GENERATE on one track reads the other tracks as they stand. A muted track counts for nothing.
+A PERC part on a SAMPLE track with slices plays the loop in its order, a hit a quarter into the
+bar on the slice a quarter in, with LEAP the chance of another slice; on zones each place in the
+half bar picks a zone, so the figure repeats. A SNARE part on a clap (CLP 32 or more) has two
+ghost notes at most.
 
 **EVOLVE** makes the track mutate on its own, every 1, 2, 4 or 8 loops, with the mutation and
 amount PERFORM's MUTATE uses. In **ORBIT** each change starts again from the part as it was when

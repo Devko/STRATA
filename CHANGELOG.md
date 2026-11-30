@@ -32,7 +32,9 @@ the project file format or the controls.
 - **GEN ALL**, the FUNC menu's last row (FUNC+HOME, UP, OK): a new part on every unmuted track at
   once, each of its own GEN TYPE, with the track menu's DENSITY, RANGE, LEAP and WHAT. One undo
   level takes every track back; the menu stays open, so OK again is the next idea. LOAD DEMO is
-  now two UPs from SAVE and CLEAR PATTERN three.
+  now two UPs from SAVE and CLEAR PATTERN three. GEN ALL writes the tracks as a band: the kicks
+  first, then the bass (the MONO track with the most SUB) from C2 on the off-beats and off the
+  kick's steps, then every other MONO track an octave or more above it in the bass's gaps.
 - **Zones: multi-sample SAMPLE tracks.** A kit can hold up to 16 files on a SAMPLE track, each
   with START, END, LVL, TUN, MODE, CHK, GAIN and FLAGS, saved in a new optional KIT.BIN section
   (19); a kit without zones is the same file as before, and an older build plays a zone track's
@@ -83,6 +85,12 @@ the project file format or the controls.
   original is never written over; slice points move with the trim.
 ### Changed
 
+- **GENERATE reads the other tracks.** On the bass (the MONO track with the most SUB) it writes
+  from C2, on the off-beats and off the kick's steps; on any other MONO track, while there is a
+  bass, an octave or more above the bass and in its gaps. PERC on a sliced SAMPLE track spreads
+  its hits over the slices in loop order (LEAP the chance of another slice), and over zones by
+  a repeating figure; WHAT NOTES on such a track rewrites the slices only. A SNARE part on a clap
+  (CLP 32 or more) has two ghost notes at most.
 - **ENERGY is FUNC + turn VALUE, on every screen.** The one knob from breakdown to peak no
   longer needs PERFORM: hold FUNC and turn VALUE on GRID, EDIT, the MIXER or anywhere else, an
   effect picked or not. FUNC + tap VALUE (no effect picked) drops it straight back to 0. A turn
