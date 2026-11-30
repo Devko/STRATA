@@ -482,8 +482,22 @@ worst 34.20%, `genload`.
 **GRAIN (2026-11-30).** A GRAIN track's WID pans each grain at its onset and renders the cloud
 as a pair (`strata_grain_add_mono_pair`: one more multiply-add a sample a grain) into the stereo
 chain. `scenario_grainwide` is `scenario_grain` (SHIMMR on track 8) with track 8's WID at 48.
-**Not measured yet**: cl6x and the emulator run on Roland's PC. The estimate is the review's, 1 to
-1.5 points with cl6x, most of it the second chain.
+Measured at `d8b6c38` (emulator, Enaga v0.4.0, Roland's PC, all 66 scenarios with both
+compilers):
+
+| Scenario | cl6x | GCC-only |
+| --- | --- | --- |
+| `grain` (WID 0) | 28.62% | 63.49% |
+| `grainwide` (WID 48) | 29.36% | 63.49% |
+| `genload` | 32.16% | 67.06% |
+| `stack` | 42.23% | 84.13% |
+| `genall` (the worst with cl6x) | 43.84% | 73.88% |
+
+The wide cloud costs 0.74 points with cl6x, under the review's estimate of 1 to 1.5; GCC-only
+the two peak on the same block, so the pair is not what sets that peak. cl6x built
+`grainloops.ti.c` without a remark and all 66 scenarios pass. GCC-only 47 of 66 pass: 17 fail
+only their load line (the GCC-only column has been over those lines since v0.7.0's pass,
+docs/SCENARIO_LOG.md) and `controls` and `triplets` log a save too late.
 
 ### The line input (2026-11-28, emulator, Enaga v0.4.0)
 

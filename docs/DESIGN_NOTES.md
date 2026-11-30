@@ -769,8 +769,8 @@ drum bus clip (their fold-over is at -40 dB or lower).
   loops with a second multiply-add; a two-channel source is still summed, since reading both
   channels per grain would double the loads of a loop that is already load-bound. One zone and
   no unison: a cloud is already many voices. On GRAIN this replaces the highs widening of
-  2026-11-29, which no release carried. Not measured with cl6x yet: `scenario_grainwide` against
-  `scenario_grain`.
+  2026-11-29, which no release carried. Measured: 0.74 points with cl6x, `scenario_grainwide`
+  against `scenario_grain` (docs/BUDGET.md).
 
 - **PERC's NOIS page (item 12).** Two sine operators cannot make a shaker, a clap's body or the
   stick on a tom, so PERC takes the ASR page's first three slots as SNARE and HAT did: NSE NDC
