@@ -1212,7 +1212,7 @@ A01 at 130.0, no chain.
   kick; DRV up on FLTR: the roll growls. TDV to `1/8T`: the roll swings. TAP `OFF`: as before. `____`
 
 **W88. WID on a mono track (4 min).** Beat playing, A01, headphones on.
-- Since W95 both hats open at WID 40 and the rim at 32 (push C still steps the closed hat to
+- Since W95 the hats open at WID 40 and the rim at 32 (push C still steps the hats to
   48). `____`
 - MIXER, RIGHT five times: `WID 1-4`, every strip a number now (no `---`). Push C (track 3, the
   closed hat): `T3 WIDTH 48`, the hat spreads out of the middle into a wide shimmer; push again
@@ -1295,6 +1295,18 @@ hat) selected.
   push VALUE + STEP 4 then a turn still moves that effect. `____`
 - SAVE, turn the unit off and on, open the project: the row reads `ON`. Turn it off (OK on the
   row, `TEMPO GUARD OFF`); VALUE turns the tempo again. `____`
+**W96. Both hats on one track, and the acid line (5 min).** Load the demo (FUNC menu, LOAD
+DEMO), A01 playing.
+- Track 3 plays the closed and the open hats; each offbeat open hat is cut by the closed hat
+  after it, as crisply as tracks 3 and 4 did (no tail ringing under the next 16th). Mute state 4
+  (no hats) silences both. `____`
+- Track 4 is the rim, track 5 a quiet, dark acid murmur under the groove. Turn macro B in
+  PERFORM: the bass and the murmur both open. `____`
+- A04 PEAK: the acid line on track 5 over an offbeat bass on track 6, neither burying the other;
+  the acid not louder than the bass was on its own. `____`
+- MAX on A04 within 3 points of what A04 read before (one more VA MONO voice). `____`
+- A project saved before this build (two hat tracks) still sounds as it did, the closed hat
+  still cutting the open one on track 4. `____`
 
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
@@ -1427,14 +1439,15 @@ Press each key once from GRID (HOME) and check the screen agrees. Notes: `______
 ## 3. A01 GROOVE (the factory default beat), and the MAX CPU readout (5 min)
 
 A first start and LOAD DEMO give the factory demo project (`core/factory.cpp`; NEW PROJECT is
-empty since #140): bank A holds five patterns. Tracks: 1 kick, 2 clap, 3 closed hat, 4 open hat, 5 rim (PERC), 6 bass,
-7 chord (VA POLY), 8 blips (SAMPLE). Nobody has listened to it yet, so judge it.
+empty since #140): bank A holds five patterns. Tracks: 1 kick, 2 clap, 3 closed and open hats, 4 rim (PERC), 5 acid (VA MONO),
+6 bass, 7 chord (VA POLY), 8 blips (SAMPLE). Nobody has listened to it yet, so judge it.
 
 - [ ] PLAY: all eight tracks play, at 130.0 with a little swing (54). The chord stab on track 7
       (steps 4 and 11) is **four notes together** (Cm7), not one note and not a flam.
 - [ ] Kick: a tight 909-ish thump, tuned low (G, about 49 Hz). The third kick of the bar is shorter
       (a lock on step 9) and the next one reverts.
-- [ ] Clap: a three-burst 909 clap. Hats bright, the open hat cut by the next closed hat.
+- [ ] Clap: a three-burst 909 clap. Hats bright, the open hat cut by the next closed hat on
+      the same track.
 - [ ] Bass on the offbeats with one slide up to Eb. **Loud enough against the kick?** Does the
       sidechain duck pump it rather than chop it? `________`
 - [ ] The stab sits in a dotted-1/8 ping-pong delay and the reverb (dub chord).

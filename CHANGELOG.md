@@ -14,6 +14,14 @@ the project file format or the controls.
   swing and a section's BPM still play. Off in a new project, saved with the project: one byte
   on the end of PROJECT.BIN's MIDI section, which older builds ignore and which reads as off in
   an older file.
+### Changed
+
+- **The demo kit plays both hats on track 3, and track 5 is an acid line.** An open hat is a
+  step with SOUNDS' OPEN locked over CLOSED; the next hit closes it, as track 3 closed track 4.
+  The rim moved to track 4, so the drums are tracks 1-4 and the music 5-8. Track 5 is a second
+  VA MONO with SOUNDS' ACID: A04 PEAK plays its acid line there with an offbeat bass under it,
+  and A01 a quiet murmur of it. Macros B and D and the DUB, DARK and TENSION scenes take the
+  acid track in. The demo sounds different; saved projects open and sound as they did.
 
 ## [0.7.0] - {{RELEASE_DATE}}
 
