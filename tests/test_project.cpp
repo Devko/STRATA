@@ -2451,9 +2451,13 @@ TEST(kit_the_lfo_and_arp_bytes_round_trip_and_are_clamped_on_the_way_in) {
     for (int t = 0; t < kTracks; t++) {
         for (int p = kKitSoundParams; p < kKitParams; p++) {
             if (!kit_param_real(p)) continue;
-            CHECK_EQ(int(g_kit_loaded.tracks[t].params[p]), int(kit_param_max(p)));
+            CHECK_EQ(int(g_kit_loaded.tracks[t].params[p]),
+                     int(kit_param_max(g_kit_loaded.tracks[t].machine, p)));
         }
     }
+    // SCN's MOD stops at its last mode on the WAVE pair alone (tracks 5 and 6 of fill_kit).
+    CHECK_EQ(int(g_kit_loaded.tracks[5].params[kKitScnFirst]), kKitScanModes - 1);
+    CHECK_EQ(int(g_kit_loaded.tracks[0].params[kKitScnFirst]), 127);
 }
 
 TEST(kit_a_file_from_before_the_lfo_loads_with_every_lfo_and_arp_off) {
@@ -4206,8 +4210,12 @@ TEST(kit_the_scn_page_round_trips_and_an_older_file_loads_it_off) {
     fresh_kit_file();
     for (int t = 0; t < kTracks; t++) {
         for (int i = 0; i < kKitScnParams; i++) {
+            // The first slot within its range on the track's machine: a mode on the WAVE pair,
+            // a wave on FM4 (track 7 of fill_kit's), a byte anywhere else.
+            const int top = int(kit_param_max(g_kit_source.tracks[t].machine, kKitScnFirst)) + 1;
             g_kit_source.tracks[t].params[kKitScnFirst + i] =
-                uint8_t(i == 0 ? t % kKitScanModes : (10 + 13 * t + 31 * i) % 128);
+                uint8_t(i == 0 ? t % (top < kKitScanModes ? top : kKitScanModes)
+                               : (10 + 13 * t + 31 * i) % 128);
         }
     }
     uint32_t written = 0;
@@ -4227,11 +4235,14 @@ TEST(kit_the_scn_page_round_trips_and_an_older_file_loads_it_off) {
         }
     }
 
-    // A MOD byte no build writes reads as DRFT, the last mode.
+    // A MOD byte no build writes reads as DRFT, the last mode, on a WAVE track (5 of fill_kit's).
+    // On any other machine the slot is not a mode: 127, a parameter's top.
+    g_kit_file[section_at(g_kit_file, kSectionKitScn) + 4 * 5] = 200;
     g_kit_file[section_at(g_kit_file, kSectionKitScn) + 4 * 3] = 200;
     refresh_crc(g_kit_file);
     CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
-    CHECK_EQ(int(g_kit_loaded.tracks[3].params[kKitScnFirst]), kKitScanModes - 1);
+    CHECK_EQ(int(g_kit_loaded.tracks[5].params[kKitScnFirst]), kKitScanModes - 1);
+    CHECK_EQ(int(g_kit_loaded.tracks[3].params[kKitScnFirst]), 127);
 
     // A kit from before the page (and so before SLAP, the section after it).
     fresh_kit_file();
@@ -4322,6 +4333,7 @@ TEST(kit_a_v060_kit_zeroes_the_drum_pages_and_a_mono_wid) {
         track.machine = machines[t];
         for (int p = kKitArpEnd; p < kKitOscEnd; p++) track.params[p] = uint8_t(10 + p + t);
         for (int p = kKitScnFirst; p < kKitParams; p++) track.params[p] = uint8_t(1 + t);
+        if (machine_is_fm(machines[t])) track.params[kKitScnFirst] = 2;   // WAV: HALF
         track.width = 50;
     }
     CHECK_EQ(int(kit_write(g_kit_source, g_kit_file, uint32_t(sizeof(g_kit_file)), nullptr)),
@@ -4343,9 +4355,10 @@ TEST(kit_a_v060_kit_zeroes_the_drum_pages_and_a_mono_wid) {
             const bool asr = p >= kKitArpEnd && p < kKitAsrEnd;
             const bool osc_or_scn = (p >= kKitAsrEnd && p < kKitOscEnd) || p >= kKitScnFirst;
             // PERC's NOIS came later still (the generation byte on LFO SLOW's section, gone
-            // with it here), so its ASR bytes go to 0 too.
+            // with it here), so its ASR bytes go to 0 too, and FM4's WAV after that.
             const bool zeroed = ((drum || machine_is_perc(m)) && asr) ||
-                                (m == uint8_t(MachineId::kick) && osc_or_scn);
+                                (m == uint8_t(MachineId::kick) && osc_or_scn) ||
+                                (machine_is_fm(m) && p == kKitScnFirst);
             CHECK_EQ(int(g_kit_loaded.tracks[t].params[p]),
                      zeroed ? 0 : int(g_kit_source.tracks[t].params[p]));
         }
@@ -4389,7 +4402,7 @@ TEST(kit_perc_noise_survives_a_new_kit_and_is_zeroed_in_one_from_before_it) {
     const uint32_t entry = section_entry_at(g_kit_file, kSectionKitLfoSlow);
     CHECK_EQ(peek_u32(g_kit_file, entry + 8), uint32_t(kTracks) + 1u);
     const uint32_t generation = section_at(g_kit_file, kSectionKitLfoSlow) + uint32_t(kTracks);
-    CHECK_EQ(int(g_kit_file[generation]), 1);
+    CHECK_EQ(int(g_kit_file[generation]), 2);
     CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
     for (int t = 0; t < kTracks; t++) {
         for (int p = 0; p < kKitParams; p++) {
@@ -4420,6 +4433,41 @@ TEST(kit_perc_noise_survives_a_new_kit_and_is_zeroed_in_one_from_before_it) {
         CHECK_EQ(int(g_kit_loaded.tracks[2].params[p]), 0);
         CHECK_EQ(int(g_kit_loaded.tracks[5].params[p]), int(g_kit_source.tracks[5].params[p]));
     }
+}
+
+// FM4's WAV, the SCN page's first slot (dsp/fm.hpp): generation 2 of the same byte. A kit that
+// knows it keeps the wave; one from before it -- PERC's generation, or none -- opens on the
+// sine, whatever the slot held, and a WAVE track's scan mode in the same slot stays.
+TEST(kit_fm_wave_survives_a_new_kit_and_is_the_sine_in_one_from_before_it) {
+    fill_kit(g_kit_source);
+    g_kit_source.tracks[1].machine = uint8_t(MachineId::fm);
+    g_kit_source.tracks[4].machine = uint8_t(MachineId::wave_poly);
+    g_kit_source.tracks[1].params[kKitScnFirst] = 3;
+    g_kit_source.tracks[4].params[kKitScnFirst] = 5;
+    CHECK_EQ(int(kit_write(g_kit_source, g_kit_file, uint32_t(sizeof(g_kit_file)), nullptr)),
+             int(SerializeResult::ok));
+    const uint32_t generation = section_at(g_kit_file, kSectionKitLfoSlow) + uint32_t(kTracks);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitScnFirst]), 3);
+    CHECK_EQ(int(g_kit_loaded.tracks[4].params[kKitScnFirst]), 5);
+    for (int older : {1, 0}) {
+        g_kit_file[generation] = uint8_t(older);
+        refresh_crc(g_kit_file);
+        CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
+        CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitScnFirst]), 0);
+        CHECK_EQ(int(g_kit_loaded.tracks[4].params[kKitScnFirst]), 5);
+        // The slot's other three bytes are not FM4's and are left alone.
+        for (int k = 1; k < kKitScnParams; k++) {
+            CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitScnFirst + k]),
+                     int(g_kit_source.tracks[1].params[kKitScnFirst + k]));
+        }
+    }
+    // A wave past the last is damage: read as the last.
+    g_kit_file[generation] = 2;
+    g_kit_file[section_at(g_kit_file, kSectionKitScn) + 4 * 1] = 9;
+    refresh_crc(g_kit_file);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitScnFirst]), kKitFmWaves - 1);
 }
 
 // --- one filter on the synth machines (D8) ---------------------------------------------------

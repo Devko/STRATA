@@ -442,6 +442,7 @@
         if (!track_param_real(index)) return "---";
         if (index >= kScnFirst) {
             if (machine_is_kick(engine_.machine_id(track))) return kKickTapNames[index - kScnFirst];
+            if (machine_is_fm(engine_.machine_id(track))) return kFmOpsNames[index - kScnFirst];
             if (!machine_reads_scn(engine_.machine_id(track))) return "---";
             return kScnNames[index - kScnFirst];
         }
@@ -630,6 +631,9 @@
                 return true;
             case kOscFirst + 3:
                 append_ratio(out, fm_carrier_ratio(value));
+                return true;
+            case kScnFirst + 0:
+                append(out, fm_wave_name(fm_wave(value)));
                 return true;
             default:
                 return false;
@@ -941,7 +945,7 @@
         ShownParam shown;
         shown.base = engine_.params(selected_).v[index];
         shown.heard = shown.base;
-        shown.top = kit_param_max(index);
+        shown.top = kit_param_max(engine_.machine_id(selected_), index);
         if (held_step_ >= 0 && index >= 0 && index < kTrackParams) {
             shown.locked = pattern_get_lock(engine_.pattern(), selected_, held_step_,
                                             uint8_t(index), shown.heard);

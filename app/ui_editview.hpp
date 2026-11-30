@@ -477,6 +477,13 @@
                 if (machine_is_kick(id)) {
                     add("TAP  GHOST HITS");
                     add("TDV  EVERY 1/16 ...");
+                } else if (machine_is_fm(id)) {
+                    switch (fm_wave(kit.v[kScnFirst])) {
+                        case 0: add("WAV  MODULATORS SINE"); break;
+                        case 1: add("SIN2 HOLLOW: REEDS"); break;
+                        case 2: add("HALF NASAL: BRASS"); break;
+                        default: add("DBL  GLASSY: METAL"); break;
+                    }
                 } else if (!machine_reads_scn(id)) {
                     add("NOT ON THIS MACHINE");
                 } else if (va_scan_mode(kit.v[kScnFirst]) == ScanMode::off) {

@@ -99,7 +99,7 @@ arpeggiator stay as they were, and so does a MID track's page.
 
 Every track has **16 parameters on four pages** of four, one parameter per encoder A-D, then a
 fifth and a sixth page for its LFO and its arpeggiator (below). The VA, WAVE and FM4 machines add a
-seventh and an eighth, ENV and OSC.
+seventh and an eighth, ENV and OSC, and FM4 a ninth, OPS.
 
 - **SRC** and **AMP** belong to the machine and change meaning with it (section 3).
 - **FLTR** and **FX** belong to the insert chain: FLTR = DRV drive, CUT cutoff, RES resonance,
@@ -1130,12 +1130,29 @@ and mellows as it rings (**IEN** says how much).
 | AMP | **DEC** decay, 15 ms to 8 s | **IEN** how much of IDX the index envelope moves (0 = a fixed timbre) | **VEL** velocity to index: harder is brighter (velocity always reaches the level) | **LVL** |
 | ENV | **ATK** | **SUS** (0 = one-shot) | **REL** | **ISU** index sustain: where the brightness settles while held |
 | OSC | **DET** second pair sharp: `OFF`, up to `D25` cents | **FIN** fine ratio, ±0.5 around RAT (`0` at 64) | **BRT** keytrack: high notes get less index, so they stay sweet | **CAR** carrier ratio: 1, 0.5, 2, 3, 4 |
+| OPS | **WAV** the modulators' wave: `SIN`, `SIN2`, `HALF`, `DBL` | `---` | `---` | `---` |
 
 The algorithms: `A1` one stack 4>3>2>1 (the brightest), `A2` 3 and 4 into 2 into 1, `A3` 3>2>1
 with 4 into 1, `A4` 4>3>1 with 2 into 1, `A5` two pairs 2>1 and 4>3 (the e-piano), `A6` 4 into
 three carriers, `A7` one pair 4>3 over two plain sines, `A8` four sines (an organ: RAT sets the
 second drawbar). The SOUNDS list has EPIANO, BELL, BASS, BRASS, ORGAN, MALLET, PAD and GLASS.
 FBK costs a little more CPU than FBK 0.
+
+**OPS** (the ninth EDIT page) gives the modulator pair, operators 2 and 4, a wave other than the
+sine. The carriers stay sines, so IDX at 0 is still a pure tone and the wave is heard as IDX
+comes up:
+
+- `SIN` is plain FM.
+- `SIN2` (the sine times its own size) has odd harmonics: hollow. Reeds and clavs.
+- `HALF` (the sine's upper half, then nothing) has even harmonics: nasal, and mellower than the
+  sine at the same IDX. Brass and organs.
+- `DBL` (one cycle at double speed, then nothing) has its first three harmonics about level:
+  glassy and metallic from the first turn of IDX.
+
+On `A6`, `A7` and `A8` operator 2 or 4 plays straight out, so there the wave is heard as itself:
+on `A8`, the organ, WAV is another drawbar. WAV costs no CPU. On very high notes at high RAT a
+wave's own harmonics would fold back, so those notes play the sine. The sounds REED (`SIN2`),
+HORN (`HALF`) and TINE (`DBL`) start from each wave; every other sound sets `SIN`.
 
 High notes at high IDX are held back so they stay clean: in a stack the sidebands multiply, and
 past a point they would fold back as harsh, out-of-tune tones. The cap looks at the whole chain
@@ -1239,7 +1256,7 @@ and VA POLY's held PAD, STRING and SWELL under the stabs.
 | PLY | STAB (the factory stab), PAD (A05's pad), STRING, KEYS, RAVE (best with 5TH OCT chords), PLUCK, BRASS, DUBCHD (darker, longer dub chord), WARM (a warm pad), SWELL (opens as it swells), HOOVER (wide driven rave chord), ORGAN, TSTAB (the techno stab: one saw a voice, no sub, bright, high-passed off the bass) |
 | WMN | SWEEP, RESO (a resonant sweep), GROWL, FORMNT (formant), DIGI (digital), VOWEL, WARP, FMBASS (FM bass), ACIDWV (acid on a wavetable), HARMBS (harmonics bass), FOLD (fold lead), TINE (a bell pluck) |
 | WPL | PAD, EPIANO (electric piano), BELL, MALLET, PLUCK, CHOIR, PWMPAD (a PWM pad), GLASS (a crystalline pad), DIGPAD (digital pad), RESOPD (a resonant pad), STAB (a warm dub stab), VOXSTB (a vowel stab) |
-| FM4 | EPIANO, BELL, BASS, BRASS, ORGAN, MALLET, PAD, GLASS, BLIP (the bleep), CHIME (1:14, ringing), DUBSTB (a dub stab), DRONE (held, slow index) |
+| FM4 | EPIANO, BELL, BASS, BRASS, ORGAN, MALLET, PAD, GLASS, BLIP (the bleep), CHIME (1:14, ringing), DUBSTB (a dub stab), DRONE (held, slow index), REED (hollow, held), HORN (nasal, held), TINE (glassy, ringing) |
 | GRN | CLOUD (where to start), PAD (swells, holds for LEN), FREEZE (one moment held), SHIMMR (a third of the grains an octave up), DRIFT (a slow scan), STRTCH (half speed, own pitch), STUTTR (gapped plucked grains), CHOPS (short percussive grains for POS locks), HAZE (a dense wide wash), GLITCH (sparse sprayed plucks), TAPE (a worn slow scan) |
 
 Most lists are longer than the screen: they scroll as the cursor moves. PAD, STRING, KEYS, BRASS,

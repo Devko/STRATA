@@ -16,6 +16,22 @@
 //     AMP   DEC decay           IEN index envelope    VEL velocity>index  LVL level
 //     OSC   DET pair detune     FIN ratio fine        BRT index keytrack  CAR carrier ratio
 //     ASR   ATK attack          SUS sustain           REL release         FSU index sustain
+//     OPS   WAV modulator wave  (the SCN slots; the other three are free)
+//
+// WAV gives the modulator pair one of four waves, the sine and three of the TX81Z's variants of
+// it, each a table the size of the sine's (fm_wave_table):
+//
+//     SIN   the sine: FM as it always was
+//     SIN2  sin x |sin|: odd harmonics, the third 14 dB under the first. Hollow: reeds, clavs
+//     HALF  the sine's upper half, then nothing: even harmonics, the second 7 dB under, and a
+//           first harmonic of half the sine's, so the same IDX is mellower. Nasal: brass, organs
+//     DBL   one cycle at twice the speed, then nothing: the first three harmonics about level.
+//           Glassy and metallic at low IDX
+//
+// The carrier pair stays sine, so IDX 0 is still a pure tone -- except where an algorithm plays
+// operator 2 or 4 straight out (6, 7 and 8), where the wave is heard as itself: on 8, the organ,
+// WAV is a drawbar. The tables have no DC, which would thump on those; as a modulator DC is a
+// fixed phase offset and inaudible.
 //
 // The index has its own envelope, faster than the amplitude's, because that is what makes FM
 // percussive: a bright attack that mellows as the note rings (Chowning 1973). IEN says how much
@@ -27,12 +43,15 @@
 #include <enaga/dsp.hpp>
 
 #include "fmloops.h"
+#include "project.hpp"   // kKitFmWaves: WAV is a number
 #include "track.hpp"
 
 namespace strata {
 
 constexpr int kFmAlgorithms = 8;
 constexpr int kFmRatios = 8;
+constexpr int kFmWaves = 4;
+static_assert(kFmWaves == kKitFmWaves, "WAV's last number is the kit's limit for the slot");
 
 // The knob zones, for the screen as well as for `make`.
 int fm_algorithm(uint8_t value);          // 0..7
@@ -40,10 +59,19 @@ float fm_ratio(uint8_t value);            // RAT: 0.5, 1, 2, 3, 3.5, 4, 7, 14
 float fm_fine(uint8_t value);             // FIN: -0.5..+0.5 added to RAT, 0 at 64
 float fm_carrier_ratio(uint8_t value);    // CAR: 1, 0.5, 2, 3, 4
 float fm_detune_cents(uint8_t value);     // DET: 0..25 cents
+int fm_wave(uint8_t value);               // WAV: a number, 0..kFmWaves - 1; past the last is the last
+const char *fm_wave_name(int wave);       // "SIN" "SIN2" "HALF" "DBL"
 
 // The operators' sine table (fmloops.h), 4 KiB in BSS, filled on the first call. FmPoly::init
 // and FmVoice::reset call it, so the fill never lands in the audio callback.
 const float *fm_sine_table();
+// The same for a WAV number: 0 is the sine's own table. All four are filled by the first call of
+// either function (16 KiB of BSS together).
+const float *fm_wave_table(int wave);
+// How many times its own frequency a modulator with this wave reaches, for fm_index_cap: 1 for
+// the sine, else about the last harmonic within 30 dB of its first, set by measurement
+// (docs/DESIGN_NOTES.md, "FM4's OPS page").
+float fm_wave_band(int wave);
 
 // The largest index, in turns, that keeps every carrier's sidebands under `limit` (a fraction
 // of the sample rate) for this algorithm, these operator frequencies (`f`, fractions of the
@@ -51,15 +79,19 @@ const float *fm_sine_table();
 // reaches its own frequency plus (I + 1) times the band of each operator modulating it, so in a
 // stack the bands multiply, which a cap per pair does not see. Control rate, and only when the
 // note or the settings change (FmVoice caches it): a bisection of 16 steps.
-float fm_index_cap(int algorithm, const float f[4], float feedback, float limit);
+// `wave_band` is fm_wave_band of the modulator pair's wave: operators 2 and 4 count as that many
+// times their frequency wide before any modulation.
+float fm_index_cap(int algorithm, const float f[4], float feedback, float limit,
+                   float wave_band = 1.0f);
 
 struct FmSettings {
-    // Reads SRC 0-3, AMP 8-11, the ASR page and the OSC page. Control rate, once per block.
+    // Reads SRC 0-3, AMP 8-11, the ASR page, the OSC page and the first SCN slot (WAV). Control rate, once per block.
     static FmSettings make(const TrackParams &params, float rate, float inv_rate);
 
     enaga::dsp::EnvelopeShape amp_shape{};
     enaga::dsp::EnvelopeShape index_shape{};   // stepped once per control slice
     int algorithm = 0;
+    int wave = 0;                 // WAV, the modulator pair's table
     float ratio[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     float index = 0.0f;           // IDX, turns of the target's phase at the envelope's peak
     float index_env = 0.0f;       // IEN, 0-1: the part of the index the envelope moves
@@ -109,6 +141,8 @@ public:
     // scratch buffer the caller owns.
     void run(const FmSettings &s, float *out, int n, float *env);
 
+    // For tests: the wave the note reads (WAV, or 0 where its harmonics would fold).
+    int wave() const { return wave_; }
     // For tests: the index the last slice ended on, per modulator (operators 2-4).
     float last_index(int op) const { return op >= 2 && op <= 4 ? index_[op - 2] : 0.0f; }
 
@@ -128,6 +162,9 @@ private:
     float cap_feedback_ = -1.0f;
     float cap_inv_rate_ = 0.0f;
     int cap_algorithm_ = -1;
+    int cap_wave_ = -1;
+    int wave_ = 0;            // the table this note reads: WAV, or the sine where WAV would fold
+    int wave_asked_ = -1;
     bool fresh_ = true;       // the first slice of a note: no ramp from the last note's index
     int choke_left_ = 0;
     float choke_step_ = 0.0f;
