@@ -83,6 +83,10 @@ the project file format or the controls.
   original is never written over; slice points move with the trim.
 ### Changed
 
+- **With TEMPO GUARD on, a plain turn of VALUE is ENERGY** where it would have been the tempo, as
+  FUNC + turn is, under any clock (the second review, 2026-11-30). A tap still shows the tempo
+  and leaves it.
+
 - **VA POLY and WAVE POLY: the filter follows the keys.** Above middle C the cutoff rises three
   quarters of an octave for each octave played, so the top notes of a chord keep their
   harmonics. Middle C and everything below it sound as before. Projects with high chords on

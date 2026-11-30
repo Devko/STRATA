@@ -2,14 +2,14 @@
 # TEMPO GUARD in the emulator (FUNC menu; docs/CONTROLS.md, "The FUNC menu"): the beat running,
 # the guard switched on, then VALUE turned and tapped, then the guard switched off again.
 #
-# What it proves is what the host cannot: the menu row draws and switches on the C674x, and the
-# refusal (app/ui_gestures.hpp, a notice built with the tempo in it) runs from VALUE's turn and
-# its release without a crash, an overrun or a stall. That the tempo stays put is host-tested (tests/test_ui.cpp,
+# What it proves is what the host cannot: the menu row draws and switches on the C674x, VALUE's
+# turn is ENERGY (review 2026-11-30, proposal 10) and the refusal (app/ui_gestures.hpp, a notice
+# built with the tempo in it) runs from VALUE's release without a crash, an overrun or a stall. That the tempo stays put is host-tested (tests/test_ui.cpp,
 # ui_the_tempo_guard_holds_the_tempo_against_value), since the emulator cannot read the screen.
 #
-# Observable through Enaga's log (notice_logged): `TEMPO GUARD ON`, then `TEMPO GUARD 130.0` (the
-# tempo, whatever it is) for the turn and each tap, never a `TAP ...` line, then
-# `TEMPO GUARD OFF`; `run int` from the transport.
+# Observable through Enaga's log (notice_logged): `TEMPO GUARD ON`, then `ENERGY +2` or more for
+# the turn, `TEMPO GUARD 130.0` (the tempo, whatever it is) for each tap, never a `TAP ...` line,
+# then `TEMPO GUARD OFF`; `run int` from the transport.
 #
 # Keys (third_party/enaga/include/enaga/abi.h): F5 = 22 (PLAY), F1 = 19, F4 = 27 (HOME), DOWN = 25,
 # RIGHT = 18, OK = 23, CLR = 30, PUSH_VALUE = 4. The row is found by name (tools/menu_rows.py), so
@@ -103,9 +103,10 @@ check(report.get("app_status") == "APP RUNNING", "app is running",
 check(not report.get("crash_reason"), "no crash", f'reason={report.get("crash_reason")!r}')
 check("run int" in log, "the transport started", f"log={log}")
 check("TEMPO GUARD ON" in log, "the FUNC menu row switched the guard on", f"log={log}")
+energy = [l for l in log if re.fullmatch(r"ENERGY \+\d+", l)]
+check(len(energy) >= 1, "VALUE's turn was ENERGY", f"lines={energy}")
 refused = [l for l in log if re.fullmatch(r"TEMPO GUARD \d+\.\d", l)]
-# The turn may arrive as one event or three; the taps are four more.
-check(len(refused) >= 5, "VALUE's turn and its four taps were refused", f"lines={refused}")
+check(len(refused) >= 4, "VALUE's four taps were refused", f"lines={refused}")
 check(len(set(refused)) == 1, "every refusal names the same tempo", f"lines={refused}")
 taps = [l for l in log if l.startswith("TAP ")]
 check(not taps, "no tap was counted towards a tempo", f"lines={taps}")

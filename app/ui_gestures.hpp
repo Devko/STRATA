@@ -76,10 +76,12 @@
     }
 
     // TEMPO GUARD (FUNC menu; review 2026-11-29, proposal 9): VALUE is the tempo on most screens,
-    // and a hand brushing it moved the BPM mid-set. With the guard on, a plain turn or a tap of
-    // VALUE where it would set the tempo shows the tempo and changes nothing; the row is turned
-    // off to change it (Roland, 2026-11-30, over push + turn, which is swing). The nudge,
-    // VariSpeed and a section's BPM are moves of their own and still play. True if refused.
+    // and a hand brushing it moved the BPM mid-set. With the guard on, a tap of VALUE where it
+    // would set the tempo shows the tempo and changes nothing, and a plain turn there is ENERGY,
+    // as FUNC + turn is (the second review, 2026-11-30, proposal 10: the knob the guard frees is
+    // the performance knob). The row is turned off to change the tempo (Roland, 2026-11-30, over
+    // push + turn, which is swing). The nudge, VariSpeed and a section's BPM are moves of their
+    // own and still play. True if refused.
     bool tempo_guarded() const { return engine_.project().settings.tempo_guard; }
 
     bool tempo_guard_refuses() {
@@ -184,11 +186,12 @@
                 post(Cmd::set_pattern_swing, 0, 0, 0, clamp_delta(delta), kDeltaFlag);
                 return;
             }
-            if (fn) {
+            if (fn || tempo_guarded()) {
                 // FUNC + VALUE is ENERGY (core/energy.hpp), on every screen, an effect picked or
                 // not: the signature move gets the one gesture that needs no screen (the 2026-11-29
                 // review, proposal 2). It was the master DJ filter until 2026-11-25 (backlog D1),
-                // then VariSpeed until it moved to PERFORM's FUNC + C, where ENERGY was.
+                // then VariSpeed until it moved to PERFORM's FUNC + C, where ENERGY was. With
+                // TEMPO GUARD on, the plain turn too, under any clock: ENERGY is not the tempo.
                 energy_turn_by(delta);
                 return;
             }
@@ -201,7 +204,6 @@
                 notice("EXT CLOCK");
                 return;
             }
-            if (tempo_guard_refuses()) return;
             // Clamped as a SIGNED value, before the cast. `tempo_tenths_` is unsigned, so a
             // delta large enough to take the sum below zero used to wrap to about four billion
             // and then clamp to 3000 -- 300 BPM -- when the user was turning the knob DOWN. Not
