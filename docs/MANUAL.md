@@ -506,6 +506,7 @@ you, with starter projects, a sample pack and a quick start unless you untick th
                                   /KIT.BIN     machines, parameters, faders, sample paths
                                   /PERFORM.BIN scenes and macros
                                   /BANK_A.BIN ... BANK_H.BIN   16 patterns each
+                                  /SAMPLES/    copies of the files the kit plays (SAVE AS)
 /ENAGA/DATA/STRATA/AUTOSAVE/                   the working copy, same files
 /ENAGA/DATA/STRATA/KITS/KIT_01.BIN ... KIT_16.BIN   the kit library
 /ENAGA/DATA/STRATA/SOUNDS/KCK.BIN ... FM4.BIN      your own sounds, one file per machine
@@ -2319,11 +2320,22 @@ of eight at a time.
   `- + . # !`, up to 16), OK saves, CLR cancels (`NAME KEPT`). The project is written whole into
   a new folder and carries on under the new name; the old folder stays as it was saved. A name
   another project already has is refused (`NAME TAKEN`): open that one instead.
+- **Collect:** SAVE AS also copies every file the kit plays (each track's file and every zone,
+  from `/SAMPLES`, `/RECORD` or the SmplTrek's POOL) into the new folder's `SAMPLES`, and the
+  kit then plays the copies. The project folder carries its sound with it: rename it, copy it to
+  another card or back it up on a PC, and every track still finds its file. The originals are
+  copied, never moved. While it copies the screen counts `COLLECT 3/11` and the beat plays on;
+  then it says `SAVED 11 SAMPLES`, `2 SAMPLES MISSING` (files no longer on the card, which stay
+  as they were) or `CARD FULL: 3 LEFT OUT` (the rest stay on their originals until a save with
+  room). Two different files with one name become `KICK.WAV` and `KICK-2.WAV`, and a name too
+  long is shortened. SAVE on a collected project copies only the files added since; the autosave
+  never copies. A kit stored in the kit library keeps the full paths of the copies, so deleting
+  the project leaves that kit's tracks without their files.
 - **Rename:** push B on a project opens the same name entry, titled RENAME and starting from
   that project's name. OK renames it (`RENAMING`), CLR leaves it (`NAME KEPT`); a name another
   project has is refused (`NAME TAKEN`). The open project can be renamed too: it carries on under
   the new name, and STRATA starts with it. Unsaved work stays unsaved; the rename moves what is
-  on the card.
+  on the card, the collected samples included.
 - **Delete:** push C on a project asks `OK TWICE: DELETE`; OK, then OK again within 2 s
   (`OK AGAIN: DELETE`), deletes its folder and everything in it (`DELETING`). CLR, or any other
   key, keeps it. The open project cannot be deleted (`PROJECT IS OPEN`): open another one first.

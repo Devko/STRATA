@@ -53,6 +53,7 @@
 #pragma once
 
 #include "browse.hpp"
+#include "collect.hpp"
 #include "commands.hpp"
 #include "onsets.hpp"
 #include "overview.hpp"
@@ -148,6 +149,14 @@ public:
 
     // Save under a new name: a new folder with all ten files, the old one left as it is. The
     // project is called `name` from here on. False for a name that could not be one.
+    //
+    // It also COLLECTS (core/collect.hpp): before the files, every sample the kit plays is copied
+    // into the new folder's SAMPLES/, never moved, and the kit then plays the copies. A plain
+    // save of a project that has collected files copies the ones added since, so a collected
+    // project stays whole; an autosave never copies. A copy counts only once the card reports
+    // the source's size for it, and KIT.BIN, written after the copies, is what switches the
+    // project to them -- so a card pulled midway leaves a folder with no PROJECT.BIN yet (SAVE
+    // AS) or a project that still plays the originals (SAVE).
     bool request_save_as(const char *name);
 
     // Rename a project on the card: the folder PROJECTS/`from` becomes PROJECTS/`to`. Enaga has
@@ -486,6 +495,18 @@ public:
     // 0..100 through the job in flight; 0 when idle.
     int progress() const;
 
+    // What the last collect did, once its save has landed: SAVED 11 SAMPLES, 2 SAMPLES MISSING,
+    // CARD FULL: 3 LEFT OUT. Handed out once; nullptr when there is nothing new to say.
+    const char *take_collect_message() {
+        const char *m = collect_message_;
+        collect_message_ = nullptr;
+        return m;
+    }
+
+    // The open project's own samples folder, "<data folder>/PROJECTS/<name>/SAMPLES". False when
+    // it would not fit.
+    bool samples_folder(char *out, uint32_t max) const;
+
     // The last failure, or nullptr. Sticky until the next job starts, because a load that failed
     // silently is the least diagnosable thing a sampler can do.
     //
@@ -550,6 +571,7 @@ private:
         kit_load,          // one kit out of its slot, likewise
         project_rename,    // copying a project folder's files into its new name, one per pass
         project_delete,    // removing a project folder's files, one per pass, then the folder
+        collect,           // copying the kit's samples into the project folder, a chunk per pass
     };
 
     // --- paths ---
@@ -586,7 +608,7 @@ private:
     void sample_loaded(int32_t result);      // the files::load callback, main context
     void hand_sample_over();
     void post_set_sample(int track, uint32_t offset, uint32_t frames, int channels);
-    void start_sample_file(const char *kit_path);
+    void start_sample_file(const char *kit_path, bool local);
     void fail_sample(const char *why);
     bool reserve_out(int track, uint32_t bytes);
 
@@ -724,6 +746,46 @@ private:
     bool kit_dirty_ = false;
     bool bank_dirty_[kBanks] = {};
 
+    // --- copying one file a chunk at a time, through raw_ (collect, rename) ---
+    enum class CopyState : uint8_t { busy, done, failed };
+    int32_t copy_begin(const char *from, const char *to);   // ENAGA_FILE_OK: copy_step drives it
+    CopyState copy_step();                                  // failed: the part-copy is removed
+    void copy_abandon();
+    bool copy_read();
+    void copy_io_done(int32_t result);   // the File::read / File::write callback, main context
+    enaga::files::File copy_in_;
+    enaga::files::File copy_out_;
+    char copy_dest_[kSamplePathBytes] = {};
+    uint32_t copy_size_ = 0;       // the source's bytes
+    uint32_t copy_pos_ = 0;        // copied so far
+    uint32_t copy_chunk_ = 0;      // bytes of raw_ the last read filled
+    bool copy_writing_ = false;    // the I/O in flight is a write
+    bool copy_io_done_ = false;
+    int32_t copy_io_result_ = 0;
+    int32_t copy_error_ = 0;       // why the last copy failed
+
+    // --- collecting samples into the project (request_save_as, core/collect.hpp) ---
+    //
+    // A job of its own, run just before a deliberate save, so the save's KIT.BIN carries the
+    // local marks. A file at a time through the copy above.
+    void step_collect();
+    void collect_skip(bool card_full);
+    void end_collect(const char *error);
+    // KICK.WAV, KICK-2.WAV ... KICK-99.WAV: past that a file is left where it is.
+    static constexpr int kCollectSuffixes = 99;
+    CollectPlan collect_plan_;
+    int collect_index_ = 0;
+    bool collect_wanted_ = false;  // SAVE AS: everything not yet in the folder is copied
+    bool collect_done_ = false;    // the pending save's collect has run
+    uint16_t collect_copied_ = 0;
+    uint16_t collect_missing_ = 0;
+    uint16_t collect_left_ = 0;    // not copied for the card's sake (full, or an error)
+    bool collect_full_ = false;
+    bool collect_report_ = false;  // a message waits for the save to land
+    char collect_text_[24] = {};
+    const char *collect_message_ = nullptr;
+    mutable char busy_line_[24] = {};
+
     // --- renaming and deleting projects (request_rename, request_delete) ---
     enum class Op : uint8_t { none, rename, remove };
     Op op_pending_ = Op::none;
@@ -735,6 +797,18 @@ private:
     void begin_delete(const char *name, bool for_rename, const char *carried);
     bool named_path(char *out, uint32_t max, const char *name, const char *file) const;
     void delete_entry(const enaga::files::Info &entry);   // files::list callbacks, main context
+    void rename_entry(const enaga::files::Info &entry);
+    void step_rename_samples();
+    bool delete_path(char *out, uint32_t max, const char *leaf) const;
+    // A rename copies the SAMPLES folder first (core/collect.hpp), listed in rounds of
+    // kDelEntries: `ren_skip_` entries of the listing were handled by earlier rounds.
+    enum class RenameStage : uint8_t { list, listed, copying, done };
+    RenameStage ren_stage_ = RenameStage::done;
+    int ren_skip_ = 0;
+    int ren_seen_ = 0;
+    int ren_last_ = 0;
+    // A delete empties SAMPLES/ before the project's own folder.
+    bool del_sub_ = false;
     void delete_listed(int32_t result);
     // The delete in flight: which folder, and whether it is a rename's tail (the old name, after
     // the copy) or its cleanup (the new name, after a failed copy, carrying the copy's reason).
@@ -768,6 +842,9 @@ private:
     uint8_t sample_queue_ = 0;     // one bit per track, waiting to be loaded
     uint32_t wanted_budget_ = 0;   // a loaded project's budget, applied once nothing is reserved
     int sample_track_ = -1;        // the track being loaded, or -1
+    // The file it reads, resolved (a collected file is found in the open project's folder, not
+    // where its stored path says): the stream reopens this one too.
+    char load_path_[kSamplePathBytes] = {};
     uint8_t epoch_before_ = 0;     // Status::sample_epoch[track] when clear_sample was posted
     uint32_t epoch_waited_ = 0;    // passes spent waiting, so a lost epoch cannot wait for ever
 
