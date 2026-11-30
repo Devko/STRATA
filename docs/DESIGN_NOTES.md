@@ -771,3 +771,18 @@ drum bus clip (their fold-over is at -40 dB or lower).
   no unison: a cloud is already many voices. On GRAIN this replaces the highs widening of
   2026-11-29, which no release carried. Not measured with cl6x yet: `scenario_grainwide` against
   `scenario_grain`.
+
+- **PERC's NOIS page (item 12).** Two sine operators cannot make a shaker, a clap's body or the
+  stick on a tom, so PERC takes the ASR page's first three slots as SNARE and HAT did: NSE NDC
+  NCL. White noise, an envelope of its own (NDC; 127 holds, so DEC alone ends it), a
+  constant-Q band-pass (NCL), mixed with the pair before the amplitude envelope, so velocity,
+  DEC, the steal fade and the voice's end are the machine's as they were. NSE is one knob for
+  two jobs: to 64 the noise rises under a full pair, past it the pair fades to nothing, because
+  a noise-only sound needs the carrier gone and there is no fourth knob to spare for its level.
+  The makeup falls 3 dB an octave of NCL (a constant-Q band passes more noise the higher it
+  sits), so the colour knob does not change the level. At NSE 0 none of it runs.
+  **The file.** A PERC track never read those bytes, and a machine switch to PERC did not clear
+  them, so a kit could hold a synth's envelope there. `kit_write` puts one byte on the end of
+  LFO SLOW's section (the drum pages' generation, 1); `kit_read` zeroes a PERC track's four ASR
+  bytes when the section stops before it or holds less. KIT.BIN is 1,615 bytes. Scenes, locks
+  and user sounds are not cleared, as with CLAP and CYM.

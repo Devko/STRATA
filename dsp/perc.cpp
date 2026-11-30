@@ -44,11 +44,14 @@
 #include "perc.hpp"
 
 #include "drumloops.h"
+#include "filterloops.h"
 
 namespace strata {
 namespace {
 
 using enaga::dsp::EnvelopeShape;
+using enaga::dsp::Svf;
+using enaga::dsp::SvfCoefficients;
 using enaga::dsp::clamp;
 using enaga::dsp::exp;
 using enaga::dsp::exp2;
@@ -71,6 +74,12 @@ constexpr float kMaxDt = 0.49f;
 // right for the top of a knob whose job is to reach "struck metal".
 constexpr float kIndexMax = 2.0f;
 constexpr float kInvTwoPi = 0.15915494f;
+// NOIS: the band's resonance (wide: a colour, not a pitch), and the makeup that puts the
+// noise alone (NSE 127) about as loud as the FM pair it replaces (tests/test_machines.cpp).
+constexpr float kNoiseResonance = 0.3f;
+constexpr float kNoiseMakeup = 2.2f;
+constexpr float kNoiseTilt = 2.4534453f;        // half of NCL's 4.907 octaves: 3 dB an octave
+constexpr float kNoiseTiltPivot = 0.63f;        // where the makeup is kNoiseMakeup: 3.4 kHz
 
 // RAT's quantised table: 16 modulator : carrier ratios, 4 knob steps each over knob 0-63.
 //
@@ -260,6 +269,33 @@ void Perc::prepare(const TrackParams &params) {
 
     const float level = params.unit(11);
     out_gain_ = level * level;
+
+    // NOIS (the ASR page's slots). NSE 0 leaves all of it unread in run().
+    const uint8_t nse = params.get(Page::asr, 0);
+    // The band is constant-Q, so it passes more of the noise the higher it sits: the makeup
+    // falls by 3 dB an octave of NCL to keep the layer's level where NSE put it.
+    const float colour = params.unit(Page::asr, 2);
+    const float makeup = kNoiseMakeup * exp2(kNoiseTilt * (kNoiseTiltPivot - colour));
+    noise_gain_ = nse >= 64 ? makeup : makeup * float(nse) * (1.0f / 64.0f);
+    pair_gain_ = nse <= 64 ? 1.0f : float(127 - (nse > 127 ? 127 : nse)) * (1.0f / 63.0f);
+    if (nse != 0) {
+        const uint8_t ndc = params.get(Page::asr, 1);
+        const bool hold = ndc >= kNoiseHold;
+        noise_shape_ = EnvelopeShape::make(0.0002f, noise_seconds_for(ndc) * kToOnePercent,
+                                           hold ? 1.0f : 0.0f, 0.001f, rate_);
+        noise_hz_ = noise_hz_for(params.get(Page::asr, 2));
+        noise_coefficients_ = SvfCoefficients::make(clamp(noise_hz_, 20.0f, 0.45f * rate_),
+                                                    kNoiseResonance, rate_);
+    }
+}
+
+float Perc::noise_hz_for(uint8_t knob) {
+    return 400.0f * exp2(4.9068906f * float(knob > 127 ? 127 : knob) * (1.0f / 127.0f));
+}
+
+float Perc::noise_seconds_for(uint8_t knob) {
+    // The time constant, 3 ms to 800 ms over 0-126; the top holds (kNoiseHold).
+    return 0.003f * exp2(8.0588937f * float(knob > 126 ? 126 : knob) * (1.0f / 126.0f));
 }
 
 void Perc::trigger(const Trig &trig) {
@@ -321,6 +357,8 @@ const char *Perc::param_name(int index) const {
         "DEC", "SWP", "SWT", "LVL",      // AMP
         "---", "---", "---", "---",      // FX: the insert chain's
     };
+    // NSE NDC NCL are named by the screen (app/app.hpp), which names the ASR page's slots for
+    // every machine that reads them.
     return index >= 0 && index < kParams ? names[index] : "---";
 }
 
@@ -353,10 +391,13 @@ void Perc::start(Voice &v) {
     v.mod_phase = 0.0f;
     v.sweep = 1.0f;
     v.amp.gate_on(true);
+    v.noise.gate_on(true);
+    v.noise_band.reset();
 }
 
 void Perc::silence(Voice &v) {
     v.amp.kill();
+    v.noise.kill();
     v.index = 0.0f;
     v.sweep = 0.0f;
     v.fade = 0;
@@ -398,6 +439,18 @@ void Perc::run(Voice &v, float *out, int n) {
     v.mod_phase = state.mod_phase;
     v.index = state.index;
     v.sweep = state.sweep;
+
+    // NOIS: white noise, its own decay, the band; then the mix against the pair. Skipped whole
+    // at NSE 0, where body_ is the pair as it always was.
+    if (noise_gain_ > 0.0f) {
+        enaga_clear(noise_, n);
+        rng_.add_noise(noise_, n, 1.0f);
+        v.noise.render(env_, n, noise_shape_);
+        enaga_multiply(noise_, env_, n);
+        strata_svf_inplace(&v.noise_band.state_, &noise_coefficients_, Svf::band_pass, noise_, n);
+        if (pair_gain_ != 1.0f) enaga_scale(body_, n, pair_gain_);
+        enaga_mix(body_, noise_, n, noise_gain_);
+    }
 
     v.amp.render(env_, n, amp_shape_);
     enaga_scale(env_, n, v.trigger_level);

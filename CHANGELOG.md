@@ -8,6 +8,13 @@ the project file format or the controls.
 
 ### Added
 
+- **PERC: a noise layer, the NOIS page.** PERC's seventh EDIT page has NSE (noise mix), NDC
+  (the noise's own decay) and NCL (its colour, 400 Hz to 12 kHz): shakers, brushes and the
+  stick's snap on a tom from the FM machine. NSE 0 is PERC as it was. Three new sounds: SHAKER,
+  BRUSH, SNPTOM. Kits saved before this open with the page at 0 (the kit file is one byte
+  longer, 1,615 bytes; older builds read it). A scene or a lock made on a PERC track that was
+  once a synth, and a user sound saved from one, can carry old bytes into the page: set NSE to 0
+  and save again.
 - **OPN: open hats from the step's length.** HAT's CYM page has a fourth knob, OPN. Above 0, a
   step longer than one step plays open with OPN as its decay, and the next hit on the track cuts
   it, so an open hat needs no locks. A roll's hits and ENERGY's ghosts stay closed. GENERATE's

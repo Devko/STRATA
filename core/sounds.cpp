@@ -242,6 +242,13 @@ constexpr SoundPreset kPercPresets[] = {
     // A knock: sqrt(2), a heavy index gone in a few ms, very short. A metallic tick.
     // More index, held longer (2026-11-29).
     {"KNOCK", {50, 17, 105, 40}, FLAT, {16, 20, 10, 111}, NO_ASR, NO_OSC},
+    // The NOIS page (the fifth group: NSE NDC NCL, dsp/perc.hpp). A shaker: the noise alone
+    // (NSE 127) in a band at about 7 kHz, as long as DEC says.
+    {"SHAKER", {64, 9, 0, 20}, FLAT, {34, 0, 10, 108}, {127, 127, 96, 0}, NO_OSC},
+    // A brush: the noise alone lower down, about 2 kHz, longer and softer. Ghost notes.
+    {"BRUSH", {64, 9, 0, 20}, FLAT, {56, 0, 10, 92}, {127, 127, 60, 0}, NO_OSC},
+    // TOM with the stick on it: a 25 ms snap of noise at 4 kHz over the full FM tom.
+    {"SNPTOM", {32, 29, 40, 40}, FLAT, {70, 40, 60, 96}, {44, 36, 86, 0}, NO_OSC},
 };
 
 // --- VA MONO: TUN MOD CUT RES / DEC ENV GLD LVL, ASR, OSC (dsp/va.cpp) ----
@@ -598,7 +605,7 @@ uint64_t sound_preset_writes(uint8_t machine) {
         // SNARE's CLAP and HAT's CYM pages (slots 24-26). HAT's slot 27, OPN, is how the track
         // plays its long steps rather than a sound, so a preset keeps it, as it keeps CHK.
         case MachineId::snare: return kSrcFltrAmp | kDrumPageBits;
-        case MachineId::perc: return kSrcFltrAmp;
+        case MachineId::perc: return kSrcFltrAmp | kDrumPageBits;   // NOIS (dsp/perc.hpp)
         case MachineId::hat: return (kSrcFltrAmp | kDrumPageBits) & ~(uint64_t(1) << kHatChoke);
         case MachineId::va_mono:
         case MachineId::va_poly:

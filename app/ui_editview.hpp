@@ -399,6 +399,9 @@
                 } else if (Page(param_page_) == Page::asr && machine_is_hat(id)) {
                     add(kit.v[kAsrFirst] == 0 ? "TLV 0: NO TAIL" : "TAIL UNDER THE PING");
                     add("RIDE CRASH: TDC UP");
+                } else if (Page(param_page_) == Page::asr && machine_is_perc(id)) {
+                    add(kit.v[kAsrFirst] == 0 ? "NSE 0: NO NOISE" : "NOISE BESIDE THE FM");
+                    add("NSE 127: NOISE ONLY");
                 } else if (Page(param_page_) == Page::asr && !has_asr(selected_)) {
                     add("NOT ON THIS MACHINE");
                 } else if (has_asr(selected_)) {

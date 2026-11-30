@@ -451,6 +451,7 @@
             if (machine_is_kick(engine_.machine_id(track))) return kKickPunchNames[index - kAsrFirst];
             if (machine_is_snare(engine_.machine_id(track))) return kSnareClapNames[index - kAsrFirst];
             if (machine_is_hat(engine_.machine_id(track))) return kHatCymNames[index - kAsrFirst];
+            if (machine_is_perc(engine_.machine_id(track))) return kPercNoiseNames[index - kAsrFirst];
             // FM4's fourth ASR knob holds the index envelope, not a filter's: ISU. GRAIN has no
             // filter envelope, so it has no fourth; SAMPLE reads SUS and REL alone.
             if (index == kAsrFirst + 3 && machine_is_fm(engine_.machine_id(track))) return "ISU";
@@ -723,6 +724,32 @@
         if (machine_has_drum_page(engine_.machine_id(selected_)) && index >= kAsrFirst &&
             index < kAsrFirst + kAsrParams) {
             const bool snare = machine_is_snare(engine_.machine_id(selected_));
+            if (machine_is_perc(engine_.machine_id(selected_))) {
+                // NOIS: NSE's share (OFF at 0), NDC in seconds with HOLD at the top, NCL in Hz.
+                if (index == kAsrFirst + 3) {
+                    append(out, "---");
+                } else if (index == kAsrFirst && value == 0) {
+                    append(out, "OFF");
+                } else if (index == kAsrFirst + 1 && value >= Perc::kNoiseHold) {
+                    append(out, "HOLD");
+                } else if (index == kAsrFirst + 1) {
+                    append_seconds(out, Perc::noise_seconds_for(value));
+                } else if (index == kAsrFirst + 2) {
+                    const uint32_t hz = uint32_t(Perc::noise_hz_for(value));
+                    if (hz < 1000u) {
+                        append_number(out, hz);
+                    } else {
+                        append_number(out, hz / 1000u);
+                        append(out, ".");
+                        append_number(out, (hz % 1000u) / 100u);
+                        append(out, "K");
+                    }
+                } else {
+                    append_number(out, uint32_t((int(value) * 100 + 63) / 127));
+                    *out++ = '%';
+                }
+                return;
+            }
             if (index == kAsrFirst + 3) {
                 append(out, "---");
             } else if (snare && index == kAsrFirst) {

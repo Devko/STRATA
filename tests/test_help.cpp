@@ -120,7 +120,9 @@ TEST(help_knob_words_fit_beside_a_three_letter_name) {
     CHECK(std::strcmp(help_param_words(uint8_t(MachineId::kick), 24), "KNOCK") == 0);  // PNCH
     CHECK(std::strcmp(help_param_words(uint8_t(MachineId::snare), 24), "BURSTS") == 0);  // CLAP
     CHECK(std::strcmp(help_param_words(uint8_t(MachineId::hat), 26), "TAIL HIGH-PASS") == 0);  // CYM
-    CHECK(std::strcmp(help_param_words(uint8_t(MachineId::perc), 24), "") == 0);  // no page
+    CHECK(std::strcmp(help_param_words(uint8_t(MachineId::perc), 24), "NOISE MIX") == 0);  // NOIS
+    CHECK(std::strcmp(help_param_words(uint8_t(MachineId::perc), 27), "") == 0);
+    CHECK(std::strcmp(help_param_words(uint8_t(MachineId::midi), 24), "") == 0);  // no page
 }
 
 TEST(help_the_last_five_pages_are_the_same_everywhere) {
@@ -160,7 +162,10 @@ TEST(help_starts_on_the_screens_own_page) {
     CHECK(!first_page_has(place_of(HelpScreen::grid, 0, int(MachineId::sample)), "SLC AUTO"));
     // ASR: what SUS does on a VA, and that it is a VA page elsewhere.
     CHECK(first_page_has(place_of(HelpScreen::edit, 6, int(MachineId::va_poly)), "SUS 0  ONE-SHOT"));
-    CHECK(first_page_has(place_of(HelpScreen::edit, 6, int(MachineId::perc)), "ENV: NOT ON PRC MID"));
+    CHECK(first_page_has(place_of(HelpScreen::edit, 6, int(MachineId::midi)), "ENV: NOT ON MID"));
+    // PERC reads it as NOIS, its noise layer.
+    CHECK(first_page_has(place_of(HelpScreen::edit, 6, int(MachineId::perc)), "EDIT NOIS PRC"));
+    CHECK(first_page_has(place_of(HelpScreen::edit, 6, int(MachineId::perc)), "NSE 0  NO NOISE"));
     // SNARE and HAT read it as pages of their own.
     CHECK(first_page_has(place_of(HelpScreen::edit, 6, int(MachineId::snare)), "EDIT CLAP SNR"));
     CHECK(first_page_has(place_of(HelpScreen::edit, 6, int(MachineId::hat)), "EDIT CYM HAT"));
