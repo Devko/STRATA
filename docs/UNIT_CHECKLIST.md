@@ -3766,7 +3766,8 @@ chord pattern playing. EDIT, the ninth page: it reads OPS with WAV `SIN`.
 - PROJECTS (FUNC + HOME, OPEN PROJECT): push B says `HOLD OK: MENU` and does nothing else. Hold
   OK on a project you can lose: `PROJECT MENU` with RENAME, DELETE, COLLECT OPEN PROJECT. CLR
   closes it; a tap of OK still asks `OK AGAIN: OPEN`. `____`
-**W112. A section kit's sample on the first step (4 min).** The W105 chain, with K2's SAMPLE
+
+**W124. A section kit's sample on the first step (4 min).** The W105 chain, with K2's SAMPLE
 track on a different file from the kit's own (a loud one-shot on step 1 is easiest to hear).
 - CHAIN on, PLAY. Entry 2's first step plays K2's file, with no gap; entry 1 plays its own file
   up to the boundary. Again on the next pass. `____`
