@@ -8,6 +8,11 @@ the project file format or the controls.
 
 ### Added
 
+- **FM4: modulator waves, the OPS page.** FM4's ninth EDIT page has WAV, the wave of the
+  modulator pair: `SIN` (FM as it was), `SIN2` (hollow, odd harmonics), `HALF` (warm, even
+  harmonics) and `DBL` (glassy). Three of the waves the classic 4-operator synths had beside
+  the sine. No CPU cost. Three new sounds: REED, HORN and TINE. A project from before it opens
+  on `SIN`.
 - **PERC: a noise layer, the NOIS page.** PERC's seventh EDIT page has NSE (noise mix), NDC
   (the noise's own decay) and NCL (its colour, 400 Hz to 12 kHz): shakers, brushes and the
   stick's snap on a tom from the FM machine. NSE 0 is PERC as it was. Three new sounds: SHAKER,
@@ -187,6 +192,10 @@ the project file format or the controls.
 
 ### Fixed
 
+- **KICK TAPS: TAP turns all the way up.** The knob stopped at 9 of 127, shown as 7%, where the
+  ghost hits are barely heard: the slot is the WAVE pair's MOD, which has ten modes, and every
+  machine stopped there. TAP reaches 100%, by the knob, a lock and a saved sound. A kit keeps the
+  TAP it was saved with.
 - **KICK TAPS: no click on the ghost hits.** Each ghost starts its sine at zero; it used to
   start wherever the run's phase had got to, which stepped the output.
 - **CLR out of PREP no longer removes a zone.** Leaving PREP with CLR lands on ZONES, where CLR

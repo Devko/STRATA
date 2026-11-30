@@ -110,12 +110,14 @@ constexpr uint8_t kKitLfoDestMax = uint8_t(kKitSoundParams);  // OFF, then the 1
 // The marker byte the layout sections hold: 1 = WAV and DST are numbers.
 constexpr uint8_t kLfoLayoutNumbers = 1;
 
-// The highest value a parameter byte may hold: 127 for all but WAV, DST and SCN's MOD. Knobs,
-// locks, random ranges and LIVE RND clamp to it, so a knob does not wind past the last shape.
+// The highest value a parameter byte may hold when the machine is not known (a scene, a lock, a
+// random range): 127 for all but the LFO's WAV and DST. Slot 40 is a number, 0-9, on the WAVE
+// pair alone (SCN's MOD); on KICK it is TAP, a level, so the limit there needs the machine
+// (kit_param_max(machine, index), below the machine predicates). The WAVE voice reads a MOD
+// past its last mode as the last (va_scan_mode).
 constexpr uint8_t kit_param_max(int index) {
     return index == kKitLfoWaveIndex    ? kKitLfoWaveMax
            : index == kKitLfoDestIndex  ? kKitLfoDestMax
-           : index == kKitScanModeIndex ? kKitScanModeMax
                                         : uint8_t(127);
 }
 
@@ -281,7 +283,24 @@ constexpr bool machine_is_wave(uint8_t id) {
 constexpr bool machine_reads_scn(uint8_t id) { return machine_is_wave(id); }
 // Does this machine have the page at all, as the scan or as KICK's TAPS (dsp/kick.hpp)? What
 // shows, names, saves and presets the page's bytes asks here.
-constexpr bool machine_has_scn_page(uint8_t id) { return machine_reads_scn(id) || machine_is_kick(id); }
+// FM4's is OPS, with one knob so far: WAV, the modulator pair's wave (dsp/fm.hpp).
+constexpr bool machine_has_scn_page(uint8_t id) {
+    return machine_reads_scn(id) || machine_is_kick(id) || id == uint8_t(MachineId::fm);
+}
+// FM4's WAV is a number like SCN's MOD, in the same slot: SIN SIN2 HALF DBL.
+constexpr int kKitFmWaves = 4;                               // static_asserted in dsp/fm.hpp
+constexpr uint8_t kKitFmWaveMax = uint8_t(kKitFmWaves - 1);
+
+// The highest value a parameter byte may hold on this machine: kit_param_max(index), and SCN's
+// MOD stops at its last mode on the machines that scan, as FM4's WAV does at its last wave. Knobs, the kit's reader and a loaded
+// sound clamp to it, so a knob does not wind past the last mode. KICK's TAP shares the slot and
+// is a level, 0-127: until 2026-11-30 every machine stopped at 9 there, which held TAP at 7%.
+constexpr uint8_t kit_param_max(uint8_t machine, int index) {
+    return index != kKitScanModeIndex            ? kit_param_max(index)
+           : machine_reads_scn(machine)          ? kKitScanModeMax
+           : machine == uint8_t(MachineId::fm)   ? kKitFmWaveMax
+                                                 : kit_param_max(index);
+}
 
 // FM4: four sine operators in one of eight algorithms (dsp/fm.hpp).
 constexpr bool machine_is_fm(uint8_t id) { return id == uint8_t(MachineId::fm); }

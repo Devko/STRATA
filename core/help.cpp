@@ -784,6 +784,14 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
                 add_row(rows, count, "TAP 0  NONE");
                 break;
             }
+            if (machine_is_fm(place.machine)) {
+                add_row(rows, count, "WAV: OPS 2 AND 4");
+                add_row(rows, count, "SIN  PLAIN FM");
+                add_row(rows, count, "SIN2 HOLLOW  ODD");
+                add_row(rows, count, "HALF NASAL  EVEN");
+                add_row(rows, count, "DBL  GLASSY");
+                break;
+            }
             add_row(rows, count, "POS TO END EACH NOTE");
             add_row(rows, count, "MOD OFF FWD REV LOOP");
             add_row(rows, count, "LREV PING RET SINE");
@@ -818,6 +826,7 @@ void edit_title(const char *screen, const HelpPlace &place, char title[kHelpChar
                        : page == 6 && machine_is_perc(place.machine)             ? "NOIS"
                        : page == 7 && machine_is_kick(place.machine)             ? "TAIL"
                        : page == kScanHelpPage && machine_is_kick(place.machine) ? "TAPS"
+                       : page == kScanHelpPage && machine_is_fm(place.machine)   ? "OPS"
                                                                                  : kEditPageNames[page];
     Line(title).add(screen).add(" ").add(name).add(" ").add(machine_name(place.machine));
 }
@@ -1067,6 +1076,7 @@ const char *help_param_words(uint8_t machine, int index) {
                 static const char *const taps[4] = {"GHOST HITS", "DIVISION", "EACH TO NEXT", "GHOST LENGTH"};
                 return taps[slot];
             }
+            if (machine_is_fm(machine)) return slot == 0 ? "MODULATOR WAVE" : "";
             return machine_reads_scn(machine) ? kScnWords[slot] : "";
         default: return "";
     }

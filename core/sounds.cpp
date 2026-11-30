@@ -510,6 +510,16 @@ constexpr SoundPreset kFmPresets[] = {
     // A drone: three carriers over one modulator, a slow swell, the index held, feedback for
     // breath. Long notes.
     {"DRONE", {88, 40, 50, 40}, FLAT, {100, 30, 30, 72}, {60, 120, 100, 90}, {50, 70, 30, 13}},
+    // The modulator waves (WAV, the last four bytes' first; 2026-11-30). A reed: two pairs at
+    // 1:1 with SIN2, whose odd harmonics make the hollow tone of a clarinet or a reed organ. Held.
+    {"REED", {72, 24, 62, 20}, FLAT, {80, 60, 60, 72}, {10, 100, 30, 80}, {20, 64, 40, 13},
+     {1, 0, 0, 0}},
+    // A horn: BRASS's algorithm with HALF, whose even harmonics are the nasal part of a brass
+    // tone. HALF's first harmonic is half the sine's, so the same IDX is mellower: IDX is up.
+    {"HORN", {40, 24, 90, 40}, FLAT, {80, 90, 60, 59}, {45, 100, 35, 85}, {15, 64, 40, 13},
+     {2, 0, 0, 0}},
+    // A tine: two pairs at 1:1 with DBL, glassy from the first turn of IDX, ringing.
+    {"TINE", {72, 24, 45, 0}, FLAT, {100, 120, 90, 71}, NO_ASR, {25, 64, 50, 13}, {3, 0, 0, 0}},
 };
 
 // --- GRAIN: POS SIZ DEN SPR / PIT SHP DEC LVL / ATK SUS REL --- / SCN PSP (dsp/grain.cpp) ----
@@ -608,8 +618,10 @@ uint64_t sound_preset_writes(uint8_t machine) {
         case MachineId::perc: return kSrcFltrAmp | kDrumPageBits;   // NOIS (dsp/perc.hpp)
         case MachineId::hat: return (kSrcFltrAmp | kDrumPageBits) & ~(uint64_t(1) << kHatChoke);
         case MachineId::va_mono:
-        case MachineId::va_poly:
-        case MachineId::fm: return kSrcFltrAmp | kAsrBits | kOscBits;
+        case MachineId::va_poly: return kSrcFltrAmp | kAsrBits | kOscBits;
+        // And WAV, the first of the SCN slots (dsp/fm.hpp); its other three are not read.
+        case MachineId::fm:
+            return kSrcFltrAmp | kAsrBits | kOscBits | (uint64_t(1) << kSoundScnFirst);
         case MachineId::wave_mono:
         case MachineId::wave_poly: return kSrcFltrAmp | kAsrBits | kOscBits | kScnBits;
         case MachineId::grain:

@@ -170,7 +170,7 @@ bool user_sound_store(UserSoundBank &bank, int slot, const char *name, const uin
     s.used = true;
     copy_name(s.name, name);
     for (int p = 0; p < kKitParams; p++) {
-        const uint8_t top = kit_param_max(p);
+        const uint8_t top = kit_param_max(bank.machine, p);
         s.params[p] = params[p] > top ? top : params[p];
     }
     s.extras = sanitized(extras);

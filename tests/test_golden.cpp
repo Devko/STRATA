@@ -546,6 +546,7 @@ TEST(golden_fm_machine_moving_knobs) {
     TrackParams p{};
     for (int i = 0; i < kTrackParams; i++) p.set(i, uint8_t((i * 41 + 19) % 128));
     p.set(2, 120);                                       // IDX high: the cap binds
+    p.set(kScnFirst, 0);                                 // WAV: the sine, as the render was made
     p.set(kAsrFirst + 1, 110);                           // SUS: the notes hold
     p.set(3, 0);                                         // FBK from 0: its first turn ramps up from none
     const Trig notes[] = {trig(84, 120, 0, false, 20000), trig(96, 100, 0, false, 20000),

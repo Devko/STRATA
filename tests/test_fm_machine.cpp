@@ -90,6 +90,7 @@ TrackParams preset_params(const SoundPreset &s) {
         p.set(kAsrFirst + k, s.asr[k]);
         p.set(kOscFirst + k, s.osc[k]);
     }
+    p.set(kScnFirst, s.scn[0]);   // WAV, FM4's; 0 on VA POLY, which does not read it
     return p;
 }
 
@@ -323,7 +324,8 @@ TEST(fm_machine_unison_puts_the_sharp_voice_on_the_right) {
 }
 
 // Triggered before any prepare(), FM4 plays the patch init() promises: every byte at 64, the ASR
-// page at 0, and the OSC page at rest (no detune, no keytrack, carrier 1; fine at its centre).
+// page at 0, the OSC page at rest (no detune, no keytrack, carrier 1; fine at its centre) and
+// WAV on the sine.
 TEST(fm_machine_plays_its_rest_patch_before_the_first_prepare) {
     static float before[kLen / 4], after[kLen / 4];
     TrackParams rest{};
@@ -332,6 +334,7 @@ TEST(fm_machine_plays_its_rest_patch_before_the_first_prepare) {
     rest.set(kOscFirst + 0, 0);
     rest.set(kOscFirst + 2, 0);
     rest.set(kOscFirst + 3, 0);
+    rest.set(kScnFirst, 0);                              // WAV: the sine
     for (int pass = 0; pass < 2; pass++) {
         g_fm.init(kRate);
         if (pass == 1) g_fm.prepare(rest);

@@ -68,19 +68,50 @@ uint8_t osc_byte(const uint8_t (&v)[N], int k) {
     }
 }
 
+// And the SCN page, whose first slot is WAV (the same guard as osc_byte).
+template <int N>
+uint8_t scn_byte(const uint8_t (&v)[N], int k) {
+    if constexpr (N >= kScnFirst + 4) {
+        return v[kScnFirst + k];
+    } else {
+        return 0;
+    }
+}
+
 }  // namespace
 
-const float *fm_sine_table() {
-    static float table[STRATA_FM_SINE_SIZE + 1];
+const float *fm_wave_table(int wave) {
+    static float table[kFmWaves][STRATA_FM_SINE_SIZE + 1];
     static bool filled = false;
     if (!filled) {
+        constexpr float kStep = 1.0f / float(STRATA_FM_SINE_SIZE);
+        constexpr float kHalfMean = 0.31830989f;   // 1 / pi: the half sine's DC
         for (int i = 0; i < STRATA_FM_SINE_SIZE; i++) {
-            table[i] = enaga::dsp::sin_turns(float(i) * (1.0f / float(STRATA_FM_SINE_SIZE)));
+            const float sine = enaga::dsp::sin_turns(float(i) * kStep);
+            const bool first_half = i < STRATA_FM_SINE_SIZE / 2;
+            table[0][i] = sine;
+            table[1][i] = sine * (sine < 0.0f ? -sine : sine);
+            table[2][i] = (first_half ? sine : 0.0f) - kHalfMean;
+            table[3][i] = first_half ? enaga::dsp::sin_turns(float(2 * i) * kStep) : 0.0f;
         }
-        table[STRATA_FM_SINE_SIZE] = table[0];
+        for (int w = 0; w < kFmWaves; w++) table[w][STRATA_FM_SINE_SIZE] = table[w][0];
         filled = true;
     }
-    return table;
+    return table[wave < 0 ? 0 : (wave < kFmWaves ? wave : kFmWaves - 1)];
+}
+
+const float *fm_sine_table() { return fm_wave_table(0); }
+
+float fm_wave_band(int wave) {
+    static constexpr float kBand[kFmWaves] = {1.0f, 3.0f, 4.0f, 8.0f};
+    return kBand[wave < 0 ? 0 : (wave < kFmWaves ? wave : kFmWaves - 1)];
+}
+
+int fm_wave(uint8_t value) { return value < uint8_t(kFmWaves) ? int(value) : kFmWaves - 1; }
+
+const char *fm_wave_name(int wave) {
+    static const char *const names[kFmWaves] = {"SIN", "SIN2", "HALF", "DBL"};
+    return names[wave < 0 ? 0 : (wave < kFmWaves ? wave : kFmWaves - 1)];
 }
 
 namespace {
@@ -113,15 +144,20 @@ float fm_band(const Algorithm &a, const float f[4], float b4, float turns) {
 
 }  // namespace
 
-float fm_index_cap(int algorithm, const float f[4], float feedback, float limit) {
+float fm_index_cap(int algorithm, const float f_in[4], float feedback, float limit,
+                   float wave_band) {
     const Algorithm &a = kAlgorithms[algorithm < 0 ? 0 : algorithm % kFmAlgorithms];
+    // The modulator pair's wave: its harmonics are there before any modulation.
+    const float f[4] = {f_in[0], f_in[1] * wave_band, f_in[2], f_in[3] * wave_band};
     // Op 4's own band with its feedback, which is self-modulation of index FBK.
     const float fb_rad = 6.2831853f * feedback;
     const float b4 = f[3] * (1.0f + fb_rad + (fb_rad < 1.0f ? fb_rad : 1.0f));
     // A modulator past Nyquist cannot be played at all (its increment is clamped, so it would
     // sound at the wrong frequency): no index. RAT 14 on a high note is the case.
     const bool mod2 = a.m12 > 0.0f, mod3 = a.m13 + a.m23 > 0.0f, mod4 = a.m14 + a.m24 + a.m34 > 0.0f;
-    if ((mod2 && f[1] >= 0.45f) || (mod3 && f[2] >= 0.45f) || (mod4 && f[3] >= 0.45f)) return 0.0f;
+    if ((mod2 && f_in[1] >= 0.45f) || (mod3 && f_in[2] >= 0.45f) || (mod4 && f_in[3] >= 0.45f)) {
+        return 0.0f;
+    }
     if (fm_band(a, f, b4, kIndexMaxTurns) <= limit) return kIndexMaxTurns;
     if (fm_band(a, f, b4, 0.0f) >= limit) return 0.0f;
     float lo = 0.0f, hi = kIndexMaxTurns;
@@ -147,6 +183,7 @@ FmSettings FmSettings::make(const TrackParams &params, float rate, float inv_rat
     s.rate = rate;
     s.inv_rate = inv_rate;
     s.algorithm = fm_algorithm(params.get(0));
+    s.wave = fm_wave(scn_byte(params.v, 0));
 
     const float mod = fm_ratio(params.get(1)) + fm_fine(osc_byte(params.v, 1));
     const float car = fm_carrier_ratio(osc_byte(params.v, 3));
@@ -227,6 +264,16 @@ void FmVoice::run(const FmSettings &s, float *out, int n, float *env) {
         inc = inc < 0.49f ? inc : 0.49f;
         b.inc[op] = uint32_t(inc * 4294967296.0f);
     }
+    // WAV, for this note: a variant whose harmonics would pass half the rate on this note reads
+    // the sine instead, since a table is not band-limited and they would fold straight back.
+    // Chosen when the note starts or the knob moves, not every slice, so VariSpeed cannot swap
+    // the table under a ringing note.
+    if (fresh_ || s.wave != wave_asked_) {
+        wave_asked_ = s.wave;
+        const float top = s.ratio[1] > s.ratio[3] ? s.ratio[1] : s.ratio[3];
+        wave_ = base * top * fm_wave_band(s.wave) < 0.5f ? s.wave : 0;
+    }
+    b.wave = fm_wave_table(wave_);
     const Algorithm &a = kAlgorithms[s.algorithm];
     b.m12 = a.m12;
     b.m13 = a.m13;
@@ -247,11 +294,13 @@ void FmVoice::run(const FmSettings &s, float *out, int n, float *env) {
     // An index whose sidebands would fold past Nyquist is capped, for the whole chain at once
     // (fm_index_cap): every link carries the same index, so one cap holds the algorithm's
     // balance and only lowers its brightness. Recomputed when the note or a knob moves.
-    if (pitch != cap_note_ || s.algorithm != cap_algorithm_ || s.feedback != cap_feedback_ ||
+    if (pitch != cap_note_ || s.algorithm != cap_algorithm_ || wave_ != cap_wave_ ||
+        s.feedback != cap_feedback_ ||
         s.inv_rate != cap_inv_rate_ || s.ratio[0] != cap_ratio_[0] ||
         s.ratio[1] != cap_ratio_[1] || s.ratio[2] != cap_ratio_[2] || s.ratio[3] != cap_ratio_[3]) {
         cap_note_ = pitch;
         cap_algorithm_ = s.algorithm;
+        cap_wave_ = wave_;
         cap_feedback_ = s.feedback;
         cap_inv_rate_ = s.inv_rate;
         float f[4];
@@ -259,7 +308,7 @@ void FmVoice::run(const FmSettings &s, float *out, int n, float *env) {
             cap_ratio_[op] = s.ratio[op];
             f[op] = base * s.ratio[op];
         }
-        cap_ = fm_index_cap(s.algorithm, f, s.feedback, kBandLimit);
+        cap_ = fm_index_cap(s.algorithm, f, s.feedback, kBandLimit, fm_wave_band(wave_));
     }
     float target[3];
     for (int m = 0; m < 3; m++) target[m] = clamp(index, 0.0f, cap_);

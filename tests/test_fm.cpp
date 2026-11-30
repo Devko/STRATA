@@ -513,3 +513,138 @@ TEST(fm_velocity_and_accent_reach_the_level) {
     CHECK(peak <= 0.25f);
     CHECK(peak > 0.2f);
 }
+
+// --- WAV: the modulator pair's wave --------------------------------------------------------
+
+TEST(fm_wave_numbers_names_and_tables) {
+    CHECK_EQ(fm_wave(0), 0);
+    CHECK_EQ(fm_wave(3), 3);
+    CHECK_EQ(fm_wave(9), kFmWaves - 1);          // past the last reads as the last
+    CHECK_EQ(fm_wave(127), kFmWaves - 1);
+    const char *const names[kFmWaves] = {"SIN", "SIN2", "HALF", "DBL"};
+    for (int w = 0; w < kFmWaves; w++) CHECK_EQ(fm_wave_name(w), names[w]);
+    CHECK(fm_wave_table(0) == fm_sine_table());
+    CHECK(fm_wave_band(0) == 1.0f);
+    for (int w = 0; w < kFmWaves; w++) {
+        const float *t = fm_wave_table(w);
+        double sum = 0.0;
+        float top = 0.0f;
+        for (int i = 0; i < STRATA_FM_SINE_SIZE; i++) {
+            sum += t[i];
+            top = std::fabs(t[i]) > top ? std::fabs(t[i]) : top;
+        }
+        // No DC (an operator played straight out would thump), bounded, and the guard point
+        // closes the turn.
+        CHECK(std::fabs(sum / STRATA_FM_SINE_SIZE) < 1e-3);
+        CHECK(top <= 1.001f && top > 0.6f);
+        CHECK(t[STRATA_FM_SINE_SIZE] == t[0]);
+        if (w > 0) CHECK(fm_wave_band(w) > 1.0f);
+    }
+}
+
+TEST(fm_wave_gives_the_modulators_their_harmonics) {
+    // ALG 8, four plain operators at 220 Hz: 1 and 3 are always sines, 2 and 4 take the wave, so
+    // what WAV adds is the wave's own spectrum. SIN2 is odd (a third harmonic, no second), HALF
+    // even (a second, no third), DBL has both.
+    static float out[kFmWaves][9600];
+    for (int w = 0; w < kFmWaves; w++) {
+        TrackParams p = fm_params();
+        p.set(0, 127);                  // ALG 8
+        p.set(kOscFirst + 1, 64);       // FIN at its centre: the modulator pair at 1 too
+        p.set(kAsrFirst + 1, 127);      // SUS
+        p.set(kScnFirst, uint8_t(w));
+        const FmSettings s = FmSettings::make(p, kRate, 1.0f / kRate);
+        CHECK_EQ(s.wave, w);
+        FmVoice v;
+        v.reset();
+        v.set_note(57.0f, 100.0f / 127.0f);
+        v.gate_on();
+        for (float &x : out[w]) x = 0.0f;
+        render(v, s, out[w], 9600);
+        CHECK_EQ(v.wave(), w);
+    }
+    const auto h = [&](int w, int n) { return harmonic(out[w] + 4800, 4800, 220.0 * n); };
+    CHECK(h(0, 2) < 1e-3 * h(0, 1) && h(0, 3) < 1e-3 * h(0, 1));
+    CHECK(h(1, 3) > 0.05 * h(1, 1) && h(1, 2) < 0.01 * h(1, 1));
+    CHECK(h(2, 2) > 0.1 * h(2, 1) && h(2, 3) < 0.01 * h(2, 1));
+    CHECK(h(3, 2) > 0.2 * h(3, 1) && h(3, 3) > 0.1 * h(3, 1));
+    // No DC from any of them.
+    for (int w = 0; w < kFmWaves; w++) {
+        double mean = 0.0;
+        for (int i = 4800; i < 9600; i++) mean += out[w][i];
+        CHECK(std::fabs(mean / 4800.0) < 2e-3);
+    }
+}
+
+TEST(fm_wave_changes_a_modulated_tone_and_the_sine_is_untouched) {
+    // A 1:1 pair with some index: every wave is a different tone, at a level near the sine's.
+    static float out[kFmWaves][4800];
+    for (int w = 0; w < kFmWaves; w++) {
+        TrackParams p = fm_params();
+        p.set(0, 72);                   // ALG 5, two pairs
+        p.set(2, 60);
+        p.set(kAsrFirst + 1, 127);
+        p.set(kAsrFirst + 3, 127);
+        p.set(kScnFirst, uint8_t(w));
+        const FmSettings s = FmSettings::make(p, kRate, 1.0f / kRate);
+        FmVoice v;
+        v.reset();
+        v.set_note(48.0f, 100.0f / 127.0f);
+        v.gate_on();
+        for (float &x : out[w]) x = 0.0f;
+        render(v, s, out[w], 4800);
+    }
+    for (int w = 1; w < kFmWaves; w++) {
+        double diff = 0.0;
+        for (int i = 0; i < 4800; i++) diff += std::fabs(double(out[w][i]) - out[0][i]);
+        CHECK(diff / 4800.0 > 0.01);
+        CHECK(rms(out[w], 4800) > 0.7 * rms(out[0], 4800));
+        CHECK(rms(out[w], 4800) < 1.4 * rms(out[0], 4800));
+    }
+}
+
+TEST(fm_wave_falls_back_to_the_sine_where_its_harmonics_would_fold) {
+    // RAT 14 on C7: the modulator is at 29 kHz, clamped, and a wave's harmonics would be far past
+    // half the rate. The note reads the sine; a low note of the same patch reads the wave.
+    TrackParams p = fm_params();
+    p.set(1, 127);                      // RAT 14
+    p.set(2, 60);
+    p.set(kScnFirst, 3);                // DBL
+    const FmSettings s = FmSettings::make(p, kRate, 1.0f / kRate);
+    static float out[960];
+    for (int pass = 0; pass < 2; pass++) {
+        FmVoice v;
+        v.reset();
+        v.set_note(pass == 0 ? 96.0f : 36.0f, 1.0f);
+        v.gate_on();
+        for (float &x : out) x = 0.0f;
+        render(v, s, out, 960);
+        CHECK_EQ(v.wave(), pass == 0 ? 0 : 3);
+    }
+    // And the knob is heard on a ringing note: the wave follows it at the next slice.
+    FmVoice v;
+    v.reset();
+    v.set_note(48.0f, 1.0f);
+    v.gate_on();
+    render(v, s, out, 64);
+    CHECK_EQ(v.wave(), 3);
+    p.set(kScnFirst, 1);
+    const FmSettings turned = FmSettings::make(p, kRate, 1.0f / kRate);
+    render(v, turned, out, 64);
+    CHECK_EQ(v.wave(), 1);
+}
+
+TEST(fm_index_cap_counts_the_waves_harmonics) {
+    // The stack on a middle note: the cap binds, and binds sooner when the modulators are three
+    // or six times as wide before any modulation.
+    const float f[4] = {0.01f, 0.01f, 0.01f, 0.01f};
+    const float sine = fm_index_cap(0, f, 0.0f, 1.0f);
+    const float sin2 = fm_index_cap(0, f, 0.0f, 1.0f, fm_wave_band(1));
+    const float dbl = fm_index_cap(0, f, 0.0f, 1.0f, fm_wave_band(3));
+    CHECK(sine < 2.0f);
+    CHECK(sin2 < sine);
+    CHECK(dbl < sin2);
+    CHECK(dbl > 0.0f);
+    // The default is the sine's.
+    CHECK(fm_index_cap(0, f, 0.0f, 1.0f, 1.0f) == sine);
+}

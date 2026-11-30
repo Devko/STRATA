@@ -121,7 +121,10 @@ TEST(wave_scan_knob_mappings) {
     CHECK(va_scan_mode(9) == ScanMode::drift);
     CHECK(va_scan_mode(200) == ScanMode::drift);        // past the last reads as the last
     CHECK_EQ(kScanModes, kKitScanModes);
-    CHECK_EQ(int(kit_param_max(kMod)), kScanModes - 1);
+    CHECK_EQ(int(kit_param_max(uint8_t(MachineId::wave_mono), kMod)), kScanModes - 1);
+    CHECK_EQ(int(kit_param_max(uint8_t(MachineId::wave_poly), kMod)), kScanModes - 1);
+    // KICK's TAP shares the slot and is a level.
+    CHECK_EQ(int(kit_param_max(uint8_t(MachineId::kick), kMod)), 127);
     CHECK_EQ(int(kit_param_max(kSpd)), 127);
     const char *const names[kScanModes] = {"OFF", "FWD", "REV", "LOOP", "LREV",
                                            "PING", "RET", "SINE", "RAND", "DRFT"};
