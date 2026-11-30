@@ -85,8 +85,11 @@ HOME "system", PLAY "◀◀", STOP "▶▶", MIXER "fx", EDIT "rec src".
      EDIT, GRID and KEYS. OK on the ARP page opens ARPS, the factory arps, as OK on the sound
      pages opens SOUNDS (same keys, AS WAS first).
      On PROJECTS, where only A turns, push B renames and push C deletes the project under the
-     cursor (delete then asks for OK twice), and push D collects the open project's samples into
-     its folder and saves it (`COLLECTING`), wherever the cursor is. SOUNDS does the same for your own saved sounds
+     cursor (delete then asks for OK twice), push D collects the open project's samples into
+     its folder and saves it (`COLLECTING`), wherever the cursor is, and push A queues the
+     project under the cursor as the NEXT song, which opens when the transport stops and starts
+     by itself under the internal clock (push A on the queued or open one takes the queue off;
+     unsaved edits ask for a second push). SOUNDS does the same for your own saved sounds
      (core/usersounds.hpp); on a factory sound or in ARPS they say `YOUR OWN SOUNDS ONLY`.
    - **VALUE is the crossfader.** Push VALUE + STEP picks what it fades: an effect, the morph
      (13) or the looper (16), on every screen (the performance mixer, below). With nothing
@@ -632,14 +635,14 @@ together).
 
 The arrangement concept, Roland's decisions of 2026-11-28, `core/queue.hpp` (`SectionExtra`,
 `section_step`), `app/ui_section.hpp`. A chain entry is a section: its pattern, repeats and mute
-state, plus a scene, a morph move, an ENERGY, a TRANSPOSE and a tempo applied as the entry starts. **Push A** on
+state, plus a song kit, a scene, a morph move, an ENERGY, a TRANSPOSE and a tempo applied as the entry starts. **Push A** on
 a CHAIN entry opens its SECTION view; the list's own keys are unchanged.
 
 | Key | Does | Says |
 | --- | --- | --- |
-| A-D | the page's four fields: **SECT** PAT REP MUT SCN, **MOVE** MRP NRG BPM TRN | |
+| A-D | the page's fields: **SECT** PAT REP MUT SCN, **MOVE** MRP NRG BPM TRN, **KIT** KIT on A (B-D have none: quiet) | |
 | push A-D | the field back to `--` (PAT and REP have none) | `SCN --`, `PAT HAS NO --` |
-| Screen keys | SECT / MOVE | |
+| Screen keys | SECT / MOVE / KIT, round | `KIT PAGE` |
 | UP / DOWN | the previous / next entry, staying in the view | `SECT 3/8` |
 | LEFT / RIGHT | the entry's pattern, as on the list | |
 | STEP 1-16 | that slot of the shown bank into the entry, as on the list | |
@@ -652,7 +655,13 @@ a CHAIN entry opens its SECTION view; the list's own keys are unchanged.
   **SNAP** (the morph jumps to B), **RIDE** (it rides to B over the whole entry), **BACK** (it
   rides to A over the whole entry), **SNAP A** (it jumps to A). NRG `--` or -64..+64: ENERGY on the boundary. BPM `--` or
   20-300, a whole BPM a click: the tempo on the boundary. TRN `--` or -12..+12: TRANSPOSE on the
-  boundary, in the unit the FUNC menu's TRANSPOSE row has (scale steps or semitones).
+  boundary, in the unit the FUNC menu's TRANSPOSE row has (scale steps or semitones). KIT `--` or
+  K1-K8: that song kit (KIT's third page) on the boundary, before the scene and the morph, so a
+  section's scene moves its kit. The page lists the kit's machines under the field.
+- **A KIT is read from the card one entry ahead** and lands on its entry's first step. One the
+  entry could not get in time (the chain's first entry as it starts, a slow card) lands at once
+  and says `KIT LATE`; an empty or damaged song kit says `KIT K3 NOT READ` and the entry plays
+  with the kit it has. A track whose sample differs is silent until its file is in.
 - `--` leaves that thing as it is, so an entry with every field `--` plays exactly as a chain
   entry always has. NRG, BPM and TRN leave `--` on any turn, at ENERGY 0, the tempo playing and
   TRANSPOSE 0.
@@ -664,14 +673,15 @@ a CHAIN entry opens its SECTION view; the list's own keys are unchanged.
   on from it and is saved as usual.
 - **Quick fill** (hold OK): MUT CAP with the mutes as they stand, SCN the scene on side B, MRP
   SNAP when the morph is past half way to B, else SNAP A, NRG the ENERGY, TRN the TRANSPOSE,
-  BPM the tempo playing. Dial the
+  BPM the tempo playing. KIT stays as it is: what plays is not a stored kit. Dial the
   breakdown in by ear, then hold OK.
 - **The list** marks an entry with fields of its own: under its mute state on the lane, `S4`
   (its scene) or `+` for any other field; the cursor's entry lists them under MUTES.
 - **Saved** in PROJECT.BIN section 10. A project from before this opens with every field `--`; an
   older build plays pattern, repeats and mute recall, and reads a CAP entry as `--`. TRN sits in
   a byte of the record that builds before it wrote 0 and ignore, so they play such an entry
-  untransposed.
+  untransposed. KIT follows the 64 records at the end of the section, which older builds do not
+  read: they play every entry with the kit it has.
 
 ## The performance mixer (push VALUE + STEP)
 

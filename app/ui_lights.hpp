@@ -499,8 +499,13 @@
                 clock_refused_ = !enaga::clock::stop();
                 if (!clock_refused_ || !enaga::clock::running()) enaga::clock::locate(0);
                 notice("SONG END");
+                // A NEXT waits for the outside STOP when the outside clock runs on.
+                if (clock_refused_ && enaga::clock::running() && storage_.next_name() != nullptr) {
+                    notice("NEXT WAITS FOR STOP");
+                }
             }
         }
+        service_next_song();
 
         // The user's MIDI CH, for PROG CHG OUT: Enaga's setting, which only this context reads.
         {
@@ -542,6 +547,23 @@
                 morph_ = engine_.morph();
                 energy_ = engine_.energy();
                 transpose_ = engine_.transpose();   // TRN
+            }
+            // A section's KIT that missed its boundary, or could not be read: said, since the
+            // section then plays late, or with the kit it had.
+            const uint8_t lates = storage_.section_kit_lates();
+            if (lates != section_kit_lates_seen_) {
+                section_kit_lates_seen_ = lates;
+                notice_logged("KIT LATE");
+            }
+            const uint8_t errors = storage_.section_kit_errors();
+            if (errors != section_kit_errors_seen_) {
+                section_kit_errors_seen_ = errors;
+                char *out = notice_buffer_;
+                append(out, "KIT K");
+                append_number(out, uint32_t(storage_.section_kit_error()));
+                append(out, " NOT READ");
+                *out = 0;
+                notice_logged(notice_buffer_);
             }
             // A section's BPM: only this context may set Enaga's clock. Refused under an outside
             // clock, which the song then follows, said once a run of the transport.

@@ -968,11 +968,17 @@
         }
         *out = 0;
         caption_right(px, line, busy != nullptr ? 15 : 12);
+        // The third page is the project's own eight, the song kits a section's KIT recalls.
+        const bool song = Storage::song_kit_slot(first);
         out = line;
-        append(out, "SLOTS ");
-        append_padded(out, uint32_t(first + 1), 2);
-        *out++ = '-';
-        append_padded(out, uint32_t(first + 8), 2);
+        if (song) {
+            append(out, "SONG KITS K1-K8");
+        } else {
+            append(out, "SLOTS ");
+            append_padded(out, uint32_t(first + 1), 2);
+            *out++ = '-';
+            append_padded(out, uint32_t(first + 8), 2);
+        }
         *out = 0;
         paint::small_text(px, 0, 18, line, 13);
 
@@ -983,7 +989,12 @@
             const bool here = slot == kit_cursor_;
             char num[12];
             out = num;
-            append_padded(out, uint32_t(slot + 1), 2);
+            if (song) {
+                *out++ = 'K';
+                append_number(out, uint32_t(slot - Storage::kSongKitFirst + 1));
+            } else {
+                append_padded(out, uint32_t(slot + 1), 2);
+            }
             *out = 0;
             if (here) canvas.rect(0, y, 124, 10, 15);
             paint::small_text(px, 1, y + 3, num, here ? 0 : 10);
@@ -1000,7 +1011,11 @@
                     break;
                 case Storage::SlotState::empty:
                     if (here) {
-                        paint::small_text(px, 12, y + 3, "EMPTY: FUNC+DOWN SAVES HERE", 0);
+                        paint::small_text(px, 12, y + 3,
+                                          song && !storage_.song_kits_ready()
+                                              ? "EMPTY: SAVE PROJECT FIRST"
+                                              : "EMPTY: FUNC+DOWN SAVES HERE",
+                                          0);
                     } else {
                         paint::dotted_h(px, 12, 120, y + 5, 3, 3);
                     }

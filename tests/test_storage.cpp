@@ -474,6 +474,9 @@ const Expect kTable[] = {
     // The other direction: the kit the FILE holds is copied into the machines. Nothing a file
     // holds changes, so nothing is dirtied.
     {Cmd::kit_recall, 0u, "kit_recall"},
+    // A section's KIT reaches `project_.kit` only when its entry starts, which may be passes
+    // later or never: Storage marks the kit when Status::section_kit_landed says it did.
+    {Cmd::section_kit, 0u, "section_kit"},
 
     // Both stores: `project_.settings.root`/`scale` for PROJECT.BIN and `live().root`/`scale`,
     // which core/serialize puts in the BANK file and which core/scale actually reads. Marking
@@ -844,8 +847,8 @@ TEST(storage_every_file_of_a_project_round_trips_through_the_card) {
 
     // The sizes tests/test_project.cpp pins from the serializer, reached here through the real
     // card protocol: a file that came out a different size means the two have drifted apart.
-    CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN")), 1017);
-    CHECK_EQ(project_bytes(), 1017u);
+    CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN")), 1081);
+    CHECK_EQ(project_bytes(), 1081u);
     CHECK_EQ(host.file_bytes(card_path("KIT.BIN")), 1614);
     CHECK_EQ(kit_bytes(engine().project().kit), 1614u);
     CHECK_EQ(host.file_bytes(card_path("PERFORM.BIN")), 5773);
@@ -1457,7 +1460,8 @@ TEST(storage_a_card_that_fills_at_the_banks_stops_there_and_says_so) {
     storage().request_save();
     pump(4);                                      // begin, then PROJECT.BIN, KIT.BIN, PERFORM.BIN
     CHECK_EQ(storage().busy_text(), "SAVING");
-    CHECK_EQ(storage().progress(), 3 * 100 / (kFileN));   // three files down, the banks next
+    // Three files down, the banks next; a save's steps end with the eight song kits' copies.
+    CHECK_EQ(storage().progress(), 3 * 100 / (kFileN + int(kSongKits)));
     CHECK(host.has_file(card_path("PERFORM.BIN")));
     CHECK(!host.has_file(card_path("BANK_A.BIN")));
 
@@ -1757,7 +1761,7 @@ TEST(storage_an_autosave_writes_every_file_and_leaves_the_project_dirty) {
         }
         CHECK(host.has_file(card_path(kFiles[i], true)));
     }
-    CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN", true)), 1017);
+    CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN", true)), 1081);
     CHECK_EQ(host.file_bytes(card_path("KIT.BIN", true)), 1614);
     CHECK_EQ(host.file_bytes(card_path("PERFORM.BIN", true)), 5773);
 
@@ -3948,9 +3952,9 @@ TEST(storage_a_damaged_or_empty_kit_slot_changes_nothing) {
 TEST(storage_kit_requests_need_a_slot_and_a_card) {
     clean();
     CHECK(!storage().request_kit_save(-1));
-    CHECK(!storage().request_kit_save(Storage::kKitSlots));
+    CHECK(!storage().request_kit_save(Storage::kKitBrowserSlots));
     CHECK(!storage().request_kit_load(-1));
-    CHECK(!storage().request_kit_load(Storage::kKitSlots));
+    CHECK(!storage().request_kit_load(Storage::kKitBrowserSlots));
 
     FakeHost::the().set_card(false);
     storage().on_card(false);
@@ -4523,6 +4527,53 @@ TEST(storage_opening_a_folder_that_is_not_a_project_changes_nothing) {
     CHECK_EQ(std::strcmp(storage().project_name(), name), 0);
     CHECK(engine().pattern().tracks[0].steps[7].flags != 0);
     CHECK(settle());
+}
+
+TEST(storage_a_next_song_waits_for_begin_then_reports_ready_or_failed_once) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    CHECK(!storage().queue_next("../X"));
+    CHECK(storage().next_name() == nullptr);
+    CHECK(!storage().begin_next());                         // nothing queued
+    CHECK(storage().next_state() == Storage::NextState::none);
+
+    // A project on the card, queued: nothing is read until begin_next.
+    char kept[Storage::kNameBytes];
+    std::strcpy(kept, storage().project_name());
+    CHECK(storage().request_save_as("SONG TWO"));
+    CHECK(pump_until_idle());
+    CHECK(storage().request_save_as(kept));
+    CHECK(pump_until_idle());
+    CHECK(storage().queue_next("SONG TWO"));
+    CHECK(std::strcmp(storage().next_name(), "SONG TWO") == 0);
+    CHECK(!pump_until_idle(20));
+    CHECK(std::strcmp(storage().project_name(), kept) == 0);
+    CHECK(storage().next_state() == Storage::NextState::none);
+
+    CHECK(storage().begin_next());
+    CHECK(storage().next_name() == nullptr);
+    CHECK(storage().next_state() == Storage::NextState::loading);
+    CHECK(pump_until_idle());
+    CHECK(settle());
+    CHECK(storage().next_state() == Storage::NextState::ready);
+    CHECK(storage().next_state() == Storage::NextState::none);   // once
+    CHECK(std::strcmp(storage().project_name(), "SONG TWO") == 0);
+
+    // A folder that is not a project: failed, once, and the song stays.
+    CHECK(host.write_file("/ENAGA/DATA/STRATA/PROJECTS/JUNK/NOTES.TXT", "x", 1));
+    CHECK(storage().queue_next("JUNK"));
+    CHECK(storage().begin_next());
+    CHECK(pump_until_idle());
+    CHECK(settle());
+    CHECK(storage().next_state() == Storage::NextState::failed);
+    CHECK(storage().next_state() == Storage::NextState::none);
+    CHECK(std::strcmp(storage().project_name(), "SONG TWO") == 0);
+
+    // Cancelled before the stop: nothing opens.
+    CHECK(storage().queue_next(kept));
+    storage().cancel_next();
+    CHECK(storage().next_name() == nullptr);
+    CHECK(!storage().begin_next());
 }
 
 TEST(storage_project_names_are_what_the_panel_can_type) {
@@ -6160,4 +6211,176 @@ TEST(storage_a_one_zone_track_with_a_sound_of_its_own_loads_as_a_zone) {
     CHECK(load_sample(kLoopTrack));
     CHECK_EQ(int(engine().zones_for_load(kLoopTrack).count), 1);
     CHECK_EQ(int(engine().zones_for_load(kLoopTrack).sound[0].gain), 12);
+}
+
+// --- a section's KIT ---------------------------------------------------------------
+
+namespace {
+
+const char *data_path(const char *a, const char *b = "", const char *c = "") {
+    static char path[ENAGA_FILE_PATH_MAX + 1];
+    std::snprintf(path, sizeof path, "%s%s%s%s", kDataFolder, a, b, c);
+    return path;
+}
+
+// The clock a tick a pass: four-step patterns are 96 ticks a pass.
+uint32_t g_sk_tick = 0;
+void sk_tick(int n = 1) {
+    for (int i = 0; i < n; i++) {
+        FakeHost::the().deliver_tick(g_sk_tick++, 0);
+        pump();
+    }
+}
+
+// A two-entry chain on two four-step patterns, entry 2 (index 1) naming song kit `kit`, in a
+// project saved whole, so its song kits can be stored. Track 0's fader is 10 before.
+void section_kit_project(uint8_t kit, uint8_t first_kit = 0) {
+    clean();
+    Project &project = engine().project_for_load();
+    for (int i = 0; i < kChainEntries; i++) {
+        project.chain[i] = ChainEntry{};
+        project.chain_extra[i] = SectionExtra{};
+    }
+    project.chain[0] = ChainEntry{0, 0, 1, 0};
+    project.chain[1] = ChainEntry{0, 1, 1, 0};
+    project.settings.chain_length = 2;
+    project.patterns[0][0].master_length = 4;
+    project.patterns[0][1].master_length = 4;
+    project.chain_extra[0].kit = first_kit;
+    project.chain_extra[1].kit = kit;
+    storage().request_save();
+    CHECK(settle());
+    CHECK(storage().song_kits_ready());
+    g_sk_tick = 0;
+}
+
+}  // namespace
+
+TEST(storage_a_section_kit_lands_on_its_entrys_boundary) {
+    section_kit_project(2);
+    FakeHost &host = FakeHost::the();
+    // K2: track 0's fader at 120, stored in the project's folder.
+    post(Cmd::set_param, 0, 0, uint8_t(kLvl), 120);
+    pump(2);
+    CHECK(storage().request_kit_save(Storage::kSongKitFirst + 1));
+    CHECK(kit_settle());
+    CHECK(host.has_file(card_path("KIT_2.BIN")));
+    CHECK(!host.has_file(data_path("/KITS/KIT_17.BIN")));
+    post(Cmd::set_param, 0, 0, uint8_t(kLvl), 10);
+    pump(2);
+    storage().request_save();
+    CHECK(settle());
+    CHECK(!storage().dirty());
+
+    host.set_running(true);
+    sk_tick();
+    post(Cmd::set_chain, 0, 0, 1);
+    // Entry 1 plays with the fader as it is; the kit is read ahead and held, not applied.
+    sk_tick(4);
+    CHECK_EQ(int(engine().chain().entry), 0);
+    CHECK_EQ(int(kit_value(0, kLvl)), 10);
+    // At the block entry 2 starts in, the kit is there: on the boundary, not after it.
+    bool seen = false;
+    for (int i = 0; i < 400 && !seen; i++) {
+        sk_tick();
+        if (engine().chain().entry == 1) {
+            seen = true;
+            CHECK_EQ(int(kit_value(0, kLvl)), 120);
+            // The machines read it at once (params_from_kit rebuilds what they play); the
+            // performance layer's copy, which the screen and the scenes start from, a block on.
+            sk_tick();
+            CHECK_EQ(int(engine().performed(0, kLvl)), 120);
+        } else {
+            CHECK_EQ(int(kit_value(0, kLvl)), 10);
+        }
+    }
+    CHECK(seen);
+    CHECK_EQ(int(storage().section_kit_lates()), 0);
+    CHECK_EQ(int(storage().section_kit_errors()), 0);
+    pump(4);
+    CHECK(storage().dirty());              // the kit differs from KIT.BIN, as after a recall
+    // Back on entry 1, whose KIT is `--`: the kit stays as entry 2 left it.
+    for (int i = 0; i < 400 && engine().chain().entry != 0; i++) sk_tick();
+    CHECK_EQ(int(engine().chain().entry), 0);
+    CHECK_EQ(int(kit_value(0, kLvl)), 120);
+    host.set_running(false);
+    post(Cmd::set_chain, 0, 0, 0);
+    pump(2);
+}
+
+TEST(storage_a_section_kit_the_first_entry_wants_lands_late_once) {
+    section_kit_project(0, 3);
+    FakeHost &host = FakeHost::the();
+    post(Cmd::set_param, 0, 0, uint8_t(kLvl), 77);
+    pump(2);
+    CHECK(storage().request_kit_save(Storage::kSongKitFirst + 2));
+    CHECK(kit_settle());
+    post(Cmd::set_param, 0, 0, uint8_t(kLvl), 10);
+    pump(2);
+    // Starting the chain starts entry 1 at once: nothing could be read ahead for it.
+    host.set_running(true);
+    sk_tick();
+    post(Cmd::set_chain, 0, 0, 1);
+    for (int i = 0; i < 50 && kit_value(0, kLvl) != 77; i++) sk_tick();
+    CHECK_EQ(int(kit_value(0, kLvl)), 77);
+    CHECK_EQ(int(engine().chain().entry), 0);
+    CHECK_EQ(int(storage().section_kit_lates()), 1);
+    // Entry 2 is `--`; entry 1 comes round again and this time its kit was read ahead.
+    post(Cmd::set_param, 0, 0, uint8_t(kLvl), 10);
+    for (int i = 0; i < 400 && engine().chain().entry != 1; i++) sk_tick();
+    for (int i = 0; i < 400 && engine().chain().entry != 0; i++) sk_tick();
+    CHECK_EQ(int(kit_value(0, kLvl)), 77);
+    CHECK_EQ(int(storage().section_kit_lates()), 1);
+    host.set_running(false);
+    post(Cmd::set_chain, 0, 0, 0);
+    pump(2);
+}
+
+TEST(storage_a_section_naming_an_empty_song_kit_says_so_once_and_plays_on) {
+    section_kit_project(5);
+    FakeHost &host = FakeHost::the();
+    host.remove_file(card_path("KIT_5.BIN"));
+    const int before = int(kit_value(0, kLvl));
+    host.set_running(true);
+    sk_tick();
+    post(Cmd::set_chain, 0, 0, 1);
+    sk_tick(40);
+    CHECK_EQ(int(storage().section_kit_errors()), 1);   // asked once, not every pass
+    CHECK_EQ(int(storage().section_kit_error()), 5);
+    for (int i = 0; i < 400 && engine().chain().entry != 1; i++) sk_tick();
+    CHECK_EQ(int(engine().chain().entry), 1);
+    CHECK_EQ(int(kit_value(0, kLvl)), before);            // the entry plays with the kit it has
+    host.set_running(false);
+    post(Cmd::set_chain, 0, 0, 0);
+    pump(2);
+}
+
+TEST(storage_a_song_kit_needs_the_projects_folder_and_travels_with_save_as_and_rename) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    storage().request_new(true);
+    CHECK(settle());
+    CHECK(!storage().song_kits_ready());
+    CHECK(!storage().request_kit_save(Storage::kSongKitFirst));     // no folder to put it in
+    CHECK(storage().request_kit_save(0));                           // the library needs none
+    CHECK(kit_settle());
+    storage().request_save();
+    CHECK(settle());
+    CHECK(storage().song_kits_ready());
+    CHECK(storage().request_kit_save(Storage::kSongKitFirst + 7));  // K8
+    CHECK(kit_settle());
+    CHECK(host.has_file(card_path("KIT_8.BIN")));
+    char first[Storage::kNameBytes];
+    std::strcpy(first, storage().project_name());
+
+    CHECK(storage().request_save_as("SKCOPY"));
+    CHECK(settle());
+    CHECK(host.has_file(card_path("KIT_8.BIN")));                   // copied into SKCOPY
+    CHECK(!host.has_file(card_path("KIT_1.BIN")));                  // never stored: not made
+    CHECK(storage().request_rename("SKCOPY", "SKMOVED"));
+    CHECK(settle());
+    CHECK_EQ(std::strcmp(storage().project_name(), "SKMOVED"), 0);
+    CHECK(host.has_file(card_path("KIT_8.BIN")));
+    CHECK(!host.has_file(data_path("/PROJECTS/SKCOPY/KIT_8.BIN")));
+    CHECK(host.has_file(data_path("/PROJECTS/", first, "/KIT_8.BIN")));
 }
