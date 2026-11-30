@@ -123,7 +123,8 @@ TEST(help_knob_words_fit_beside_a_three_letter_name) {
     CHECK(std::strcmp(help_param_words(uint8_t(MachineId::perc), 24), "NOISE MIX") == 0);  // NOIS
     CHECK(std::strcmp(help_param_words(uint8_t(MachineId::perc), 27), "") == 0);
     CHECK(std::strcmp(help_param_words(uint8_t(MachineId::fm), 40), "MODULATOR WAVE") == 0);  // OPS
-    CHECK(std::strcmp(help_param_words(uint8_t(MachineId::fm), 41), "") == 0);
+    CHECK(std::strcmp(help_param_words(uint8_t(MachineId::fm), 41), "ACCENT TO INDEX") == 0);
+    CHECK(std::strcmp(help_param_words(uint8_t(MachineId::fm), 42), "") == 0);
     CHECK(std::strcmp(help_param_words(uint8_t(MachineId::midi), 24), "") == 0);  // no page
 }
 
@@ -171,6 +172,7 @@ TEST(help_starts_on_the_screens_own_page) {
     // FM4's ninth page is OPS, the modulator pair's wave.
     CHECK(first_page_has(place_of(HelpScreen::edit, 10, int(MachineId::fm)), "EDIT OPS FM4"));
     CHECK(first_page_has(place_of(HelpScreen::edit, 10, int(MachineId::fm)), "SIN2 HOLLOW  ODD"));
+    CHECK(first_page_has(place_of(HelpScreen::edit, 10, int(MachineId::fm)), "ACC: ACCENTS BRIGHTER"));
     // SNARE and HAT read it as pages of their own.
     CHECK(first_page_has(place_of(HelpScreen::edit, 6, int(MachineId::snare)), "EDIT CLAP SNR"));
     CHECK(first_page_has(place_of(HelpScreen::edit, 6, int(MachineId::hat)), "EDIT CYM HAT"));

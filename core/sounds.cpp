@@ -476,13 +476,15 @@ constexpr SoundPreset kFmPresets[] = {
     // The index (95) and IEN at the top put the brightness in the strike, VEL makes a hard hit
     // bark, and a touch of feedback adds edge. At IDX 50 it had almost nothing above 1 kHz even
     // in its attack, an organ more than a piano (the sound review, 2026-11-27).
-    {"EPIANO", {72, 24, 95, 10}, FLAT, {96, 127, 120, 80}, NO_ASR, {30, 64, 60, 13}},
+    {"EPIANO", {72, 24, 95, 10}, FLAT, {96, 127, 120, 80}, NO_ASR, {30, 64, 60, 13},
+     {0, 40, 0, 0}},
     // A bell: 1:3.5, inharmonic, ringing for seconds while the index falls away.
     {"BELL", {72, 72, 60, 0}, FLAT, {115, 110, 60, 72}, NO_ASR, {40, 64, 30, 13}},
     // A bass: the full stack with feedback, short and growling, the index snapping shut. More
     // index and feedback (2026-11-29): 4-8 kHz of a rolling line had sat 7-23 dB under RY
     // Oblivion's bass loops, now level with them.
-    {"BASS", {8, 24, 80, 55}, FLAT, {60, 110, 70, 122}, NO_ASR, {0, 64, 0, 13}},
+    {"BASS", {8, 24, 80, 55}, FLAT, {60, 110, 70, 122}, NO_ASR, {0, 64, 0, 13},
+     {0, 64, 0, 0}},
     // Brass: a slow index rise to a held, half-open tone. Chords. IDX 75 and feedback for the
     // rasp: 4-8 kHz of a chord line had been 19-58 dB under the stab loops, now 7-12 (2026-11-29).
     {"BRASS", {40, 24, 75, 50}, FLAT, {80, 90, 60, 61}, {40, 100, 30, 80}, {20, 64, 40, 13}},
@@ -500,16 +502,20 @@ constexpr SoundPreset kFmPresets[] = {
     {"GLASS", {56, 104, 45, 20}, FLAT, {85, 110, 70, 92}, NO_ASR, {20, 64, 50, 13}},
     // A blip: two pairs at 1:1, the index all in the strike, short. The bleep in bleep techno.
     // More index (2026-11-29): still a bleep, with a few more partials.
-    {"BLIP", {72, 24, 90, 0}, FLAT, {55, 127, 80, 120}, NO_ASR, {0, 64, 40, 13}},
+    {"BLIP", {72, 24, 90, 0}, FLAT, {55, 127, 80, 120}, NO_ASR, {0, 64, 40, 13},
+     {0, 50, 0, 0}},
     // A chime: 1:14, high glassy partials over a long ring.
     {"CHIME", {72, 120, 40, 0}, FLAT, {120, 110, 60, 72}, NO_ASR, {30, 64, 30, 13}},
     // A dub stab: pairs at 1:1, the index falling over a medium decay, a touch of detune and of
     // feedback. At IDX 45 it was a sine thud, its fourth harmonic up 26-44 dB under the
     // library's stabs; IDX 80 with IEN 110 puts the strike back (2026-11-29).
-    {"DUBSTB", {72, 24, 80, 30}, FLAT, {70, 110, 60, 99}, NO_ASR, {20, 64, 50, 13}},
+    {"DUBSTB", {72, 24, 80, 30}, FLAT, {70, 110, 60, 99}, NO_ASR, {20, 64, 50, 13},
+     {0, 45, 0, 0}},
     // A drone: three carriers over one modulator, a slow swell, the index held, feedback for
     // breath. Long notes.
     {"DRONE", {88, 40, 50, 40}, FLAT, {100, 30, 30, 72}, {60, 120, 100, 90}, {50, 70, 30, 13}},
+    // (EPIANO, BASS, BLIP and DUBSTB end on ACC, the last four bytes' second: an accent strikes
+    // harder, with up to half as much index again. 2026-11-30.)
     // The modulator waves (WAV, the last four bytes' first; 2026-11-30). A reed: two pairs at
     // 1:1 with SIN2, whose odd harmonics make the hollow tone of a clarinet or a reed organ. Held.
     {"REED", {72, 24, 62, 20}, FLAT, {80, 60, 60, 72}, {10, 100, 30, 80}, {20, 64, 40, 13},
@@ -619,9 +625,9 @@ uint64_t sound_preset_writes(uint8_t machine) {
         case MachineId::hat: return (kSrcFltrAmp | kDrumPageBits) & ~(uint64_t(1) << kHatChoke);
         case MachineId::va_mono:
         case MachineId::va_poly: return kSrcFltrAmp | kAsrBits | kOscBits;
-        // And WAV, the first of the SCN slots (dsp/fm.hpp); its other three are not read.
+        // And WAV and ACC, the first two of the SCN slots (dsp/fm.hpp); the other two are not read.
         case MachineId::fm:
-            return kSrcFltrAmp | kAsrBits | kOscBits | (uint64_t(1) << kSoundScnFirst);
+            return kSrcFltrAmp | kAsrBits | kOscBits | (uint64_t(3) << kSoundScnFirst);
         case MachineId::wave_mono:
         case MachineId::wave_poly: return kSrcFltrAmp | kAsrBits | kOscBits | kScnBits;
         case MachineId::grain:
@@ -634,13 +640,15 @@ uint64_t sound_preset_writes(uint8_t machine) {
 namespace {
 
 // The preset's value for KitTrack parameter p (only meaningful where the mask is set).
-uint8_t value_of(const SoundPreset &s, int p) {
+uint8_t value_of(const SoundPreset &s, int p, uint8_t machine) {
     if (p < 4) return s.src[p];
     if (p < 8) return s.fltr[p - 4];
     if (p < 12) return s.amp[p - 8];
     if (p >= kSoundAsrFirst && p < kSoundAsrFirst + 4) return s.asr[p - kSoundAsrFirst];
     if (p >= kSoundOscFirst && p < kSoundOscFirst + 4) return s.osc[p - kSoundOscFirst];
     if (p >= kSoundScnFirst && p < kSoundScnFirst + 4) {
+        // FM4's OPS knobs are their own numbers: left out is SIN and no accent lift.
+        if (machine == uint8_t(MachineId::fm)) return s.scn[p - kSoundScnFirst];
         const bool scans = s.scn[0] != 0 || s.scn[1] != 0 || s.scn[2] != 0 || s.scn[3] != 0;
         return scans ? s.scn[p - kSoundScnFirst] : kKitScnDefault[p - kSoundScnFirst];
     }
@@ -654,7 +662,7 @@ bool sound_preset_apply(uint8_t machine, int index, uint8_t *params) {
     if (s == nullptr || params == nullptr) return false;
     const uint64_t mask = sound_preset_writes(machine);
     for (int p = 0; p < kKitParams; p++) {
-        if ((mask >> p) & 1u) params[p] = value_of(*s, p);
+        if ((mask >> p) & 1u) params[p] = value_of(*s, p, machine);
     }
     return true;
 }
@@ -664,7 +672,7 @@ bool sound_preset_matches(uint8_t machine, int index, const uint8_t *params) {
     if (s == nullptr || params == nullptr) return false;
     const uint64_t mask = sound_preset_writes(machine);
     for (int p = 0; p < kKitParams; p++) {
-        if (((mask >> p) & 1u) && params[p] != value_of(*s, p)) return false;
+        if (((mask >> p) & 1u) && params[p] != value_of(*s, p, machine)) return false;
     }
     return true;
 }
@@ -683,7 +691,7 @@ bool machine_defaults_apply(uint8_t machine, uint8_t *params) {
     }
     const SoundPreset *s = sound_preset(machine, 0);
     if (s == nullptr) return false;
-    for (int p = 0; p < 12; p++) params[p] = value_of(*s, p);
+    for (int p = 0; p < 12; p++) params[p] = value_of(*s, p, machine);
     if (machine_has_asr_page(machine)) {
         for (int p = 0; p < 4; p++) params[kSoundAsrFirst + p] = s->asr[p];
         if (machine_has_osc_page(machine)) {
@@ -691,7 +699,7 @@ bool machine_defaults_apply(uint8_t machine, uint8_t *params) {
         }
     }
     if (machine_has_scn_page(machine)) {
-        for (int p = 0; p < 4; p++) params[kSoundScnFirst + p] = value_of(*s, kSoundScnFirst + p);
+        for (int p = 0; p < 4; p++) params[kSoundScnFirst + p] = value_of(*s, kSoundScnFirst + p, machine);
     }
     return true;
 }

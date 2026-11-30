@@ -588,8 +588,9 @@ constexpr const char *kHatCymNames[kAsrParams] = {"TLV", "TDC", "THP", "OPN"};
 constexpr const char *kPercNoiseNames[kAsrParams] = {"NSE", "NDC", "NCL", "---"};
 // And its TAPS page's (the SCN slots).
 constexpr const char *kKickTapNames[kScnParams] = {"TAP", "TDV", "TFB", "TDC"};
-// FM4's OPS page's (the SCN slots too): the modulator pair's wave (dsp/fm.hpp); three are free.
-constexpr const char *kFmOpsNames[kScnParams] = {"WAV", "---", "---", "---"};
+// FM4's OPS page's (the SCN slots too): the modulator pair's wave and the accent's lift of the
+// index (dsp/fm.hpp); two are free.
+constexpr const char *kFmOpsNames[kScnParams] = {"WAV", "ACC", "---", "---"};
 
 // The ASR page's encoder names (dsp/va.cpp's table). Only the VAs read the page; on any other
 // machine its four slots show "---".

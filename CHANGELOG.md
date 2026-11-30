@@ -8,6 +8,10 @@ the project file format or the controls.
 
 ### Added
 
+- **FM4: ACC, accent to the tone.** The OPS page's second knob makes an accented note brighter
+  as well as louder: its index rises with ACC, to twice its value at 127. At 0 an accent changes
+  the level only. EPIANO, BASS, BLIP and DUBSTB come with ACC up. A project from before it opens
+  with ACC at 0 and sounds as it did. No CPU cost.
 - **FM4: modulator waves, the OPS page.** FM4's ninth EDIT page has WAV, the wave of the
   modulator pair: `SIN` (FM as it was), `SIN2` (hollow, odd harmonics), `HALF` (warm, even
   harmonics) and `DBL` (glassy). Three of the waves the classic 4-operator synths had beside

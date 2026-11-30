@@ -165,10 +165,13 @@ TEST(sounds_a_preset_writes_its_pages_and_leaves_the_mix_the_lfo_and_the_arp) {
     }
     CHECK(((sound_preset_writes(uint8_t(MachineId::va_mono)) >> kSoundAsrFirst) & 1u) != 0);
     uint8_t params[kKitParams] = {};
-    // FM4 writes WAV, the first SCN slot, and leaves the other three: a sound from before the
-    // waves puts it back on the sine, and the wave presets each pick theirs.
+    // FM4 writes WAV and ACC, the first two SCN slots, and leaves the other two: a sound from
+    // before the waves puts it back on the sine, and the wave presets each pick theirs. ACC is
+    // the preset's own number, 0 where it names none (not SCN's default SPD, which a WAVE or
+    // KICK preset that leaves the page out writes there).
     const uint8_t fm = uint8_t(MachineId::fm);
-    CHECK(((sound_preset_writes(fm) >> kSoundScnFirst) & 0xFu) == 1u);
+    CHECK(((sound_preset_writes(fm) >> kSoundScnFirst) & 0xFu) == 3u);
+    bool lifts = false;
     bool waves[kKitFmWaves] = {};
     for (int i = 0; i < sound_preset_count(fm); i++) {
         for (int p = 0; p < kKitParams; p++) params[p] = 77;
@@ -176,10 +179,14 @@ TEST(sounds_a_preset_writes_its_pages_and_leaves_the_mix_the_lfo_and_the_arp) {
         CHECK(sound_preset_apply(fm, i, params));
         CHECK(params[kSoundScnFirst] < kKitFmWaves);
         CHECK_EQ(int(params[kSoundScnFirst]), int(sound_preset(fm, i)->scn[0]));
-        CHECK_EQ(int(params[kSoundScnFirst + 1]), 77);
+        CHECK_EQ(int(params[kSoundScnFirst + 1]), int(sound_preset(fm, i)->scn[1]));
+        CHECK_EQ(int(params[kSoundScnFirst + 2]), 77);
+        CHECK_EQ(int(params[kSoundScnFirst + 3]), 77);
         waves[params[kSoundScnFirst]] = true;
+        lifts = lifts || params[kSoundScnFirst + 1] != 0;
     }
     for (bool heard : waves) CHECK(heard);
+    CHECK(lifts);
     for (int p = 0; p < kKitParams; p++) params[p] = 0;
     CHECK(!sound_preset_apply(uint8_t(MachineId::sample), 0, params));
     CHECK(!sound_preset_apply(uint8_t(MachineId::kick), 99, params));

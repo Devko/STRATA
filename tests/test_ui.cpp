@@ -12345,7 +12345,7 @@ TEST(ui_a_percs_asr_page_is_nois) {
 
 TEST(ui_fm4s_ninth_page_is_ops_and_wav_names_its_waves) {
     // FM4 reads the SCN page's first slot as WAV, the modulator pair's wave (dsp/fm.hpp): a
-    // number that stops at the last wave. The page is OPS and its other three knobs are not read.
+    // number that stops at the last wave, and the second as ACC. The page is OPS; two knobs are free.
     Strata &app = fresh();
     post_track(Cmd::set_machine, 0, uint8_t(MachineId::fm));
     pump(4);
@@ -12373,11 +12373,19 @@ TEST(ui_fm4s_ninth_page_is_ops_and_wav_names_its_waves) {
     app.on_encoder(0, +20);
     pump();
     CHECK_EQ(int(app_engine().params(0).v[kScnFirst]), kFmWaves - 1);
-    // The three free knobs do nothing.
-    const uint8_t before = app_engine().params(0).v[kScnFirst + 1];
+    // ACC, the second knob: a plain amount (not the WAVE pair's SPD, a rate, in the same slot).
+    CHECK(screen_has(app, "ACC"));
+    post_cmd_track_param(0, kScnFirst + 1, 0);
+    pump(4);
     app.on_encoder(1, +5);
     pump();
-    CHECK_EQ(int(app_engine().params(0).v[kScnFirst + 1]), int(before));
+    CHECK_EQ(int(app_engine().params(0).v[kScnFirst + 1]), 5);
+    check_layout(app, "EDIT OPS, FM4 with ACC turned");
+    // The two free knobs do nothing.
+    const uint8_t before = app_engine().params(0).v[kScnFirst + 2];
+    app.on_encoder(2, +5);
+    pump();
+    CHECK_EQ(int(app_engine().params(0).v[kScnFirst + 2]), int(before));
     key(ENAGA_KEY_F4);
 }
 

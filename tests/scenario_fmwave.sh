@@ -8,10 +8,11 @@
 #   PLAY, EDIT, DOWN x6, FUNC+EDIT, DOWN x4, EDIT   -> track 7 on FM4 (scenario_fm.sh)
 #   SELECT_LEFT                                     -> the pages wrap: scr EDIT OPS
 #   turn A 3                                        -> WAV SIN SIN2 HALF DBL
+#   turn B 60                                       -> ACC up: accents lift the index
 #
 # Keys (third_party/enaga/include/enaga/abi.h): F5 = 22 PLAY, F8 = 28 EDIT, F1 = 19 FUNC,
-# DOWN = 25, SELECT_LEFT = 8. Encoder 0 is A. The first press comes late: the panel link is not
-# streaming in the first ~200 M cycles.
+# DOWN = 25, SELECT_LEFT = 8. Encoders 0 and 1 are A and B. The first press comes late: the
+# panel link is not streaming in the first ~200 M cycles.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -49,7 +50,7 @@ python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
     --key 19@580000000 --key 28@585000000 \
     --key 25@620000000 --key 25@650000000 --key 25@680000000 --key 25@710000000 \
     --key 28@750000000 \
-    --key 8@830000000 --turn 0:3@950000000 \
+    --key 8@830000000 --turn 0:3@950000000 --turn 1:60@1100000000 \
     > "$LOG" 2>&1 || {
     echo "FAIL: emulate.py exited non-zero" >&2
     tail -30 "$LOG" >&2
