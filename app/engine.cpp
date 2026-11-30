@@ -92,6 +92,8 @@ static_assert(kSoundOscFirst == kOscFirst && kFactoryOsc == kOscFirst,
               "core/'s OSC page and dsp/track.hpp's have diverged");
 static_assert(kSoundScnFirst == kScnFirst && kKitScnFirst == kScnFirst && kKitOscEnd == kOscEnd,
               "core/'s SCN page and dsp/track.hpp's have diverged");
+static_assert(kKitMixFirst == kMixFirst && kKitMixParams == kMixParams && kKitMixDuckIndex == kMixDuck,
+              "core/'s MIX page and dsp/track.hpp's have diverged");
 
 static_assert(kLfoTrigFree == uint8_t(LfoTrig::free) && kLfoTrigRetrig == uint8_t(LfoTrig::retrig) &&
                   kLfoTrigOneShot == uint8_t(LfoTrig::one_shot) &&
@@ -407,7 +409,10 @@ bool Engine::make_room_for_poly_voice(int track, uint8_t note) {
     // note to a machine asks here first, so this is the one place that holds it back.
     if (frozen_[track].on()) return false;
     PolyMachine *target = polys_[track];
-    if (target == nullptr || !target->would_add_voice(note)) return true;
+    if (target == nullptr) return true;
+    // WID as this step sounds it, a lock on it included: the note is laid out at this width.
+    target->set_width(width_sanitized(sounding(track).v[kMixWidth]));
+    if (!target->would_add_voice(note)) return true;
 
     // A unison note (WID, core/width.hpp) takes two voices, so it makes room for two. The first
     // decides whether the note plays; past it, the machine steals one of its own if it must.
@@ -443,8 +448,20 @@ bool Engine::make_room_for_poly_voice(int track, uint8_t note) {
 
 void Engine::sync_widths() {
     for (int t = 0; t < kTracks; t++) {
-        if (machines_[t] != nullptr) machines_[t]->set_width(width_sanitized(project_.kit.tracks[t].width));
+        if (machines_[t] != nullptr) machines_[t]->set_width(width_sanitized(sounding(t).v[kMixWidth]));
     }
+}
+
+// The kit's width, chorus, slap and duck fields into MIX's parameter bytes, after a MIXER turn:
+// the base the knobs turn, and the sounding copy unless a lock holds it, as Cmd::set_param does.
+void Engine::mix_params_from_kit(int track) {
+    for (int k = 0; k < kMixParams; k++) {
+        const int p = kMixFirst + k;
+        params_[track].v[p] = kit_mix_field(project_.kit.tracks[track], k);
+        if ((locked_[track] >> p & 1u) == 0) effective_[track].v[p] = params_[track].v[p];
+    }
+    perform_dirty_ = true;
+    sync_widths();
 }
 
 // --- the CPU guard ----------------------------------------------------------------------------
@@ -507,8 +524,8 @@ void Engine::prepare_machine(int track) {
     // The sound's 16, the ASR and OSC pages' 8 and SCN's 4: a WAVE reads all of them (dsp/track.hpp). The
     // LFO and arp bytes between them are not compared, so turning an LFO knob does not re-prepare
     // a machine.
-    static_assert(kOscFirst == kAsrFirst + kAsrParams && kTrackParams == kScnFirst + kScnParams,
-                  "ASR and OSC are eight bytes compared as one run, SCN the last four");
+    static_assert(kOscFirst == kAsrFirst + kAsrParams && kScnEnd == kScnFirst + kScnParams,
+                  "ASR and OSC are eight bytes compared as one run, SCN four more; MIX is the chain's");
     if (prepare_memo_ && machine_prepared_for_[track] == machine &&
         same_bytes(machine_prepared_[track].v, params.v, kParams) &&
         same_bytes(machine_prepared_[track].v + kAsrFirst, params.v + kAsrFirst,
@@ -527,18 +544,25 @@ void Engine::prepare_chain(int track) {
     // a dry plan prepares exactly what it did before.
     ChainMix mix = mix_[track];
     mix.level *= perf_plan_.tracks;
-    // Send C, the chorus: a kit byte read here, at control rate, so nothing else has to copy it.
-    mix.chorus = float(chorus_send_sanitized(project_.kit.tracks[track].chorus)) *
-                 (1.0f / float(kChorusSendMax));
+    // MIX (WID CHO SLP DCK) from the sounding bytes, so a lock, a scene or a macro on one is
+    // heard; unmoved they are the kit's fields (mix_params_from_kit).
+    // Send C, the chorus.
+    mix.chorus = float(chorus_send_sanitized(params.v[kMixChorus])) * (1.0f / float(kChorusSendMax));
     // WID on a mono track widens its highs in the chain; a POLY track's WID is its voices' and
     // a GRAIN track's its grains' (machine_plays_width).
+    if (machines_[track] != nullptr) machines_[track]->set_width(width_sanitized(params.v[kMixWidth]));
     mix.width = machine_plays_width(machine_id_[track])
                     ? 0.0f
-                    : float(width_sanitized(project_.kit.tracks[track].width)) * (1.0f / float(kWidthMax));
-    // SLAP: the kit's four bytes, the division at the tempo. Off, the chain reads none of the
-    // other three, so they stay 0: a tempo change then does not prepare the chain again.
+                    : float(width_sanitized(params.v[kMixWidth])) * (1.0f / float(kWidthMax));
+    // DCK, in percent as the kit holds it; the source track never ducks under itself.
+    const uint8_t depth = params.v[kMixDuck];
+    mix.duck = track == duck_source_ ? 0.0f
+                                     : float(depth > kDuckDepthMax ? kDuckDepthMax : depth) / 100.0f;
+    // SLAP: its level from the bytes, the other three the kit's, the division at the tempo. Off,
+    // the chain reads none of the other three, so they stay 0: a tempo change then does not
+    // prepare the chain again.
     const KitTrack &kt = project_.kit.tracks[track];
-    mix.slap = float(slap_sanitized(kt.slap)) * (1.0f / float(kSlapMax));
+    mix.slap = float(slap_sanitized(params.v[kMixSlap])) * (1.0f / float(kSlapMax));
     mix.slap_frames = 0.0f;
     mix.slap_feedback = 0.0f;
     mix.slap_tone_hz = 0.0f;
@@ -677,6 +701,11 @@ bool Engine::apply_sound(const Command &command, int track, int) {
                 // before the copy runs. The next step rebuilds effective_ from the kit anyway,
                 // so a lock on this parameter still wins from then on.
                 effective_[track].v[command.a] = clamp_7bit(value);
+                // MIX's bytes are the kit's width, chorus, slap and duck fields as well.
+                if (command.a >= kMixFirst) {
+                    kit_mix_from_param(project_.kit.tracks[track], command.a, params_[track].v[command.a]);
+                    if (command.a == kMixDuck) apply_duck();
+                }
             }
             break;
 
@@ -840,11 +869,13 @@ bool Engine::apply_sound(const Command &command, int track, int) {
             if (command.c == 1) {
                 uint8_t &send = project_.kit.tracks[track].chorus;
                 send = send == 0 ? kChorusSendToggle : uint8_t(0);
+                mix_params_from_kit(track);
                 break;
             }
             const int next = int(project_.kit.tracks[track].chorus) + int(int8_t(command.b));
             project_.kit.tracks[track].chorus =
                 uint8_t(next < 0 ? 0 : (next > int(kChorusSendMax) ? int(kChorusSendMax) : next));
+            mix_params_from_kit(track);
             break;
         }
 
@@ -860,10 +891,11 @@ bool Engine::apply_sound(const Command &command, int track, int) {
             if (command.c == 1) {
                 if (command.a == 0) *field = *field == 0 ? kSlapToggle : uint8_t(0);
                 else if (command.a == 1) *field = uint8_t(*field >= top ? 0 : *field + 1);
-                break;
+            } else {
+                const int next = int(*field) + int(int8_t(command.b));
+                *field = uint8_t(next < 0 ? 0 : (next > top ? top : next));
             }
-            const int next = int(*field) + int(int8_t(command.b));
-            *field = uint8_t(next < 0 ? 0 : (next > top ? top : next));
+            if (command.a == 0) mix_params_from_kit(track);
             break;
         }
 
@@ -877,7 +909,7 @@ bool Engine::apply_sound(const Command &command, int track, int) {
                 const int next = int(width) + int(int8_t(command.b));
                 width = uint8_t(next < 0 ? 0 : (next > int(kWidthMax) ? int(kWidthMax) : next));
             }
-            if (machines_[track] != nullptr) machines_[track]->set_width(width);
+            mix_params_from_kit(track);
             break;
         }
 
@@ -1655,6 +1687,7 @@ bool Engine::apply_mixer(const Command &command, int track, int) {
                     break;
             }
             apply_duck();
+            if (DuckField(command.a) == DuckField::depth) mix_params_from_kit(track);
             break;
         }
 
@@ -2988,6 +3021,7 @@ void Engine::kit_from_params() {
     for (int t = 0; t < kTracks; t++) {
         KitTrack &track = project_.kit.tracks[t];
         for (int i = 0; i < kTrackParams; i++) track.params[i] = params_[t].v[i];
+        for (int p = kMixFirst; p < kMixEnd; p++) kit_mix_from_param(track, p, params_[t].v[p]);
         track.level = mix_[t].level;
         // `machine` and `sample` are not derived from anything the engine owns yet: a track's
         // machine is fixed at init until M6 makes it switchable, and sample paths arrive with
@@ -3044,6 +3078,8 @@ void Engine::params_from_kit() {
     rewire_machines();
 
     for (int t = 0; t < kTracks; t++) {
+        // MIX's bytes are the fields KIT.BIN, the factory and a kit recall set.
+        kit_mix_to_params(project_.kit.tracks[t]);
         const KitTrack &track = project_.kit.tracks[t];
         for (int i = 0; i < kTrackParams; i++) {
             params_[t].v[i] = track.params[i] > 127 ? uint8_t(127) : track.params[i];

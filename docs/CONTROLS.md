@@ -47,8 +47,8 @@ HOME "system", PLAY "◀◀", STOP "▶▶", MIXER "fx", EDIT "rec src".
    - **Arrow pad:** the cursor on the screen. UP/DOWN rows, LEFT/RIGHT sideways. OK picks, CLR
      goes back (or clears, where there is something selected to clear).
    - **Screen keys:** the screen's pages; FUNC + a screen key is **TRANSPOSE** (below), on every
-     screen. EDIT SRC FLTR AMP FX LFO ARP ENV OSC SCAN (SCAN on
-     the WAVE machines only; a page a machine lacks is stepped over); MIXER's twenty-three;
+     screen. EDIT SRC FLTR AMP FX LFO ARP ENV OSC SCAN MIX (SCAN on
+     the WAVE machines only; a page a machine lacks is stepped over; MIX on every machine); MIXER's twenty-three;
      PROJECT, CHAIN, PATTERN, SETUP, PROJECTS; the step page's field pages; SAMPLES' and KIT's pages of
      eight. On GRID and KEYS, where A-D turn the current EDIT page, they turn that page. The
      one-page screens give them their one sideways setting: MACHINE and SOUNDS the track,

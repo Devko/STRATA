@@ -2234,11 +2234,21 @@ ride or stab at 40-80 sounds wide, while the kick's and the bass's lows stay mon
 cancels. PAN still places it, and the sends, a bounce and a freeze take the track as it was. A
 kit saved by 0.6.0 or earlier opens with WID at 0 on its mono tracks, which 0.6.0 did not widen.
 
-WID is part of the **kit**, saved with the project and in the kit library, but not a parameter:
-FM4 has no free knob slot, so no lock, scene or LFO moves it. A project or kit from before it
-opens with every track mono. Spread costs a little (each voice is panned and the track's chain
-runs twice), and so does a wide cloud; unison costs the voices it adds (docs/BUDGET.md "Stereo
-width").
+WID is part of the **kit**, saved with the project and in the kit library. It is also a
+parameter, on EDIT's **MIX** page (below), so a step can lock it and a scene or a macro can move
+it. A project or kit from before it opens with every track mono. Spread costs a little (each voice is panned and the track's chain
+runs twice), and so does a wide cloud; unison costs the voices it adds (docs/BUDGET.md "Stereo width").
+
+### The MIX page: the mixer settings as parameters
+
+EDIT's last page, on every machine, is **MIX**: A **WID** the width, B **CHO** the chorus send,
+C **SLP** the SLAP level and D **DCK** the duck depth in percent (0-100). They are the same four
+settings as MIXER's WID, CHO, SLAP and DCK pages: a turn on either moves both. As parameters they
+can be locked on a step, stored in a scene and swept by a macro, so a hat can widen on the fills,
+a chord can drift into the chorus over a morph, or a scene can stop a pad ducking for the
+breakdown. They are not a sound's: a saved sound leaves them as the track has them, and the LFO
+and the mod slots do not reach them. On the duck's source track DCK does nothing (`SOURCE: NO
+DCK`). SLAP's time, feedback and tone stay on MIXER's SLAP page.
 
 ### SLAP: a track's own echo
 

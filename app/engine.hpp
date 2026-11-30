@@ -946,6 +946,7 @@ private:
     bool run_choke(int t, float *mono, uint32_t frames, float *right = nullptr);
     // Each POLY track's machine takes its kit's WID (core/width.hpp).
     void sync_widths();
+    void mix_params_from_kit(int track);
     uint32_t choke_at_[kTracks] = {kNoChokeFrame, kNoChokeFrame, kNoChokeFrame, kNoChokeFrame,
                                    kNoChokeFrame, kNoChokeFrame, kNoChokeFrame, kNoChokeFrame};
     float choke_gain_[kTracks] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};

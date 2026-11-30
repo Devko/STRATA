@@ -23,8 +23,8 @@ using namespace strata;
 
 constexpr uint32_t kSlack = 64;
 // 2424, then the LFO layout (12 + 1); the scenes' LFO (12 + 640), EQ (12 + 64), arp (12 + 640),
-// ASR (12 + 640), OSC (12 + 640) and SCN (12 + 640, the last section).
-constexpr uint32_t kPerformFileBytes = 5773;
+// ASR (12 + 640), OSC (12 + 640), SCN (12 + 640) and MIX (12 + 640, the last section).
+constexpr uint32_t kPerformFileBytes = 6425;
 
 uint8_t g_buffer[kPerformFileBytes + kSlack];
 uint8_t g_alternate[kPerformFileBytes + kSlack];
@@ -883,11 +883,11 @@ TEST(perform_the_header_says_strata_and_the_version) {
     const uint32_t written = write_performance();
     CHECK_EQ(int(g_buffer[0]), int(kMagic0));
     CHECK_EQ(int(peek_u16(g_buffer, kVersionOffset)), int(kPerformVersion));
-    CHECK_EQ(int(peek_u16(g_buffer, 6)), 9);          // scenes, macros, the scenes' LFO, EQ, arp, ASR, OSC, the LFO layout, SCN
+    CHECK_EQ(int(peek_u16(g_buffer, 6)), 10);         // scenes, macros, the scenes' LFO, EQ, arp, ASR, OSC, the LFO layout, SCN, MIX
     CHECK_EQ(peek_u32(g_buffer, 8), written - kHeaderBytes);
     CHECK_EQ(peek_u32(g_buffer, kCrcOffset),
              crc32(g_buffer + kHeaderBytes, written - kHeaderBytes));
-    CHECK_EQ(section_at(g_buffer, kSectionPerformScenes), kHeaderBytes + 9 * kSectionEntryBytes);
+    CHECK_EQ(section_at(g_buffer, kSectionPerformScenes), kHeaderBytes + 10 * kSectionEntryBytes);
     CHECK(section_at(g_buffer, kSectionPerformMacros) >
           section_at(g_buffer, kSectionPerformScenes));
     CHECK(section_at(g_buffer, kSectionPerformSceneLfo) >
@@ -1136,8 +1136,8 @@ TEST(perform_a_payload_declared_one_byte_past_the_file_is_truncated) {
 TEST(perform_a_section_one_byte_longer_than_the_payload_or_a_short_macro_table_is_malformed) {
     fill_performance();
     const uint32_t size = write_performance();
-    // The LAST section, the scenes' SCN bytes, so one byte more runs past the payload.
-    const uint32_t last = section_entry_at(g_buffer, kSectionPerformSceneScn);
+    // The LAST section, the scenes' MIX bytes, so one byte more runs past the payload.
+    const uint32_t last = section_entry_at(g_buffer, kSectionPerformSceneMix);
     const uint32_t last_len = peek_u32(g_buffer, last + 8);
     poke_u32(g_buffer, last + 8, last_len + 1);
     refresh_crc(g_buffer);
@@ -1420,11 +1420,11 @@ TEST(perform_a_file_from_before_the_lfo_loads_with_no_scene_storing_one) {
     fill_performance();
     for (int t = 0; t < kTracks; t++) scene_set(g_scenes.scenes[0], t, kKitSoundParams, 77);
     const uint32_t size = write_performance();
-    // Before the LFO there was no scenes' EQ, arp, ASR, OSC or SCN section, nor the LFO layout:
-    // drop all seven, last first.
-    const uint32_t sizes[7] = {5121u, 5108u, 4456u, 3804u, 3152u, 3076u, 2424u};
+    // Before the LFO there was no scenes' EQ, arp, ASR, OSC, SCN or MIX section, nor the LFO
+    // layout: drop all eight, last first.
+    const uint32_t sizes[8] = {5773u, 5121u, 5108u, 4456u, 3804u, 3152u, 3076u, 2424u};
     uint32_t old_size = size;
-    for (int k = 0; k < 7; k++) {
+    for (int k = 0; k < 8; k++) {
         old_size = drop_last_section(g_buffer, g_alternate);
         CHECK_EQ(old_size, sizes[k]);
         for (uint32_t i = 0; i < old_size; i++) g_buffer[i] = g_alternate[i];
@@ -1495,7 +1495,9 @@ TEST(perform_scenes_keep_their_arp_bytes_and_an_older_file_stores_none) {
     }
 
     // The file the LFO and kill EQ builds wrote: everything but the arp (and the ASR and OSC
-    // pages after it, and the LFO layout and SCN last of all) comes back.
+    // pages after it, and the LFO layout, SCN and MIX last of all) comes back.
+    drop_last_section(g_buffer, g_alternate);
+    for (uint32_t i = 0; i < 5773u; i++) g_buffer[i] = g_alternate[i];
     drop_last_section(g_buffer, g_alternate);
     for (uint32_t i = 0; i < 5121u; i++) g_buffer[i] = g_alternate[i];
     drop_last_section(g_buffer, g_alternate);
@@ -1572,6 +1574,8 @@ TEST(perform_scenes_keep_their_osc_bytes_beside_asr_and_an_older_file_stores_non
     // A file from before the OSC page (and the LFO layout after it): ASR comes back, no scene
     // stores an OSC byte.
     drop_last_section(g_buffer, g_alternate);
+    for (uint32_t i = 0; i < 5773u; i++) g_buffer[i] = g_alternate[i];
+    drop_last_section(g_buffer, g_alternate);
     for (uint32_t i = 0; i < 5121u; i++) g_buffer[i] = g_alternate[i];
     drop_last_section(g_buffer, g_alternate);
     for (uint32_t i = 0; i < 5108u; i++) g_buffer[i] = g_alternate[i];
@@ -1592,7 +1596,7 @@ TEST(perform_scenes_keep_their_osc_bytes_beside_asr_and_an_older_file_stores_non
 
     perform_init(g_scenes, g_macros);
     uint8_t out[kTracks][kKitParams] = {};
-    scene_set(g_scenes.scenes[0], 6, kKitParams - 1, 0);      // CRV, the very last bit
+    scene_set(g_scenes.scenes[0], 6, kKitParams - 1, 0);      // MIX's DCK, the very last bit
     scene_set(g_scenes.scenes[1], 6, kKitParams - 1, 100);
     scene_morph(g_scenes.scenes[0], g_scenes.scenes[1], kMorphScale / 2, out);
     CHECK_EQ(int(out[6][kKitParams - 1]), 50);
@@ -1628,7 +1632,10 @@ TEST(perform_scenes_keep_their_scn_bytes_and_an_older_file_stores_none) {
         CHECK_EQ(scene_count(g_loaded_scenes.scenes[s]), scene_count(g_scenes.scenes[s]));
     }
 
-    // A file from before the page: the rest comes back, no scene stores an SCN byte.
+    // A file from before the page (and MIX after it): the rest comes back, no scene stores an
+    // SCN byte.
+    drop_last_section(g_buffer, g_alternate);
+    for (uint32_t i = 0; i < 5773u; i++) g_buffer[i] = g_alternate[i];
     const uint32_t old_size = drop_last_section(g_buffer, g_alternate);
     CHECK_EQ(old_size, 5121u);
     for (int s = 0; s < kScenes; s++) scene_set(g_loaded_scenes.scenes[s], 2, kKitScnFirst, 3);
@@ -1637,7 +1644,50 @@ TEST(perform_scenes_keep_their_scn_bytes_and_an_older_file_stores_none) {
     CHECK(scene_has(g_loaded_scenes.scenes[1], 4, kKitAsrEnd + 1));
     for (int s = 0; s < kScenes; s++) {
         for (int t = 0; t < kTracks; t++) {
-            for (int p = kKitScnFirst; p < kKitParams; p++) {
+            for (int p = kKitScnFirst; p < kKitScnEnd; p++) {
+                CHECK(!scene_has(g_loaded_scenes.scenes[s], t, p));
+                CHECK_EQ(int(g_loaded_scenes.scenes[s].values[t][p]), 0);
+            }
+        }
+    }
+}
+
+TEST(perform_scenes_keep_their_mix_bytes_and_an_older_file_stores_none) {
+    // MIX (WID CHO SLP DCK, ids 44-47) has a section of its own after SCN's: four values and the
+    // HIGH half of the sixth mask byte per track, beside SCN's low half.
+    fill_performance();
+    Scene &scene = g_scenes.scenes[2];
+    scene_set(scene, 3, kKitMixFirst + 0, 96);     // WID, unison
+    scene_set(scene, 3, kKitMixFirst + 3, 120);    // DCK, past 100 percent: held at 100
+    scene_set(scene, 3, kKitScnFirst + 1, 40);     // SCN's SPD, the other half of the byte
+    CHECK_EQ(int(scene.values[3][kKitMixFirst + 3]), 120);
+    const uint32_t size = write_performance();
+    CHECK_EQ(int(perform_read(g_loaded_scenes, g_loaded_macros, g_buffer, size)),
+             int(SerializeResult::ok));
+    const Scene &loaded = g_loaded_scenes.scenes[2];
+    CHECK(scene_has(loaded, 3, kKitMixFirst + 0));
+    CHECK(!scene_has(loaded, 3, kKitMixFirst + 1));
+    CHECK(!scene_has(loaded, 3, kKitMixFirst + 2));
+    CHECK(scene_has(loaded, 3, kKitMixFirst + 3));
+    CHECK(scene_has(loaded, 3, kKitScnFirst + 1));
+    CHECK_EQ(int(loaded.values[3][kKitMixFirst + 0]), 96);
+    CHECK_EQ(int(loaded.values[3][kKitMixFirst + 3]), 100);
+    CHECK_EQ(int(loaded.values[3][kKitScnFirst + 1]), 40);
+    for (int s = 0; s < kScenes; s++) {
+        CHECK_EQ(scene_count(g_loaded_scenes.scenes[s]), scene_count(g_scenes.scenes[s]));
+    }
+
+    // A file from before MIX was a page: SCN comes back, no scene stores a MIX byte, whatever
+    // the set it is read into held.
+    const uint32_t old_size = drop_last_section(g_buffer, g_alternate);
+    CHECK_EQ(old_size, 5773u);
+    for (int s = 0; s < kScenes; s++) scene_set(g_loaded_scenes.scenes[s], 5, kKitMixFirst + 1, 9);
+    CHECK_EQ(int(perform_read(g_loaded_scenes, g_loaded_macros, g_alternate, old_size)),
+             int(SerializeResult::ok));
+    CHECK(scene_has(g_loaded_scenes.scenes[2], 3, kKitScnFirst + 1));
+    for (int s = 0; s < kScenes; s++) {
+        for (int t = 0; t < kTracks; t++) {
+            for (int p = kKitMixFirst; p < kKitParams; p++) {
                 CHECK(!scene_has(g_loaded_scenes.scenes[s], t, p));
                 CHECK_EQ(int(g_loaded_scenes.scenes[s].values[t][p]), 0);
             }

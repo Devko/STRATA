@@ -258,7 +258,7 @@ before the LFOs. Hold STEP + FUNC + push no longer clears a lock: it toggles the
 CyDrums' S1. The page is MOD SPD END CRV at parameter ids **40-43**, not 32-35: ids 32-36 are
 taken as lock ids by a step's extra chord notes (core/stepnotes.hpp), and a lock id is a
 parameter index, so 32-39 is a hole that no parameter, scene bit, macro target or file byte uses
-(`track_param_real`, `kit_param_real`; kTrackParams and kKitParams are 44, kKitRealParams 36).
+(`track_param_real`, `kit_param_real`; kTrackParams and kKitParams were 44 then, 48 with MIX).
 The EDIT pages follow: `Page::scn` is 10, pages 8 and 9 are skipped like any dead page. The KIT
 section (16) and the PERFORM section (9) hold only the four real bytes; an older file loads MOD
 OFF. MOD is a number 0-9 (format decision C), clamped on the way in.
@@ -834,3 +834,27 @@ drum bus clip (their fold-over is at -40 dB or lower).
   BASS, BLIP and DUBSTB set ACC 40 to 64.
   **KICK's TAP.** The same slot is TAP on KICK, and the limit of 9 was by index alone, so TAP
   never passed 7%: the limit takes the machine.
+
+## The MIX page
+
+Roland, 2026-11-30 (second review, proposal 11): WID, CHO, SLAP's level and the duck depth as a
+lockable page on EDIT, rather than staying MIXER-only kit settings. They are parameters 44-47
+(`kMixFirst`, after SCN; lock ids 44-63 were free), `Page::mix` = 11, every machine's last page.
+
+- **The kit fields stay the store.** KitTrack's `width`, `chorus`, `slap` and `duck` are what
+  KIT.BIN, the factory, the showcases and a kit recall write, so KIT.BIN has no MIX section:
+  `kit_mix_to_params` fills bytes 44-47 from the fields after a load, a default kit and in
+  `params_from_kit`; a parameter turn writes the field back (`kit_mix_from_param`), and a MIXER
+  turn the byte (`Engine::mix_params_from_kit`). One number each, so DCK is in percent, 0-100
+  (`kit_param_max`), as the field is.
+- **The chain reads the sounding bytes.** `prepare_chain` takes chorus, width, SLAP's level and
+  the duck depth from `sounding(track)`, so a lock, a scene and a macro are heard; at rest they
+  equal the fields and the golden renders do not move. A POLY track's width is set from the
+  sounding byte in `prepare_chain` and again before each note's voices are counted
+  (`make_room_for_poly_voice`), so a lock on WID lays that note out at its width.
+- **Scenes:** PERFORM.BIN's optional section 10, four values and the high half of the sixth
+  stored byte per track (SCN has the low half); an older file stores none.
+- **Not a sound's.** `user_sound_owns` is false for 44-47 (a saved sound leaves the mix alone, as
+  it left the fields), presets never write them, and they are not LFO or mod-slot targets.
+- SLAP's time, feedback and tone stay kit settings on MIXER's SLAP page: four knobs a page, and
+  the level is the one worth automating.

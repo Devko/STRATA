@@ -217,6 +217,8 @@ void factory_kit(Kit &kit) {
     // 1-4 still steps the hats to 48. The kick, bass, acid and chord stay where they were.
     kit.tracks[kHats].width = 40;
     kit.tracks[kPerc].width = 32;
+    // MIX's parameter bytes are those fields (core/project.hpp, kit_mix_to_params).
+    for (int t = 0; t < kTracks; t++) kit_mix_to_params(kit.tracks[t]);
 }
 
 // --- the sends and the master ---------------------------------------------

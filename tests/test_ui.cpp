@@ -894,9 +894,9 @@ TEST(ui_the_parameter_page_decides_which_parameter_an_encoder_writes) {
     // The pages wrap, so the four of them are reachable in either direction.
     key(ENAGA_KEY_SELECT_LEFT);
     CHECK_EQ(UiProbe::param_page(app), int(Page::src));
-    // KICK has nine of the pages (its ENV slot is PNCH, its OSC slot TAIL, its SCAN slot TAPS):
-    // the keys step over the hole.
-    for (int i = 0; i < 9; i++) key(ENAGA_KEY_SELECT_LEFT);
+    // KICK has ten of the pages (its ENV slot is PNCH, its OSC slot TAIL, its SCAN slot TAPS,
+    // and MIX): the keys step over the hole.
+    for (int i = 0; i < 10; i++) key(ENAGA_KEY_SELECT_LEFT);
     CHECK_EQ(UiProbe::param_page(app), int(Page::src));
 
     // And a lock follows the same page. The step page is not open and the mode is GRID, but
@@ -6079,7 +6079,8 @@ TEST(ui_scan_is_the_wave_pairs_ninth_page_and_names_its_modes) {
         app.on_key(ENAGA_KEY_SELECT_RIGHT, true);
         app.on_key(ENAGA_KEY_SELECT_RIGHT, false);
         CHECK(UiProbe::param_page(app) != int(Page::scn));
-        CHECK(UiProbe::param_page(app) < int(Page::osc) + 1);
+        CHECK(UiProbe::param_page(app) < int(Page::osc) + 1 ||
+              UiProbe::param_page(app) == int(Page::mix));
     }
     CHECK(!screen_has(app, "SCAN"));                  // no tab for a page it does not have
 
@@ -6130,6 +6131,50 @@ TEST(ui_scan_is_the_wave_pairs_ninth_page_and_names_its_modes) {
     CHECK(screen_has(app, "MOD"));
 }
 
+// The MIX page: every machine's last, the mixer's WID CHO SLP DCK as parameters. Reached by the
+// keys on a drum as on a synth, every value fits, and a turn there is the MIXER's setting.
+TEST(ui_mix_is_every_machines_last_page_and_turns_the_mixer_settings) {
+    Strata &app = fresh();
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::snare));
+    pump(4);
+    key(ENAGA_KEY_F8);                                // EDIT, track 1
+    goto_edit_page(app, Page::src);
+    bool reached = false;
+    for (int i = 0; i < kEditPages && !reached; i++) {
+        key(ENAGA_KEY_SELECT_LEFT);                   // one step left of SRC: the last page
+        reached = UiProbe::param_page(app) == int(Page::mix);
+    }
+    CHECK(reached);
+    pump();
+    check_layout(app, "EDIT MIX, SNARE");
+    CHECK(screen_has(app, "MIX"));
+    CHECK(screen_has(app, "WID"));
+    CHECK(screen_has(app, "CHO"));
+    CHECK(screen_has(app, "SLP"));
+    CHECK(screen_has(app, "ALSO ON MIXER"));
+    CHECK(screen_has(app, "SOURCE: NO DCK"));         // track 1 is the duck's source
+
+    app.on_encoder(1, +40);                           // B: CHO
+    pump();
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].chorus), 40);
+    CHECK_EQ(int(app_engine().params(0).v[kMixChorus]), 40);
+    for (int b = 0; b < 128; b++) {
+        for (int i = 0; i < kMixParams; i++) post_cmd_track_param(0, uint8_t(kMixFirst + i), uint8_t(b));
+        pump();
+        check_layout(app, "EDIT MIX, every value");
+    }
+    for (int i = 0; i < kMixParams; i++) post_cmd_track_param(0, uint8_t(kMixFirst + i), 0);
+    post_cmd_track_param(0, uint8_t(kMixDuck), kDuckDepthDefault);
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::va_poly));
+    pump(4);
+    post_cmd_track_param(0, uint8_t(kMixWidth), 96);
+    pump();
+    CHECK(screen_has(app, "U96"));                    // unison on a POLY track
+    check_layout(app, "EDIT MIX, VA POLY");
+    post_cmd_track_param(0, uint8_t(kMixWidth), 0);
+    pump();
+}
+
 TEST(ui_osc_is_edits_eighth_page_and_names_its_waves_and_modes) {
     Strata &app = fresh();
     post_track(Cmd::set_machine, 0, uint8_t(MachineId::snare));   // a drum with no OSC page
@@ -6137,7 +6182,7 @@ TEST(ui_osc_is_edits_eighth_page_and_names_its_waves_and_modes) {
     key(ENAGA_KEY_F8);                                // EDIT, track 1
     goto_edit_page(app, Page::osc);
     CHECK_EQ(int(Page::osc), int(Page::scn) - 3);     // the hole's two pages between
-    CHECK_EQ(int(Page::scn), kEditPages - 1);
+    CHECK_EQ(int(Page::scn), kEditPages - 2);         // then MIX, the last
     check_layout(app, "EDIT OSC, a drum");
     CHECK(screen_has(app, "NOT ON THIS MACHINE"));
     CHECK(!screen_has(app, "A WAV"));                 // no knob of the VA's

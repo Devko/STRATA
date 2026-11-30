@@ -46,6 +46,11 @@ the project file format or the controls.
   fit beside the playing one still loads after the boundary. SAVE says `SAVING  K2 UNCHANGED`
   when the kit playing was edited since its section brought it: the save keeps the edit in the
   project's kit, and the song kit stays as stored.
+- **The MIX page.** EDIT's last page, on every machine, holds the mixer's four settings as
+  parameters: WID the width, CHO the chorus send, SLP the SLAP level and DCK the duck depth in
+  percent. A turn there or on MIXER moves the same setting, and as parameters they can be locked
+  on a step, stored in a scene and swept by a macro. Scenes saved before keep none of them.
+
 - **Next song.** On PROJECTS, push A queues the project under the cursor as the next song
   (`NEXT FIRST`, shown on every screen). When the transport stops, at the end of a SONG chain or
   on STOP, it opens while the last song's delay and reverb ring out, and under the internal clock

@@ -353,6 +353,10 @@ constexpr uint16_t kSectionPerformLfoLayout = 8;
 // is: the four values, then a byte whose low four bits say which are stored -- the low half of the
 // sixth mask byte. OPTIONAL on read.
 constexpr uint16_t kSectionPerformSceneScn = 9;
+// The scenes' MIX bytes (WID CHO SLP DCK, every machine's), laid out as SCN's: the four values,
+// then a byte whose low four bits say which are stored -- the HIGH half of the sixth mask byte.
+// OPTIONAL on read: a file from before MIX was a page stores none.
+constexpr uint16_t kSectionPerformSceneMix = 10;
 
 // Loading is value-tolerant but structure-strict, exactly as the other three file types are: a
 // macro naming a track that does not exist is dropped, while a bad magic, an unknown version, a
