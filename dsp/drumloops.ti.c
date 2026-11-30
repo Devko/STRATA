@@ -185,7 +185,6 @@ static inline uint32_t xorshift_step(uint32_t x) {
  * is the square low-passed by one sample's average. `u` is the fold: rising in the first half
  * of the cycle, falling in the second. */
 #define HAT_FOLD(p) ((p) ^ (0u - ((p) >> 31)))
-#define HAT_EDGE(p, s) ((float)(int32_t)(HAT_FOLD((p) + (s)) - HAT_FOLD(p)))
 
 void strata_hat_squares(float *restrict out, int n, uint32_t *restrict phase,
                         const uint32_t *restrict step, const float *restrict scale,
@@ -199,23 +198,37 @@ void strata_hat_squares(float *restrict out, int n, uint32_t *restrict phase,
     const uint32_t s3 = step[3], s4 = step[4], s5 = step[5];
     const float k0 = scale[0], k1 = scale[1], k2 = scale[2];
     const float k3 = scale[3], k4 = scale[4], k5 = scale[5];
+    /* Each oscillator's fold at the last sample, carried so a sample folds each phase once. */
+    uint32_t u0 = HAT_FOLD(p0), u1 = HAT_FOLD(p1), u2 = HAT_FOLD(p2);
+    uint32_t u3 = HAT_FOLD(p3), u4 = HAT_FOLD(p4), u5 = HAT_FOLD(p5);
     uint32_t clock = *hold_phase;
     uint32_t state = *rng;
     float held = *hold;
+    float squares;
     int i;
     for (i = 0; i < n; i++) {
-        /* Each scale is -0.165 / step (hat.cpp): the fold falls while the square is high, and
-         * 0.165 is half of the 0.33 a square used to add to the mix when it was high. The -0.01
-         * is what 0.33, not 1/3, left on the old sum (hat.hpp). */
-        const float squares = (k0 * HAT_EDGE(p0, s0) + k1 * HAT_EDGE(p1, s1)) +
-                              (k2 * HAT_EDGE(p2, s2) + k3 * HAT_EDGE(p3, s3)) +
-                              (k4 * HAT_EDGE(p4, s4) + k5 * HAT_EDGE(p5, s5)) - 0.01f;
         p0 += s0;
         p1 += s1;
         p2 += s2;
         p3 += s3;
         p4 += s4;
         p5 += s5;
+        {
+            const uint32_t f0 = HAT_FOLD(p0), f1 = HAT_FOLD(p1), f2 = HAT_FOLD(p2);
+            const uint32_t f3 = HAT_FOLD(p3), f4 = HAT_FOLD(p4), f5 = HAT_FOLD(p5);
+            /* Each scale is -0.165 / step (hat.cpp): the fold falls while the square is high,
+             * and 0.165 is half of the 0.33 a square used to add to the mix when it was high.
+             * The -0.01 is what 0.33, not 1/3, left on the old sum (hat.hpp). */
+            squares = (k0 * (float)(int32_t)(f0 - u0) + k1 * (float)(int32_t)(f1 - u1)) +
+                      (k2 * (float)(int32_t)(f2 - u2) + k3 * (float)(int32_t)(f3 - u3)) +
+                      (k4 * (float)(int32_t)(f4 - u4) + k5 * (float)(int32_t)(f5 - u5)) - 0.01f;
+            u0 = f0;
+            u1 = f1;
+            u2 = f2;
+            u3 = f3;
+            u4 = f4;
+            u5 = f5;
+        }
         const uint32_t before = clock;
         clock += sample_hold_step;
         const uint32_t next = xorshift_step(state);
