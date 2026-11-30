@@ -1353,6 +1353,27 @@ three WAVs in `$ENAGA_BUILD/scenario_zones/` to `/SAMPLES/ZONES/` (ZK1, ZK2, ZK3
 - EDIT SRC on track 8: SLC reads `ZON`, and turning it changes nothing heard. STA and LEN shorten
   each zone's hit, not the whole buffer. `____`
 - Recall your own kit again: track 8 back to its own file, no leftover zones. `____`
+**W102. Collect: SAVE AS copies the samples into the project (6 min).** Open a project of your
+own that plays two or more files, one of them a RESAMPLE take from `/RECORD`. Beat playing.
+- PROJECTS (PROJECT, screen key to the fifth page), FUNC+DOWN, a new name, OK: `COLLECT 1/3` and
+  on while it copies, the beat never stutters, then `SAVED 3 SAMPLES` (your count). `____`
+- On a PC: `/ENAGA/DATA/STRATA/PROJECTS/<name>/SAMPLES/` holds a copy of each file; the originals
+  are still in `/SAMPLES` and `/RECORD`. Two different files with one name arrive as `KICK.WAV`
+  and `KICK-2.WAV`. `____`
+- Put a new file on a track (SAMPLES, OK), SAVE: `SAVED 1 SAMPLE`; SAVE again: no sample
+  message. `____`
+- On PROJECTS, rename the project (push B), open it again (OK twice): every track plays. Rename
+  the original file in `/SAMPLES` on a PC first if you want proof it plays the copy. `____`
+- SAVE AS once more, then delete the first name (push C, OK twice): its folder is gone on the
+  PC, SAMPLES and all; the new one still plays. `____`
+- Time for the first SAVE AS of a project with about 30 MB of loops: `____ s`
+
+**W103. Collect without a new name, and PROJECT in the browser (3 min).** A project of your own
+saved before W102, that plays at least one file.
+- PROJECTS, push D: `COLLECTING`, then `SAVED 1 SAMPLE` (your count); the name stays. Push D
+  again: `NOTHING TO COLLECT`. `____`
+- EDIT on a track playing one of those files, OK: the browser opens in the project's folder.
+  CLR: the top level, `PROJECT/` first under the cursor. OK on a file there loads it. `____`
 
 **W104. A kit per song section (6 min).** A saved project with a chain of at least two entries
 (the factory project's, saved under a name of your own).
@@ -1367,6 +1388,7 @@ three WAVs in `$ENAGA_BUILD/scenario_zones/` to `/SAMPLES/ZONES/` (ZK1, ZK2, ZK3
 - A K2 whose SAMPLE track names another file: that track is silent until the file is in (the
   SMP line shows it), everything else plays on. `____`
 - SAVE AS a new name, open it: K2 is still there (KIT page lists it). `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

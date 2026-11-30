@@ -388,6 +388,8 @@
         // JAM REC: why a start was refused, why a jam stopped on its own, or SAVED once its file
         // is closed. Logged, for tests/scenario_jamrec.sh and a unit log.
         if (const char *jam = storage_.take_jam_message()) notice_logged(jam);
+        // What a SAVE AS (or a save of a collected project) did with the samples, once saved.
+        if (const char *collected = storage_.take_collect_message()) notice(collected);
         // Frames the card was too slow for, said once a second while they keep coming.
         if (storage_.jam_running()) {
             const uint32_t lost = storage_.jam_lost_frames();
