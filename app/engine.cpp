@@ -2071,6 +2071,8 @@ bool Engine::apply_arrangement(const Command &command, int, int) {
             bool done = false;
             // During a take, an entry edited by hand is no longer the take's to extend.
             if (arr_.on) arr_chain_edited(arr_);
+            // Entries may have moved or changed their KIT: the main context reads again.
+            if (section_kit_entry_ >= 0) section_kit_let_go(0);
             switch (ChainEdit(command.a)) {
                 case ChainEdit::set:
                     done = chain_set(project_, at, command.b, command.c, command.d, command.e);
@@ -2097,6 +2099,8 @@ bool Engine::apply_arrangement(const Command &command, int, int) {
                     extra.energy = uint8_t(command.u & 0xFFu);
                     extra.bpm = uint16_t(command.u >> 8);
                     extra.transpose = uint8_t(command.u >> 24);
+                    // The command has no room for KIT: the entry keeps its own.
+                    if (at < kChainEntries) extra.kit = project_.chain_extra[at].kit;
                     done = chain_set_section(project_, at, extra);
                     break;
                 }
@@ -2130,6 +2134,8 @@ bool Engine::apply_arrangement(const Command &command, int, int) {
                     extra.energy = section_energy_byte(perform_.energy);
                     extra.transpose = section_transpose_byte(transpose_);
                     extra.bpm = playing_tempo_centi();
+                    // What plays is not a stored kit, so KIT stays what the entry had.
+                    if (at < kChainEntries) extra.kit = project_.chain_extra[at].kit;
                     done = chain_set_section(project_, at, extra);
                     break;
                 }
@@ -2341,6 +2347,43 @@ bool Engine::apply_arrangement(const Command &command, int, int) {
     return true;
 }
 
+// A kit from the card into `project_.kit` (the kit browser's recall, a section's KIT): everything
+// a sound is -- the parameters, the machine, the fader -- but NOT the sample paths, which are the
+// main context's (Cmd::kit_recall). The caller applies it with params_from_kit.
+void Engine::take_kit(const Kit &from_kit) {
+    for (int t = 0; t < kTracks; t++) {
+        KitTrack &to = project_.kit.tracks[t];
+        const KitTrack &from = from_kit.tracks[t];
+        for (int i = 0; i < kKitParams; i++) to.params[i] = from.params[i];
+        // GEN's TYPE goes back to the machine's, as switch_machine does: a KICK's
+        // TYPE is no choice for the pad a recall puts on the track.
+        if (to.machine != from.machine) project_.settings.gen_type[t] = kGenTypeMachine;
+        to.machine = from.machine;
+        to.level = from.level;
+        to.duck = from.duck;
+        // And the rest KIT.BIN holds, which each arrived in a later section and was
+        // never added here: a kit saved with SLC AUTO, an LFO TRIG, MOD slots or a
+        // choke group came back without them (app/storage.hpp: a kit is "exactly what
+        // a project's KIT.BIN holds"). params_from_kit applies SLC below.
+        to.slice_mode = from.slice_mode;
+        to.lfo_trig = from.lfo_trig;
+        for (int s = 0; s < kModSlots; s++) to.mod[s] = from.mod[s];
+        to.choke = from.choke;
+        to.chorus = from.chorus;
+        to.width = from.width;
+        to.slap = from.slap;
+        to.slap_time = from.slap_time;
+        to.slap_feedback = from.slap_feedback;
+        to.slap_tone = from.slap_tone;
+        to.lfo_slow = from.lfo_slow;
+        lfo_[t].rest();          // a new TRIG starts as Cmd::set_lfo_trig's does
+        mod_env_[t].rest();
+        // The arp's kit settings go with the ARP bytes they shape.
+        to.arp = from.arp;
+    }
+    project_.kit.duck = from_kit.duck;
+}
+
 // The kit and the project as a whole: kit store and recall, LOCK, key, scale, quantize, a
 // loaded project.
 bool Engine::apply_project(const Command &command, int, int) {
@@ -2366,44 +2409,31 @@ bool Engine::apply_project(const Command &command, int, int) {
             // sample path. Paths are the main context's: only the loader reads them and only the
             // main context writes them (a load, a resample, and this recall's own swap), so
             // Storage puts the recalled paths in place itself before it posts this.
-            if (command.a == 1) {
-                for (int t = 0; t < kTracks; t++) {
-                    KitTrack &to = project_.kit.tracks[t];
-                    const KitTrack &from = kit_inbox_.tracks[t];
-                    for (int i = 0; i < kKitParams; i++) to.params[i] = from.params[i];
-                    // GEN's TYPE goes back to the machine's, as switch_machine does: a KICK's
-                    // TYPE is no choice for the pad a recall puts on the track.
-                    if (to.machine != from.machine) project_.settings.gen_type[t] = kGenTypeMachine;
-                    to.machine = from.machine;
-                    to.level = from.level;
-                    to.duck = from.duck;
-                    // And the rest KIT.BIN holds, which each arrived in a later section and was
-                    // never added here: a kit saved with SLC AUTO, an LFO TRIG, MOD slots or a
-                    // choke group came back without them (app/storage.hpp: a kit is "exactly what
-                    // a project's KIT.BIN holds"). params_from_kit applies SLC below.
-                    to.slice_mode = from.slice_mode;
-                    to.lfo_trig = from.lfo_trig;
-                    for (int s = 0; s < kModSlots; s++) to.mod[s] = from.mod[s];
-                    to.choke = from.choke;
-                    to.chorus = from.chorus;
-                    to.width = from.width;
-                    to.slap = from.slap;
-                    to.slap_time = from.slap_time;
-                    to.slap_feedback = from.slap_feedback;
-                    to.slap_tone = from.slap_tone;
-                    to.lfo_slow = from.lfo_slow;
-                    lfo_[t].rest();          // a new TRIG starts as Cmd::set_lfo_trig's does
-                    mod_env_[t].rest();
-                    // The arp's kit settings go with the ARP bytes they shape.
-                    to.arp = from.arp;
-                }
-                project_.kit.duck = kit_inbox_.duck;
-            }
+            if (command.a == 1) take_kit(kit_inbox_);
             params_from_kit();
             // And the fourth member of the family tests/test_app.cpp has three tests for: the
             // per-block copy rewrites `effective_` from `performed_`, so without this flag the
             // recalled kit is drawn on screen and the previous one goes on playing.
             perform_dirty_ = true;
+            break;
+
+        case Cmd::section_kit:
+            // A kit already held is stale: the main context asks again for the entry it wants.
+            if (section_kit_entry_ >= 0) section_kit_let_go(0);
+            section_kit_hand_ = command.c;
+            section_kit_entry_ = int(command.a);
+            if (!chain_.active) {
+                section_kit_let_go(0);
+            } else if (command.d != 0 || section_kit_wanted_ == section_kit_entry_) {
+                // Late: for the entry playing now, which started without it, and only if that
+                // entry still names this kit. A kit read ahead that arrives after its entry
+                // started is late too (the entry asked for it, `section_kit_wanted_`), rather
+                // than held for the entry's next start.
+                const SectionExtra *now = chain_entry_section(project_, chain_);
+                const bool here = now != nullptr && int(chain_.entry) == section_kit_entry_ &&
+                                  now->kit == command.b;
+                section_kit_let_go(here ? 2 : 0);
+            }
             break;
 
         case Cmd::set_root:
@@ -2427,6 +2457,8 @@ bool Engine::apply_project(const Command &command, int, int) {
             break;
 
         case Cmd::project_loaded:
+            // A section kit read ahead belongs to the project that was replaced.
+            if (section_kit_entry_ >= 0) section_kit_let_go(0);
             // Everything derived from the pattern that was just replaced. The kit first, because
             // the machines read `params_` and not `project_.kit`; then the undo history, which
             // belonged to a pattern that no longer exists (restoring it would write another
@@ -3343,6 +3375,23 @@ void Engine::chain_entry_started() {
     const int state = chain_entry_mutes(project_, chain_);
     if (state >= 0) apply_mutes(project_.settings.mute_states[state]);
     const SectionExtra *section = chain_entry_section(project_, chain_);
+    // KIT first, so the scene and the morph below move the kit this section plays. A kit held
+    // for another entry is stale (the chain was edited or jumped); one this entry wants and did
+    // not get is asked for late.
+    const bool wants_kit = section != nullptr && section->kit != 0;
+    bool kit_landed = false;
+    section_kit_wanted_ = -1;
+    if (section_kit_entry_ >= 0) {
+        kit_landed = wants_kit && section_kit_entry_ == int(chain_.entry);
+        section_kit_let_go(kit_landed ? 1 : 0);
+    }
+    if (wants_kit && !kit_landed) {
+        section_kit_wanted_ = int(chain_.entry);
+        status_.section_kit_missed_entry.store(chain_.entry, std::memory_order_relaxed);
+        status_.section_kit_missed.store(
+            uint8_t(status_.section_kit_missed.load(std::memory_order_relaxed) + 1),
+            std::memory_order_release);
+    }
     if (section == nullptr || section_empty(*section)) return;
     if (section->cap != 0) apply_mutes(section->mask);
     if (section->scene != 0 && section->scene <= kScenes) {
@@ -3375,6 +3424,18 @@ void Engine::chain_entry_started() {
         }
     }
     status_.bump_section_event();
+}
+
+void Engine::section_kit_let_go(uint8_t landed) {
+    if (landed != 0) {
+        section_kit_wanted_ = -1;
+        take_kit(section_kit_);
+        params_from_kit();
+        perform_dirty_ = true;      // as Cmd::kit_recall: else the old kit goes on playing
+    }
+    section_kit_entry_ = -1;
+    status_.section_kit_landed.store(landed, std::memory_order_relaxed);
+    status_.section_kit_done.store(section_kit_hand_, std::memory_order_release);
 }
 
 // MRP RIDE and BACK: the morph from where it is to `to` over `length` ticks, one step a tick in

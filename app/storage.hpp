@@ -400,6 +400,18 @@ public:
     // CHANGED through the ordinary sample swap. A track whose path did not change keeps playing.
 
     static constexpr int kKitSlots = 16;
+    // And the project's own eight, the song kits a section's KIT recalls (2026-11-30, Roland's
+    // pick over pointing at the library: a song carries them to another card, and a store made
+    // for another song cannot change them). Slots 16-23 of the browser: `<project folder>/
+    // KIT_1.BIN` .. `KIT_8.BIN`, KIT.BIN's format again. A store into one needs the project's
+    // folder on the card (`song_kits_ready`); SAVE AS and RENAME copy them, DELETE takes them.
+    static constexpr int kSongKitFirst = kKitSlots;
+    static constexpr int kKitBrowserSlots = kKitSlots + int(kSongKits);
+    static constexpr bool song_kit_slot(int slot) {
+        return slot >= kSongKitFirst && slot < kKitBrowserSlots;
+    }
+    // The project's folder holds all its files, so a song kit can be stored beside them.
+    bool song_kits_ready() const { return card_usable_ && project_complete_; }
 
     // What the browser shows of one slot. `unknown` until a scan has read it.
     enum class SlotState : uint8_t { unknown, empty, used, bad };
@@ -408,17 +420,30 @@ public:
         uint8_t machines[kTracks] = {};
     };
 
-    // Read all sixteen slots, a file per pass, so the browser can say which hold a kit and what
-    // is in it. Queued like everything else.
+    // Read all sixteen slots and the eight song kits, a file per pass, so the browser can say
+    // which hold a kit and what is in it. Queued like everything else.
     void request_kit_scan();
 
     // Store the kit as it sounds now into a slot, or recall one. Queued; false for a slot that
-    // does not exist or with no usable card.
+    // does not exist or with no usable card, and a store into a song kit before the project's
+    // folder is whole (`song_kits_ready`).
     bool request_kit_save(int slot);
     bool request_kit_load(int slot);
 
-    // A slot outside 0..15 reads as unknown.
+    // A slot outside 0..23 reads as unknown.
     const KitSlot &kit_slot(int slot) const;
+
+    // A section's KIT (core/project.hpp, SectionExtra::kit), from App::update through service():
+    // the kit the chain's next entry names is read from the card into
+    // Engine::section_kit_inbox and posted as Cmd::section_kit, to land on that entry's boundary;
+    // one the playing entry wanted and did not get is read and posted late. A kit that landed
+    // has its sample files put in place as a recall's are, and makes the kit UNSAVED.
+    // `section_kit_lates` counts the late ones, for the UI's `KIT LATE`; `section_kit_errors`
+    // the reads that failed (an empty or damaged song kit), with `section_kit_error` the last
+    // slot (1-8) that failed, for `KIT 3 EMPTY`.
+    uint8_t section_kit_lates() const { return sk_lates_; }
+    uint8_t section_kit_errors() const { return sk_errors_; }
+    uint8_t section_kit_error() const { return sk_error_slot_; }
 
     // --- your own sounds (core/usersounds.hpp) -----------------------------
     //
@@ -656,8 +681,29 @@ private:
     int kit_save_slot_ = -1;
     int kit_load_slot_ = -1;
     bool kit_scan_pending_ = false;
-    KitSlot kit_slots_[kKitSlots] = {};
+    KitSlot kit_slots_[kKitBrowserSlots] = {};
     Kit kit_scratch_;              // a scan reads each slot into this, never into the engine
+
+    // A section's KIT (service_section_kits). The hand-off's number last posted, the entry and
+    // song kit it was for, and whether it was late; the Status counters last seen.
+    void service_section_kits();
+    void forget_song_kits();
+    void section_kit_landed(bool late);
+    bool sk_busy_ = false;         // posted, and the audio side has not answered yet
+    uint8_t sk_hand_ = 0;
+    int sk_entry_ = -1;            // the entry of the last kit posted, -1 none
+    uint8_t sk_slot_ = 0;
+    bool sk_late_ = false;
+    uint8_t sk_missed_seen_ = 0;
+    uint8_t sk_lates_ = 0;
+    uint8_t sk_errors_ = 0;
+    uint8_t sk_error_slot_ = 0;
+    // A read that failed, so it is not tried again every pass: the entry and kit, until either
+    // changes.
+    int sk_failed_entry_ = -1;
+    uint8_t sk_failed_slot_ = 0;
+    // SAVE AS: the folder the song kits are copied from, empty when none is owed.
+    char song_kits_from_[kNameBytes] = {};
 
     // Your own sounds: the one bank held, whose machine, and what is asked of the card.
     UserSoundBank sound_bank_;

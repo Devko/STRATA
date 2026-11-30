@@ -455,8 +455,12 @@ bool Storage::request_save_as(const char *name) {
     if (!same_name(name, name_)) {
         // A new folder: every file is written (`project_complete_`), and until that save lands
         // the screen says UNSAVED, because nothing of this project is under this name yet.
+        // The song kits are files of the old folder, not of RAM: the save copies them over. Two
+        // SAVE AS before the save lands copy from the first folder, the one that has them.
+        if (song_kits_from_[0] == '\0') copy_name(song_kits_from_, name_, kNameBytes);
         copy_name(name_, name, kNameBytes);
         project_complete_ = false;
+        forget_song_kits();
         project_dirty_ = kit_dirty_ = perform_dirty_ = true;
         for (int b = 0; b < kBanks; b++) bank_dirty_[b] = true;
     }
@@ -568,13 +572,20 @@ void Storage::step_rename() {
         return;
     }
 
-    // Steps 1 .. kFileCount: KIT.BIN, PERFORM.BIN and the banks, then PROJECT.BIN last.
-    if (index <= kFileCount) {
+    // Steps 1 .. kFileCount - 1: KIT.BIN, PERFORM.BIN and the banks; then the eight song kits;
+    // then PROJECT.BIN last.
+    if (index <= kFileCount + int(kSongKits)) {
         int file = index;                    // 1 kit, 2 perform, 3.. banks
-        if (index == kFileCount) file = kFileProject;
+        if (index == kFileCount + int(kSongKits)) file = kFileProject;
         char name[12];
         const char *leaf = nullptr;
-        if (file == kFileProject) {
+        if (file >= kFileCount) {
+            // A song kit: KIT_1.BIN .. KIT_8.BIN, absent when never stored (below).
+            name[0] = 'K'; name[1] = 'I'; name[2] = 'T'; name[3] = '_';
+            name[4] = char('1' + (file - kFileCount));
+            name[5] = '.'; name[6] = 'B'; name[7] = 'I'; name[8] = 'N'; name[9] = '\0';
+            leaf = name;
+        } else if (file == kFileProject) {
             leaf = kProjectFile;
         } else if (file == kFileKit) {
             leaf = kKitFile;
@@ -754,6 +765,12 @@ void Storage::request_new(bool blank) {
     open_pending_ = false;
 }
 
+void Storage::forget_song_kits() {
+    // What the browser showed and what a section asked for belong to the project that was.
+    for (int i = kSongKitFirst; i < kKitBrowserSlots; i++) kit_slots_[i] = KitSlot{};
+    sk_failed_entry_ = -1;
+}
+
 void Storage::start_new() {
     // RAM only: nothing is written until a save, so a new project cannot lose the one on the
     // card by itself.
@@ -786,6 +803,8 @@ void Storage::start_new() {
         // either one alone would get this save right, which is why deleting one of them is a
         // mutation no test can kill. Both are kept because each answers its own question.
         project_complete_ = false;
+        forget_song_kits();
+        song_kits_from_[0] = '\0';
 
         const int32_t next = settings_.get(kKeyNewSeq, 0) + 1;
         settings_.set(kKeyNewSeq, next);
@@ -880,7 +899,7 @@ void Storage::on_card(bool usable) {
     if (usable != card_usable_) project_complete_ = false;
 
     // Whatever the kit library said is about a card that may no longer be in the slot.
-    for (int i = 0; i < kKitSlots; i++) kit_slots_[i] = KitSlot{};
+    for (int i = 0; i < kKitBrowserSlots; i++) kit_slots_[i] = KitSlot{};
     kit_save_slot_ = kit_load_slot_ = -1;
     // And the sounds bank: read again from whatever card is there when SOUNDS next asks. A write
     // still waiting is dropped with it: it was meant for the card that went.
@@ -1111,6 +1130,7 @@ const char *Storage::busy_text() const {
 int Storage::progress() const {
     switch (job_) {
         case Job::save:
+            return step_ * 100 / (kFileCount + int(kSongKits));
         case Job::load:
             return step_ * 100 / kFileCount;
         // 32-bit arithmetic, deliberately. A 64-bit divide here pulled libgcc's
@@ -1131,9 +1151,9 @@ int Storage::progress() const {
         case Job::sample_resample:
             return out_frames_ == 0 ? 0 : int(out_done_ * 100u / out_frames_);
         case Job::kit_scan:
-            return step_ * 100 / kKitSlots;
+            return step_ * 100 / kKitBrowserSlots;
         case Job::project_rename:
-            return step_ * 100 / (kFileCount + 1);
+            return step_ * 100 / (kFileCount + int(kSongKits) + 1);
         default:
             return 0;
     }
@@ -1168,6 +1188,9 @@ void Storage::service() {
     }
 
     if (!card_usable_) return;
+
+    // A section's KIT, ahead of its boundary: between the steps of whatever else runs.
+    service_section_kits();
 
     // A save or a load is one file per pass, and the UI runs between passes. The ring was empty
     // when the job STARTED (below), but an edit posted since can be applied by the audio side in
@@ -1251,6 +1274,8 @@ void Storage::service() {
             copy_name(kept_name_, name_, kNameBytes);
             copy_name(name_, open_name_, kNameBytes);
         }
+        forget_song_kits();
+        song_kits_from_[0] = '\0';     // a SAVE AS not yet saved is dropped with the project
         begin_job(Job::load);
         return;
     }
@@ -1383,12 +1408,36 @@ void Storage::step_save() {
         }
         if (!autosave_) bank_dirty_[bank] = false;
         return;
+    } else if (index < kFileCount + int(kSongKits)) {
+        // SAVE AS: the song kits from the folder the project came from. Not RAM's to write --
+        // they are files only -- so copied, and a slot never stored is simply not there.
+        if (autosave_ || song_kits_from_[0] == '\0' || same_name(song_kits_from_, name_)) return;
+        char leaf[12] = "KIT_0.BIN";
+        leaf[4] = char('1' + (index - kFileCount));
+        char from[ENAGA_FILE_PATH_MAX + 1];
+        if (!named_path(from, sizeof from, song_kits_from_, leaf) ||
+            !named_path(path, sizeof path, name_, leaf)) {
+            finish_job("BAD PATH");
+            return;
+        }
+        const int32_t got = enaga::files::read_all(from, file_, kFileBytes);
+        if (got == ENAGA_FILE_NOT_FOUND) return;
+        if (got < 0) {
+            finish_job(enaga::files::error_name(got));
+            return;
+        }
+        const int32_t wrote = enaga::files::save(path, file_, uint32_t(got));
+        if (wrote < 0) finish_job(enaga::files::error_name(wrote));
+        return;
     } else {
         // Every file down. The sequence counter is what a later start compares, since
         // `files::Info` carries no timestamp.
         save_seq_++;
         settings_.set(autosave_ ? kKeyAutoSeq : kKeyProjectSeq, int32_t(save_seq_));
-        if (!autosave_) settings_.set(kKeyProject, name_);
+        if (!autosave_) {
+            settings_.set(kKeyProject, name_);
+            song_kits_from_[0] = '\0';     // copied: the new folder has them now
+        }
         const int32_t saved = settings_.save();
         finish_job(saved < 0 ? enaga::files::error_name(saved) : nullptr);
         return;
@@ -1537,7 +1586,15 @@ void Storage::step_load() {
 // project, each in KIT.BIN's format.
 
 bool Storage::kit_path(char *out, uint32_t max, int slot, bool folder_only) const {
-    if (max == 0 || slot < 0 || slot >= kKitSlots) return false;
+    if (max == 0 || slot < 0 || slot >= kKitBrowserSlots) return false;
+    if (song_kit_slot(slot)) {
+        // The project's own: KIT_1.BIN .. KIT_8.BIN beside its KIT.BIN, under its name (not the
+        // autosave's, which is a snapshot of the project, not a folder of its own).
+        if (folder_only) return named_path(out, max, name_, nullptr);
+        char leaf[12] = "KIT_0.BIN";
+        leaf[4] = char('1' + (slot - kSongKitFirst));
+        return named_path(out, max, name_, leaf);
+    }
     char *p = out;
     const char *end = out + max - 1;
     append_text(p, enaga::files::data_folder(), end);
@@ -1555,7 +1612,7 @@ bool Storage::kit_path(char *out, uint32_t max, int slot, bool folder_only) cons
 
 const Storage::KitSlot &Storage::kit_slot(int slot) const {
     static const KitSlot none{};
-    return slot >= 0 && slot < kKitSlots ? kit_slots_[slot] : none;
+    return slot >= 0 && slot < kKitBrowserSlots ? kit_slots_[slot] : none;
 }
 
 void Storage::request_kit_scan() {
@@ -1564,7 +1621,10 @@ void Storage::request_kit_scan() {
 }
 
 bool Storage::request_kit_save(int slot) {
-    if (slot < 0 || slot >= kKitSlots || !card_usable_) return false;
+    if (slot < 0 || slot >= kKitBrowserSlots || !card_usable_) return false;
+    // A song kit goes into the project's folder, which a project never saved does not have yet:
+    // making it here would leave a folder holding nothing but a kit, which opens as NOT FOUND.
+    if (song_kit_slot(slot) && !song_kits_ready()) return false;
     // The kit the machines read and the kit a file holds are different structures, so the audio
     // side copies one into the other first -- and posting it is what defers the write past every
     // edit before it, exactly as `request_save` does. It also makes the project's own KIT.BIN
@@ -1577,10 +1637,100 @@ bool Storage::request_kit_save(int slot) {
 }
 
 bool Storage::request_kit_load(int slot) {
-    if (slot < 0 || slot >= kKitSlots || !card_usable_) return false;
+    if (slot < 0 || slot >= kKitBrowserSlots || !card_usable_) return false;
     kit_load_slot_ = slot;
     kit_save_slot_ = -1;
     return true;
+}
+
+// --- a section's KIT ------------------------------------------------------------
+//
+// app/storage.hpp (section_kit_lates) and app/engine.hpp (section_kit_inbox) have the hand-off.
+// The read is one 18 KB file, done in the pass that starts it, between the steps of any sample
+// job: the card is free whenever no read is in flight.
+
+void Storage::service_section_kits() {
+    const Status &status = engine_->status();
+    if (sk_busy_) {
+        // Held until its entry starts, or answered at once. Until then the inbox is the audio
+        // side's, and it is not written.
+        if (status.section_kit_done.load(std::memory_order_acquire) != sk_hand_) return;
+        sk_busy_ = false;
+        const uint8_t landed = status.section_kit_landed.load(std::memory_order_relaxed);
+        if (landed != 0) section_kit_landed(landed == 2);
+        sk_entry_ = -1;
+    }
+    // A project being replaced or renamed, or a sample read owning the card: not this pass.
+    if (job_ == Job::save || job_ == Job::load || job_ == Job::project_rename ||
+        job_ == Job::project_delete || read_in_flight_ || !card_usable_) {
+        return;
+    }
+    const ChainPlayer &player = engine_->chain();
+    const uint8_t missed = status.section_kit_missed.load(std::memory_order_acquire);
+    const bool was_missed = missed != sk_missed_seen_;
+    sk_missed_seen_ = missed;
+    if (!player.active) return;
+
+    // The playing entry, if it started without the kit it names; else the next entry, ahead.
+    const Project &project = engine_->project();
+    int entry = -1;
+    bool late = false;
+    if (was_missed && !player.orphaned &&
+        int(status.section_kit_missed_entry.load(std::memory_order_relaxed)) == int(player.entry)) {
+        entry = int(player.entry);
+        late = true;
+    } else {
+        entry = chain_next_entry(project, player);
+    }
+    if (entry < 0 || entry >= kChainEntries) return;
+    const uint8_t slot = project.chain_extra[entry].kit;
+    if (slot == 0 || slot > kSongKits) return;
+    if (entry == sk_failed_entry_ && slot == sk_failed_slot_) return;   // asked once already
+
+    char path[ENAGA_FILE_PATH_MAX + 1];
+    const int32_t got = kit_path(path, sizeof path, kSongKitFirst + int(slot) - 1, false)
+                            ? enaga::files::read_all(path, file_, kFileBytes)
+                            : int32_t(ENAGA_FILE_NOT_FOUND);
+    // Straight into the inbox, which nothing reads until it is posted: a damaged file is
+    // simply never posted.
+    if (got < 0 || kit_read(engine_->section_kit_inbox(), file_, uint32_t(got)) !=
+                       SerializeResult::ok) {
+        sk_failed_entry_ = entry;
+        sk_failed_slot_ = slot;
+        sk_error_slot_ = slot;
+        sk_errors_++;
+        return;
+    }
+    sk_failed_entry_ = -1;
+    sk_hand_++;
+    sk_busy_ = true;
+    sk_entry_ = entry;
+    sk_slot_ = slot;
+    sk_late_ = late;
+    Command command;
+    command.cmd = Cmd::section_kit;
+    command.a = uint8_t(entry);
+    command.b = slot;
+    command.c = sk_hand_;
+    command.d = late ? 1 : 0;
+    post(command);
+}
+
+void Storage::section_kit_landed(bool late) {
+    if (late) sk_lates_++;
+    // As a recall from the browser (run_kit_load), after the fact: the audio side has the new
+    // sounds, and a track whose files differ goes through the ordinary swap. Until its file is
+    // in it plays nothing new, which is why a KIT that changes samples is not on the bar yet.
+    const Kit &landed = engine_->section_kit_inbox();
+    Kit &kit = engine_->project_for_load().kit;
+    for (int t = 0; t < kTracks; t++) {
+        const bool same = zones_same_files(kit.tracks[t], landed.tracks[t]);
+        zones_copy(kit.tracks[t], landed.tracks[t]);
+        if (same) continue;
+        sample_queue_ = uint8_t(sample_queue_ | (1u << t));
+    }
+    unfreeze_all();
+    kit_dirty_ = true;
 }
 
 // --- your own sounds ---------------------------------------------------------
@@ -1716,7 +1866,7 @@ void Storage::run_sound_write() {
 void Storage::step_kit_scan() {
     const int slot = step_;
     step_++;
-    if (slot >= kKitSlots) {
+    if (slot >= kKitBrowserSlots) {
         finish_job(nullptr);
         return;
     }

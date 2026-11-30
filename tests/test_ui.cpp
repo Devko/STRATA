@@ -8634,11 +8634,11 @@ void enter(Strata &app, int s) {
 void settle_screen(int s) {
     post_cmd(Cmd::stop, 1);                // a = 1 cuts (it was c = 1, a release: see fresh())
     pump(2);
-    // KIT reads its sixteen slots from the card a pass at a time, and says READING KITS until
-    // all sixteen are in, not only the eight on its first page.
+    // KIT reads its sixteen slots and the eight song kits from the card a pass at a time, and
+    // says READING KITS until all are in, not only the eight on its first page.
     for (int i = 0; s == s_kit && i < 2000; i++) {
         bool reading = false;
-        for (int k = 0; k < Storage::kKitSlots; k++) {
+        for (int k = 0; k < Storage::kKitBrowserSlots; k++) {
             reading = reading || app_storage().kit_slot(k).state == Storage::SlotState::unknown;
         }
         if (!reading) break;
