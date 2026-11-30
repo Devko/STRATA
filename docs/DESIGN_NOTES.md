@@ -684,6 +684,34 @@ PREP PR 3: WRITE (same design doc, "WRITE page"; question 5 left as proposed).
   written file may stream. SLC MAN's points shift by START and drop outside the window
   (`prep_slices_after_write`), posted before the reload, so `check_slice_man` finds the new length.
 
+## AUTO REC
+
+Samples step, the last PR (Roland, 2026-11-30: "Yes, as designed" for the defaults: inputs only,
+FREE ends on OK, 2 s of silence or 30 s). `dsp/capture` waits and records, `core/autorec` holds the
+threshold steps and the meters' memory, `app/ui_listview.hpp` draws RESAMPLE.
+
+- **Knob D** on RESAMPLE: OFF, then -60 to -6 dB in 3 dB steps (`Cmd::resample_arm` `c`, 1-19).
+  Only for an input source: MASTER and TRK show `D AUTO ---` and a turn says `AUTO REC: INPUT ONLY`
+  (the master is never silent while the beat plays). OFF is the bar-aligned take as it was.
+- **The wait** (`Capture::arm_auto`, state 4 in `Status::resample_state`) needs no bar and no
+  transport, so it is the same under an external clock. Each block goes into a 20 ms ring
+  (960 frames of stereo int16, 3.75 KiB in init) while its peak stays under the threshold; the
+  first block whose peak reaches it starts the take with the ring, oldest frame first, then that
+  block whole. Peak, not RMS: the block peak is what the meter shows, and a hit's first block is
+  what must not be missed.
+- **BARS** takes are exactly that many bars of frames at the tempo, pre-roll included, so they
+  loop. **FREE** (A's fifth length, there only with AUTO REC on; it falls back to 8 bars when D
+  goes OFF or B leaves the inputs) asks for the whole buffer and ends on OK (`Cmd::resample_finish`),
+  after 2 s with every block 6 dB or more under the threshold, or at 30 s (`SHORTENED TO 30S`). Its
+  tail is cut half a second after the last block over that -6 dB line, in the buffer, before the
+  card sees it; PREP trims the rest.
+- **Meters.** `MeterHold` keeps the last second's peak (a bright segment), CLIP for 2 s after a
+  reading at 990 thousandths, and a noise floor that follows a falling reading at once and a rising
+  one a sixteenth a frame (20 a second). RESAMPLE draws the threshold as a tick on the meter and two
+  dotted lines across the picture, and `FLOOR -nn` while idle or waiting, bright once the floor is
+  at or over the threshold (the take would start at once). MIXER IN keeps the peak and CLIP.
+- **Left for later:** "OK PREPS" on the offer after a take, and a threshold on a TRK source.
+
 ## Synthesis review pass
 
 From the review of 2026-11-30 (the doc is linked from the PR; probe sources in the project's

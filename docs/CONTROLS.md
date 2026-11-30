@@ -843,6 +843,21 @@ drawn (the stutter is the ratchet now). While a stutter or the rate is under the
 strip starts with `ST5` and `R1/16`. STEP first still edits: hold STEP, then REPEAT, and the
 ratchet steps (D6). VALUE pushed first keeps the mixer's STEP keys.
 
+## AUTO REC: a take that starts on the input (RESAMPLE, knob D)
+
+| Control | Does | Says |
+| --- | --- | --- |
+| D (input sources) | The threshold: OFF, then -60 to -6 dB in 3 dB steps | `AUTO REC -36DB`, `D AUTO -36DB` over the picture |
+| D (MASTER, TRK n) | Nothing: AUTO REC is for the inputs | `AUTO REC: INPUT ONLY`, `D AUTO ---` |
+| A, UP/DOWN | 1, 2, 4, 8 bars, and FREE while AUTO REC is on | `FREE`, `UP TO 30S` |
+| OK | Waits for the input, with or without the transport; the take starts on the first block over the threshold, with 20 ms before it | `WAITING FOR INPUT`, `WAITING`, `STARTS ON THE INPUT` |
+| OK (FREE take recording) | Ends the take there, its quiet end cut | `TAKE STOPPED` |
+| OK (waiting) | Nothing; CLR cancels | `WAITING FOR INPUT` |
+| D (a take waiting or running) | Nothing: the take keeps its threshold | `TAKE RUNNING` |
+
+A FREE take also ends after 2 s 6 dB under the threshold, or at 30 s. `FLOOR -nn` shows the
+input's noise while idle or waiting.
+
 ## Bounce to track: one OK after a take (RESAMPLE)
 
 A take asked for `TO FILE` (the default) is offered to a track once it is all on the card: the

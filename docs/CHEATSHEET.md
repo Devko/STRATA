@@ -193,7 +193,7 @@ Page 1 NOTE VEL LEN MICR, page 2 PROB COND RTCH RAMP, page 3 ACNT SLID CHRD.
 | MIXER | Group of pages: TRK DCK WID DLY REV CHO IN RUMBLE MST | Page (23) | Page | Step page | Levels or page fields; on EQ, push A-C kills a band; on DLY+ and REV+, push A flips the mode; on WID and CHO 1-4 / 5-8, push A-D steps that track's width or send (OFF, 48, 96 / OFF, 64) | — / clear | Copy / paste |
 | SAMPLES | Entry | Page of 8 | Page of 8 | — | A: entry; push A: hear the file (twice while playing) / stop | Load file or open folder / up a folder (at the top: back) | UP: read the folder again |
 | SOUNDS | Entry | First / last entry | Track | — | A: entry; push B / C: rename / delete your own | Load into the track (AS WAS: put yours back; PASTE: the copied sound) / back | Copy the sound / save it as your own |
-| RESAMPLE | Bars 1/2/4/8 | Destination FILE, TRK 1-8 | Destination | Step page | A: bars, B: source, C: input level | Arm / cancel | Copy / paste |
+| RESAMPLE | Bars 1/2/4/8 (FREE with AUTO REC) | Destination FILE, TRK 1-8 | Destination | Step page | A: bars, B: source, C: input level, D: AUTO REC threshold (inputs) | Arm / cancel; OK stops a FREE take | Copy / paste |
 | PROJECT | Slot cursor by row | Slot cursor | Page: PROJECT CHAIN PATTERN SETUP PROJECTS | Bank A-H | A: queue mode, B: key, C: scale | Queue slot / cancel queue | — (FUNC menu) |
 | CHAIN | Entry | Entry's pattern -/+ | Page | Bank A-H | A: repeats X1-X16, B: mute recall --/M1-M8; push A: SECTION view | Add entry / remove entry (twice; empty: back) | — (FUNC menu) |
 | SECTION | Entry | Entry's pattern -/+ | SECT / MOVE / KIT | Bank A-H | SECT: PAT REP MUT SCN, MOVE: MRP NRG BPM TRN, KIT: A song kit K1-K8; push: field to -- | Back (hold: fill from what plays) / back | — |
@@ -361,6 +361,7 @@ every pattern change sends its number 0-127 as a program change on your MIDI CH.
 | MIXER EQ | `0`, `-20`, `+12`, `KILL` | Band flat, cut, boosted; killed by its switch or a knob at the bottom |
 | SAMPLES | `/SAMPLES/KICKS`, `>K1.WAV`, `LOOPS/`, `NOW K1.WAV`, `3/40 +2` | Folder (or `READING FOLDER`, `NOT FOUND`, `NO CARD`, the load's progress); cursor; a folder; the track's file; position, count, entries left out |
 | RESAMPLE | `TO FILE`, `ARMED`, `REC 40%`, `WRITING`, `LAST name` | Destination and take state |
+| RESAMPLE | `D AUTO -36DB`, `WAITING`, `STARTS ON THE INPUT`, `REC 4.2S`, `FLOOR -52`, `AUTO REC: INPUT ONLY`, `TAKE STOPPED` | AUTO REC: the threshold, a take waiting for the input, a FREE take's length, the input's noise floor (bright when at or over the threshold) |
 | RESAMPLE | `PUT ON TRK 3 GRN`, `OK PUTS  CLR KEEPS`, `T3 GRN: TAKE ON`, `TAKE STAYS A FILE` | A take to FILE is written: OK puts it on that track (LEFT/RIGHT walk it, SAMPLE or GRAIN only), CLR keeps it a file |
 | RESAMPLE | `FROM MASTER`, `FROM LINE NORM`, `IN` / `CLIP` + bar, `MIC NEEDS HEADPHONES`, `INPUT REFUSED` | Take source (MASTER LINE, LINE L, MIC, DYN MIC, HI-Z) and input level (LOW NORM HIGH); the input meter; the mic is silent without headphones; Enaga refused the route |
 

@@ -25,6 +25,58 @@
     // before a take the source's last six seconds roll by dim), the take's length as a bar of
     // its bars 92-95, the last take or what went wrong at 99, the keys at 105 and 113.
 
+    // AUTO REC (core/autorec.hpp): a threshold on knob D, for an input source only.
+    bool take_auto_on() const {
+        return take_threshold_ > 0 && kTakeSources[take_source_].input >= 0;
+    }
+    // FREE is the fifth length, there only while AUTO REC is on.
+    bool take_free() const { return take_bars_index_ >= kTakeBarChoices; }
+    void walk_take_bars(int delta) {
+        const int n = take_auto_on() ? kTakeBarChoices + 1 : kTakeBarChoices;
+        take_bars_index_ = ((take_bars_index_ + delta) % n + n) % n;
+    }
+    // After the source or the threshold moves: FREE without AUTO REC is 8 bars.
+    void settle_take_bars() {
+        if (!take_auto_on() && take_free()) take_bars_index_ = kTakeBarChoices - 1;
+    }
+    void turn_take_threshold(int delta) {
+        if (kTakeSources[take_source_].input < 0) {
+            notice("AUTO REC: INPUT ONLY");
+            return;
+        }
+        if (engine_.status().resample_state.load(std::memory_order_relaxed) != 0u) {
+            notice("TAKE RUNNING");           // the take keeps the threshold it was armed with
+            return;
+        }
+        take_threshold_ = clamp_int(take_threshold_ + delta, 0, kAutoRecSteps - 1);
+        settle_take_bars();
+        char *out = notice_buffer_;
+        append(out, "AUTO REC ");
+        append_auto_rec(out, take_threshold_);
+        *out = 0;
+        notice(notice_buffer_);
+    }
+    // "OFF" or "-36DB".
+    static void append_auto_rec(char *&out, int index) {
+        if (index <= 0) {
+            append(out, "OFF");
+            return;
+        }
+        *out++ = '-';
+        append_number(out, uint32_t(-auto_rec_db(index)));
+        append(out, "DB");
+    }
+    // A reading in thousandths as whole dB, "-INF" under the meters' floor.
+    static void append_milli_db(char *&out, uint32_t milli) {
+        const int db = paint::level_db_q8(milli) / 256;
+        if (milli == 0u || db <= -paint::kDbFloor) {
+            append(out, "-INF");
+            return;
+        }
+        if (db < 0) *out++ = '-';
+        append_number(out, uint32_t(db < 0 ? -db : db));
+    }
+
     static constexpr int kTakeCols = 120;
     static constexpr int kTakeMid = 67;
     static constexpr int kTakeAmp = 20;
@@ -76,19 +128,34 @@
         const Status &status = engine_.status();
         const uint8_t state = status.resample_state.load(std::memory_order_relaxed);
         const uint32_t frames = status.resample_frames.load(std::memory_order_relaxed);
-        const int bars = int(kTakeBars[take_bars_index_]);
+        // FREE (AUTO REC): one bar on screen, as long as the buffer. What a take on its way was
+        // armed as counts while it runs; the knobs, before.
+        const bool busy = state != 0u;
+        const bool free = busy ? take_free_ : (take_auto_on() && take_free());
+        const bool autorec = busy ? take_auto_ : take_auto_on();
+        const int bars = free ? 1 : int(kTakeBars[take_free() ? kTakeBarChoices - 1 : take_bars_index_]);
         // A bar's frames at the tempo: 48000 x 60 / 96 frames a beat's tick over the BPM.
         const float tempo = enaga::clock::state().tempo;
         const float tick_frames = tempo > 1.0f ? 30000.0f / tempo : 230.77f;
-        const uint32_t take_frames = uint32_t(float(bars) * float(kTicksPerBar) * tick_frames);
+        const uint32_t take_frames =
+            free ? uint32_t(48000.0f * kCaptureSeconds)
+                 : uint32_t(float(bars) * float(kTicksPerBar) * tick_frames);
         update_take_picture(state, frames, take_frames);
+        const uint32_t level = take_source_level();
+        take_meter_.update(level, last_ms_);
 
         // Where it goes, and what the take is doing at the right.
         out = line;
         switch (state) {
             case 1u: append(out, "ARMED"); break;
+            case 4u: append(out, "WAITING"); break;
             case 2u: {
                 append(out, "REC ");
+                if (free) {
+                    append_tenths(out, uint32_t(float(frames) * (10.0f / 48000.0f)));
+                    *out++ = 'S';
+                    break;
+                }
                 const uint32_t percent = take_frames == 0u ? 0u : frames * 100u / take_frames;
                 append_number(out, percent > 100u ? 100u : percent);
                 *out++ = '%';
@@ -104,7 +171,8 @@
             if (state == 2u) {
                 paint::small_badge(px, 124 - w, 18, line);
             } else {
-                paint::small_text(px, 125 - w, 18, line, state == 1u && !queue_blink_on() ? 6 : 15);
+                paint::small_text(px, 125 - w, 18, line,
+                                  (state == 1u || state == 4u) && !queue_blink_on() ? 6 : 15);
             }
             left_end = 125 - w - 5;
         }
@@ -137,8 +205,12 @@
             paint::small_text(px, x + 11, 25, kInputLevelNames[take_level_], 13);
         }
         out = line;
-        append_number(out, uint32_t(bars));
-        append(out, " BAR");
+        if (free) {
+            append(out, "FREE");
+        } else {
+            append_number(out, uint32_t(bars));
+            append(out, " BAR");
+        }
         *out = 0;
         const int bars_w = paint::small_width(line);
         paint::small_text(px, 125 - bars_w, 25, line, 13);
@@ -146,25 +218,28 @@
 
         // The meter: 26 segments of 4 px over the top 48 dB, the top quarter brightest; the
         // reading in dB at the right, or CLIP lit.
-        const uint32_t level = take_source_level();
+        // The last second's peak stays lit (bright), CLIP stays for 2 s after one, and with
+        // AUTO REC on the threshold is a tick across the meter (core/autorec.hpp).
         constexpr int kSegments = 26;
         const int lit = paint::level_rows(level, kSegments, 48);
+        const int held = paint::level_rows(take_meter_.hold, kSegments, 48);
         for (int s = 0; s < kSegments; s++) {
             const bool on = s < lit;
-            const uint8_t g = !on ? 2 : (s >= kSegments - 3 ? 15 : (s >= kSegments * 3 / 4 ? 12 : 9));
+            const uint8_t g = !on ? (s == held - 1 ? 13 : 2)
+                                  : (s >= kSegments - 3 ? 15 : (s >= kSegments * 3 / 4 ? 12 : 9));
             canvas.rect(s * 4, 31, 3, 7, g);
         }
-        if (level >= 990u) {
+        if (autorec) {
+            const int mark = paint::level_rows(auto_rec_milli(take_threshold_),
+                                               kSegments, 48);
+            const int mx = mark * 4 - 1 < 0 ? 0 : mark * 4 - 1;
+            canvas.rect(mx, 31, 1, 7, 15);
+        }
+        if (level >= kMeterClipMilli || take_meter_.clip(last_ms_)) {
             paint::small_badge(px, 107, 32, "CLIP");
         } else {
             out = line;
-            const int db = paint::level_db_q8(level) / 256;
-            if (db <= -paint::kDbFloor) {
-                append(out, "-INF");
-            } else {
-                if (db < 0) *out++ = '-';
-                append_number(out, uint32_t(db < 0 ? -db : db));
-            }
+            append_milli_db(out, level);
             *out = 0;
             paint::small_text(px, 125 - paint::small_width(line), 32, line, level == 0u ? 5 : 12);
         }
@@ -181,6 +256,12 @@
         const int bottom = kTakeMid + kTakeAmp + 1;
         paint::dotted_h(px, 0, kTakeCols - 1, kTakeMid, 3, 3);
         for (int b = 1; b < bars; b++) paint::dotted_v(px, b * kTakeCols / bars, top, bottom, 4, 2);
+        // AUTO REC's threshold across the picture, both ways from the centre.
+        if (autorec) {
+            const int a = paint::level_rows(auto_rec_milli(take_threshold_), kTakeAmp, 48);
+            paint::dotted_h(px, 0, kTakeCols - 1, kTakeMid - a, 2, 7);
+            paint::dotted_h(px, 0, kTakeCols - 1, kTakeMid + a, 2, 7);
+        }
         if (take_wave_cols_ > 0) {
             const bool live = state == 2u;
             for (int c = 0; c < take_wave_cols_ && c < kTakeCols; c++) {
@@ -195,11 +276,34 @@
                 const int a = level_history_[c];
                 if (a > 0) canvas.rect(c, kTakeMid - a, 1, 2 * a + 1, 5);
             }
-            if (state == 1u) {
-                const char *wait = "STARTS ON THE NEXT BAR";
+            if (state == 1u || state == 4u) {
+                const char *wait = state == 4u ? "STARTS ON THE INPUT" : "STARTS ON THE NEXT BAR";
                 const int w = paint::small_width(wait);
                 canvas.rect(60 - w / 2 - 2, kTakeMid - 4, w + 4, 9, 0);
                 paint::small_text(px, 60 - w / 2, kTakeMid - 2, wait, 15);
+            }
+        }
+        // Knob D over the picture: the threshold, or --- for a source that takes none; and for an
+        // input, its noise floor, so a threshold under it (a take that starts at once) shows
+        // before OK.
+        {
+            out = line;
+            append(out, "D AUTO ");
+            if (kTakeSources[take_source_].input < 0) append(out, "---");
+            else append_auto_rec(out, take_threshold_);
+            *out = 0;
+            const int w = paint::small_width(line);
+            canvas.rect(0, top + 1, w + 2, 8, 0);
+            paint::small_text(px, 0, top + 2, line, autorec ? 13 : 7);
+            if (kTakeSources[take_source_].input >= 0 && (state == 0u || state == 4u)) {
+                out = line;
+                append(out, "FLOOR ");
+                append_milli_db(out, take_meter_.noise);
+                *out = 0;
+                const int fw = paint::small_width(line);
+                const bool under = autorec && take_meter_.noise >= auto_rec_milli(take_threshold_);
+                canvas.rect(124 - fw, top + 1, fw + 2, 8, 0);
+                paint::small_text(px, 125 - fw, top + 2, line, under ? 15 : 9);
             }
         }
 
@@ -239,14 +343,19 @@
         *out = 0;
         if (line[0] != 0) paint::small_text(px, 0, 99, line, why != nullptr ? 15 : 9);
         out = line;
-        append_tenths(out, uint32_t(float(take_frames) * (10.0f / 48000.0f) + 0.5f));
-        *out++ = 'S';
+        if (free) {
+            append(out, "UP TO 30S");
+        } else {
+            append_tenths(out, uint32_t(float(take_frames) * (10.0f / 48000.0f) + 0.5f));
+            *out++ = 'S';
+        }
         *out = 0;
         paint::small_text(px, 125 - paint::small_width(line), 99, line, 9);
 
         paint::small_text(px, 0, 105,
                           state == 0u ? (take_offer_ >= 0 ? "OK PUTS  CLR KEEPS" : "OK ARMS  CLR CANCELS")
-                                      : "CLR CANCELS",
+                          : state == 2u && free ? "OK STOPS  CLR CANCELS"
+                                                : "CLR CANCELS",
                           10);
         // JAM REC, FUNC + REC again here: how long it has run, at the right of the last line, and
         // the key that stops it in place of the arrows' hint; JAM OFF, dim, when none runs.
