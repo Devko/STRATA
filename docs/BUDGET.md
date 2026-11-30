@@ -53,6 +53,33 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### PERC's FM loop in cl6x, and the per-block compares (2026-11-30, emulator, Enaga v0.4.0)
+
+A cl6x profile of `stack` (main at `e392d2d`, the guest PC sampler over 600 M cycles after its
+moves) put `Perc::run` first, at 7.95% of samples: PERC's FM pair was a C++ loop GCC compiled.
+It is `strata_perc_fm` in `dsp/drumloops.ti.c` now, moved unchanged (bit-exact against the old
+loop on the host). cl6x pipelines it at ii 20 (recurrence 13, resources 13: register pressure
+from the two inlined sines), and it falls to 1.88% of samples. The cl6x emulator render of the
+factory beat is the same, bit for bit, over 16 s; it starts two blocks later after PLAY, a
+timing shift of the boot, not of the sound. The prepare skips' `__builtin_memcmp` (1.2% of
+samples, the runtime's byte loop) became a four-byte compare in the same PR; it was not run
+separately.
+
+| Scenario, cl6x | before | after |
+| --- | --- | --- |
+| stack, peak / mean / p99 | 46.38 / 36.04 / 41.51% | **42.74 / 31.92 / 37.40%** |
+| genload, peak / mean / p99 | 34.33 / 20.92 / 29.75% | 32.87 / 20.40 / 27.89% |
+| energy | 37.12% | 35.62% |
+| fm | 31.05% | 29.26% |
+| shaping | 30.22% | 28.79% |
+| factory | 29.21% | 27.70% |
+| chorus | 29.02% | 27.70% |
+| drumbus | 29.66% | 30.78% (one block's peak; the means fell everywhere else) |
+
+All eight pass with cl6x. The top of `stack`'s profile after it: `envelope_steps` 6.95%,
+`VaVoice::run` 6.71%, `strata_svf_inplace` 5.92%, `va_back_lp12` 5.30%, `reverb_chunk` 3.89%.
+GCC-only figures were not taken: the loop is the same C there, compiled by the same GCC.
+
 ### The synthesis review pass, #303 (2026-11-30, emulator, Enaga v0.4.0)
 
 `main` at `9abb799`: key tracking on the POLY pair's filter, FM4's two-sample feedback and its
