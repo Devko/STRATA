@@ -1460,28 +1460,6 @@ track 8, in a project saved at least once. PLAY.
 - The demo's A03 BREAK, FUNC + turn VALUE to +64: the ghost hats after the open hat at the end
   of the bar are short closed ones, not more open ones. `____`
 
-**W111. Open hats from the step's length (4 min).** A HAT track with the kit's CLOSED sound, a
-hit on every 16th, PLAY.
-- EDIT, the CYM page: D reads `OPN`, at 0. On GRID hold step 3 and press step 4 (`LEN 2 STP`);
-  the same on 7, 11 and 15: nothing changes while OPN is 0. `____`
-- Turn OPN to about 60: the off-beats ring open and each is cut by the 16th after it, as a 909's
-  open hat by its closed one. MAX on the CPU page: `________ %` `____`
-- SOUNDS, step through the hat presets: OPN stays where it was. Hold OK, GENERATE with TYPE
-  HATS: the off-beats come back open, with no locks on them (the step page shows none). `____`
-
-**W112. ENERGY as a peak (4 min).** Load the demo (FUNC menu, LOAD DEMO), A04 PEAK playing; the
-hat track's OPN at about 60 (W111).
-- FUNC + turn VALUE up from 0 to +64 slowly: the beat gets harder all the way, not only to +32;
-  from about +34 the off-beat hats start to open, all of them by +64. `____`
-- A01, FUNC + VALUE to +64: the clap's extra hits never come three in a row. `____`
-- FUNC + tap VALUE, then down to -32: the off-beat hats still play when the on-beat ones are
-  gone. Does the breakdown keep its pulse? Loudness at +64 against 0, by ear: `____` `____`
-
-**Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
-`W14: MAX 61.2`.
-
----
-
 # The full walkthrough (first written 2026-11-22)
 
 Written for the v0.1.0 card and kept up to date section by section since. Sections 0-13 are
@@ -3668,3 +3646,25 @@ sends), rim -35.6, blips -37.7; the mix -17.0 RMS with peaks at the limiter.
   above 1): its hits on different slices, the loop's own order heard. `____`
 - Mute track 1, GEN ALL again: the bass may land on the beats now. Unmute, hold OK on track 6,
   GENERATE: the new bass still keeps off the kick. `____`
+**W113. Open hats from the step's length (4 min).** A HAT track with the kit's CLOSED sound, a
+hit on every 16th, PLAY.
+- EDIT, the CYM page: D reads `OPN`, at 0. On GRID hold step 3 and press step 4 (`LEN 2 STP`);
+  the same on 7, 11 and 15: nothing changes while OPN is 0. `____`
+- Turn OPN to about 60: the off-beats ring open and each is cut by the 16th after it, as a 909's
+  open hat by its closed one. MAX on the CPU page: `________ %` `____`
+- SOUNDS, step through the hat presets: OPN stays where it was. Hold OK, GENERATE with TYPE
+  HATS: the off-beats come back open, with no locks on them (the step page shows none). `____`
+
+**W114. ENERGY as a peak (4 min).** Load the demo (FUNC menu, LOAD DEMO), A04 PEAK playing; the
+hat track's OPN at about 60 (W111).
+- FUNC + turn VALUE up from 0 to +64 slowly: the beat gets harder all the way, not only to +32;
+  from about +34 the off-beat hats start to open, all of them by +64. `____`
+- A01, FUNC + VALUE to +64: the clap's extra hits never come three in a row. `____`
+- FUNC + tap VALUE, then down to -32: the off-beat hats still play when the on-beat ones are
+  gone. Does the breakdown keep its pulse? Loudness at +64 against 0, by ear: `____` `____`
+
+**Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
+`W14: MAX 61.2`.
+
+---
+
