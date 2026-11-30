@@ -90,15 +90,18 @@ HOME "system", PLAY "◀◀", STOP "▶▶", MIXER "fx", EDIT "rec src".
    - **VALUE is the crossfader.** Push VALUE + STEP picks what it fades: an effect, the morph
      (13) or the looper (16), on every screen (the performance mixer, below). With nothing
      picked it is the tempo (PERFORM: the morph; CHAIN/PATTERN: the field under the cursor).
-     Push + turn = swing. FUNC + turn = **VariSpeed** (below): the tempo with the pitch tied to
-     it. It was the DJ filter until D1 (2026-11-25), then free. **FUNC + push + turn = the tempo
+     Push + turn = swing. FUNC + turn = **ENERGY** (below), on every screen, an effect picked or
+     not. It was the DJ filter until D1 (2026-11-25), then VariSpeed until 2026-11-30, when the
+     review's proposal 2 gave the signature move this seat and VariSpeed went to PERFORM's FUNC +
+     C. A VALUE turn keeps FUNC's layer until the knob rests a quarter second, as PERFORM's A-D
+     do: FUNC let go mid-turn does not hand the last clicks to the tempo. **FUNC + push + turn = the tempo
      nudge** (2026-11-28, core/taptempo.hpp): each detent plays 4% faster or slower for 250 ms,
      then the set tempo comes back (`NUDGE FASTER`, `NUDGE SLOWER`); not saved, `EXT CLOCK` under
      an outside clock.
      **A press of VALUE alone** (let go within half a second, with nothing turned or pressed
      meanwhile) resets what it is on to 0: a picked effect's amount, the looper's mix, the morph
      (PERFORM, or slot 13 picked). Never swing or a field, and nothing while a STEP is held.
-     With FUNC: a cut of the picked effect, or with none picked VariSpeed back to 0.
+     With FUNC: a cut of the picked effect, or with none picked ENERGY back to 0.
      **Where VALUE is the tempo, the press is tap tempo** (2026-11-28): from the third tap, once
      two gaps agree within 25%, the tempo follows the last four taps (`TAP TEMPO` twice, then
      `TAP 128.0`), set and saved as a turn sets it; two stray taps set nothing. A gap over 2 s
@@ -214,9 +217,9 @@ Printed labels (above), and the moves made while playing:
 | FUNC + A / B / C on GRID | Euclidean fill |
 | FUNC + MUTATE, held half a second | **LOCK**: store the live set as the playing pattern's lock (`LOCK A01 STORED`); again later overwrites it |
 | FUNC + turn A / B in PERFORM | **REL ALL** / **LEN ALL** (below) |
-| FUNC + turn C in PERFORM | **ENERGY**: from a sparse breakdown to the peak (below) |
+| FUNC + turn C in PERFORM | **VariSpeed**: the tempo and every machine's pitch together (below) |
 | FUNC + turn D in PERFORM | **LIVE RND**: the unit (below) |
-| FUNC + turn VALUE | **VariSpeed**: the tempo and every machine's pitch together, on every screen (below) |
+| FUNC + turn VALUE | **ENERGY**: from a sparse breakdown to the peak, on every screen (below) |
 | FUNC + SEL< / SEL> | **TRANSPOSE**: the melodic tracks a scale step (or a semitone) down / up, on every screen; both screen keys together, back to 0 (below) |
 | FUNC + MUTATE, tapped | Jump to that lock at once (`BACK TO LOCK A01`); tapped again, swap back to the state from just before the jump (`SWAPPED BACK A01`). No lock: `NO LOCK: HOLD STORES` |
 
@@ -258,7 +261,7 @@ lot, and jump back in one tap; tap again to compare with where you were.
 CyDrums' P4 (backlog Phase 5 item 5, 2026-11-25), `core/moveall.hpp`. Two global controls in
 the Moves layer, beside the macros and the morph, on the one screen that is that layer's home.
 FUNC + turn on PERFORM's A and B only duplicated the plain turn (the macro) before, so no gesture
-changed meaning. C and D with FUNC are ENERGY and LIVE RND (below).
+changed meaning. C and D with FUNC are VariSpeed and LIVE RND (below).
 
 | Control | Moves | Range | Says |
 | --- | --- | --- | --- |
@@ -273,9 +276,10 @@ changed meaning. C and D with FUNC are ENERGY and LIVE RND (below).
   `REL -12 LEN 71%` away from it; the live strip adds `RL-` / `RL+` and `LN-` / `LN+`.
 - **A turn keeps its layer**: a knob still turning stays on the layer its turn started on, the
   macro or this one, until it rests for a quarter second. FUNC let go (or pressed) with the knob
-  still moving does not hand the last clicks to the other layer. The same for ENERGY and LIVE RND.
+  still moving does not hand the last clicks to the other layer. The same for VariSpeed, LIVE RND
+  and VALUE's ENERGY.
 - **While FUNC is held** in PERFORM the four gauges are this layer (U1, 2026-11-28): `REL`,
-  `LEN`, `NRG` and `RND` under the letters, each gauge with its value (`-12`, `71`, `+40`, `4`,
+  `LEN`, `VS` and `RND` under the letters, each gauge with its value (`-12`, `71`, `+1.2`, `4`,
   `OFF`), lit away from rest; the hint line gives way to them. Let go, and the macros are back.
 - **LEN ALL leaves a note with no gate alone** (a drum, a pad hit, a held key, the arpeggiator's
   own GATE): REL ALL is what shortens drums.
@@ -309,19 +313,28 @@ all bands on every screen.
   with REL/LEN ALL away from rest; the track meters mark the armed tracks with a dot; the live
   strip adds `RN4`. The FUNC help's second PERFORM page lists both gestures.
 
-## ENERGY (FUNC + turn C in PERFORM)
+## ENERGY (FUNC + turn VALUE)
 
 Roland's pick of the bold ideas (backlog, After 1.0 > Performance), `core/energy.hpp`. One
-bipolar control from a sparse breakdown to the peak, in the Moves layer beside REL ALL and LEN
-ALL. FUNC + turn C in PERFORM only duplicated the macro before, so no gesture changed meaning.
+bipolar control from a sparse breakdown to the peak. On every screen, an effect picked or not,
+since 2026-11-30 (the 2026-11-29 review, proposal 2: the signature move needed PERFORM, FUNC and
+knob C, and VariSpeed, a rarer move, had the one gesture that works everywhere). It was PERFORM's
+FUNC + C before; VariSpeed took that seat.
+
+| Gesture | Does | Says |
+| --- | --- | --- |
+| FUNC + turn VALUE | Two counts a click, -64 .. +64 | `ENERGY -20`, `ENERGY +12` |
+| FUNC + tap VALUE, no effect picked | Back to rest at once: the drop to the programmed part | `ENERGY 0` |
 
 | Direction | Does |
 | --- | --- |
 | Down (-2 .. -64) | Every track drops its weakest hits first: 16ths, then 8ths, then beats, the one last, an accent counting for more. The tracks go in an order from their machines: HAT at once, then PERC, SNARE and SAMPLE (and MID), the MONO lines, the pads (POLY, WAVE POLY, FM4, GRAIN), and KICK from -40. At -64 the drums and lines are silent and the pads keep only their strongest hits |
 | Up (+2 .. +64) | Empty steps may get a quiet ghost (velocity about 40-86) with the note, length and locks of the trig before it on that track that plays every pass (no condition, a probability above 0: a FILL-only crash or a 1:4 hit is never copied), off-beats first: HAT fills most, then PERC, SNARE and SAMPLE, the MONO lines; KICK only above +32; pads and MID never. A track with no trig stays silent. A ghost is one note with the arp on, and lights no step or trig glow. Step probabilities lift towards 100 (a 50% step plays every pass at +64) |
 
-- **Rest is 0, and 0 is a detent**, two counts a click, like REL ALL. At rest the part is the
-  programmed one to the bit.
+- **Rest is 0, and 0 is a detent**, like REL ALL. At rest the part is the programmed one to the
+  bit.
+- **A turn keeps its layer**: VALUE still turning stays on ENERGY until it rests a quarter second,
+  so FUNC let go mid-turn moves no tempo, morph or effect amount.
 - **The same groove at the same position**: every draw is fixed per step (the pattern's seed,
   the track, the step), not per pass. Each click down drops one more set of hits and never a
   different set; turning back brings each one back where it was.
@@ -330,22 +343,21 @@ ALL. FUNC + turn C in PERFORM only duplicated the macro before, so no gesture ch
   step keeps its ratchet; a thinned one loses it whole.
 - **A LOCK holds it**, and a jump or swap puts it back. A project load or NEW puts it to 0.
 - **On screen**: the notice `ENERGY -20` / `ENERGY +12`, `EN-20` on PERFORM's status line (the
-  `BAR` line while stopped), `EN-` / `EN+` in the live strip. The FUNC help's third PERFORM page
-  lists it.
+  `BAR` line while stopped), `EN-` / `EN+` in the live strip on every screen. The FUNC help's
+  FUNC + KNOB OR PAD page lists it (`VALUE NRG/PUSH NUDGE`).
 
-## VariSpeed (FUNC + turn VALUE)
+## VariSpeed (FUNC + turn C in PERFORM)
 
-CyDrums' P7 (backlog, After 1.0 > Performance), `core/varispeed.hpp`. VALUE is the tempo; FUNC +
-VALUE is the tempo with every machine's pitch tied to it, like a turntable. On every screen, an
-effect picked or not (a picked effect owns VALUE's plain turn, not FUNC's).
+CyDrums' P7 (backlog, After 1.0 > Performance), `core/varispeed.hpp`. The tempo with every
+machine's pitch tied to it, like a turntable, in PERFORM's Moves layer beside REL ALL, LEN ALL and
+LIVE RND. It was FUNC + VALUE on every screen until 2026-11-30, when ENERGY took that seat.
 
 | Gesture | Does | Says |
 | --- | --- | --- |
-| FUNC + turn VALUE | A tenth of a semitone a click, -12.0 .. +12.0; the clock runs at the project's tempo times 2^(n/12), and every machine plays n semitones off | `VARISPEED +1.2 140.3` |
-| FUNC + tap VALUE, no effect picked | Back to rest at once | `VARISPEED 0 130.0` |
+| FUNC + turn C in PERFORM | A tenth of a semitone a click, -12.0 .. +12.0; the clock runs at the project's tempo times 2^(n/12), and every machine plays n semitones off | `VARISPEED +1.2 140.3` |
 
-- **Rest is 0, and 0 is a detent**: a turn that would cross it stops on it. At rest the tempo and
-  the sound are the project's to the bit.
+- **Rest is 0, and 0 is a detent**: a turn that would cross it stops on it, which is the way
+  back. At rest the tempo and the sound are the project's to the bit.
 - **The project keeps its tempo**: a save stores the unmoved tempo, and VALUE alone turns it with
   VariSpeed riding on top. A turn that would take the clock past 20-300 BPM stops where it fits,
   and a faster tempo (VALUE, or a section's BPM) holds VariSpeed back towards 0 rather than past
@@ -359,8 +371,9 @@ effect picked or not (a picked effect owns VALUE's plain turn, not FUNC's).
   and a change of CLOCK SRC takes VariSpeed to rest (`VARISPEED 0 EXT CLOCK`).
 - **Not saved, not undone, not in a LOCK**, like the tempo. A project load or NEW puts it to rest,
   and the clock runs at the new project's tempo.
-- **On screen**: the top bar shows the tempo the clock runs at; the live strip adds `VS+` / `VS-`.
-  The FUNC help's FUNC + KNOB OR PAD page lists it.
+- **On screen**: the top bar shows the tempo the clock runs at; the live strip adds `VS+` / `VS-`;
+  with FUNC held, PERFORM's C gauge reads `VS` and the amount. The FUNC help's third PERFORM page
+  lists it.
 
 ## TRANSPOSE (FUNC + the screen keys)
 
@@ -940,7 +953,7 @@ The screens and their pages, from `core/help.cpp`:
 | KEYS | the pads as a piano, the page's knobs, the pad lights |
 | Step page | the three field pages, what each field is |
 | MIXER | the page that is up (TRK, DCK, DUCK, WID, DLY, DLY+, REV, REV+, ROUTE, CHO, IN, IN+, MST, EQ) |
-| PERFORM | macros, LEARN, scenes, morph, mutate; second, PERFORM LIVE: the layer FUNC + turn reaches (REL ALL, LEN ALL, ENERGY, LIVE RND) |
+| PERFORM | macros, LEARN, scenes, morph, mutate; second, PERFORM LIVE: the layer FUNC + turn reaches (REL ALL, LEN ALL, VariSpeed, LIVE RND) |
 | PROJECT, CHAIN, PATTERN, SETUP | one page each |
 | SECTION (push A on CHAIN) | one page |
 | LAUNCH | one page |

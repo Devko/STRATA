@@ -48,6 +48,7 @@
 #include "perform.hpp"
 #include "project.hpp"
 #include "serialize.hpp"
+#include "zones.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -842,7 +843,7 @@ TEST(storage_every_file_of_a_project_round_trips_through_the_card) {
     CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN")), 1016);
     CHECK_EQ(project_bytes(), 1016u);
     CHECK_EQ(host.file_bytes(card_path("KIT.BIN")), 1614);
-    CHECK_EQ(kit_bytes(), 1614u);
+    CHECK_EQ(kit_bytes(engine().project().kit), 1614u);
     CHECK_EQ(host.file_bytes(card_path("PERFORM.BIN")), 5773);
     CHECK_EQ(perform_bytes(), 5773u);
     for (int b = 0; b < kBanks; b++) {
@@ -3647,7 +3648,7 @@ TEST(storage_a_kit_saved_to_a_slot_comes_back_on_recall) {
     CHECK(kit_settle());
     CHECK(storage().last_error() == nullptr);
     CHECK(host.has_file(kit_slot_path(2)));
-    CHECK_EQ(host.file_bytes(kit_slot_path(2)), int32_t(kit_bytes()));
+    CHECK_EQ(host.file_bytes(kit_slot_path(2)), int32_t(kit_bytes(engine().project().kit)));
     CHECK(host.logged("kit saved"));
     CHECK_EQ(int(storage().kit_slot(2).state), int(Storage::SlotState::used));
     CHECK_EQ(int(storage().kit_slot(2).machines[1]), int(MachineId::grain));
@@ -3780,6 +3781,95 @@ TEST(storage_a_kit_recall_swaps_only_the_tracks_whose_sample_changed) {
     CHECK(storage().request_kit_load(2));
     CHECK(kit_settle());
     CHECK_EQ(int(slot_of(kLoopTrack).state), int(SampleState::empty));
+}
+
+TEST(storage_a_kit_recall_carries_the_zones_and_reloads_only_when_their_files_change) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    make_wav("/SAMPLES/ZA.WAV", 48000, 1, 16, 2400);
+    make_wav("/SAMPLES/ZB.WAV", 48000, 1, 16, 1200);
+    KitTrack &track = engine().project_for_load().kit.tracks[kLoopTrack];
+    kit_sample(kLoopTrack, "");
+    CHECK_EQ(zone_add(track, "/SAMPLES/ZA.WAV"), 0);
+    CHECK_EQ(zone_add(track, "/SAMPLES/ZB.WAV"), 1);
+    track.zones[1].tune = -5;
+    track.zones[1].mode = kZoneModeBar2;
+    CHECK(load_sample(kLoopTrack));                 // zone 1, until zones play (PR 2)
+    CHECK_EQ(slot_of(kLoopTrack).frames, 2400u);
+    CHECK(storage().request_kit_save(5));
+    CHECK(kit_settle());
+    CHECK(storage().last_error() == nullptr);
+
+    // Only a zone's settings changed: the recall brings them back and reads no file.
+    track.zones[1].tune = 3;
+    const int loads = host.loads();
+    CHECK(storage().request_kit_load(5));
+    CHECK(kit_settle());
+    CHECK_EQ(host.loads(), loads);
+    CHECK_EQ(int(track.zone_count), 2);
+    CHECK_EQ(int(track.zones[1].tune), -5);
+    CHECK_EQ(int(track.zones[1].mode), int(kZoneModeBar2));
+
+    // A kit with one plain file on the track: the zones go, and the track loads that file.
+    zones_clear(track);
+    kit_sample(kLoopTrack, "/SAMPLES/ZB.WAV");
+    CHECK(storage().request_kit_save(6));
+    CHECK(kit_settle());
+    CHECK(storage().request_kit_load(5));           // back to the zones: a reload
+    CHECK(kit_settle());
+    CHECK_EQ(host.loads(), loads + 1);
+    CHECK(storage().request_kit_load(6));
+    CHECK(kit_settle());
+    CHECK_EQ(host.loads(), loads + 2);
+    CHECK_EQ(int(track.zone_count), 0);
+    CHECK_EQ(std::strcmp(track.sample, "/SAMPLES/ZB.WAV"), 0);
+    CHECK_EQ(slot_of(kLoopTrack).frames, 1200u);
+}
+
+TEST(storage_zones_survive_a_project_save_and_open) {
+    clean();
+    make_wav("/SAMPLES/ZA.WAV", 48000, 1, 16, 2400);
+    KitTrack &track = engine().project_for_load().kit.tracks[kLoopTrack];
+    kit_sample(kLoopTrack, "");
+    zone_add(track, "/SAMPLES/ZA.WAV");
+    zone_add(track, "/SAMPLES/ZB.WAV");
+    zone_add(track, "/SAMPLES/ZC.WAV");
+    track.zones[2].start = 480;
+    track.zones[2].choke = 2;
+    storage().request_save();
+    CHECK(pump_until_idle());
+    CHECK(storage().last_error() == nullptr);
+    CHECK_EQ(FakeHost::the().file_bytes(card_path("KIT.BIN")),
+             int32_t(kit_bytes(engine().project().kit)));
+
+    zones_clear(track);
+    kit_sample(kLoopTrack, "");
+    char name[64];
+    std::strcpy(name, storage().project_name());
+    CHECK(storage().request_open(name));
+    CHECK(settle());
+    CHECK(storage().last_error() == nullptr);
+    const KitTrack &back = engine().project().kit.tracks[kLoopTrack];
+    CHECK_EQ(int(back.zone_count), 3);
+    CHECK_EQ(std::strcmp(back.sample, "/SAMPLES/ZA.WAV"), 0);
+    CHECK_EQ(std::strcmp(back.zones[2].path, "/SAMPLES/ZC.WAV"), 0);
+    CHECK_EQ(int(back.zones[2].start), 480);
+    CHECK_EQ(int(back.zones[2].choke), 2);
+}
+
+TEST(storage_picking_one_file_for_a_zone_track_replaces_its_zones) {
+    clean();
+    make_wav("/SAMPLES/ZA.WAV", 48000, 1, 16, 2400);
+    make_wav("/SAMPLES/ONE.WAV", 48000, 1, 16, 600);
+    KitTrack &track = engine().project_for_load().kit.tracks[kLoopTrack];
+    kit_sample(kLoopTrack, "");
+    zone_add(track, "/SAMPLES/ZA.WAV");
+    zone_add(track, "/SAMPLES/ZB.WAV");
+    CHECK(storage().request_sample_file(kLoopTrack, "/SAMPLES/ONE.WAV"));
+    CHECK(settle());
+    CHECK_EQ(int(track.zone_count), 0);
+    CHECK_EQ(std::strcmp(track.sample, "/SAMPLES/ONE.WAV"), 0);
+    CHECK_EQ(slot_of(kLoopTrack).frames, 600u);
 }
 
 TEST(storage_the_kit_scan_tells_empty_used_and_damaged_slots_apart) {

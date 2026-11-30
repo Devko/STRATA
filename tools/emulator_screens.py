@@ -43,7 +43,7 @@ PICKS = {
     "mixer_dly": "mixer_07_f00", "mixer_in": "mixer_15_f00", "mixer_mst": "mixer_17_f00",
     "mixer_eq": "mixer_18_f00",
     "launch": "launch", "transpose": "transpose",
-    "varispeed": "varispeed", "perform_func": "perform_func_f02",
+    "energy": "energy", "perform_func": "perform_func_f02",
 }
 HOST = ["mutate", "scene"]
 ORDER = ["grid", "step", "edit", "mixer", "perform", "keys", "machine", "kit", "project"]
@@ -237,15 +237,16 @@ def walk(stage, out, part):
         emu.key(SL, False); emu.key(SR, False); go(14 * M); emu.key(FUNC, False); go(TOAST)
         emu.key(FUNC, True); go(5 * M)
         for _ in range(3):
-            emu.turn(4, 4); go(20 * M)
-        emu.key(FUNC, False); shot("varispeed", wait=60 * M)
+            emu.turn(4, 2); go(20 * M)                       # FUNC + turn VALUE: ENERGY +12
+        emu.key(FUNC, False); shot("energy", wait=60 * M)
         go(TOAST)
-        emu.key(FUNC, True); go(5 * M); tap(PUSH_VALUE); emu.key(FUNC, False); go(TOAST)
-        chord(FUNC, MIXER); go(TOAST)
+        chord(FUNC, MIXER); go(TOAST)                        # ENERGY stays up into PERFORM
         emu.key(FUNC, True); go(5 * M)
-        emu.turn(2, 6); go(30 * M)                           # FUNC + turn C: ENERGY +12
+        for _ in range(3):
+            emu.turn(2, 4); go(20 * M)                       # FUNC + turn C: VariSpeed +1.2
         emu.turn(3, 2); go(30 * M)                           # FUNC + turn D: LIVE RND
         shot("perform_func", wait=20 * M, burst=3)
+        emu.turn(2, -12); go(30 * M)                         # VariSpeed back to its detent
         emu.key(FUNC, False); go(TOAST)
         shot("perform_live", wait=10 * M)
         tap(HOME); go(30 * M)

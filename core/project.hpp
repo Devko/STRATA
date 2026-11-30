@@ -413,6 +413,71 @@ struct KitDuck {
     uint8_t release = kDuckReleaseDefault;       // x kDuckTimeStepMs
 };
 
+// --- zones ----------------------------------------------------------------
+//
+// A SAMPLE track can hold up to 16 files, its zones, and a trig's note picks which one plays:
+// C4 zone 1, C#4 zone 2, the note map SLC 2-16 uses (docs/DESIGN_NOTES.md, "Zones"). A track
+// with no zones plays its `sample` path as it always has. With zones, zone 1's path IS the
+// track's `sample` (core/zones.hpp keeps the two the same, and KIT.BIN writes zone 1 into the
+// track section), so a build without zones plays the first one.
+//
+// Every field's numbers are what KIT.BIN's section 19 stores, so PERMANENT. START and END are
+// frames of the file as loaded (48 kHz), END 0 meaning "to the end". LVL and TUN are signed
+// whole dB and semitones; GAIN is the gain a NORM found, in half dB, on top of LVL; FLAGS bit 0
+// says the file was collected into the project folder (the samples step,
+// docs/DESIGN_NOTES.md).
+constexpr int kZonesMax = 16;
+constexpr int8_t kZoneLevelMin = -24;            // dB
+constexpr int8_t kZoneLevelMax = 6;
+constexpr int8_t kZoneTuneMin = -24;             // semitones
+constexpr int8_t kZoneTuneMax = 24;
+constexpr uint8_t kZoneGainMax = 96;             // x 0.5 dB: up to +48 dB
+constexpr uint8_t kZoneChokeGroups = 4;          // CHK 1-4, 0 none
+constexpr uint8_t kZoneFlagLocal = 0x01;         // the file sits in the project's SAMPLES folder
+constexpr uint8_t kZoneFlagsKnown = kZoneFlagLocal;
+
+// MODE, with BAR's bar count folded in so that it is one byte.
+constexpr uint8_t kZoneModeOne = 0;      // START to END once
+constexpr uint8_t kZoneModeLoop = 1;     // START..END repeated while the note is held
+constexpr uint8_t kZoneModeBar1 = 2;     // repeated, repitched to last 1 bar at the tempo
+constexpr uint8_t kZoneModeBar2 = 3;
+constexpr uint8_t kZoneModeBar4 = 4;
+constexpr uint8_t kZoneModeBar8 = 5;
+constexpr uint8_t kZoneModes = 6;
+
+struct KitZone {
+    char path[kSamplePathBytes] = {};
+    uint32_t start = 0;          // frames
+    uint32_t end = 0;            // frames; 0 = to the end of the file
+    int8_t level = 0;            // dB, kZoneLevelMin..kZoneLevelMax
+    int8_t tune = 0;             // semitones, kZoneTuneMin..kZoneTuneMax
+    uint8_t mode = kZoneModeOne;
+    uint8_t choke = 0;           // 0 none, 1-kZoneChokeGroups
+    uint8_t gain = 0;            // x 0.5 dB, 0..kZoneGainMax
+    uint8_t flags = 0;           // kZoneFlag*
+};
+
+// Clamped into their domains, as KIT.BIN reads them: a damaged byte is an odd zone, never an
+// out-of-range read further down.
+constexpr int8_t zone_level_sanitized(int8_t db) {
+    return db < kZoneLevelMin ? kZoneLevelMin : db > kZoneLevelMax ? kZoneLevelMax : db;
+}
+constexpr int8_t zone_tune_sanitized(int8_t semis) {
+    return semis < kZoneTuneMin ? kZoneTuneMin : semis > kZoneTuneMax ? kZoneTuneMax : semis;
+}
+constexpr uint8_t zone_mode_sanitized(uint8_t mode) {
+    return mode < kZoneModes ? mode : kZoneModeOne;
+}
+constexpr uint8_t zone_choke_sanitized(uint8_t group) {
+    return group <= kZoneChokeGroups ? group : uint8_t(0);
+}
+constexpr uint8_t zone_gain_sanitized(uint8_t gain) {
+    return gain <= kZoneGainMax ? gain : kZoneGainMax;
+}
+constexpr uint8_t zone_flags_sanitized(uint8_t flags) {
+    return uint8_t(flags & kZoneFlagsKnown);
+}
+
 // One track's sound, as the project stores it.
 struct KitTrack {
     uint8_t params[kKitParams] = {};
@@ -472,6 +537,11 @@ struct KitTrack {
     // on the LFO page (push WAV), not a parameter, for TRIG's reason; KIT.BIN's optional
     // section 18.
     uint8_t lfo_slow = 0;
+    // The zones (above): 0 plays `sample` as a single file. Like `sample`, the main context's:
+    // only Storage and the screens write them, and the audio side never reads them here.
+    // KIT.BIN's optional section 19, written only by a kit that has zones.
+    uint8_t zone_count = 0;
+    KitZone zones[kZonesMax];
 };
 
 constexpr int kLfoSlows = 3;
@@ -965,6 +1035,18 @@ constexpr uint16_t kSectionKitSlap = 17;
 // LFO SLOW, one byte per track (KitTrack::lfo_slow). Optional on read: a KIT.BIN from before it
 // runs every LFO at x1. An older build ignores it.
 constexpr uint16_t kSectionKitLfoSlow = 18;
+// The zones (KitTrack::zones). Written only when a track has zones, so a kit without any is the
+// same file byte for byte as before zones existed. Variable length:
+//   1 byte   the track count, 8
+//   1 byte   the bytes in one zone record, 126 here; a reader takes the fields it knows and skips
+//            the rest, so a later field goes on the end of the record
+//   per track: 1 byte zone count (0-16), then that many records:
+//     112 path (as the track section's), 4 START, 4 END (u32 frames), then one byte each:
+//     LVL, TUN (signed), MODE, CHK, GAIN, FLAGS
+// Optional on read: a KIT.BIN without it has no zones. An older build ignores it and plays zone 1,
+// which the track section holds as the track's sample.
+constexpr uint16_t kSectionKitZones = 19;
+constexpr uint32_t kKitZoneRecordBytes = uint32_t(kSamplePathBytes) + 4 + 4 + 6;
 
 constexpr uint16_t kBankVersion = 1;
 constexpr uint16_t kSectionBankPatterns = 1;
@@ -985,8 +1067,13 @@ SerializeResult project_write(const Project &project, uint8_t *buffer, uint32_t 
                               uint32_t *written = nullptr);
 SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t size);
 
-// KIT.BIN: the eight tracks' sounds.
-uint32_t kit_bytes();
+// KIT.BIN: the eight tracks' sounds. Its size depends on the zones: `kit_bytes(kit)` is the
+// file `kit_write` makes of this kit. A kit with no zones is kKitPlainBytes, as every KIT.BIN was
+// before them; one with 16 zones on every track is kKitMaxBytes (a section entry and the zones).
+constexpr uint32_t kKitPlainBytes = 1614;
+constexpr uint32_t kKitMaxBytes = kKitPlainBytes + kSectionEntryBytes + 2 +
+                                  uint32_t(kTracks) * (1 + uint32_t(kZonesMax) * kKitZoneRecordBytes);
+uint32_t kit_bytes(const Kit &kit);
 SerializeResult kit_write(const Kit &kit, uint8_t *buffer, uint32_t capacity,
                           uint32_t *written = nullptr);
 SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size);
