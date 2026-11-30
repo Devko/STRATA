@@ -26,8 +26,16 @@ the project file format or the controls.
   its LVL and GAIN, pitched by TUN; MODE ONE plays once, LOOP repeats until the step's LEN or a
   held pad ends it, BAR 1/2/4/8 repeats repitched to last that many bars at the tempo; zones
   sharing a CHK group cut each other. SLC reads `ZON` on a zone track and does nothing. GRAIN
-  plays the first zone. A zone that cannot load (missing, NO ROOM) keeps the ones before it. The
-  screens that build a zone list come next; until then zones arrive with a kit.
+  plays the first zone. A zone that cannot load (missing, NO ROOM) keeps the ones before it.
+- **Zones on the unit.** In SAMPLES, FUNC + OK adds the file under the cursor as the track's next
+  zone; OK on a zone track asks `OK AGAIN: REPLACE ALL`. The track menu's new **ZONES** row lists
+  a SAMPLE track's zones and edits the one under the cursor: A START, B END (FUNC: a
+  millisecond), C LVL (FUNC: GAIN), D TUN, push A MODE, push B CHK, push D another file for it,
+  FUNC + UP/DOWN moves it, CLR twice removes it. The SRC file line reads `Z1/3 ...` and
+  PROJECT's SMP line marks a zone track with a Z.
+- **BAR zones keep to the bar lines.** A BAR zone starts where the song is in its 1, 2, 4 or 8
+  bars, so its first frame lands on a bar line whichever step hits it, and a tempo change or a
+  stop and start is put right at the next bar line.
 ### Changed
 
 - **ENERGY is FUNC + turn VALUE, on every screen.** The one knob from breakdown to peak no

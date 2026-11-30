@@ -1353,6 +1353,22 @@ three WAVs in `$ENAGA_BUILD/scenario_zones/` to `/SAMPLES/ZONES/` (ZK1, ZK2, ZK3
 - EDIT SRC on track 8: SLC reads `ZON`, and turning it changes nothing heard. STA and LEN shorten
   each zone's hit, not the whole buffer. `____`
 - Recall your own kit again: track 8 back to its own file, no leftover zones. `____`
+**W103. Zones built on the unit, BAR on the bar line (6 min).** Two or three WAVs in a folder
+under `/SAMPLES` (the W101 ones in `/SAMPLES/ZONES/` do). Open A01, PLAY.
+- GRID, track 8, hold OK: the track menu. UP to ZONES: its value reads `0`. OK: `ZONES T8`, no
+  rows, and `NO ZONES. IN SAMPLES FUNC+OK ADDS A FILE` under it. `____`
+- Push D: SAMPLES. Into the folder, FUNC+OK on ZK3 (the long tone): `ZONE 1/16 ADDED`; FUNC+OK
+  on ZK1: `ZONE 2/16 ADDED`. The beat goes on while track 8 loads. MAX on the CPU page: `________ %` `____`
+- CLR until ZONES is back: two rows, `ONE` each. DOWN and UP select and play each zone once.
+  A and B move START and END (the hit shortens), C LVL, D TUN, FUNC+C GAIN: each heard on the
+  next preview. Push B steps CHK OFF 1 2 3 4. `____`
+- Zone 1 (ZK3, or any loop of a bar or more): RIGHT twice to `BAR1`. In KEYS hold its note across
+  a bar line, and in GRID put it on a trig every 2 bars: the loop starts where the bar is and
+  stays on the beat; it does not drift against the kick over 16 bars. `____`
+- FUNC+UP/DOWN moves a zone (`MOVED TO 2 ...`); CLR, CLR on zone 2: `CLR AGAIN: REMOVE 2`,
+  then it is gone and the track reloads. OK: back to the track menu. `____`
+- EDIT SRC on track 8: the file line reads `Z1/N NAME`. PROJECT's SMP line shows the Z mark.
+  SAVE, reload the project: the zones, their modes and their edits come back. `____`
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

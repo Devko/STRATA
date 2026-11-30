@@ -819,6 +819,34 @@ STA and LEN work inside each zone's START..END, and PIT, PLY, the envelope, the 
 inserts act on every zone. A BAR zone is ended only by STOP, its group, or the next hit of the same
 zone, which restarts it. All the zones share the track's four voices.
 
+A BAR zone keeps to the bar lines. It starts where the song is in its bars, counted from the
+transport's start, so its first frame always falls on a bar line: a four-bar loop hit on step 1 of
+every bar plays through all four of its bars, and one hit halfway through a bar starts halfway
+through. After a tempo change, or a stop and start, it is put back in time at the next bar line.
+With TUN, PIT or the LFO on PIT moving its speed, it does not fit its bars and runs free.
+
+**Building zones on the unit.** In SAMPLES, **FUNC + OK** adds the file under the cursor as the
+track's next zone (`ZONE 3/16 ADDED`), with the beat playing; on a track that already plays one
+file, that file becomes zone 1. OK alone on a zone track asks `OK AGAIN: REPLACE ALL`, since one
+file replaces every zone. The track menu's **ZONES** row (hold OK in GRID or KEYS) lists the
+zones and edits the one under the cursor:
+
+| Key | Does |
+| --- | --- |
+| UP / DOWN | the zone, which plays (a BAR zone waits for the beat) |
+| A / B | START / END, a 128th of the file a click; with FUNC, a millisecond |
+| C | LVL; with FUNC, GAIN in half dB |
+| D | TUN |
+| push A, LEFT / RIGHT | MODE |
+| push B | CHK |
+| push D | SAMPLES, to put another file on this zone (its settings stay) |
+| FUNC + UP / DOWN | moves the zone, and so its note |
+| CLR twice | removes the zone |
+| OK | back to the track menu |
+
+The SRC page's file line on a zone track reads `Z1/3 KICK.WAV ONE`: the picture is zone 1's, of
+three. PROJECT's SMP line marks a loaded zone track with a small Z.
+
 The zones load one after another into the track's memory. If one is stereo, the mono ones are
 made stereo too, which doubles their memory. A zone that cannot load (the file is gone, or
 `NO ROOM`) is skipped with the ones after it, and the zones before it play. GRAIN on a zone track
