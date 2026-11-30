@@ -197,18 +197,20 @@ private:
     uint8_t tail_bytes_[3] = {0xFF, 0xFF, 0xFF};
     // TAPS (TAP TDV TFB TDC) and the tempo it divides.
     uint8_t taps_bytes_[4] = {0xFF, 0xFF, 0xFF, 0xFF};
-    float tick_frames_ = 0.0f, taps_tick_made_ = -1.0f;
+    float tick_frames_ = 0.0f;
     float taps_amount_ = 0.0f, taps_feedback_ = 0.5f, taps_decay_ = 0.999f;
     int taps_period_ = 1;
+    float taps_ticks_ = 0.0f;          // TDV's division in ticks
     float taps_phase_ = 0.0f, taps_env_ = 0.0f, taps_level_ = 0.0f, taps_inc_ = 0.0f;
     int taps_count_ = 0;
     enaga::dsp::Random rumble_rng_{0x7A3C91E5u};   // the rumble's own noise (rendered into noise_)
     bool active_ = false;
 
 public:
-    void set_tick_frames(float frames) override { tick_frames_ = frames; }
+    void set_tick_frames(float frames) override;
 
 private:
+    void make_taps_period();
     float body_[kBlock] = {};
     float env_[kBlock] = {};
     float transient_env_[kBlock] = {};

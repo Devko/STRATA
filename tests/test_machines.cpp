@@ -938,6 +938,61 @@ TEST(kick_taps_add_ghost_hits_a_division_apart) {
     CHECK(finite_within(tapped, 38400, 4.0f));
 }
 
+TEST(kick_taps_follow_a_tempo_change_without_a_prepare) {
+    // The engine memoises prepare() on the parameters, so a tempo change reaches the kick only
+    // through set_tick_frames(). Prepared at 120 BPM and then moved to 60, TAPS must be the run a
+    // kick prepared at 60 makes, ghosts 1/16 = 12000 frames apart.
+    static float moved[38400], fresh[38400];
+    TrackParams p = kick_909();
+    p.set(3, 0);                 // CLK off
+    p.set(8, 0);
+    p.set(kScnFirst, 100);       // TAP
+    p.set(kScnFirst + 1, 28);    // TDV 1/16
+    p.set(kScnFirst + 2, 64);
+    p.set(kScnFirst + 3, 64);
+    auto run = [&](float first_tick, float *out) {
+        Kick m;
+        m.init(kRate);
+        m.set_tick_frames(first_tick);
+        m.prepare(p);
+        m.set_tick_frames(500.0f);
+        clear(out, 38400);
+        m.trigger(hit(60, 110, 0));
+        for (int b = 0; b < 38400 / kBlk; b++) m.render_add(out + b * kBlk, kBlk);
+    };
+    run(250.0f, moved);
+    run(500.0f, fresh);
+    for (int i = 0; i < 38400; i++) CHECK_EQ(moved[i], fresh[i]);
+}
+
+TEST(kick_kill_all_stops_the_hold_rumble_and_taps) {
+    // STOP's hard cut: HLD's held body, TAIL's rumble and the TAPS run go with the voices. A hit
+    // queued 100 ms after the cut must find silence until it starts, not the old tail.
+    TrackParams p = kick_909();
+    p.set(3, 0);
+    p.set(kOscFirst + 1, 110);   // RMB
+    p.set(kOscFirst + 2, 64);    // RLN
+    p.set(kOscFirst + 3, 64);    // HLD about 200 ms
+    p.set(kScnFirst, 100);       // TAP
+    p.set(kScnFirst + 1, 28);
+    Kick m;
+    m.init(kRate);
+    m.set_tick_frames(250.0f);
+    m.prepare(p);
+    static float out[9600];
+    clear(out, 9600);
+    m.trigger(hit(60, 110, 0));
+    for (int b = 0; b < 2400 / kBlk; b++) m.render_add(out + b * kBlk, kBlk);
+    CHECK(peak(out, 2400) > 0.1f);
+    m.kill_all();
+    CHECK(!m.active());
+    clear(out, 9600);
+    m.trigger(hit(60, 110, 4800));
+    for (int b = 0; b < 9600 / kBlk; b++) m.render_add(out + b * kBlk, kBlk);
+    for (int i = 0; i < 4800; i++) CHECK_EQ(out[i], 0.0f);
+    CHECK(peak(out + 4800, 4800) > 0.1f);
+}
+
 TEST(kick_choke_cuts_a_ringing_hit_at_the_next_one) {
     // CHK (dsp/kick.hpp, CUT): a long kick hit twice 200 ms apart. Without the choke the first
     // rings on under the second; with it, the first is gone within the choke's fade, so 50 ms

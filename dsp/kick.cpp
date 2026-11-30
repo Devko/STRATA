@@ -160,7 +160,6 @@ void Kick::init(float sample_rate) {
     for (uint8_t &b : punch_bytes_) b = 0xFF;   // a new rate: PNCH's coefficients are made again
     for (uint8_t &b : tail_bytes_) b = 0xFF;
     for (uint8_t &b : taps_bytes_) b = 0xFF;
-    taps_tick_made_ = -1.0f;
     taps_env_ = taps_level_ = 0.0f;
     rumble_lp_[0] = rumble_lp_[1] = 0.0f;
     rumble_slow_ = rumble_fast_ = 0.0f;
@@ -225,21 +224,19 @@ void Kick::prepare(const TrackParams &params) {
             hold_decay_ = exp(-inv_rate_ * reciprocal(hold_tau));
         }
     }
-    // TAPS (kick.hpp): TAP TDV TFB TDC, the SCN page's four slots; made again when one moves or
-    // the tempo does.
+    // TAPS (kick.hpp): TAP TDV TFB TDC, the SCN page's four slots; made again when one moves.
+    // The tempo reaches the period through set_tick_frames().
     {
         const uint8_t tb[4] = {params.get(kScnFirst), params.get(kScnFirst + 1),
                                params.get(kScnFirst + 2), params.get(kScnFirst + 3)};
         if (tb[0] != taps_bytes_[0] || tb[1] != taps_bytes_[1] || tb[2] != taps_bytes_[2] ||
-            tb[3] != taps_bytes_[3] || tick_frames_ != taps_tick_made_) {
+            tb[3] != taps_bytes_[3]) {
             for (int i = 0; i < 4; i++) taps_bytes_[i] = tb[i];
-            taps_tick_made_ = tick_frames_;
             const float amount = float(tb[0]) * (1.0f / 127.0f);
             taps_amount_ = kTapGain * amount * amount;
             const int division = int(tb[1]) * 5 / 128;
-            const float ticks = float(kTapTicks[division < 5 ? division : 4]);
-            const int period = int(ticks * tick_frames_);
-            taps_period_ = period > 64 ? period : 64;
+            taps_ticks_ = float(kTapTicks[division < 5 ? division : 4]);
+            make_taps_period();
             taps_feedback_ = 0.2f + 0.55f * float(tb[2]) * (1.0f / 127.0f);
             const float length = 0.010f * exp2(3.585f * float(tb[3]) * (1.0f / 127.0f));   // 10-120 ms
             taps_decay_ = exp(-inv_rate_ * reciprocal(length));
@@ -313,8 +310,29 @@ void Kick::kill_all() {
         v.pending = false;
         v.wait = 0;
         silence(v);
+        // HLD's body is not on the envelope silence() kills: it would ring under the next hit.
+        v.held = false;
+        v.hold_level = 0.0f;
+        v.hold_left = 0;
     }
+    // And the swells beside the voices: TAIL's rumble and the TAPS run.
+    rumble_slow_ = rumble_fast_ = 0.0f;
+    taps_env_ = taps_level_ = 0.0f;
+    taps_count_ = 0;
     active_ = false;
+}
+
+// The TAPS division in frames, from the tempo. Its own call because the engine memoises
+// prepare() on the parameters alone, so a tempo change reaches the kick only through
+// set_tick_frames().
+void Kick::make_taps_period() {
+    const int period = int(taps_ticks_ * tick_frames_);
+    taps_period_ = period > 64 ? period : 64;
+}
+
+void Kick::set_tick_frames(float frames) {
+    tick_frames_ = frames;
+    make_taps_period();
 }
 
 void Kick::render_add(float *out, int frames) {
