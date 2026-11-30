@@ -907,7 +907,7 @@ want them: push D steps EVEN, AUTO and MAN. MAN starts from the cuts you hear, t
 | push A | move it onto the nearest hit |
 | C | ZOOM |
 | push C | hear the slice that starts at the point; again stops |
-| OK | add a point: where the track is playing, or halfway to the next point |
+| OK | add a point: where push C's slice is playing, or else halfway to the next point |
 | CLR, CLR | remove the point |
 
 To chop a loop while it plays, push C on the first point and press OK on each hit as you hear it.
@@ -1011,6 +1011,10 @@ each with inversions `/n`).
 | ENV | **ATK** attack | **SUS** sustain: 0 = one-shot | **REL** release | **FSU** filter sustain |
 | OSC | **WAV** | **OS2** as MNO | **SUB** | **DRV** |
 
+Above middle C the filter follows the keys: the cutoff rises three quarters of an octave for
+each octave played, so the top notes of a chord keep their harmonics. CUT is the cutoff at
+middle C and below. WAVE POLY does the same; the two monos keep a fixed filter.
+
 For pads, turn SUS up on the ENV page: a chord then holds for its step's LEN, or for as long as you
 hold the keys ([Held notes: the ENV page](#held-notes-the-env-page)).
 
@@ -1100,7 +1104,7 @@ and mellows as it rings (**IEN** says how much).
 | Page | A | B | C | D |
 | --- | --- | --- | --- | --- |
 | SRC | **ALG** algorithm `A1`-`A8` | **RAT** modulator ratio: 0.5 1 2 3 3.5 4 7 14 | **IDX** FM index (brightness) | **FBK** operator 4 feeding back on itself: a saw-like buzz, to noise |
-| AMP | **DEC** decay, 15 ms to 8 s | **IEN** how much of IDX the index envelope moves (0 = a fixed timbre) | **VEL** velocity to index: harder is brighter | **LVL** |
+| AMP | **DEC** decay, 15 ms to 8 s | **IEN** how much of IDX the index envelope moves (0 = a fixed timbre) | **VEL** velocity to index: harder is brighter (velocity always reaches the level) | **LVL** |
 | ENV | **ATK** | **SUS** (0 = one-shot) | **REL** | **ISU** index sustain: where the brightness settles while held |
 | OSC | **DET** second pair sharp: `OFF`, up to `D25` cents | **FIN** fine ratio, ±0.5 around RAT (`0` at 64) | **BRT** keytrack: high notes get less index, so they stay sweet | **CAR** carrier ratio: 1, 0.5, 2, 3, 4 |
 
@@ -1400,7 +1404,11 @@ machine, a sample, a whole drum kit for the drop. Store up to eight on the KIT p
 before plays, so it lands on the first step of its entry and the beat goes on. The tracks it
 changes start their new sound there; a track whose sample is another file is silent until that
 file is in. If the kit could not be read in time, it lands at once and STRATA says `KIT LATE`.
-A section kit makes the project UNSAVED, as a recall does, and a save keeps the kit playing.
+A section kit makes the project UNSAVED, as a recall does. A save writes the kit that is playing
+as the project's own kit (KIT.BIN), whichever section brought it, and leaves the song kits as they
+are. An edit made while a section's kit plays belongs to the project's kit, not to the song kit:
+the next entry that names that song kit brings the stored one back. To keep an edit in a song
+kit, store it again on KIT's third page (`FUNC+DOWN`).
 
 A push on a knob puts its field back to `--`. UP/DOWN go to the previous or next entry without
 leaving the view, and OK or CLR go back to the list. **Hold OK** to fill the fields from what
@@ -1741,7 +1749,8 @@ drums and lines are gone and only the pads and textures play, on their strongest
 **Turn it up and the beat fills in.** Empty steps get quiet ghost hits, off-beats first, with the
 sound of the hit before them on the same track (one that plays every pass: a crash that plays only
 with FILL, a 1:4 hit or a step at 0% is passed over), so a ghost on a tuned kick is the same kick and a
-ghost on a bass line repeats the note it follows. The hats fill most, then the percussion, the
+ghost on a bass line repeats the note it follows. A hit with locks is passed over too while the
+track has one without: a ghost after an open hat is a quiet closed one. The hats fill most, then the percussion, the
 snare and the samples, and the lines; the kick only in the top half, and pads and MID tracks
 never. A track never gets three ghosts in a row. A track with nothing on it stays silent.
 Every hit that plays is lifted towards full velocity as well, the quiet ones most (half their
@@ -2097,7 +2106,7 @@ next hit on its own track (section 3, HAT).
 
 <p><img src="screens/mixer.png" width="256" alt="MIXER: the faders of tracks 1-4"> <img src="screens/mixer_dly.png" width="256" alt="MIXER's DLY page"></p>
 
-<sub>MIXER's first page, all eight faders with A-D on tracks 1-4, and the DLY page. The screen keys walk all nineteen: TRK 1-4, TRK 5-8, DCK 1-4, DCK 5-8, DUCK, WID 1-4, WID 5-8, DLY, DLY+, REV, REV+, ROUTE, CHO 1-4, CHO 5-8, CHO, IN, IN+, MST, EQ. UP/DOWN jump a group at a time, to its first page: the levels (TRK), the duck (DCK), the widths (WID), the delay (DLY), the reverb (REV), the chorus (CHO 1-4), the line input (IN) and the master (MST).</sub>
+<sub>MIXER's first page, all eight faders with A-D on tracks 1-4, and the DLY page. The screen keys walk all twenty-three: TRK 1-4, TRK 5-8, DCK 1-4, DCK 5-8, DUCK, WID 1-4, WID 5-8, SLAP, DLY, DLY+, REV, REV+, ROUTE, CHO 1-4, CHO 5-8, CHO, IN, IN+, RUMBLE, CLIP, DRUMS, MST, EQ. UP/DOWN jump a group at a time, to its first page: the levels (TRK), the duck (DCK), the widths and SLAP (WID), the delay (DLY), the reverb (REV), the chorus (CHO 1-4), the line input (IN), the rumble, clipper and drum bus (RUMBLE) and the master (MST).</sub>
 
 Each send has a second mode for long, washy sounds. They sit on the MIXER pages beside their
 send, `DLY+` after `DLY` and `REV+` after `REV`. **Push A** on either page (or turn A) flips the

@@ -431,6 +431,12 @@
             place.screen = HelpScreen::prep;
             return place;
         }
+        // ZONES and the track menu have help of their own: on GRID's, A-D are not the EDIT
+        // page there (review 2026-11-30, B4).
+        if (track_menu_) {
+            place.screen = zones_view_ ? HelpScreen::zones : HelpScreen::track_menu;
+            return place;
+        }
         switch (mode_) {
             case Mode::grid:     place.screen = HelpScreen::grid; break;
             case Mode::edit:

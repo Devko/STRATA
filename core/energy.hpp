@@ -14,8 +14,9 @@
 //
 // **Up fills.** An EMPTY step of a track that plays anything at all may get a ghost: a quiet hit
 // with the note and the locks of the hit before it on that track (the nearest hit with no
-// condition and a probability above 0, so a FILL-only crash or a 1:4 hit is never copied), so a ghost on a tuned kick is
-// the same kick and a ghost on a bass line repeats the note it follows. Its chance is GEN's
+// condition and a probability above 0, so a FILL-only crash or a 1:4 hit is never copied, and
+// with no locks if the track has one, so a ghost after an open hat is a closed one), so a ghost
+// on a tuned kick is the same kick and a ghost on a bass line repeats the note it follows. Its chance is GEN's
 // metric weight times the amount times the track's appetite: the hats fill most, then the
 // percussion, the samples, the snare and the lines; the kick only near the top; pads, textures
 // and MID tracks never (a chord made up from nothing, or a note sent to someone else's
@@ -129,7 +130,8 @@ bool energy_ghost_run(const TrackPattern &track, int length, int8_t energy, Ener
 
 // The step a ghost on `step` borrows its note, length and locks from: the nearest trig before it
 // on the track, wrapping round the track's `length`, that plays every pass (no condition, and a
-// probability above 0). -1 when the track has no such trig, and that track gets no ghost.
+// probability above 0) and has no locks; the nearest such trig with locks only when every one has
+// them. -1 when the track has no such trig, and that track gets no ghost.
 int energy_source_step(const TrackPattern &track, int length, int step);
 
 }  // namespace strata

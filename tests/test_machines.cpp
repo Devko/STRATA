@@ -938,6 +938,46 @@ TEST(kick_taps_add_ghost_hits_a_division_apart) {
     CHECK(finite_within(tapped, 38400, 4.0f));
 }
 
+TEST(kick_taps_ghosts_start_from_zero) {
+    // A ghost's envelope jumps to its level in one sample, so the sine under it has to be at
+    // zero there. Left at whatever phase the run had reached, the first ghost stepped by up to
+    // 0.22 between two samples: a click on the ghost, different at every note and tempo.
+    static float plain[19200], tapped[19200];
+    const int notes[5] = {41, 48, 53, 60, 67};
+    for (int note : notes) {
+        TrackParams p = kick_909();
+        p.set(3, 0);                 // CLK off
+        p.set(8, 0);                 // the hit is over within the first 1/16
+        p.set(kScnFirst + 1, 28);    // TDV 1/16: 6000 frames at 250 a tick
+        p.set(kScnFirst + 2, 64);
+        p.set(kScnFirst + 3, 64);
+        for (int pass = 0; pass < 2; pass++) {
+            float *out = pass == 0 ? plain : tapped;
+            p.set(kScnFirst, pass == 0 ? 0 : 127);   // TAP
+            Kick m;
+            m.init(kRate);
+            m.set_tick_frames(250.0f);
+            m.prepare(p);
+            clear(out, 19200);
+            m.trigger(hit(uint8_t(note), 127, 0));
+            for (int b = 0; b < 19200 / kBlk; b++) {
+                m.prepare(p);
+                m.render_add(out + b * kBlk, kBlk);
+            }
+        }
+        float step = 0.0f, loudest = 0.0f;
+        for (int i = 5990; i < 12000; i++) {
+            const float now = tapped[i] - plain[i], before = tapped[i - 1] - plain[i - 1];
+            const float d = now > before ? now - before : before - now;
+            if (i < 6010 && d > step) step = d;
+            const float size = now < 0.0f ? -now : now;
+            if (size > loudest) loudest = size;
+        }
+        CHECK(loudest > 0.05f);               // the ghost is there ...
+        CHECK(step < 0.12f * loudest);        // ... and comes in on its sine's own slope
+    }
+}
+
 TEST(kick_taps_follow_a_tempo_change_without_a_prepare) {
     // The engine memoises prepare() on the parameters, so a tempo change reaches the kick only
     // through set_tick_frames(). Prepared at 120 BPM and then moved to 60, TAPS must be the run a

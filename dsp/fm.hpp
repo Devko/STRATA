@@ -84,9 +84,10 @@ public:
 
     void reset();
     void kill();
-    void set_note(float note, float velocity) {
+    void set_note(float note, float velocity, bool accent = false) {
         note_ = note;
         velocity_ = velocity;
+        accent_ = accent;
     }
     void gate_on();
     void gate_off() {
@@ -116,6 +117,7 @@ private:
     strata_fm_state state_{};
     float note_ = 60.0f;
     float velocity_ = 1.0f;
+    bool accent_ = false;
     float index_[3] = {};     // where each modulator's index ramp ended
     float fb_ = 0.0f;
     // fm_index_cap for the note and settings it was computed for: recomputed only when one of

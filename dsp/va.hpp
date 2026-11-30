@@ -176,6 +176,9 @@ struct VaSettings {
     // Velocity to cutoff (D15): semitones per unit of velocity away from 100, the sequencer's
     // default, so a note at 100 is exactly the note it always was. Each machine sets its own.
     float vel_cut_semis = 0.0f;
+    // Key tracking: octaves of cutoff per octave of pitch above kVaKeyTrackPivot. 0 is the fixed
+    // filter, bit for bit, and what VA MONO and WAVE MONO keep; the POLY pair set it (vapoly.cpp).
+    float key_track = 0.0f;
     float attack_s = 0.0025f;          // ATK
     float release_s = 0.060f;          // REL
     float sustain = 0.0f;              // SUS, 0-1 of the peak: 0 is a one-shot, DEC its length
@@ -254,6 +257,10 @@ struct VaSettings {
 // The settings are the other half of the key, and they are not stored: `VaPoly::prepare` clears
 // the cache, which is the one thing that must happen for a stale entry to be impossible.
 // docs/BUDGET.md has what it saves.
+// Where key tracking starts (VaSettings::key_track): middle C. Below it the cutoff is the knob's,
+// so a patch's low notes are the ones it was tuned on; above it the cutoff follows the note.
+inline constexpr float kVaKeyTrackPivot = 60.0f;
+
 struct VaFilterCache {
     // Four control slices to a block, and a gate closing mid-slice can cut one more, so eight is
     // one block's worth with room to spare. A full cache simply stops storing: a miss costs what
@@ -387,6 +394,10 @@ private:
     float osc_pitch_ = 0.0f;
     float osc_inv_rate_ = 0.0f;         // 0 never matches a real rate: the first step computes
     float osc_ratio1_ = 0.0f, osc_ratio2_ = 0.0f;
+    // Key tracking's factor on the shared `g`, and the pitch and amount it was worked out for.
+    float track_ = 1.0f;
+    float track_pitch_ = -1000.0f;
+    float track_amount_ = 0.0f;
     float dt0_ = 0.0f, inv0_ = 0.0f;    // the note itself: the sub's, at half
     float dt1_ = 0.0f, inv1_ = 0.0f, dt2_ = 0.0f, inv2_ = 0.0f;
 

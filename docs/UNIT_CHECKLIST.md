@@ -1449,14 +1449,16 @@ track 8, in a project saved at least once. PLAY.
 - On a PC, the new file is in the project's SAMPLES folder and the original is unchanged. A new,
   never-saved project: WRITE says `TO /RECORD` and writes there. `____`
 
-**W110. GEN ALL as a band (4 min).** NEW PROJECT (FUNC menu), PLAY.
-- FUNC+HOME, UP, OK, then OK four more times, a few bars each: track 6 (the bass) low, from C2,
-  on the off-beats and never on a kick; track 5 (the acid) an octave or more over it, only where
-  the bass rests. Do the two lines sound like one part answering the other? `____`
-- Track 2 (the clap): two and four and at most two extra claps a press. Track 8 (the loop, SLC
-  above 1): its hits on different slices, the loop's own order heard. `____`
-- Mute track 1, GEN ALL again: the bass may land on the beats now. Unmute, hold OK on track 6,
-  GENERATE: the new bass still keeps off the kick. `____`
+**W110. The second review's fixes (4 min).** A SAMPLE track with three zones (W103), PLAY.
+- ZONES, push C on zone 2 (PREP), then CLR three times quickly: `ZONES`, then `OK GOES BACK`;
+  all three zones are still listed. Wait 3 s, CLR twice: `CLR AGAIN: REMOVE 2`, then it goes.
+  `____`
+- PREP WRITE: OK once (`OK AGAIN: WRITE`), wait 3 s; the line is gone, and OK asks again rather
+  than writing. `____`
+- Hold FUNC on the track menu, then on ZONES: the help names the menu's and the zones' keys, not
+  `A-D  THE EDIT PAGE`. `____`
+- The demo's A03 BREAK, FUNC + turn VALUE to +64: the ghost hats after the open hat at the end
+  of the bar are short closed ones, not more open ones. `____`
 
 **W111. Open hats from the step's length (4 min).** A HAT track with the kit's CLOSED sound, a
 hit on every 16th, PLAY.
@@ -3646,3 +3648,23 @@ sends), rim -35.6, blips -37.7; the mix -17.0 RMS with peaks at the limiter.
       only, the bare groove without rim and blips.
 - [ ] Anything that sounds wrong, say which and how: each value has its arithmetic in a comment
       in core/factory.cpp, so a change is one number.
+
+**W111. The synthesis review pass (5 min).** By ear, on headphones.
+- PLY with the KEYS sound, KEYS screen: play C2, C4, C5, C6. The top notes keep their edge
+  instead of turning into sines; C4 and below sound as they did. `____`
+- The same on a WPL track. A MNO track is unchanged: its filter does not follow the keys. `____`
+- FM4, EPIANO: a step at VEL 40, one at 100, one at 127 and one at 100 with an accent. Four
+  clearly different levels, the accent the loudest. `____`
+- FM4 on `A8`, FBK to 127 at C2, C4 and C6: a buzz to noise, with no whistle or grit on top
+  that stays when IDX is at 0. `____`
+- KCK with TAP up, TDV 1/16, a short DEC: the ghosts thud in without a tick, at several TUN
+  settings and tempos. `____`
+
+**W112. GEN ALL as a band (4 min).** NEW PROJECT (FUNC menu), PLAY.
+- FUNC+HOME, UP, OK, then OK four more times, a few bars each: track 6 (the bass) low, from C2,
+  on the off-beats and never on a kick; track 5 (the acid) an octave or more over it, only where
+  the bass rests. Do the two lines sound like one part answering the other? `____`
+- Track 2 (the clap): two and four and at most two extra claps a press. Track 8 (the loop, SLC
+  above 1): its hits on different slices, the loop's own order heard. `____`
+- Mute track 1, GEN ALL again: the bass may land on the beats now. Unmute, hold OK on track 6,
+  GENERATE: the new bass still keeps off the kick. `____`

@@ -24,7 +24,8 @@ void FmPoly::prepare(const TrackParams &params) {
 
 void FmPoly::begin(FmVoice &v, const Trig &t, int slot) {
     // Unison's tuning, 0 outside it (core/width.hpp).
-    v.set_note(float(t.note) + slot_shift(slot), float(t.velocity) * (1.0f / 127.0f));
+    v.set_note(float(t.note) + slot_shift(slot), float(t.velocity) * (1.0f / 127.0f),
+               t.accent);
     v.gate_on();
 }
 

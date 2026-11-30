@@ -244,6 +244,7 @@ int energy_source_step(const TrackPattern &track, int length, int step) {
     int index = step;
     while (index >= n) index -= n;    // no modulo: at most a few rounds
     if (index < 0) index = 0;
+    int locked = -1;
     for (int back = 1; back <= n; back++) {
         int s = index - back;
         if (s < 0) s += n;
@@ -254,9 +255,13 @@ int energy_source_step(const TrackPattern &track, int length, int step) {
         if ((candidate.flags & kStepTrig) == 0) continue;
         if (condition_kind(candidate.condition) != Condition::NONE) continue;
         if (candidate.probability == 0) continue;
-        return s;
+        // A locked trig is a sound of its own (an open hat is a closed-hat step with the open
+        // hat's locks): a ghost copies it only when the track has no unlocked trig to copy
+        // (review 2026-11-30, B5).
+        if (candidate.lock_count == 0) return s;
+        if (locked < 0) locked = s;
     }
-    return -1;
+    return locked;
 }
 
 }  // namespace strata

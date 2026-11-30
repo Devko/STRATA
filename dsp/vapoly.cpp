@@ -78,6 +78,9 @@ using enaga::dsp::clamp;
 // A quarter of a semitone at DET 127. That is wide enough to beat audibly on a held chord
 // (25 cents is about 1.9 Hz of beating on a 130 Hz root) and narrow enough that a melodic line
 // still plays in tune.
+// Key tracking above middle C (dsp/va.hpp, kVaKeyTrackPivot), in octaves of cutoff per octave.
+constexpr float kKeyTrack = 0.75f;
+
 constexpr float kDetuneSemis = 0.25f;
 
 // Per-slot offsets, in units of DET. Slot 0 is exactly in tune, because the allocator hands out
@@ -166,6 +169,7 @@ void VaPoly::prepare(const TrackParams &params) {
     // share it, so less than the mono, and WAVE POLY's tables carry their own brightness.
     settings_.vel_cut_semis = wave_ ? 14.0f : 18.0f;
     settings_.pitch_mod = pitch_mod_;
+    settings_.key_track = kKeyTrack;
 
     // Everything in the filter cache was derived from the settings that have just been replaced,
     // so it goes with them. This is the ONE thing that has to happen for a stale coefficient to
