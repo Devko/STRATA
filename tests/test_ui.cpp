@@ -15952,6 +15952,33 @@ TEST(ui_prep_confirmations_lapse_after_two_seconds) {
     pump(2);
 }
 
+TEST(ui_prep_slice_ok_chops_only_while_push_c_plays_the_slice) {
+    // Review 2026-11-30, B3: the playhead mark shows whenever the track plays, but OK chops only
+    // while push C's slice sounds (docs/DESIGN_NOTES.md, "Chop"). With the pattern playing the
+    // track and no push C, OK adds halfway, so points can be placed while the beat runs.
+    Strata &app = fresh();
+    prep_take();
+    post_cmd_track_param(0, kSlcParam, 0);
+    pump(2);
+    track_menu_to(kTrackPrep);
+    key(ENAGA_KEY_OK);
+    pump(2);
+    key(ENAGA_KEY_SELECT_RIGHT);                      // SLICE, no push C
+    note_on_track_1();                                // as the pattern or a pad plays it
+    pump(8);
+    CHECK(app_engine().status().wave[0].read().frame > 0);
+    key(ENAGA_KEY_OK);
+    pump(1);
+    CHECK(notice_is(app, "POINT 1 ADDED"));
+    CHECK_EQ(int(prep_kit().slice_man.at[0]), 1999);  // halfway, onto its crossing
+    CHECK(FakeHost::the().last_log() == nullptr ||
+          std::strstr(FakeHost::the().last_log(), " chop") == nullptr);
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_CLR);
+    post_track(Cmd::set_slice_mode, 0, kSliceEqual);
+    pump(2);
+}
+
 TEST(ui_prep_slice_places_moves_snaps_and_removes_points_by_hand) {
     Strata &app = fresh();
     prep_take();

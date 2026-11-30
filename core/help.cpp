@@ -854,7 +854,7 @@ constexpr Text kPrepSlice = {"PREP SLICE:", {
     "PUSH A  ONTO A HIT",
     "C ZOOM",
     "PUSH C  HEAR SLICE",
-    "OK  ADD AT PLAYHEAD",
+    "OK ADD  HEARING: CHOP",
     "CLR TWICE  REMOVE",
 }};
 

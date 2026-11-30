@@ -29,7 +29,8 @@
     //   turn A          moves it, onto a zero crossing (FUNC: no snap); push A: onto the nearest hit
     //   turn C          ZOOM
     //   push C          hear the slice that starts at the point, held; again stops
-    //   OK              a point at the playhead while it plays, else halfway to the next
+    //   OK              a point at the playhead while push C plays it, else halfway to the next
+    //                   (the pattern playing the track does not chop: review 2026-11-30, B3)
     //   CLR, CLR        the point removed
     // An edit in EVEN or AUTO makes the cuts heard MAN points first, so nothing jumps.
     //
