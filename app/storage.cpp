@@ -453,6 +453,14 @@ bool Storage::request_open(const char *name) {
 bool Storage::request_save_as(const char *name) {
     if (!valid_name(name)) return false;
     if (!same_name(name, name_)) {
+        // The files collected into the folder being left are found there by their full paths
+        // from here on, as any other file the kit plays: the collect below copies them into the
+        // new folder and marks the copies. (A card pulled before then leaves the kit pointing at
+        // the old folder, which still holds them.)
+        char old_folder[kSamplePathBytes];
+        if (samples_folder(old_folder, sizeof old_folder)) {
+            collect_rebase(engine_->project_for_load().kit, old_folder, false);
+        }
         // A new folder: every file is written (`project_complete_`), and until that save lands
         // the screen says UNSAVED, because nothing of this project is under this name yet.
         copy_name(name_, name, kNameBytes);
@@ -460,8 +468,13 @@ bool Storage::request_save_as(const char *name) {
         project_dirty_ = kit_dirty_ = perform_dirty_ = true;
         for (int b = 0; b < kBanks; b++) bank_dirty_[b] = true;
     }
+    collect_wanted_ = true;
     request_save();
     return true;
+}
+
+bool Storage::samples_folder(char *out, uint32_t max) const {
+    return named_path(out, max, name_, "SAMPLES");
 }
 
 // --- renaming and deleting projects ---------------------------------------------
@@ -523,6 +536,7 @@ void Storage::begin_delete(const char *name, bool for_rename, const char *carrie
     del_count_ = del_next_ = del_removed_ = 0;
     del_overflow_ = false;
     del_listed_ = false;
+    del_sub_ = false;
     // begin_job, not a bare assignment, so error_ starts clear -- but a rename's tail keeps the
     // job it continues counted as one: step_ restarts for the delete's own phases.
     begin_job(Job::project_delete);
@@ -565,6 +579,16 @@ void Storage::step_rename() {
             finish_job(enaga::files::error_name(made));
             return;
         }
+        ren_stage_ = RenameStage::list;
+        ren_skip_ = 0;
+        return;
+    }
+
+    // The collected samples next, before any of the ten files: until PROJECT.BIN lands the new
+    // folder is not a project, so a card pulled during these long copies loses nothing.
+    if (index == 1 && ren_stage_ != RenameStage::done) {
+        step_ = index;
+        step_rename_samples();
         return;
     }
 
@@ -626,6 +650,102 @@ void Storage::step_rename() {
     }
 }
 
+// The SAMPLES folder of a rename (core/collect.hpp): listed in rounds of kDelEntries, each file
+// copied a chunk at a time, the original left for the delete that ends the rename.
+void Storage::rename_entry(const enaga::files::Info &entry) {
+    const int seen = ren_seen_++;
+    if (seen < ren_skip_) return;
+    if (del_count_ >= kDelEntries) {
+        del_overflow_ = true;
+        return;
+    }
+    ren_last_ = seen + 1;
+    if ((entry.flags & ENAGA_FILE_FOLDER) != 0u) return;   // STRATA never makes one there
+    delete_entry(entry);
+}
+
+void Storage::step_rename_samples() {
+    char from[ENAGA_FILE_PATH_MAX + 1];
+    char to[ENAGA_FILE_PATH_MAX + 1];
+    if (ren_stage_ == RenameStage::list) {
+        if (del_listing_) return;
+        if (!named_path(from, sizeof from, op_from_, "SAMPLES")) {
+            begin_delete(op_to_, true, "BAD PATH");
+            return;
+        }
+        del_count_ = del_next_ = 0;
+        del_overflow_ = false;
+        del_listed_ = false;
+        del_listing_ = true;
+        ren_seen_ = 0;
+        ren_last_ = ren_skip_;
+        const int32_t queued = enaga::files::list<&Storage::rename_entry, &Storage::delete_listed>(
+            from, this);
+        if (queued < 0) {
+            del_listing_ = false;
+            begin_delete(op_to_, true, enaga::files::error_name(queued));
+            return;
+        }
+        ren_stage_ = RenameStage::listed;
+        return;
+    }
+    if (ren_stage_ == RenameStage::listed) {
+        if (!del_listed_) return;
+        del_listed_ = false;
+        if (del_list_result_ == ENAGA_FILE_NOT_FOUND) {
+            ren_stage_ = RenameStage::done;      // nothing collected
+            return;
+        }
+        if (del_list_result_ < 0) {
+            begin_delete(op_to_, true, enaga::files::error_name(del_list_result_));
+            return;
+        }
+        if (del_count_ > 0) {
+            if (!named_path(to, sizeof to, op_to_, "SAMPLES")) {
+                begin_delete(op_to_, true, "BAD PATH");
+                return;
+            }
+            const int32_t made = enaga::files::make_folder(to);
+            if (made < 0) {
+                begin_delete(op_to_, true, enaga::files::error_name(made));
+                return;
+            }
+        }
+        ren_stage_ = RenameStage::copying;
+        return;
+    }
+    // Copying.
+    if (copy_in_.is_open()) {
+        const CopyState state = copy_step();
+        if (state == CopyState::failed) {
+            begin_delete(op_to_, true, enaga::files::error_name(copy_error_));
+        }
+        return;
+    }
+    if (del_next_ < del_count_) {
+        const char *leaf = del_names_[del_next_++];
+        char leaf_path[kDelNameBytes + 8];
+        char *p = leaf_path;
+        append_text(p, "SAMPLES/", leaf_path + sizeof leaf_path - 1);
+        append_text(p, leaf, leaf_path + sizeof leaf_path - 1);
+        *p = '\0';
+        if (!named_path(from, sizeof from, op_from_, leaf_path) ||
+            !named_path(to, sizeof to, op_to_, leaf_path)) {
+            begin_delete(op_to_, true, "BAD PATH");
+            return;
+        }
+        const int32_t begun = copy_begin(from, to);
+        if (begun < 0) begin_delete(op_to_, true, enaga::files::error_name(begun));
+        return;
+    }
+    if (del_overflow_) {
+        ren_skip_ = ren_last_;
+        ren_stage_ = RenameStage::list;
+        return;
+    }
+    ren_stage_ = RenameStage::done;
+}
+
 void Storage::delete_entry(const enaga::files::Info &entry) {
     // Main context, inside the listing step_delete asked for. A name too long for the table
     // cannot be removed from it; the folder's own removal then fails, and says so.
@@ -668,13 +788,15 @@ void Storage::step_delete() {
                 return;
             }
         }
+        // The collected samples' folder is emptied and removed first, then the project's own.
+        del_sub_ = true;
         step_ = 1;
         return;
     }
     if (step_ == 1) {
         // A listing from a job the card took away may still be answering: let it finish first.
         if (del_listing_) return;
-        if (!named_path(path, sizeof path, del_name_, nullptr)) {
+        if (!delete_path(path, sizeof path, nullptr)) {
             finish_job("BAD PATH");
             return;
         }
@@ -696,6 +818,11 @@ void Storage::step_delete() {
         if (!del_listed_) return;
         del_listed_ = false;
         if (del_list_result_ == ENAGA_FILE_NOT_FOUND) {
+            if (del_sub_) {                  // never collected: on to the project's folder
+                del_sub_ = false;
+                step_ = 1;
+                return;
+            }
             finish_job(nullptr);             // no folder at all: nothing left to delete
             return;
         }
@@ -709,7 +836,7 @@ void Storage::step_delete() {
     if (step_ == 3) {
         if (del_next_ < del_count_) {
             const char *leaf = del_names_[del_next_++];
-            if (!named_path(path, sizeof path, del_name_, leaf)) {
+            if (!delete_path(path, sizeof path, leaf)) {
                 del_overflow_ = true;        // cannot name it: the folder will refuse to go
                 return;
             }
@@ -727,7 +854,7 @@ void Storage::step_delete() {
         step_ = del_overflow_ && del_removed_ > 0 ? 1 : 4;
         return;
     }
-    if (!named_path(path, sizeof path, del_name_, nullptr)) {
+    if (!delete_path(path, sizeof path, nullptr)) {
         finish_job("BAD PATH");
         return;
     }
@@ -736,7 +863,301 @@ void Storage::step_delete() {
         finish_job(gone == ENAGA_FILE_DENIED ? "FOLDER NOT EMPTY" : enaga::files::error_name(gone));
         return;
     }
+    if (del_sub_) {
+        del_sub_ = false;
+        step_ = 1;
+        return;
+    }
     finish_job(nullptr);
+}
+
+// The folder step_delete is emptying (the project's, or its SAMPLES while `del_sub_`), or a name
+// in it.
+bool Storage::delete_path(char *out, uint32_t max, const char *leaf) const {
+    if (!del_sub_) return named_path(out, max, del_name_, leaf);
+    char sub[kDelNameBytes + 8];
+    char *p = sub;
+    const char *end = sub + sizeof sub - 1;
+    append_text(p, "SAMPLES", end);
+    if (leaf != nullptr) {
+        append_text(p, "/", end);
+        append_text(p, leaf, end);
+    }
+    if (p >= end) return false;
+    *p = '\0';
+    return named_path(out, max, del_name_, sub);
+}
+
+// --- copying a file a chunk at a time (collect, rename) ------------------------------
+//
+// source -> raw_ -> copy, kChunkBytes at a time, one read or write in flight. raw_ is the
+// loader's; both users are jobs, as a load is, so the three never overlap. `read_in_flight_`
+// stands for "raw_ belongs to Enaga" during a copy's write as well, so nothing reuses it until
+// the callback, even after the card went.
+
+void Storage::copy_io_done(int32_t result) {
+    read_in_flight_ = false;
+    copy_io_result_ = result;
+    copy_io_done_ = true;
+}
+
+bool Storage::copy_read() {
+    const uint32_t left = copy_size_ - copy_pos_;
+    const uint32_t want = left < kChunkBytes ? left : kChunkBytes;
+    copy_writing_ = false;
+    copy_io_done_ = false;
+    read_in_flight_ = true;
+    const int32_t queued = copy_in_.read<&Storage::copy_io_done>(raw_, want, this);
+    if (queued < 0) {
+        read_in_flight_ = false;
+        copy_error_ = queued;
+        return false;
+    }
+    return true;
+}
+
+int32_t Storage::copy_begin(const char *from, const char *to) {
+    copy_error_ = ENAGA_FILE_OK;
+    const int32_t opened = copy_in_.open(from, ENAGA_FILE_READ);
+    if (opened < 0) return opened;
+    const int32_t size = copy_in_.size();
+    if (size < 0) {
+        copy_in_.close();
+        return size;
+    }
+    int i = 0;
+    for (; i < kSamplePathBytes - 1 && to[i] != '\0'; i++) copy_dest_[i] = to[i];
+    copy_dest_[i] = '\0';
+    if (to[i] != '\0') {
+        copy_in_.close();
+        return ENAGA_FILE_BAD_PATH;
+    }
+    const int32_t made = copy_out_.open(copy_dest_, ENAGA_FILE_WRITE);
+    if (made < 0) {
+        copy_in_.close();
+        return made;
+    }
+    copy_size_ = uint32_t(size);
+    copy_pos_ = 0;
+    copy_chunk_ = 0;
+    if (copy_size_ == 0) {
+        // Nothing to read: the empty copy is the copy, finished by the first copy_step.
+        copy_writing_ = true;
+        copy_io_result_ = 0;
+        copy_io_done_ = true;
+        return ENAGA_FILE_OK;
+    }
+    if (!copy_read()) {
+        const int32_t why = copy_error_;
+        copy_abandon();
+        return why;
+    }
+    return ENAGA_FILE_OK;
+}
+
+void Storage::copy_abandon() {
+    copy_in_.close();
+    if (copy_out_.is_open()) {
+        copy_out_.close();
+        enaga::files::remove(copy_dest_);
+    }
+}
+
+Storage::CopyState Storage::copy_step() {
+    if (!copy_io_done_) return CopyState::busy;
+    copy_io_done_ = false;
+    const int32_t result = copy_io_result_;
+    if (!copy_writing_) {
+        if (result <= 0) {
+            copy_error_ = result < 0 ? result : int32_t(ENAGA_FILE_CARD_ERROR);
+            copy_abandon();
+            return CopyState::failed;
+        }
+        copy_chunk_ = uint32_t(result);
+        copy_writing_ = true;
+        read_in_flight_ = true;
+        const int32_t queued = copy_out_.write<&Storage::copy_io_done>(raw_, copy_chunk_, this);
+        if (queued < 0) {
+            read_in_flight_ = false;
+            copy_error_ = queued;
+            copy_abandon();
+            return CopyState::failed;
+        }
+        return CopyState::busy;
+    }
+    if (result < 0 || uint32_t(result) != copy_chunk_) {
+        // A short write is the card running out of room.
+        copy_error_ = result < 0 ? result : int32_t(ENAGA_FILE_FULL);
+        copy_abandon();
+        return CopyState::failed;
+    }
+    copy_pos_ += copy_chunk_;
+    if (copy_pos_ < copy_size_) {
+        if (copy_read()) return CopyState::busy;
+        copy_abandon();
+        return CopyState::failed;
+    }
+    copy_in_.close();
+    const int32_t closed = copy_out_.close();
+    // It counts once the card says it holds the whole file, and not before.
+    enaga::files::Info info{};
+    const int32_t asked = closed < 0 ? closed : enaga::files::info(copy_dest_, info);
+    if (asked != ENAGA_FILE_OK || info.size != copy_size_) {
+        copy_error_ = asked != ENAGA_FILE_OK ? asked : int32_t(ENAGA_FILE_CARD_ERROR);
+        enaga::files::remove(copy_dest_);
+        return CopyState::failed;
+    }
+    return CopyState::done;
+}
+
+// --- collecting samples into the project ---------------------------------------
+//
+// app/storage.hpp (request_save_as) has the order and why a pulled card loses nothing.
+
+void Storage::collect_skip(bool card_full) {
+    if (card_full) {
+        collect_full_ = true;
+        collect_left_ = uint16_t(collect_left_ + (collect_plan_.count - collect_index_));
+        collect_index_ = collect_plan_.count;
+        return;
+    }
+    collect_left_++;
+    collect_index_++;
+}
+
+void Storage::end_collect(const char *error) {
+    char *out = collect_text_;
+    const char *end = collect_text_ + sizeof collect_text_ - 1;
+    if (error != nullptr) {
+        append_text(out, "COLLECT: ", end);
+        append_text(out, error, end);
+    } else if (collect_full_) {
+        append_text(out, "CARD FULL: ", end);
+        append_number(out, collect_left_, end);
+        append_text(out, " LEFT OUT", end);
+    } else if (collect_left_ > 0) {
+        append_number(out, collect_left_, end);
+        append_text(out, " NOT COPIED", end);
+    } else if (collect_missing_ > 0) {
+        append_number(out, collect_missing_, end);
+        append_text(out, collect_missing_ == 1 ? " SAMPLE MISSING" : " SAMPLES MISSING", end);
+    } else if (collect_copied_ > 0) {
+        append_text(out, "SAVED ", end);
+        append_number(out, collect_copied_, end);
+        append_text(out, collect_copied_ == 1 ? " SAMPLE" : " SAMPLES", end);
+    }
+    *out = '\0';
+    collect_report_ = collect_text_[0] != '\0';
+    // Done for this project once nothing was left behind for the card's sake: a missing file
+    // cannot be copied by trying again, a full card can once there is room.
+    if (error == nullptr && collect_left_ == 0) collect_wanted_ = false;
+    // A line for the scenarios: copied, missing, left out.
+    char line[40];
+    char *l = line;
+    const char *lend = line + sizeof line - 1;
+    append_text(l, "collect ", lend);
+    append_number(l, collect_copied_, lend);
+    append_text(l, " ", lend);
+    append_number(l, collect_missing_, lend);
+    append_text(l, " ", lend);
+    append_number(l, collect_left_, lend);
+    *l = '\0';
+    enaga::log(line);
+    // The save goes ahead whatever happened: what was copied is marked, the rest stays where it
+    // was, and the project is written either way. Straight on when the ring allows, so the two
+    // read as one SAVE; otherwise service() starts it once the ring has drained.
+    collect_done_ = true;
+    finish_job(nullptr);
+    if (save_pending_ && engine_->commands().empty()) {
+        collect_done_ = false;
+        autosave_ = false;
+        save_pending_ = autosave_pending_ = false;
+        begin_job(Job::save);
+    }
+}
+
+void Storage::step_collect() {
+    char own[kSamplePathBytes];
+    if (!samples_folder(own, sizeof own)) {
+        end_collect("BAD PATH");
+        return;
+    }
+    Kit &kit = engine_->project_for_load().kit;
+
+    if (step_ == 0) {
+        step_ = 1;
+        collect_copied_ = collect_missing_ = collect_left_ = 0;
+        collect_full_ = false;
+        collect_index_ = 0;
+        // The marked paths name this folder from here on (a rename leaves them naming the old
+        // one until a save), and a file already in it needs no copy, only the mark.
+        collect_rebase(kit, own, true);
+        if (collect_adopt(kit, own) > 0) kit_dirty_ = true;
+        if (collect_plan(kit, own, collect_plan_) == 0) {
+            end_collect(nullptr);
+            return;
+        }
+        const int32_t made = enaga::files::make_folder(own);
+        if (made < 0) end_collect(enaga::files::error_name(made));
+        return;
+    }
+
+    if (copy_in_.is_open()) {
+        const CopyState state = copy_step();
+        if (state == CopyState::busy) return;
+        if (state == CopyState::failed) {
+            collect_skip(copy_error_ == ENAGA_FILE_FULL);
+            return;
+        }
+        // Whole on the card: every record still playing the original now plays the copy. (One
+        // that changed file meanwhile no longer names it, and is left as it is.)
+        if (collect_mark(kit, collect_plan_.source[collect_index_], copy_dest_) > 0) {
+            kit_dirty_ = true;
+        }
+        collect_copied_++;
+        collect_index_++;
+        return;
+    }
+
+    if (collect_index_ >= collect_plan_.count) {
+        end_collect(nullptr);
+        return;
+    }
+
+    // The next file, under a name nothing in the folder has yet: KICK.WAV, else KICK-2.WAV...
+    const char *source = collect_plan_.source[collect_index_];
+    {
+        enaga::files::Info info{};
+        const int32_t there = enaga::files::info(source, info);
+        if (there == ENAGA_FILE_NOT_FOUND) {
+            collect_missing_++;
+            collect_index_++;
+            return;
+        }
+    }
+    int own_length = 0;
+    while (own[own_length] != '\0') own_length++;
+    const int room = kSamplePathBytes - 1 - (own_length + 1);
+    char dest[kSamplePathBytes];
+    bool named = false;
+    for (int suffix = 1; suffix <= kCollectSuffixes && !named; suffix++) {
+        char leaf[kSamplePathBytes];
+        if (!collect_name(source, suffix, room, leaf, int(sizeof leaf))) break;
+        if (!collect_join(own, leaf, dest)) break;
+        enaga::files::Info info{};
+        named = enaga::files::info(dest, info) == ENAGA_FILE_NOT_FOUND;
+    }
+    if (!named) {
+        collect_skip(false);
+        return;
+    }
+    const int32_t begun = copy_begin(source, dest);
+    if (begun == ENAGA_FILE_NOT_FOUND) {
+        collect_missing_++;
+        collect_index_++;
+    } else if (begun < 0) {
+        collect_skip(begun == ENAGA_FILE_FULL);
+    }
 }
 
 void Storage::request_new(bool blank) {
@@ -757,6 +1178,7 @@ void Storage::request_new(bool blank) {
 void Storage::start_new() {
     // RAM only: nothing is written until a save, so a new project cannot lose the one on the
     // card by itself.
+    collect_wanted_ = false;
     if (!enaga::clock::running() || enaga::clock::stop()) {
         // The scenes and macros FIRST, then the project, then the post. `Cmd::project_loaded` is
         // what tells the audio side that everything it derives is stale -- the performance layer
@@ -922,6 +1344,14 @@ void Storage::on_card(bool usable) {
         take_track_ = -1;
         post(Cmd::resample_release);
     }
+    // A collect half way: both handles are dead. What was copied and marked stays marked (the
+    // copies are whole on the card), the rest is copied by the next save.
+    if (job_ == Job::collect || job_ == Job::project_rename) {
+        copy_in_.close();
+        copy_out_.close();
+    }
+    collect_done_ = false;
+    collect_report_ = false;
     if (job_ == Job::sample_epoch || job_ == Job::sample_read || job_ == Job::sample_convert ||
         job_ == Job::sample_resample || job_ == Job::sample_chunk) {
         if (sample_track_ >= 0) pool_.fail(sample_track_);
@@ -1009,6 +1439,11 @@ void Storage::finish_job(const char *error) {
             // project folder -- an autosave says nothing about what is in the project's own.
             // A failed save leaves this alone, so the next one writes everything again.
             if (!autosave_) project_complete_ = true;
+        }
+        // What the collect before it did, said once the save it was for has landed.
+        if (saving && !autosave_ && collect_report_) {
+            collect_report_ = false;
+            if (error == nullptr) collect_message_ = collect_text_;
         }
     }
 
@@ -1104,6 +1539,19 @@ const char *Storage::busy_text() const {
         case Job::kit_load: return "LOADING KIT";
         case Job::project_rename: return "RENAMING";
         case Job::project_delete: return del_for_rename_ ? "RENAMING" : "DELETING";
+        case Job::collect: {
+            // COLLECT 3/11
+            char *out = busy_line_;
+            const char *end = busy_line_ + sizeof busy_line_ - 1;
+            append_text(out, "COLLECT ", end);
+            const int at = collect_index_ < collect_plan_.count ? collect_index_ + 1
+                                                                 : collect_plan_.count;
+            append_number(out, uint32_t(at), end);
+            append_text(out, "/", end);
+            append_number(out, uint32_t(collect_plan_.count), end);
+            *out = '\0';
+            return busy_line_;
+        }
         default: return nullptr;
     }
 }
@@ -1134,6 +1582,8 @@ int Storage::progress() const {
             return step_ * 100 / kKitSlots;
         case Job::project_rename:
             return step_ * 100 / (kFileCount + 1);
+        case Job::collect:
+            return collect_plan_.count == 0 ? 0 : collect_index_ * 100 / collect_plan_.count;
         default:
             return 0;
     }
@@ -1211,6 +1661,7 @@ void Storage::service() {
         case Job::kit_scan: step_kit_scan(); return;
         case Job::project_rename: step_rename(); return;
         case Job::project_delete: step_delete(); return;
+        case Job::collect: step_collect(); return;
         // Both run start to finish in the pass that begins them, so neither is ever found here.
         case Job::kit_save:
         case Job::kit_load:
@@ -1251,10 +1702,22 @@ void Storage::service() {
             copy_name(kept_name_, name_, kNameBytes);
             copy_name(name_, open_name_, kNameBytes);
         }
+        // A SAVE AS's copy not yet done belongs to the project being left.
+        collect_wanted_ = false;
         begin_job(Job::load);
         return;
     }
     if (save_pending_ || autosave_pending_) {
+        // A deliberate save collects first (request_save_as): after a SAVE AS, or whenever the
+        // project has collected files and may have gained new ones. Its own job, so the copies
+        // need no empty ring, and the save after it waits for one as always.
+        if (save_pending_ && !collect_done_ &&
+            (collect_wanted_ || collect_any_local(engine_->project().kit))) {
+            if (read_in_flight_) return;   // raw_ is still Enaga's from a job the card cut off
+            begin_job(Job::collect);
+            return;
+        }
+        collect_done_ = false;
         autosave_ = !save_pending_;
         save_pending_ = autosave_pending_ = false;
         begin_job(Job::save);
@@ -1762,8 +2225,14 @@ void Storage::run_kit_save() {
         return;
     }
     // `kit_store` has been applied -- the ring was empty to get here -- so this is the kit as it
-    // sounds, sample paths included.
-    const Kit &kit = engine_->project().kit;
+    // sounds, sample paths included. A kit slot is recalled into other projects, so collected
+    // files go in by their full paths in this project's folder, unmarked (core/collect.hpp).
+    kit_scratch_ = engine_->project().kit;
+    {
+        char own[kSamplePathBytes];
+        if (samples_folder(own, sizeof own)) collect_rebase(kit_scratch_, own, false);
+    }
+    const Kit &kit = kit_scratch_;
     uint32_t bytes = 0;
     const SerializeResult res = kit_write(kit, file_, kFileBytes, &bytes);
     if (res != SerializeResult::ok) {
@@ -2138,10 +2607,20 @@ void Storage::step_sample_epoch() {
         return;
     }
 
+    // A collected file is looked for in the open project's SAMPLES folder, whatever folder its
+    // stored path names (core/collect.hpp): the project may have been renamed or copied.
+    char own[kSamplePathBytes];
+    if (!samples_folder(own, sizeof own)) own[0] = '\0';
+    if (!collect_resolve(engine_->project().kit.tracks[track], own, load_path_)) {
+        pool_.fail(track);
+        sample_track_ = -1;
+        finish_job("BAD PATH");
+        return;
+    }
     char path[ENAGA_FILE_PATH_MAX + 1];
     char *out = path;
     const char *end = path + sizeof path - 1;
-    append_text(out, engine_->project().kit.tracks[track].sample, end);
+    append_text(out, load_path_, end);
     if (out >= end) {
         pool_.fail(track);
         sample_track_ = -1;
@@ -3169,7 +3648,7 @@ void Storage::hand_stream_over() {
     plan.ring = stream_ring_;
     plan.offset = format_.data_offset + head * format_.frame_bytes();
     plan.seq = engine_->status().stream_want[track].load(std::memory_order_acquire);
-    const char *path = engine_->project().kit.tracks[track].sample;
+    const char *path = load_path_;
     for (int i = 0; i < kSamplePathBytes; i++) {
         plan.path[i] = path[i];
         if (path[i] == '\0') break;
