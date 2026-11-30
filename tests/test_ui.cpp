@@ -10152,6 +10152,11 @@ TEST(ui_screenshots) {
         key(ENAGA_KEY_LEFT);
         pump(2);
         write_shot(folder, "prep_slice", 2000);
+        key(ENAGA_KEY_SELECT_RIGHT);
+        key(ENAGA_KEY_OK);
+        write_shot(folder, "prep_write", 2000);
+        key(ENAGA_KEY_CLR);
+        key(ENAGA_KEY_SELECT_LEFT);
         key(ENAGA_KEY_SELECT_LEFT);
         key(ENAGA_KEY_OK);
         key(ENAGA_KEY_CLR);
@@ -15973,14 +15978,60 @@ TEST(ui_prep_slice_places_moves_snaps_and_removes_points_by_hand) {
     pump(2);
 }
 
+TEST(ui_prep_write_asks_twice_and_puts_the_new_file_on_the_track) {
+    Strata &app = fresh();
+    prep_take();
+    track_menu_to(kTrackPrep);
+    key(ENAGA_KEY_OK);
+    pump(2);
+    key(ENAGA_KEY_PUSH_A);                            // START to the sound, 1,000 in
+    CHECK(pump_until_idle());
+    key(ENAGA_KEY_SELECT_RIGHT);
+    key(ENAGA_KEY_SELECT_RIGHT);
+    CHECK_EQ(UiProbe::prep_page(app), 2);
+    CHECK(notice_is(app, "PREP WRITE"));
+    key(ENAGA_KEY_SELECT_RIGHT);                      // the last page
+    CHECK_EQ(UiProbe::prep_page(app), 2);
+    check_layout(app, "PREP WRITE");
+    app.on_encoder(0, 1);
+    CHECK(notice_is(app, "WRITE: OK TWICE"));
+    key(ENAGA_KEY_OK);
+    CHECK(notice_is(app, "OK AGAIN: WRITE"));
+    check_layout(app, "PREP WRITE, asked");
+    key(ENAGA_KEY_CLR);
+    CHECK(notice_is(app, "WRITE CANCELLED"));
+    CHECK(UiProbe::prep_view(app));
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_OK);
+    CHECK(notice_is(app, "WRITING"));
+    CHECK(pump_until_idle());
+    pump(4);
+    CHECK(notice_is(app, "WROTE TAKE-E1.WAV"));
+    // The zone plays the new file from its start, and PREP shows it.
+    CHECK(std::strstr(prep_kit().zones[0].path, "TAKE-E1.WAV") != nullptr);
+    CHECK_EQ(int(prep_kit().zones[0].start), 0);
+    CHECK(UiProbe::prep_view(app));
+    pump(4);
+    PrepPcm pcm;
+    CHECK(app_storage().zone_pcm(0, 0, pcm));
+    CHECK_EQ(int(pcm.frames), 3000);
+    // CLR leaves, as on TRIM.
+    key(ENAGA_KEY_CLR);
+    CHECK(!UiProbe::prep_view(app));
+    key(ENAGA_KEY_CLR);
+}
+
 TEST(ui_prep_slice_is_not_for_zones) {
     Strata &app = fresh();
     zone_track(3);
     zones_open();
     key(ENAGA_KEY_PUSH_C);
     CHECK(UiProbe::prep_view(app));
+    // The screen key goes past SLICE, straight to WRITE, and back to TRIM.
     key(ENAGA_KEY_SELECT_RIGHT);
-    CHECK(notice_is(app, "ZONES DO NOT SLICE"));
+    CHECK(notice_is(app, "PREP WRITE"));
+    CHECK_EQ(UiProbe::prep_page(app), 2);
+    key(ENAGA_KEY_SELECT_LEFT);
     CHECK_EQ(UiProbe::prep_page(app), 0);
     key(ENAGA_KEY_CLR);
     key(ENAGA_KEY_OK);

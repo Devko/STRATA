@@ -1201,6 +1201,8 @@ private:
     int prep_page_ = 0;                // kPrepTrim or kPrepSlice
     int prep_point_ = -1;              // SLICE's selected point, or -1
     bool prep_clear_armed_ = false;    // SLICE: CLR once, CLR AGAIN: REMOVE
+    bool prep_write_armed_ = false;    // WRITE: OK once, OK AGAIN: WRITE
+    bool prep_write_local_ = false;    // WRITE goes to the project's SAMPLES (else /RECORD)
     uint8_t slices_reset_seen_ = 0;    // Status::slices_reset last said
     int8_t prep_lo_[120] = {};
     int8_t prep_hi_[120] = {};

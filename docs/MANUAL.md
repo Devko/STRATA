@@ -896,9 +896,19 @@ want them: push D steps EVEN, AUTO and MAN. MAN starts from the cuts you hear, t
 To chop a loop while it plays, push C on the first point and press OK on each hit as you hear it.
 Up to 15 points make 16 slices, C4 playing the first as always. In MAN the SLC knob reads `MAN`.
 The points belong to the file: replace it with one of another length and the track goes back to
-AUTO (`T8 SLICES RESET`). SLICE is for a track's one file; zones are not sliced.
+AUTO (`T8 SLICES RESET`). SLICE is for a track's one file; zones are not sliced, and the screen
+keys go from TRIM straight to WRITE.
 
 <p><img src="screens/prep_slice.png" width="256" alt="PREP SLICE: points placed by hand"></p>
+
+**Writing the result.** The last page, WRITE, turns the prep into a file of its own: OK, and OK
+again, renders START to END with GAIN into a new WAV named after the original with `-E1` (then
+`-E2` ...), and the track plays it from then on. In a saved project it goes into the project's
+`SAMPLES` folder, so it travels with the project; in a project not yet saved, into `/RECORD`. The
+original file is never written over. A trimmed take gives back the memory its silence took, and
+the file plays the same in any project or kit. Slice points move with the trim.
+
+<p><img src="screens/prep_write.png" width="256" alt="PREP WRITE: OK again writes the new file"></p>
 
 **The waveform.** The SRC page draws the sample across the screen: the STA..LEN window bright with
 a line at each end, the rest dim, a dotted line at each slice (even or AUTO), and a column

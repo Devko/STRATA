@@ -606,7 +606,7 @@ CLEAN UP for unused copies yet.
   plays its whole file as is (`zone_plays_as_file`: START 0, END 0, no LVL, TUN, MODE, CHK or
   GAIN of its own) loads as that plain file, local mark and all. The first ZONES or PREP edit that
   gives it a sound of its own loads it as a zone; while the file streams, that edit is refused.
-- Still to build in the samples step: PREP's WRITE, and AUTO REC.
+- Still to build in the samples step: AUTO REC.
 
 ## Prep
 
@@ -652,10 +652,29 @@ PREP PR 2: SLICE (same design doc, "SLICE page").
 - **SLICES RESET.** At `Cmd::set_sample` (`Engine::check_slice_man`) a MAN track whose file's
   length differs from the stored one drops the points and goes AUTO; `Status::slices_reset`
   makes the screen say `T8 SLICES RESET`. Zone 1's length counts on a one-zone track; two or more
-  zones do not slice, so SLICE refuses them (`ZONES DO NOT SLICE`).
+  zones do not slice, so the screen keys skip SLICE on them.
 - **What the page lists** (`prep_slice_cuts`): MAN's points, or the cuts EVEN or AUTO make in zone
   1's START..END at the SLC now. It ignores STA and LEN, which the sampler applies on top. A first
   edit in EVEN or AUTO turns those cuts into MAN points, so nothing else moves.
 - **Chop.** OK takes the playhead from `WaveView::frame` (the loudest playing voice, published
   every fourth block with the rest of the wave view) while push C's note holds, then the nearest
   zero crossing; otherwise halfway from the point to the next.
+
+PREP PR 3: WRITE (same design doc, "WRITE page"; question 5 left as proposed).
+
+- **The job** (`Job::prep_write`, `Storage::request_prep_write`) renders START..END of the zone's
+  PCM in the pool, GAIN applied as the sampler applies it (`exp2(dB / 6.0206)`, rounded and
+  clamped by `prep_render`), 512 KiB a pass into `raw_`, written through `copy_out_`: a loader
+  job like a copy, so it never meets a load, and it runs before the sample queue so the PCM is the
+  one PREP showed.
+- **Where.** The open project's SAMPLES folder, marked local, when its `PROJECT.BIN` is on the card
+  (`prep_write_to_project`, asked once when the page opens); `/RECORD` otherwise, which a later SAVE
+  AS collects. Named by `prep_write_name`: the stem, `-E<n>`, `.WAV`, an earlier `-E<n>` replaced;
+  the first n with no file there, up to 99.
+- **Safe against a pulled card.** The record changes only after `close` and an `info` that finds
+  the whole file. A failure or a full card removes the part; the track stays on its file. The
+  original is never opened for writing.
+- **After.** The zone plays the new file: START 0, END 0 (its end), GAIN 0, flags local or not,
+  LVL, TUN, MODE and CHK kept. Zone 1 of a one-zone track keeps the plays-as-file rule, so a long
+  written file may stream. SLC MAN's points shift by START and drop outside the window
+  (`prep_slices_after_write`), posted before the reload, so `check_slice_man` finds the new length.

@@ -5026,6 +5026,115 @@ TEST(storage_slc_man_points_save_reload_and_reset_when_the_file_changes) {
     pump(2);
 }
 
+// PREP's WRITE (request_prep_write): START..END with GAIN into a new file, and the track on it.
+TEST(storage_prep_write_renders_the_window_into_a_new_file_and_plays_it) {
+    clean();
+    CHECK(settle());
+    make_hits_wav("/SAMPLES/BREAK.WAV", 48000, 1, 16, 72000, kHitAt, kHitPeak, 4);
+    kit_sample(kLoopTrack, "/SAMPLES/BREAK.WAV");
+    CHECK(load_sample(kLoopTrack));
+    KitTrack &kit = engine().project_for_load().kit.tracks[kLoopTrack];
+    CHECK(zone_make_one(kit));
+    kit.zones[0].start = 20000;
+    kit.zones[0].end = 60000;
+    kit.zones[0].gain = 12;                            // +6 dB: x 1.995
+    // SLC MAN points, two inside the window and one before it.
+    post_u(Cmd::slice_man_point, kLoopTrack, 0, 0, 10000);
+    post_u(Cmd::slice_man_point, kLoopTrack, 1, 0, 30000);
+    post_u(Cmd::slice_man_point, kLoopTrack, 2, 0, 50000);
+    post_u(Cmd::slice_man_count, kLoopTrack, 0, 3, 72000);
+    post(Cmd::set_slice_mode, kLoopTrack, 0, kSliceMan);
+    pump(2);
+
+    PrepPcm pcm;
+    CHECK(storage().zone_pcm(kLoopTrack, 0, pcm));
+    static int16_t was[40000];
+    for (int i = 0; i < 40000; i++) was[i] = pcm.data[20000 + i];
+
+    const bool to_project = storage().prep_write_to_project();
+    CHECK(storage().request_prep_write(kLoopTrack, 0));
+    CHECK(!storage().request_prep_write(kLoopTrack, 0));          // one at a time
+    CHECK(settle());
+    const char *said = storage().take_prep_write_message();
+    CHECK(said != nullptr && std::strcmp(said, "WROTE BREAK-E1.WAV") == 0);
+    CHECK(storage().take_prep_write_message() == nullptr);
+
+    char path[160];
+    if (to_project) {
+        std::snprintf(path, sizeof path, "%s/PROJECTS/%s/SAMPLES/BREAK-E1.WAV", kDataFolder,
+                      storage().project_name());
+    } else {
+        std::snprintf(path, sizeof path, "/RECORD/BREAK-E1.WAV");
+    }
+    CHECK_EQ(FakeHost::the().file_bytes(path), 44 + 40000 * 2);
+    static uint8_t file[44 + 80000];
+    CHECK_EQ(FakeHost::the().read_file(path, file, sizeof file), 44 + 80000);
+    bool exact = true;
+    for (int i = 0; i < 40000 && exact; i++) {
+        const int got = int16_t(uint16_t(file[44 + 2 * i] | file[45 + 2 * i] << 8));
+        float want = float(was[i]) * 1.99526f;
+        want = want > 32767.0f ? 32767.0f : (want < -32768.0f ? -32768.0f : want);
+        exact = got >= int(want) - 2 && got <= int(want) + 2;
+    }
+    CHECK(exact);
+    // The original is untouched; the record plays the new file from its start, at 0 dB.
+    CHECK_EQ(FakeHost::the().file_bytes("/SAMPLES/BREAK.WAV"), 44 + 72000 * 2);
+    const KitTrack &now = engine().project().kit.tracks[kLoopTrack];
+    CHECK(std::strcmp(now.zones[0].path, path) == 0);
+    CHECK(std::strcmp(now.sample, path) == 0);
+    CHECK_EQ(int(now.zones[0].start), 0);
+    CHECK_EQ(int(now.zones[0].end), 0);
+    CHECK_EQ(int(now.zones[0].gain), 0);
+    CHECK_EQ(int(now.zones[0].flags), to_project ? int(kZoneFlagLocal) : 0);
+    CHECK_EQ(int(slot_of(kLoopTrack).frames), 40000);
+    // MAN's points moved with it, and the new length keeps them (no SLICES RESET).
+    CHECK_EQ(int(now.slice_mode), int(kSliceMan));
+    CHECK_EQ(int(now.slice_man.count), 2);
+    CHECK_EQ(int(now.slice_man.at[0]), 10000);
+    CHECK_EQ(int(now.slice_man.at[1]), 30000);
+    CHECK_EQ(int(now.slice_man.file_frames), 40000);
+    CHECK(storage().dirty());
+
+    // Again, from the written file: BREAK-E2, not BREAK-E1-E1, when they share a folder.
+    if (!to_project) {
+        CHECK(storage().request_prep_write(kLoopTrack, 0));
+        CHECK(settle());
+        said = storage().take_prep_write_message();
+        CHECK(said != nullptr && std::strcmp(said, "WROTE BREAK-E2.WAV") == 0);
+    }
+
+    // A full card: nothing is left behind, the track stays on its file.
+    char before[kSamplePathBytes];
+    std::strcpy(before, engine().project().kit.tracks[kLoopTrack].sample);
+    const int files = FakeHost::the().file_count();
+    FakeHost::the().set_full(true);
+    CHECK(storage().request_prep_write(kLoopTrack, 0));
+    CHECK(settle());
+    FakeHost::the().set_full(false);
+    said = storage().take_prep_write_message();
+    CHECK(said != nullptr && std::strncmp(said, "NOT WRITTEN: ", 13) == 0);
+    CHECK_EQ(FakeHost::the().file_count(), files);
+    CHECK(std::strcmp(engine().project().kit.tracks[kLoopTrack].sample, before) == 0);
+
+    // Once the project is on the card, into its SAMPLES folder, marked local.
+    storage().request_save();
+    CHECK(settle());
+    CHECK(storage().prep_write_to_project());
+    CHECK(storage().request_prep_write(kLoopTrack, 0));
+    CHECK(settle());
+    said = storage().take_prep_write_message();
+    CHECK(said != nullptr && std::strncmp(said, "WROTE BREAK-E", 13) == 0);
+    std::snprintf(path, sizeof path, "%s/PROJECTS/%s/SAMPLES/", kDataFolder,
+                  storage().project_name());
+    const KitTrack &local = engine().project().kit.tracks[kLoopTrack];
+    CHECK(std::strncmp(local.zones[0].path, path, std::strlen(path)) == 0);
+    CHECK_EQ(int(local.zones[0].flags), int(kZoneFlagLocal));
+    CHECK_EQ(int(slot_of(kLoopTrack).state), int(SampleState::ready));
+
+    post(Cmd::set_slice_mode, kLoopTrack, 0, kSliceEqual);
+    pump(2);
+}
+
 TEST(storage_slice_points_survive_the_resample_and_the_chunked_load) {
     clean();
     // 44.1 kHz: the points are found in the resampled 48 kHz PCM the track plays, so they land

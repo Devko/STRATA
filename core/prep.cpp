@@ -243,4 +243,87 @@ bool prep_nearest_hit(const SlicePoints &hits, uint32_t at, uint32_t &hit) {
     return found;
 }
 
+// --- WRITE -------------------------------------------------------------------------------
+
+bool prep_write_name(const char *source, int n, int max_chars, char *out, int out_bytes) {
+    const char *leaf = source;
+    for (const char *p = source; *p != '\0'; p++) {
+        if (*p == '/') leaf = p + 1;
+    }
+    int total = 0;
+    while (leaf[total] != '\0') total++;
+    int stem = total;
+    for (int i = 0; i < total; i++) {
+        if (leaf[i] == '.') stem = i;
+    }
+    if (total - stem > 5) stem = total;
+    // An earlier WRITE's "-E<digits>" comes off.
+    int digits = 0;
+    while (digits < stem && leaf[stem - 1 - digits] >= '0' && leaf[stem - 1 - digits] <= '9') {
+        digits++;
+    }
+    if (digits > 0 && stem - digits >= 3 && (leaf[stem - digits - 1] == 'E' ||
+                                             leaf[stem - digits - 1] == 'e') &&
+        leaf[stem - digits - 2] == '-') {
+        stem -= digits + 2;
+    }
+
+    char tail[8];
+    int tail_n = 0;
+    tail[tail_n++] = '-';
+    tail[tail_n++] = 'E';
+    char num[4];
+    int d = 0;
+    int v = n < 1 ? 1 : (n > 999 ? 999 : n);
+    while (v > 0 && d < 4) {
+        num[d++] = char('0' + v % 10);
+        v /= 10;
+    }
+    while (d > 0) tail[tail_n++] = num[--d];
+    const char ext[] = ".WAV";
+    const int ext_n = 4;
+
+    const int room = max_chars < out_bytes - 1 ? max_chars : out_bytes - 1;
+    if (stem + tail_n + ext_n > room) stem = room - tail_n - ext_n;
+    if (stem < 1) return false;
+    int o = 0;
+    for (int i = 0; i < stem; i++) out[o++] = leaf[i];
+    for (int i = 0; i < tail_n; i++) out[o++] = tail[i];
+    for (int i = 0; i < ext_n; i++) out[o++] = ext[i];
+    out[o] = '\0';
+    return true;
+}
+
+uint32_t prep_render(const PrepPcm &pcm, uint32_t from, uint32_t frames, float gain, uint8_t *out) {
+    if (pcm.data == nullptr || from >= pcm.frames) return 0;
+    if (frames > pcm.frames - from) frames = pcm.frames - from;
+    const int channels = pcm.channels == 2 ? 2 : 1;
+    const uint32_t count = frames * uint32_t(channels);
+    const int16_t *in = pcm.data + size_t(from) * size_t(channels);
+    const bool unity = gain == 1.0f;
+    for (uint32_t i = 0; i < count; i++) {
+        int32_t v = in[i];
+        if (!unity) {
+            const float scaled = float(v) * gain;
+            const float rounded = scaled >= 0.0f ? scaled + 0.5f : scaled - 0.5f;
+            v = rounded >= 32767.0f ? 32767 : (rounded <= -32768.0f ? -32768 : int32_t(rounded));
+        }
+        const uint16_t u = uint16_t(int16_t(v));
+        out[2 * i] = uint8_t(u & 0xFFu);
+        out[2 * i + 1] = uint8_t(u >> 8);
+    }
+    return count * 2u;
+}
+
+void prep_slices_after_write(KitSliceMan &man, uint32_t start, uint32_t end) {
+    const int count = man.count > kSliceManMax ? kSliceManMax : int(man.count);
+    int n = 0;
+    for (int i = 0; i < count; i++) {
+        if (man.at[i] > start && man.at[i] < end) man.at[n++] = man.at[i] - start;
+    }
+    for (int i = n; i < kSliceManMax; i++) man.at[i] = 0;
+    man.count = uint8_t(n);
+    man.file_frames = end > start ? end - start : 0u;
+}
+
 }  // namespace strata

@@ -575,6 +575,24 @@ public:
     // the track loads again.
     bool zone_pcm(int track, int zone, PrepPcm &out) const;
 
+    // PREP's WRITE (docs/DESIGN_NOTES.md, "Prep"): zone `zone` of `track`, START..END with GAIN,
+    // rendered from the pool into a new file -- the open project's SAMPLES folder (marked local)
+    // once the project has been saved, /RECORD otherwise -- named after the source with -E1,
+    // -E2. Only once the card holds the whole file does the record point at it (START 0, END its
+    // end, GAIN 0, SLC MAN's points shifted) and the track load it; a failure leaves the track on
+    // its file and removes the part written. The original is never written. Queued; false when
+    // one is already waiting or running, or the zone is not loaded (or streams).
+    bool request_prep_write(int track, int zone);
+    bool prep_writing() const { return prep_write_pending_ || job_ == Job::prep_write; }
+    // Said once a WRITE ends: `WROTE KICK-E1.WAV`, or why not. nullptr when there is nothing.
+    const char *take_prep_write_message() {
+        const char *m = prep_write_message_;
+        prep_write_message_ = nullptr;
+        return m;
+    }
+    // Where a WRITE of `track` would go: true for the project's SAMPLES folder.
+    bool prep_write_to_project() const;
+
     // Which track the loader is working on, or -1.
     int loading_track() const;
 
@@ -628,6 +646,7 @@ private:
         project_rename,    // copying a project folder's files into its new name, one per pass
         project_delete,    // removing a project folder's files, one per pass, then the folder
         collect,           // copying the kit's samples into the project folder, a chunk per pass
+        prep_write,        // PREP's WRITE: a zone's window rendered into a new file, a chunk a pass
     };
 
     // --- paths ---
@@ -842,6 +861,26 @@ private:
     bool copy_io_done_ = false;
     int32_t copy_io_result_ = 0;
     int32_t copy_error_ = 0;       // why the last copy failed
+
+    // --- PREP's WRITE (request_prep_write) ---
+    // The render goes through raw_ (a job, like a copy, so it never meets a load) and copy_out_.
+    static constexpr int kPrepWriteNames = 99;    // KICK-E1 ... KICK-E99
+    static constexpr uint32_t kPrepWriteChunkBytes = 512u << 10;   // a pass's render
+    void step_prep_write();
+    void end_prep_write(const char *error);
+    bool prep_write_next();
+    bool prep_write_pending_ = false;
+    int prep_write_track_ = -1;
+    int prep_write_zone_ = 0;
+    uint32_t prep_write_from_ = 0;     // the window's first frame in the zone's PCM
+    uint32_t prep_write_frames_ = 0;
+    uint32_t prep_write_done_ = 0;     // frames rendered and queued so far
+    uint32_t prep_write_bytes_ = 0;    // the file's bytes, header included
+    uint32_t prep_write_chunk_ = 0;    // bytes of the write in flight
+    float prep_write_gain_ = 1.0f;
+    bool prep_write_local_ = false;
+    char prep_write_text_[32] = {};
+    const char *prep_write_message_ = nullptr;
 
     // --- collecting samples into the project (request_save_as, core/collect.hpp) ---
     //

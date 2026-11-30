@@ -77,6 +77,10 @@ the project file format or the controls.
   adds one where the track is playing (chop a loop while it plays) and CLR twice removes one. Up
   to 15 points, kept with the kit; SLC on SRC reads `MAN`. A file of another length drops them
   (`SLICES RESET`), and an older build plays the track as AUTO.
+- **WRITE on PREP.** The last PREP page writes the prepped sample as a new file: OK twice renders
+  START to END with GAIN into `NAME-E1.WAV` (then E2 ...) in the project's SAMPLES folder, or in
+  /RECORD before the project is first saved, and the track plays it from its start at 0 dB. The
+  original is never written over; slice points move with the trim.
 ### Changed
 
 - **ENERGY is FUNC + turn VALUE, on every screen.** The one knob from breakdown to peak no
