@@ -643,6 +643,13 @@
             append(out, text);
             return;
         }
+        // SLC on a track of two or more zones: the note picks the zone, so SLC does nothing
+        // (docs/DESIGN_NOTES.md, "Zones").
+        if (index == 3 && engine_.machine_id(selected_) == uint8_t(MachineId::sample) &&
+            engine_.project().kit.tracks[selected_].zone_count >= 2) {
+            append(out, "ZON");
+            return;
+        }
         if (machine_is_wave(engine_.machine_id(selected_)) && append_wave_value(out, index, value)) return;
         if (machine_is_fm(engine_.machine_id(selected_)) && append_fm_value(out, index, value)) return;
         if (machine_is_grain(engine_.machine_id(selected_)) && append_grain_value(out, index, value)) return;
