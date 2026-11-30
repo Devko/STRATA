@@ -662,7 +662,7 @@ hit, a 44.1 kHz loop and a long stem (a minute or more). Beat stopped, A01.
 - Save the project, load another and back: T3 and T4 still say `C1`. `____`
 
 **W47. CLICK and COUNT-IN (3 min).** Beat stopped, A01.
-- FUNC + HOME, UP six times: CLICK. OK: `CLICK ON`. PLAY: a click on every beat over the beat, the
+- FUNC + HOME, DOWN three times: CLICK. OK: `CLICK ON`. PLAY: a click on every beat over the beat, the
   first of each bar higher. It sits on the kick, not before or after it. RESAMPLE a bar: the take
   has no click in it. `____`
 - STOP. In the menu, DOWN to COUNT-IN, OK: `COUNT-IN 1 BAR`. CLR. REC on, PLAY: four clicks
@@ -1298,16 +1298,6 @@ DEMO), A01 playing.
 - A project saved before this build (two hat tracks) still sounds as it did, the closed hat
   still cutting the open one on track 4. `____`
 
-**W97. GEN ALL (4 min).** NEW PROJECT (FUNC menu), PLAY: nothing sounds.
-- FUNC+HOME, UP: `GEN ALL`, the last row. OK: `GEN ALL 8 TRACKS`, and within the bar every track
-  plays a part of its own kind: a kick on the floor, a clap on two and four, off-beat hats, perc
-  around them, a bass line and chord stabs in the key. The menu stays open. Sounds like a start
-  of a track rather than noise? `____`
-- OK again: a different idea on every track. Twice more. FUNC+CLR: the one before, every track at
-  once; FUNC+CLR until GRID is empty again. `____`
-- CLR, FUNC + lower pad 1 (the kick muted). FUNC+HOME, UP, OK: `GEN ALL 7 TRACKS`, and GRID's
-  track 1 keeps what it had. MAX on the CPU page right after each press: `________ %` `____`
-
 **W97. ENERGY on FUNC + VALUE everywhere, VariSpeed on PERFORM's C (3 min).** A01 playing.
 - GRID: hold FUNC, turn VALUE down: `ENERGY -2` and on, the hats thinning first; the tempo in
   the top bar does not move. The same on EDIT, MIXER and KEYS. `____`
@@ -1319,6 +1309,16 @@ DEMO), A01 playing.
 - PERFORM, hold FUNC: the gauges read `REL LEN VS RND`. FUNC + turn C: `VARISPEED +0.1 ...`,
   the beat faster and higher; back down it stops on `VARISPEED 0 130.0`. Is ENERGY easier to
   reach mid-set this way, and does VariSpeed on C feel right? `____`
+**W98. GEN ALL (4 min).** NEW PROJECT (FUNC menu), PLAY: nothing sounds.
+- FUNC+HOME, UP: `GEN ALL`, the last row. OK: `GEN ALL 8 TRACKS`, and within the bar every track
+  plays a part of its own kind: a kick on the floor, a clap on two and four, off-beat hats, perc
+  around them, a bass line and chord stabs in the key. The menu stays open. Sounds like a start
+  of a track rather than noise? `____`
+- OK again: a different idea on every track. Twice more. FUNC+CLR: the one before, every track at
+  once; FUNC+CLR until GRID is empty again. `____`
+- CLR, FUNC + lower pad 1 (the kick muted). FUNC+HOME, UP, OK: `GEN ALL 7 TRACKS`, and GRID's
+  track 1 keeps what it had. MAX on the CPU page right after each press: `________ %` `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 
