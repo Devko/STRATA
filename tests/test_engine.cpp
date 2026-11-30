@@ -4990,6 +4990,12 @@ TEST(engine_kicks_tap_reaches_its_top_and_a_wave_mod_stops_at_the_last_mode) {
     pump();
     CHECK_EQ(int(engine.params(kick).v[kScnFirst]), 100);
     CHECK_EQ(int(engine.params(wave).v[kScnFirst]), kKitScanModes - 1);
+    // FM4's WAV, the same slot again, stops at its last wave.
+    post(Cmd::set_machine, 2, 0, uint8_t(MachineId::fm));
+    pump();
+    post(Cmd::set_param, 2, 0, kScnFirst, 100);
+    pump();
+    CHECK_EQ(int(engine.params(2).v[kScnFirst]), kKitFmWaves - 1);
     // A lock moved by the encoder follows the same rule.
     put_trig(kick, 1);
     put_trig(wave, 1);

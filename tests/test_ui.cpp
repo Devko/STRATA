@@ -12295,6 +12295,44 @@ TEST(ui_a_percs_asr_page_is_nois) {
     key(ENAGA_KEY_F4);
 }
 
+TEST(ui_fm4s_ninth_page_is_ops_and_wav_names_its_waves) {
+    // FM4 reads the SCN page's first slot as WAV, the modulator pair's wave (dsp/fm.hpp): a
+    // number that stops at the last wave. The page is OPS and its other three knobs are not read.
+    Strata &app = fresh();
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::fm));
+    pump(4);
+    key(ENAGA_KEY_F8);                                // EDIT, track 1
+    goto_edit_page(app, Page::scn);
+    CHECK_EQ(UiProbe::param_page(app), int(Page::scn));
+    check_layout(app, "EDIT OPS, FM4 on the sine");
+    CHECK(screen_has(app, "OPS"));
+    CHECK(screen_has(app, "WAV"));
+    CHECK(screen_has(app, "SIN"));
+    CHECK(screen_has(app, "WAV  MODULATORS SINE"));
+    CHECK(!screen_has(app, "NOT ON THIS MACHINE"));
+    CHECK(!screen_has(app, "SPD"));
+    CHECK_EQ(int(app_engine().params(0).v[kScnFirst]), 0);
+    const char *const names[kFmWaves] = {"SIN", "SIN2", "HALF", "DBL"};
+    for (int w = 1; w < kFmWaves; w++) {
+        app.on_encoder(0, +1);
+        pump();
+        CHECK_EQ(int(app_engine().params(0).v[kScnFirst]), w);
+        CHECK(screen_has(app, names[w]));
+        check_layout(app, "EDIT OPS, FM4 on a wave");
+    }
+    CHECK(screen_has(app, "DBL  GLASSY: METAL"));
+    // The knob stops on the last wave.
+    app.on_encoder(0, +20);
+    pump();
+    CHECK_EQ(int(app_engine().params(0).v[kScnFirst]), kFmWaves - 1);
+    // The three free knobs do nothing.
+    const uint8_t before = app_engine().params(0).v[kScnFirst + 1];
+    app.on_encoder(1, +5);
+    pump();
+    CHECK_EQ(int(app_engine().params(0).v[kScnFirst + 1]), int(before));
+    key(ENAGA_KEY_F4);
+}
+
 TEST(ui_envelope_a_dot_rides_the_amp_curve_while_a_note_plays) {
     Strata &app = fresh();
     track_with_break(MachineId::sample);

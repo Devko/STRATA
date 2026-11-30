@@ -310,6 +310,14 @@ No audio cost: SLOW multiplies a synced cycle's ticks or divides a free rate onc
 LFO's settings are made (`LfoSettings::make`), and the LFO then steps once a block as before.
 `scenario_lfoslow` checks the pushes and the page on the C674x; its peak is the factory beat's.
 
+### FM4's WAV (2026-11-30)
+
+WAV changes which table operators 2 and 4 read: `strata_fm_add` and `strata_fm_add_free` take a
+second table pointer and are otherwise the loops they were, and the choice of table is made at
+control rate. No cost is expected. `scenario_fmwave` is `scenario_fm` with WAV on DBL.
+**Not measured yet**: cl6x and the emulator run on Roland's PC; the cl6x listing of the two
+loops should be compared with the one before (`tools/ti_loops.py`).
+
 ### PERC's NOIS (2026-11-30)
 
 The noise layer is, a sounding voice, a block of `enaga_noise_add`, one envelope render, one

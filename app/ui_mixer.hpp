@@ -442,6 +442,7 @@
         if (!track_param_real(index)) return "---";
         if (index >= kScnFirst) {
             if (machine_is_kick(engine_.machine_id(track))) return kKickTapNames[index - kScnFirst];
+            if (machine_is_fm(engine_.machine_id(track))) return kFmOpsNames[index - kScnFirst];
             if (!machine_reads_scn(engine_.machine_id(track))) return "---";
             return kScnNames[index - kScnFirst];
         }
@@ -630,6 +631,9 @@
                 return true;
             case kOscFirst + 3:
                 append_ratio(out, fm_carrier_ratio(value));
+                return true;
+            case kScnFirst + 0:
+                append(out, fm_wave_name(fm_wave(value)));
                 return true;
             default:
                 return false;

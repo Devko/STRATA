@@ -786,3 +786,29 @@ drum bus clip (their fold-over is at -40 dB or lower).
   LFO SLOW's section (the drum pages' generation, 1); `kit_read` zeroes a PERC track's four ASR
   bytes when the section stops before it or holds less. KIT.BIN is 1,615 bytes. Scenes, locks
   and user sounds are not cleared, as with CLAP and CYM.
+
+- **FM4's OPS page: modulator waves (item 11).** The 4-operator synths FM4's algorithms come
+  from got much of their character from operator waves beside the sine, each a variant of it
+  read from the same table. FM4 takes three: SIN2 (sin x |sin|, odd harmonics), HALF (the upper
+  half, even harmonics) and DBL (one cycle at double speed in the first half, harmonics 1 to 3
+  about level). WAV sets the wave of the modulator pair, operators 2 and 4, with the knob pair
+  RAT and FIN; the carrier pair stays sine, so IDX 0 is a pure tone on the algorithms where 2
+  and 4 only modulate. One knob for the pair, not one an operator: the machine has two ratio
+  knobs for four operators for the same reason. The loop reads a second table through a second
+  pointer (`strata_fm_block::wave`) and is otherwise the loop it was; SIN is bit-exact.
+  **DC.** HALF has a mean of 1/pi, which the table leaves out: as a modulator it is a fixed
+  phase offset, but on A6 to A8 operator 2 or 4 is heard, and a DC step under the envelope
+  thumps. **Fold-over.** A table is not band-limited. Two guards: `fm_index_cap` counts a
+  modulator with a wave as 3 (SIN2), 4 (HALF) or 8 (DBL) times its frequency wide, and a note
+  whose modulators times that would pass half the rate reads the sine (chosen at the note's
+  start or when WAV moves, so VariSpeed cannot swap the table under a ringing note). Measured
+  on eleven presets with each wave, a held note an octave from C2 to C7
+  (synthesis-review/probe/fmwave.py): the strongest fold under 5 kHz stays 42 dB or more under
+  the loudest partial, where the sine's own worst is 41.5; without the guards DBL reached
+  -36 dB on BELL at C6.
+  **The slot.** The SCN page's first slot, a number 0-3 as SCN's MOD is 0-9
+  (`kit_param_max(machine, index)`). The other three slots stay free. **The file.** An FM4 track
+  that was once a WAVE track can hold a scan mode there, so the generation byte on LFO SLOW's
+  section goes to 2 and `kit_read` puts an FM4 track's slot at 0 below that. No byte is added.
+  **KICK's TAP.** The same slot is TAP on KICK, and the limit of 9 was by index alone, so TAP
+  never passed 7%: the limit takes the machine.

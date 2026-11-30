@@ -3743,3 +3743,17 @@ NSE NDC NCL.
   RIM afterwards puts NSE back to `OFF`. `____`
 - A project saved before this build with a PRC track: opens with NSE `OFF` and sounds as it
   did. `____`
+
+**W122. FM4's OPS page and KICK's TAP (5 min).** Track 7 on FM4 (MACHINE), SOUNDS: EPIANO, a
+chord pattern playing. EDIT, the ninth page: it reads OPS with WAV `SIN`.
+- WAV to `SIN2`, `HALF`, `DBL`: three different tones, each brighter or more hollow than the
+  sine, at about the same loudness; the knob stops at `DBL`. Back to `SIN`: the e-piano as it
+  was. `____`
+- IDX (SRC) to 0 on any wave: a plain tone, the same on all four. `____`
+- SOUNDS: REED, HORN and TINE load and read `SIN2`, `HALF` and `DBL` on OPS; loading BELL
+  afterwards puts WAV back to `SIN`. `____`
+- A project saved before this build with an FM4 track: opens with WAV `SIN` and sounds as it
+  did. `____`
+- CPU with WAV on `DBL` against `SIN` on the same chords (the readout): `____` / `____`
+- Track 1 (KCK), EDIT, TAPS: TAP turns past 7% up to 100%, and the ghost hits are clearly heard
+  from about 40%. `____`

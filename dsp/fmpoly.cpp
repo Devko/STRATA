@@ -14,6 +14,7 @@ void FmPoly::init(float sample_rate) {
     defaults.set(kOscFirst + 0, 0);
     defaults.set(kOscFirst + 2, 0);
     defaults.set(kOscFirst + 3, 0);
+    defaults.set(kScnFirst, 0);   // WAV: the sine
     prepare(defaults);
 }
 

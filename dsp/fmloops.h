@@ -41,7 +41,9 @@ typedef struct {
 #define STRATA_FM_SINE_SIZE (1 << STRATA_FM_SINE_BITS)
 
 typedef struct {
-    const float *sine;   /* STRATA_FM_SINE_SIZE + 1 points */
+    const float *sine;   /* STRATA_FM_SINE_SIZE + 1 points: operators 1 and 3, the carrier pair */
+    const float *wave;   /* and operators 2 and 4, the modulator pair: the sine or a variant
+                          * of it, the same size (dsp/fm.hpp, WAV) */
     uint32_t inc[4];     /* each operator's increment */
     /* The links, as masks: 1 where the algorithm connects modulator j to target i. */
     float m12, m13, m14, m23, m24, m34;

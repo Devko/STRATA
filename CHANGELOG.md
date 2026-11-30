@@ -8,6 +8,11 @@ the project file format or the controls.
 
 ### Added
 
+- **FM4: modulator waves, the OPS page.** FM4's ninth EDIT page has WAV, the wave of the
+  modulator pair: `SIN` (FM as it was), `SIN2` (hollow, odd harmonics), `HALF` (warm, even
+  harmonics) and `DBL` (glassy). Three of the waves the classic 4-operator synths had beside
+  the sine. No CPU cost. Three new sounds: REED, HORN and TINE. A project from before it opens
+  on `SIN`.
 - **PERC: a noise layer, the NOIS page.** PERC's seventh EDIT page has NSE (noise mix), NDC
   (the noise's own decay) and NCL (its colour, 400 Hz to 12 kHz): shakers, brushes and the
   stick's snap on a tom from the FM machine. NSE 0 is PERC as it was. Three new sounds: SHAKER,

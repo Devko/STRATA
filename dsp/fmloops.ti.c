@@ -23,15 +23,16 @@ void strata_fm_add(float *restrict out, int n, const float *restrict env, strata
     const float di2 = b->di2, di3 = b->di3, di4 = b->di4, dfb = b->dfb;
     float last4 = s->last4, prev4 = s->prev4;
     const float *restrict sine = b->sine;
+    const float *restrict wave = b->wave;
     int i;
     STRATA_BLOCK_LOOP
     for (i = 0; i < n; i++) {
         /* The mean of the last two (fmloops.h). `half * prev4` is ready an iteration early, so
          * the chain from one sample's sine to the next gains one add and no multiply. */
         const float half = 0.5f * fb;
-        const float o4 = fm_sine(sine, p4, half * last4 + half * prev4);
+        const float o4 = fm_sine(wave, p4, half * last4 + half * prev4);
         const float o3 = fm_sine(sine, p3, m34 * i4 * o4);
-        const float o2 = fm_sine(sine, p2, (m23 * i3) * o3 + (m24 * i4) * o4);
+        const float o2 = fm_sine(wave, p2, (m23 * i3) * o3 + (m24 * i4) * o4);
         const float o1 = fm_sine(sine, p1, (m12 * i2) * o2 + (m13 * i3) * o3 + (m14 * i4) * o4);
         out[i] += env[i] * (c1 * o1 + c2 * o2 + c3 * o3 + c4 * o4);
         prev4 = last4;
@@ -62,14 +63,15 @@ void strata_fm_add_free(float *restrict out, int n, const float *restrict env,
     float i2 = b->i2, i3 = b->i3, i4 = b->i4;
     const float di2 = b->di2, di3 = b->di3, di4 = b->di4;
     const float *restrict sine = b->sine;
+    const float *restrict wave = b->wave;
     float o4 = s->last4, o4_before = s->prev4;
     int i;
     STRATA_BLOCK_LOOP
     for (i = 0; i < n; i++) {
         o4_before = o4;
-        o4 = fm_sine(sine, p4, 0.0f);
+        o4 = fm_sine(wave, p4, 0.0f);
         const float o3 = fm_sine(sine, p3, m34 * i4 * o4);
-        const float o2 = fm_sine(sine, p2, (m23 * i3) * o3 + (m24 * i4) * o4);
+        const float o2 = fm_sine(wave, p2, (m23 * i3) * o3 + (m24 * i4) * o4);
         const float o1 = fm_sine(sine, p1, (m12 * i2) * o2 + (m13 * i3) * o3 + (m14 * i4) * o4);
         out[i] += env[i] * (c1 * o1 + c2 * o2 + c3 * o3 + c4 * o4);
         p1 += d1;

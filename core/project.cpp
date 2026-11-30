@@ -74,8 +74,9 @@
 //     slap (id 17), 8 x 4 bytes: KitTrack::slap, slap_time, slap_feedback, slap_tone (absent:
 //         off, the defaults)
 //     lfo slow (id 18), 8 x 1 byte: KitTrack::lfo_slow, 0-2 (absent: x1); then one byte, the
-//         drum pages' generation (kKitDrumPagesPerc: PERC's NOIS page is real). A section that
-//         stops before it is a kit from before NOIS, whose PERC tracks open with it at 0
+//         machine pages' generation: 1 (kKitDrumPagesPerc) PERC's NOIS page is real, 2
+//         (kKitPagesFmWave) FM4's WAV too. A section that stops before it is a kit from before
+//         NOIS; a kit below a page's generation opens with that page at 0
 //     zones (id 19), only in a kit that has zones, variable length: the track count (8), the
 //         record size (126), then per track a zone count 0-16 and its 126-byte records (path,
 //         START, END, LVL, TUN, MODE, CHK, GAIN, FLAGS; core/project.hpp, kSectionKitZones).
@@ -461,6 +462,10 @@ constexpr uint32_t kKitLfoSlowBytes = uint32_t(kTracks);
 // writer that knows NOIS says so here, and a reader zeroes the three on a kit that does not.
 constexpr uint32_t kKitDrumPagesBytes = 1;
 constexpr uint8_t kKitDrumPagesPerc = 1;
+// 2: FM4 reads the SCN page's first slot as WAV (2026-11-30). The same story: an FM4 track that
+// was once a WAVE track can hold a scan mode there, which would now pick a wave.
+constexpr uint8_t kKitPagesFmWave = 2;
+constexpr uint8_t kKitPagesWritten = kKitPagesFmWave;
 constexpr uint32_t kKitLfoSlowWritten = kKitLfoSlowBytes + kKitDrumPagesBytes;
 constexpr uint32_t kKitLfoSlowOffset = kKitSlapOffset + kKitSlapBytes;
 constexpr uint32_t kKitTotalBytes = kHeaderBytes + kKitLfoSlowOffset + kKitLfoSlowWritten;
@@ -1169,7 +1174,7 @@ SerializeResult kit_write(const Kit &kit, uint8_t *buffer, uint32_t capacity, ui
         w.u8(slap_sanitized(track.slap_tone));
     }
     for (int t = 0; t < kTracks; t++) w.u8(lfo_slow_sanitized(kit.tracks[t].lfo_slow));
-    w.u8(kKitDrumPagesPerc);
+    w.u8(kKitPagesWritten);
 
     if (zones_bytes != 0) {
         w.u8(uint8_t(kTracks));
@@ -1614,6 +1619,13 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
             KitTrack &track = kit.tracks[t];
             if (!machine_is_perc(track.machine)) continue;
             for (int p = kKitArpEnd; p < kKitAsrEnd; p++) track.params[p] = 0;
+        }
+    }
+    // And one from before FM4's WAV: the sine, the machine as that kit played it.
+    if (drum_pages < kKitPagesFmWave) {
+        for (int t = 0; t < kTracks; t++) {
+            KitTrack &track = kit.tracks[t];
+            if (machine_is_fm(track.machine)) track.params[kKitScnFirst] = 0;
         }
     }
     return SerializeResult::ok;
