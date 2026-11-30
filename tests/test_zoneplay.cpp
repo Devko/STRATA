@@ -364,3 +364,128 @@ TEST(zoneplay_a_recalled_sound_applies_to_a_loaded_zone) {
     render(g_sampler, plain(), g_out, 1024);
     CHECK(near(g_out[500] / level_of(kB), 0.2512f, 0.002f));
 }
+
+// --- BAR on the bar line (Sampler::on_bar) ---------------------------------------------------
+
+namespace {
+
+// A BAR zone of a ramp in zone 1 (`mode`, `tune`), the clock at 120 BPM (a bar is 48,000
+// frames), and the bar line of bar `bar` at this block's start.
+void bar_zone_on_clock(uint8_t mode, int8_t tune, uint32_t bar) {
+    ZoneLayout layout = three_zones();
+    layout.sound[0].mode = mode;
+    layout.sound[0].tune = tune;
+    fill_zones();
+    for (int i = 0; i < kZoneFrames; i++) g_pcm[i] = int16_t(i * 5);
+    g_sampler.init(float(ENAGA_SAMPLE_RATE));
+    g_sampler.set_sample(g_pcm, kFrames, 1, float(ENAGA_SAMPLE_RATE));
+    g_sampler.set_zones(layout);
+    g_sampler.set_tick_frames(125.0f);
+    g_sampler.prepare(plain());
+    g_sampler.on_bar(bar, 0);
+}
+
+// As render(), with the bar clock moving on by each block, as Engine::process moves it.
+void render_clocked(float *out, int frames) {
+    for (int at = 0; at < frames; at += kBlk) {
+        g_sampler.prepare(plain());
+        g_sampler.render_add(out + at, kBlk);
+        g_sampler.advance_clock(kBlk, true);
+    }
+}
+
+// The ramp's level at read frame `pos` of zone 1.
+float ramp_at(float pos) { return float(pos) * 5.0f * (1.0f / 32768.0f); }
+
+}  // namespace
+
+// A BAR zone starts where the song is in its bars, counted from bar 0: a two-bar loop hit half a
+// bar into bar 1 starts three quarters of the way through, so its first frame is on bar 2's line.
+TEST(zoneplay_bar_starts_where_the_song_is_in_its_bars) {
+    bar_zone_on_clock(kZoneModeBar2, 0, 1);
+    clear(g_out, kCapture);
+    render_clocked(g_out, 24000);                    // half a bar, nothing playing
+    g_sampler.trigger(hit(60));
+    clear(g_out, kCapture);
+    render_clocked(g_out, 1024);
+    // 4,800 frames over two bars: 0.05 a frame, from 3,600.
+    CHECK(near(g_out[500], ramp_at(3600.0f + 500.0f * 0.05f), 0.002f));
+    // And a hit on bar 0's line starts at its START, as from a stop.
+    bar_zone_on_clock(kZoneModeBar2, 0, 0);
+    g_sampler.trigger(hit(60));
+    clear(g_out, kCapture);
+    render_clocked(g_out, 1024);
+    CHECK(near(g_out[500], ramp_at(500.0f * 0.05f), 0.002f));
+}
+
+// A hit a little before the bar line (a nudged step 1) is the end of the loop running into its
+// start on the line, not a loop a bar out.
+TEST(zoneplay_bar_a_hit_just_before_the_line_runs_into_it) {
+    bar_zone_on_clock(kZoneModeBar1, 0, 3);
+    render_clocked(g_out, 48000 - 640);              // 640 frames before bar 4
+    g_sampler.trigger(hit(60));
+    clear(g_out, kCapture);
+    render_clocked(g_out, 1024);
+    // 0.1 a frame: 64 window frames before the end, then from 0 on the line.
+    CHECK(near(g_out[100], ramp_at(4800.0f - 64.0f + 10.0f), 0.003f));
+    CHECK(near(g_out[640 + 100], ramp_at(10.0f), 0.002f));
+}
+
+// Without a bar clock (stopped, or before the first bar line) it starts at its START, and a
+// stop forgets the clock.
+TEST(zoneplay_bar_without_a_clock_starts_at_its_start) {
+    bar_zone_on_clock(kZoneModeBar1, 0, 0);
+    render_clocked(g_out, 24000);
+    g_sampler.advance_clock(kBlk, false);             // the transport stopped
+    g_sampler.trigger(hit(60));
+    clear(g_out, kCapture);
+    render(g_sampler, plain(), g_out, 1024);
+    CHECK(near(g_out[500], ramp_at(50.0f), 0.002f));
+}
+
+// After a tempo change the read is off the bars; the loop's own bar line puts it back.
+TEST(zoneplay_bar_a_tempo_change_is_put_right_on_the_loops_bar) {
+    bar_zone_on_clock(kZoneModeBar1, 0, 0);
+    g_sampler.trigger(hit(60));
+    clear(g_out, kCapture);
+    render_clocked(g_out, 12032);                    // a quarter bar: 1,203 frames in
+    g_sampler.set_tick_frames(62.5f);                 // 240 BPM: a bar is 24,000 frames
+    render_clocked(g_out, 6016);                      // 0.2 a frame now: about 2,406
+    g_sampler.on_bar(1, 0);                           // bar 1's line, at this block's start
+    clear(g_out, kCapture);
+    render_clocked(g_out, 1024);
+    CHECK(near(g_out[100], ramp_at(100.0f * 0.2f), 0.002f));
+}
+
+// On a bar that is not the loop's own, a read in place stays and a lost one is moved.
+TEST(zoneplay_bar_between_its_own_bars_only_a_lost_read_moves) {
+    bar_zone_on_clock(kZoneModeBar2, 0, 0);
+    g_sampler.trigger(hit(60));
+    clear(g_out, kCapture);
+    render_clocked(g_out, 48000);                    // one bar: 2,400 window frames in
+    g_sampler.on_bar(1, 0);
+    clear(g_out, kCapture);
+    render_clocked(g_out, 1024);
+    CHECK(near(g_out[100], ramp_at(2400.0f + 5.0f), 0.002f));
+    // A whole quarter of the loop off (half a bar): lost, and moved.
+    bar_zone_on_clock(kZoneModeBar2, 0, 0);
+    g_sampler.trigger(hit(60));
+    clear(g_out, kCapture);
+    render_clocked(g_out, 24000);                    // half a bar: 1,200
+    g_sampler.on_bar(1, 0);                           // but the clock says bar 1 began
+    clear(g_out, kCapture);
+    render_clocked(g_out, 1024);
+    CHECK(near(g_out[100], ramp_at(2400.0f + 5.0f), 0.002f));
+}
+
+// TUN (or PIT) moves a BAR zone off its bars' rate: it runs at that rate and no bar line moves it.
+TEST(zoneplay_bar_a_tuned_zone_is_left_to_run) {
+    bar_zone_on_clock(kZoneModeBar1, 12, 0);
+    g_sampler.trigger(hit(60));
+    clear(g_out, kCapture);
+    render_clocked(g_out, 12032);                    // 0.2 a frame: about 2,406
+    g_sampler.on_bar(1, 0);
+    clear(g_out, kCapture);
+    render_clocked(g_out, 1024);
+    CHECK(g_out[100] > ramp_at(2300.0f));
+}

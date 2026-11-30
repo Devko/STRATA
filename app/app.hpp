@@ -687,6 +687,7 @@ public:
 #include "ui_launch.hpp"
 #include "ui_section.hpp"
 #include "ui_trackmenu.hpp"
+#include "ui_zones.hpp"
 #include "ui_pickview.hpp"
 #include "ui_listview.hpp"
 
@@ -1172,6 +1173,21 @@ private:
     int track_menu_cursor_ = 0;
     bool track_ok_held_ = false;
     uint32_t track_ok_down_ms_ = 0;
+    // ZONES over the track menu (app/ui_zones.hpp).
+    bool zones_view_ = false;
+    int zone_cursor_ = 0;
+    int zone_remove_armed_ = -1;       // CLR on this zone; again within kSaveArmMs removes it
+    uint32_t zone_remove_at_ms_ = 0;
+    int zone_preview_note_ = -1;       // the zone UP / DOWN is playing, held, or -1
+    int zone_preview_track_ = 0;
+    // SAMPLES opened from ZONES (push D): CLR at the top goes back, and OK puts its file on
+    // zone_target_ of zone_target_track_ (-1: on the track, as ever).
+    bool zones_return_ = false;
+    int zone_target_ = -1;
+    int zone_target_track_ = -1;
+    // SAMPLES' OK on a zone track asks again before one file replaces every zone.
+    int replace_armed_ = -1;
+    uint32_t replace_armed_at_ms_ = 0;
     int gen_density_ = 50;
     int gen_range_ = 1;
     int gen_leap_ = 30;

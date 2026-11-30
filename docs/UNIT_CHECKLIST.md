@@ -1368,7 +1368,23 @@ own that plays two or more files, one of them a RESAMPLE take from `/RECORD`. Be
   PC, SAMPLES and all; the new one still plays. `____`
 - Time for the first SAVE AS of a project with about 30 MB of loops: `____ s`
 
-**W103. Collect without a new name, and PROJECT in the browser (3 min).** A project of your own
+**W103. Zones built on the unit, BAR on the bar line (6 min).** Two or three WAVs in a folder
+under `/SAMPLES` (the W101 ones in `/SAMPLES/ZONES/` do). Open A01, PLAY.
+- GRID, track 8, hold OK: the track menu. UP to ZONES: its value reads `0`. OK: `ZONES T8`, no
+  rows, and `NO ZONES. IN SAMPLES FUNC+OK ADDS A FILE` under it. `____`
+- Push D: SAMPLES. Into the folder, FUNC+OK on ZK3 (the long tone): `ZONE 1/16 ADDED`; FUNC+OK
+  on ZK1: `ZONE 2/16 ADDED`. The beat goes on while track 8 loads. MAX on the CPU page: `________ %` `____`
+- CLR until ZONES is back: two rows, `ONE` each. DOWN and UP select and play each zone once.
+  A and B move START and END (the hit shortens), C LVL, D TUN, FUNC+C GAIN: each heard on the
+  next preview. Push B steps CHK OFF 1 2 3 4. `____`
+- Zone 1 (ZK3, or any loop of a bar or more): RIGHT twice to `BAR1`. In KEYS hold its note across
+  a bar line, and in GRID put it on a trig every 2 bars: the loop starts where the bar is and
+  stays on the beat; it does not drift against the kick over 16 bars. `____`
+- FUNC+UP/DOWN moves a zone (`MOVED TO 2 ...`); CLR, CLR on zone 2: `CLR AGAIN: REMOVE 2`,
+  then it is gone and the track reloads. OK: back to the track menu. `____`
+- EDIT SRC on track 8: the file line reads `Z1/N NAME`. PROJECT's SMP line shows the Z mark.
+  SAVE, reload the project: the zones, their modes and their edits come back. `____`
+**W104. Collect without a new name, and PROJECT in the browser (3 min).** A project of your own
 saved before W102, that plays at least one file.
 - PROJECTS, push D: `COLLECTING`, then `SAVED 1 SAMPLE` (your count); the name stays. Push D
   again: `NOTHING TO COLLECT`. `____`

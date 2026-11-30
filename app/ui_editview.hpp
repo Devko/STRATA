@@ -496,6 +496,19 @@
         for (const char *c = path; *c != 0; c++) {
             if (*c == '/') name = c + 1;
         }
+        // A zone track: the picture is zone 1's (app/storage.hpp, "zones"), so the line says so,
+        // with how many there are and zone 1's MODE: "Z1/3 KICK.WAV ONE".
+        const KitTrack &kit = engine_.project().kit.tracks[selected_];
+        if (kit.zone_count >= 2) {
+            append(out, "Z1/");
+            append_number(out, uint32_t(kit.zone_count));
+            *out++ = ' ';
+            append_shown(out, name, 11);
+            *out++ = ' ';
+            append(out, zone_mode_name(kit.zones[0].mode));
+            *out = 0;
+            return;
+        }
         int n = 0;
         while (name[n] != 0 && n < 12) *out++ = name[n++];
         const uint32_t ms = storage_.file_ms(selected_);
