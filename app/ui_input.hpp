@@ -99,7 +99,7 @@
         }
 
         // FUNC + a screen key: TRANSPOSE (core/transpose.hpp), a semitone down or up; both
-        // together, back to 0. On every screen and over every list, menu and view, as VariSpeed
+        // together, back to 0. On every screen and over every list, menu and view, as ENERGY
         // is on FUNC + VALUE: a performance move works wherever the hands happen to be.
         if (shift_ && (key == ENAGA_KEY_SELECT_LEFT || key == ENAGA_KEY_SELECT_RIGHT)) {
             const int delta = key == ENAGA_KEY_SELECT_LEFT ? -1 : 1;
