@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Choke groups (CyDrums S4) in the emulator: MIXER's fader page draws, push C and push D put
-# tracks 3 and 4 (the default beat's two hats) in group 1, the notices reach the log, and the
+# tracks 3 and 4 (the default beat's hats and rim) in group 1, the notices reach the log, and the
 # load with the chokes cutting while the beat plays is inside the target.
 #
 # The choke itself (who cuts whom, the fade, the same-frame rule) is tests/test_choke.cpp's: the

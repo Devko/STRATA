@@ -81,6 +81,12 @@ Eight tracks, each one machine plus a fixed insert chain, feed a mixer with two 
 | 3 | HAT | Six-square metallic oscillator or sample; chokes track 4 |
 | 4 | HAT (open) | Same machine, long decay, choked by track 3 |
 | 5 | PERC | 2-operator FM percussion: rims, toms, blips |
+
+**[rev]** 2026-11-30 (the review of 2026-11-29: five of eight tracks were drums): the factory kit
+plays both hats on track 3, an open hat being a step with SOUNDS' OPEN locked over CLOSED (the next
+hit closes it, as HAT's decay is one shape for both voices); PERC moves to track 4 and track 5 is
+a second VA MONO, the acid line (`core/factory.cpp`). The table above stays the **blank kit**
+(`kit_clear`, what a kit that fails to load falls back to).
 | 6 | BASS | Mono VA with accent and slide |
 | 7 | CHORD | Poly VA, 6 voices, chord per step |
 | 8 | LOOP | Sample, slices or granular loop locked to tempo |

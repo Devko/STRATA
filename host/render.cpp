@@ -203,7 +203,7 @@ int main(int argc, char **argv) {
         g_engine.project_for_load().settings.sends[int(SendField::reverb_mode)] = saved;
     }
 
-    static const char *tracks[kTracks] = {"KICK", "CLAP", "HAT C", "HAT O", "PERC", "BASS", "CHORD", "LOOP"};
+    static const char *tracks[kTracks] = {"KICK", "CLAP", "HATS", "PERC", "ACID", "BASS", "CHORD", "LOOP"};
     for (int t = 0; t < kTracks; t++) {
         int frames = 0;
         const Stats s = render(stems, bars, t, &frames);

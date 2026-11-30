@@ -94,6 +94,7 @@ FM4 and GRAIN machines.
 | KICK (909-style, 2 voices, follows the note) | v0.1.0 | ✔ plays in the default beat | One-shot; DEC is the length |
 | SNARE with clap mode (2 voices) | v0.1.0 | ✔ default beat | One-shot |
 | HAT, 808 recipe (2 voices), track 3 chokes track 4 | v0.1.0 | ✔ default beat | Choke pair is fixed to tracks 3→4; the CHK knob only shows it |
+| **Both hats on one track** in the demo kit (an open hat = OPEN's DEC, NOI and LVL locked; the next hit closes it), the rim on track 4, and an **acid line on track 5** (VA MONO, ACID): A04's line with an offbeat bass under it, a murmur in A01 | Unreleased | ○ (W96) | The demo sounds different; saved projects do not. One more VA MONO voice in A04 |
 | PERC, 2-operator FM (2 voices) | v0.1.0 | ✔ default beat | One-shot |
 | SAMPLE: one-shot or 1-16 equal slices by note, 4 voices, 4 play modes (fwd, loop, rev, rev loop) | v0.1.0 | ◐ default beat's loop track (placeholder sample) | Unit sample loads: 13b, 15b-15d |
 | SAMPLE **SLC AUTO**: slices at up to 15 detected hits | v0.1.0 | ○ (15c2) | Hit points are found at load, not editable |

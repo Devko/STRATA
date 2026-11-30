@@ -265,8 +265,9 @@ void Engine::rewire_machines() {
     // The hat choke, re-derived rather than wired once. docs/SPEC.md's default kit puts a closed
     // hat on track 3 and an open one on track 4, and a closed hat cuts an open one -- but that is
     // a fact about the DEFAULT KIT, not about the tracks, and machine switching can take either
-    // of them away. So the pair is only joined while both tracks still host a Hat, and every Hat
-    // in the pool has its target cleared first.
+    // of them away; the factory kit itself plays both hats on track 3 (core/factory.cpp,
+    // open_hat), so this joins a project that has two hat tracks. The pair is only joined while
+    // both tracks still host a Hat, and every Hat in the pool has its target cleared first.
     for (int t = 0; t < kTracks; t++) pool_[t].hat.set_choke_target(nullptr);
     if (MachineId(machine_id_[2]) == MachineId::hat &&
         MachineId(machine_id_[3]) == MachineId::hat) {

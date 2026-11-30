@@ -24,9 +24,9 @@ any machine. The factory kit:
 | :---: | --- | --- |
 | 1 | **KICK** | 909-style kick, tuned to the key |
 | 2 | **SNARE** | Clap (the snare's clap mode) |
-| 3 | **HAT** | Closed hat; it chokes track 4 |
-| 4 | **HAT** | Open hat |
-| 5 | **PERC** | Rimshot (2-operator FM) |
+| 3 | **HAT** | Closed and open hats; the next hit closes an open one |
+| 4 | **PERC** | Rimshot (2-operator FM) |
+| 5 | **VA MONO** | Acid line, with accent and slide |
 | 6 | **VA MONO** | Rolling bass, with accent and slide |
 | 7 | **VA POLY** | Dub chord stabs, up to six notes a step |
 | 8 | **SAMPLE** | A loop cut into slices |
