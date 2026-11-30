@@ -1298,15 +1298,6 @@ DEMO), A01 playing.
 - A project saved before this build (two hat tracks) still sounds as it did, the closed hat
   still cutting the open one on track 4. `____`
 
-**W97. TEMPO GUARD (3 min).** Beat playing, A01, on GRID.
-- FUNC menu, DOWN to TEMPO GUARD (under PROG CHG OUT), RIGHT: `TEMPO GUARD ON`, the row reads `ON`.
-  CLR. `____`
-- Turn VALUE either way and tap it four times in time: `TEMPO GUARD 130.0` (the project's tempo)
-  each time, the top bar's tempo and the beat unchanged. `____`
-- Push + turn VALUE still moves the swing; FUNC + push + turn still nudges (`NUDGE FASTER`);
-  push VALUE + STEP 4 then a turn still moves that effect. `____`
-- SAVE, turn the unit off and on, open the project: the row reads `ON`. Turn it off (OK on the
-  row, `TEMPO GUARD OFF`); VALUE turns the tempo again. `____`
 **W97. ENERGY on FUNC + VALUE everywhere, VariSpeed on PERFORM's C (3 min).** A01 playing.
 - GRID: hold FUNC, turn VALUE down: `ENERGY -2` and on, the hats thinning first; the tempo in
   the top bar does not move. The same on EDIT, MIXER and KEYS. `____`
@@ -1318,6 +1309,15 @@ DEMO), A01 playing.
 - PERFORM, hold FUNC: the gauges read `REL LEN VS RND`. FUNC + turn C: `VARISPEED +0.1 ...`,
   the beat faster and higher; back down it stops on `VARISPEED 0 130.0`. Is ENERGY easier to
   reach mid-set this way, and does VariSpeed on C feel right? `____`
+**W98. TEMPO GUARD (3 min).** Beat playing, A01, on GRID.
+- FUNC menu, DOWN to TEMPO GUARD (under PROG CHG OUT), RIGHT: `TEMPO GUARD ON`, the row reads `ON`.
+  CLR. `____`
+- Turn VALUE either way and tap it four times in time: `TEMPO GUARD 130.0` (the project's tempo)
+  each time, the top bar's tempo and the beat unchanged. `____`
+- Push + turn VALUE still moves the swing; FUNC + push + turn still nudges (`NUDGE FASTER`);
+  push VALUE + STEP 4 then a turn still moves that effect. `____`
+- SAVE, turn the unit off and on, open the project: the row reads `ON`. Turn it off (OK on the
+  row, `TEMPO GUARD OFF`); VALUE turns the tempo again. `____`
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 
