@@ -941,7 +941,7 @@
         ShownParam shown;
         shown.base = engine_.params(selected_).v[index];
         shown.heard = shown.base;
-        shown.top = kit_param_max(index);
+        shown.top = kit_param_max(engine_.machine_id(selected_), index);
         if (held_step_ >= 0 && index >= 0 && index < kTrackParams) {
             shown.locked = pattern_get_lock(engine_.pattern(), selected_, held_step_,
                                             uint8_t(index), shown.heard);

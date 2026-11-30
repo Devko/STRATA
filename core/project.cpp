@@ -1458,7 +1458,7 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
         if (!r.seek(kHeaderBytes + offset[15])) return refuse(SerializeResult::malformed);
         for (int t = 0; t < kTracks; t++) {
             for (int p = kKitScnFirst; p < kKitParams; p++) {
-                kit.tracks[t].params[p] = clamp_u8(r.u8(), 0, kit_param_max(p));
+                kit.tracks[t].params[p] = clamp_u8(r.u8(), 0, kit_param_max(kit.tracks[t].machine, p));
             }
         }
         if (!r.ok()) return refuse(SerializeResult::truncated);

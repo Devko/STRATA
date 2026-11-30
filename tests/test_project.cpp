@@ -2451,9 +2451,13 @@ TEST(kit_the_lfo_and_arp_bytes_round_trip_and_are_clamped_on_the_way_in) {
     for (int t = 0; t < kTracks; t++) {
         for (int p = kKitSoundParams; p < kKitParams; p++) {
             if (!kit_param_real(p)) continue;
-            CHECK_EQ(int(g_kit_loaded.tracks[t].params[p]), int(kit_param_max(p)));
+            CHECK_EQ(int(g_kit_loaded.tracks[t].params[p]),
+                     int(kit_param_max(g_kit_loaded.tracks[t].machine, p)));
         }
     }
+    // SCN's MOD stops at its last mode on the WAVE pair alone (tracks 5 and 6 of fill_kit).
+    CHECK_EQ(int(g_kit_loaded.tracks[5].params[kKitScnFirst]), kKitScanModes - 1);
+    CHECK_EQ(int(g_kit_loaded.tracks[0].params[kKitScnFirst]), 127);
 }
 
 TEST(kit_a_file_from_before_the_lfo_loads_with_every_lfo_and_arp_off) {
@@ -4227,11 +4231,14 @@ TEST(kit_the_scn_page_round_trips_and_an_older_file_loads_it_off) {
         }
     }
 
-    // A MOD byte no build writes reads as DRFT, the last mode.
+    // A MOD byte no build writes reads as DRFT, the last mode, on a WAVE track (5 of fill_kit's).
+    // On any other machine the slot is not a mode: 127, a parameter's top.
+    g_kit_file[section_at(g_kit_file, kSectionKitScn) + 4 * 5] = 200;
     g_kit_file[section_at(g_kit_file, kSectionKitScn) + 4 * 3] = 200;
     refresh_crc(g_kit_file);
     CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
-    CHECK_EQ(int(g_kit_loaded.tracks[3].params[kKitScnFirst]), kKitScanModes - 1);
+    CHECK_EQ(int(g_kit_loaded.tracks[5].params[kKitScnFirst]), kKitScanModes - 1);
+    CHECK_EQ(int(g_kit_loaded.tracks[3].params[kKitScnFirst]), 127);
 
     // A kit from before the page (and so before SLAP, the section after it).
     fresh_kit_file();

@@ -663,7 +663,7 @@ bool Engine::apply_sound(const Command &command, int track, int) {
                     value = uint8_t(next < 0 ? 0 : (next > 127 ? 127 : next));
                 }
                 // WAV and DST stop at their last shape and destination (core/project.hpp).
-                const uint8_t top = kit_param_max(command.a);
+                const uint8_t top = kit_param_max(machine_id_[track], command.a);
                 value = value > top ? top : value;
                 params_[track].v[command.a] = clamp_7bit(value);
                 // `performed_` is built FROM `params_`, and the per-block copy in process()
@@ -752,7 +752,7 @@ bool Engine::apply_sound(const Command &command, int track, int) {
             for (int i = 0; i < 8; i++) {
                 const int p = int(command.step) + i;
                 if (p >= kTrackParams || !user_sound_owns(machine, p)) continue;
-                const uint8_t top = kit_param_max(p);
+                const uint8_t top = kit_param_max(machine_id_[track], p);
                 params_[track].v[p] = bytes[i] > top ? top : bytes[i];
                 if ((locked >> p & 1u) == 0) effective_[track].v[p] = params_[track].v[p];
             }
@@ -1020,7 +1020,7 @@ bool Engine::apply_step_edit(const Command &command, int track, int step) {
             uint8_t value = command.c == kSemitoneFlag && tune_param(machine_id_[track]) == param
                                       ? tune_step(machine_id_[track], base, int(int8_t(command.b)))
                                       : clamp_7bit(int(base) + int(int8_t(command.b)));
-            const uint8_t top = kit_param_max(param);
+            const uint8_t top = kit_param_max(machine_id_[track], param);
             if (value > top) value = top;          // WAV and DST stop at their last one
 
             if (!pattern_set_lock(live(), track, step, param, value)) {

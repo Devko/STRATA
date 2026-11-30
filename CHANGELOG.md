@@ -179,6 +179,10 @@ the project file format or the controls.
 
 ### Fixed
 
+- **KICK TAPS: TAP turns all the way up.** The knob stopped at 9 of 127, shown as 7%, where the
+  ghost hits are barely heard: the slot is the WAVE pair's MOD, which has ten modes, and every
+  machine stopped there. TAP reaches 100%, by the knob, a lock and a saved sound. A kit keeps the
+  TAP it was saved with.
 - **KICK TAPS: no click on the ghost hits.** Each ghost starts its sine at zero; it used to
   start wherever the run's phase had got to, which stepped the output.
 - **CLR out of PREP no longer removes a zone.** Leaving PREP with CLR lands on ZONES, where CLR

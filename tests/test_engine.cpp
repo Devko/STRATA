@@ -4976,3 +4976,29 @@ TEST(engine_a_song_position_lands_a_queued_change_at_once) {
     post(Cmd::stop, 0, 0, 0);
     pump();
 }
+
+// Slot 40 is SCN's MOD on the WAVE pair, a number that stops at the last mode, and TAP on KICK,
+// a level. Until 2026-11-30 every machine stopped at 9 there, so TAP never passed 7%.
+TEST(engine_kicks_tap_reaches_its_top_and_a_wave_mod_stops_at_the_last_mode) {
+    Engine &engine = clean();
+    const int kick = 0, wave = 1;
+    post(Cmd::set_machine, kick, 0, uint8_t(MachineId::kick));
+    post(Cmd::set_machine, wave, 0, uint8_t(MachineId::wave_poly));
+    pump();
+    post(Cmd::set_param, kick, 0, kScnFirst, 100);
+    post(Cmd::set_param, wave, 0, kScnFirst, 100);
+    pump();
+    CHECK_EQ(int(engine.params(kick).v[kScnFirst]), 100);
+    CHECK_EQ(int(engine.params(wave).v[kScnFirst]), kKitScanModes - 1);
+    // A lock moved by the encoder follows the same rule.
+    put_trig(kick, 1);
+    put_trig(wave, 1);
+    post(Cmd::lock_delta, kick, 1, kScnFirst, 20);
+    post(Cmd::lock_delta, wave, 1, kScnFirst, 20);
+    pump();
+    uint8_t value = 0;
+    CHECK(pattern_get_lock(engine.pattern(), kick, 1, uint8_t(kScnFirst), value));
+    CHECK_EQ(int(value), 120);
+    CHECK(pattern_get_lock(engine.pattern(), wave, 1, uint8_t(kScnFirst), value));
+    CHECK_EQ(int(value), kKitScanModes - 1);
+}
