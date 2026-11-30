@@ -1481,3 +1481,94 @@ TEST(va_the_fused_back_half_is_bit_exact_against_filter_envelope_and_tail) {
     }
     CHECK_EQ(compared, 2 * 4 * 2 * 5 * 4 * 12);
 }
+
+// VA MONO's saturating filter (dsp/valoops.ti.c, strata_va_back_sat).
+namespace {
+
+// A held envelope at 1, a unit output gain and no drive: what comes out is the filter.
+float sat_peak(bool sat, int mode, float k, float amplitude, float *out, int n) {
+    const float g = 0.12f;      // about 1.8 kHz
+    const float a1 = enaga_reciprocal(1.0f + g * (g + 1.0f));
+    const enaga_svf_coefficients c1 = {a1, g * a1, g * g * a1, 1.0f};
+    const float b1 = enaga_reciprocal(1.0f + g * (g + k));
+    const enaga_svf_coefficients c2 = {b1, g * b1, g * g * b1, k};
+    const enaga_envelope_shape shape = {0.5f, 0.0f, 1.0f, 0.1f};
+    enaga_svf a{0.0f, 0.0f}, b{0.0f, 0.0f};
+    enaga_envelope amp{ENAGA_ENV_SUSTAIN, 1.0f};
+    float peak = 0.0f;
+    float phase = 0.0f;
+    for (int i = 0; i < n; i += 16) {
+        float work[16];
+        for (int j = 0; j < 16; j++) {
+            // A saw at the filter's corner, so the resonance is fed at its own frequency.
+            phase += 1800.0f / 48000.0f;
+            phase -= phase >= 1.0f ? 1.0f : 0.0f;
+            work[j] = amplitude * (2.0f * phase - 1.0f);
+            out[i + j] = 0.0f;
+        }
+        if (sat) {
+            strata_va_back_sat(out + i, work, 16, mode, &a, &c1, &b, &c2, 0.0f, 0.0f, &amp, &shape,
+                               0.01f, 100.0f, 0.0f);
+        } else {
+            strata_va_back(out + i, work, 16, mode, &a, &c1, &b, &c2, 0.0f, 0.0f, &amp, &shape,
+                           0.01f, 100.0f, 0.0f);
+        }
+        for (int j = 0; j < 16; j++) {
+            const float v = out[i + j] < 0.0f ? -out[i + j] : out[i + j];
+            if (i > n / 2 && v > peak) peak = v;
+        }
+    }
+    return peak;
+}
+
+}  // namespace
+
+TEST(va_the_saturating_filter_is_the_linear_one_while_it_is_quiet) {
+    // Under a tenth of full scale the clip on the state is the identity to a part in a thousand,
+    // so a soft or unresonant voice hears the filter it always had.
+    static float linear[4800], sat[4800];
+    for (int mode = STRATA_VA_LP24; mode <= STRATA_VA_HP12; mode++) {
+        sat_peak(false, mode, 1.0f, 0.05f, linear, 4800);
+        sat_peak(true, mode, 1.0f, 0.05f, sat, 4800);
+        float worst = 0.0f, size = 0.0f;
+        for (int i = 0; i < 4800; i++) {
+            const float d = linear[i] - sat[i], v = linear[i];
+            worst = (d < 0.0f ? -d : d) > worst ? (d < 0.0f ? -d : d) : worst;
+            size = (v < 0.0f ? -v : v) > size ? (v < 0.0f ? -v : v) : size;
+        }
+        CHECK(size > 0.01f);
+        CHECK(worst < 0.01f * size);
+    }
+}
+
+TEST(va_the_saturating_filter_compresses_a_loud_resonance) {
+    // A resonant low-pass fed at its corner: the linear filter's peak is the input times Q,
+    // whatever the level. The saturating one gives the same at a whisper and much less of it
+    // when driven, and its band-pass memory never passes the clip's ceiling.
+    static float linear[9600], sat[9600];
+    const float k = 0.1f;       // Q of 10
+    const float quiet_linear = sat_peak(false, STRATA_VA_LP12, k, 0.01f, linear, 9600);
+    const float quiet_sat = sat_peak(true, STRATA_VA_LP12, k, 0.01f, sat, 9600);
+    CHECK(quiet_sat > 0.95f * quiet_linear);
+    const float loud_linear = sat_peak(false, STRATA_VA_LP12, k, 0.8f, linear, 9600);
+    const float loud_sat = sat_peak(true, STRATA_VA_LP12, k, 0.8f, sat, 9600);
+    CHECK(loud_linear > 60.0f * quiet_linear);          // linear: 80 times the input, 80 times out
+    CHECK(loud_sat < 0.6f * loud_linear);               // saturating: it gives way
+    CHECK(loud_sat > 0.8f);                             // but it is still a resonant peak
+    for (int i = 0; i < 9600; i++) CHECK(sat[i] == sat[i]);
+}
+
+TEST(va_only_va_mono_has_the_saturating_filter) {
+    TrackParams p{};
+    for (int i = 0; i < kParams; i++) p.set(i, 64);
+    VaMono mono;
+    mono.init(48000.0f);
+    mono.prepare(p);
+    CHECK(mono.settings().filter_sat);
+    VaMono wave;
+    wave.set_wave(true);
+    wave.init(48000.0f);
+    wave.prepare(p);
+    CHECK(!wave.settings().filter_sat);
+    CHECK(!VaSettings::make(p, 48000.0f, 1.0f / 48000.0f).filter_sat);   // what VA POLY shares
+}

@@ -179,6 +179,9 @@ struct VaSettings {
     // Key tracking: octaves of cutoff per octave of pitch above kVaKeyTrackPivot. 0 is the fixed
     // filter, bit for bit, and what VA MONO and WAVE MONO keep; the POLY pair set it (vapoly.cpp).
     float key_track = 0.0f;
+    // VA MONO's filter saturates (valoops.h, strata_va_back_sat). The machine sets it; the POLY
+    // pair and the WAVE machines keep the linear filter.
+    bool filter_sat = false;
     float attack_s = 0.0025f;          // ATK
     float release_s = 0.060f;          // REL
     float sustain = 0.0f;              // SUS, 0-1 of the peak: 0 is a one-shot, DEC its length
