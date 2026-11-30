@@ -578,7 +578,7 @@ const char *page_name_on(Page page, uint8_t machine) {
 constexpr const char *kKickPunchNames[kAsrParams] = {"KNK", "KND", "TCK", "DRP"};
 // SNARE's CLAP page's and HAT's CYM page's (the ASR slots; the fourth is not read).
 constexpr const char *kSnareClapNames[kAsrParams] = {"BRS", "HUM", "VBR", "---"};
-constexpr const char *kHatCymNames[kAsrParams] = {"TLV", "TDC", "THP", "---"};
+constexpr const char *kHatCymNames[kAsrParams] = {"TLV", "TDC", "THP", "OPN"};
 // And its TAPS page's (the SCN slots).
 constexpr const char *kKickTapNames[kScnParams] = {"TAP", "TDV", "TFB", "TDC"};
 

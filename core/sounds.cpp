@@ -586,7 +586,8 @@ const SoundPreset *sound_preset(uint8_t machine, int index) {
 uint64_t sound_preset_writes(uint8_t machine) {
     switch (MachineId(machine)) {
         case MachineId::kick: return kSrcFltrAmp | kAsrBits | kOscBits;   // PNCH and CUT (dsp/kick.hpp)
-        // SNARE's CLAP and HAT's CYM pages (slots 24-26; slot 27 is not theirs).
+        // SNARE's CLAP and HAT's CYM pages (slots 24-26). HAT's slot 27, OPN, is how the track
+        // plays its long steps rather than a sound, so a preset keeps it, as it keeps CHK.
         case MachineId::snare: return kSrcFltrAmp | kDrumPageBits;
         case MachineId::perc: return kSrcFltrAmp;
         case MachineId::hat: return (kSrcFltrAmp | kDrumPageBits) & ~(uint64_t(1) << kHatChoke);

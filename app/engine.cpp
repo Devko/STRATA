@@ -3470,6 +3470,7 @@ void Engine::gen_infos(GenTrackInfo (&info)[kTracks]) const {
         i.type = gen_type(t);
         i.sub = machine_reads_osc(machine) ? params_[t].v[kKitAsrEnd + 2] : uint8_t(0);
         i.clp = machine_is_snare(machine) ? params_[t].v[3] : uint8_t(0);
+        i.opn = machine_is_hat(machine) ? params_[t].v[kKitArpEnd + 3] : uint8_t(0);
         i.slices = 0;
         i.zones = false;
         if (machine == uint8_t(MachineId::sample)) {
@@ -4569,6 +4570,10 @@ void Engine::fire(const StepEvent &event) {
             const float half = 0.5f * float(event.span_ticks) * samples_per_tick_;
             trig.gate_frames = half < 1.0f ? 1u : uint32_t(half);
         }
+        // HAT's OPN (dsp/hat.hpp): a step longer than one plays open. A roll's hits and an
+        // ENERGY ghost are short, so closed.
+        trig.open = event.open || (event.span_ticks == 0 && !event.ghost &&
+                                   length_sixteenths(event.length_index) > kLengthSixteenthsOfStep[8]);
 
         // MIDI out's copy of the trig. An accent is the top velocity, the nearest thing MIDI
         // has, and a step with no gate lasts a step, because a note-on needs a note-off.

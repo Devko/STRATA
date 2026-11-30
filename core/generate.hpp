@@ -184,7 +184,9 @@ int gen_hit_chance(int index, int density);
 // 60 is slice or zone 1): slices play in their place in the loop (a hit at a quarter of the bar
 // takes the slice a quarter in) with LEAP the chance of another one, zones by a figure drawn per
 // place in the half bar, so the part repeats as a groove rather than at random. A SNARE part on
-// a clap (CLP of kGenClapLevel or more) writes at most kGenClapGhosts ghosts.
+// a clap (CLP of kGenClapLevel or more) writes at most kGenClapGhosts ghosts. A HATS part on a
+// HAT with OPN up (dsp/hat.hpp) writes its off-beat 8ths two steps long, which plays them open,
+// and every other hit one step, closed (proposal 3).
 //
 // GEN ALL writes the kicks first, then the bass against them, then the answers against the bass,
 // then the rest; GEN on one track reads the others as they stand.
@@ -204,6 +206,7 @@ struct GenContext {
     uint8_t slices = 0;          // 2 or more: a PERC part spreads its hits over them
     bool zones = false;          // and they are zones rather than slices of one file
     bool clap = false;           // SNARE: at most kGenClapGhosts ghosts
+    bool open_hats = false;      // HATS: the off-beats long (open), the rest one step
 };
 
 // What GEN knows of each track: the engine fills one a track.
@@ -213,6 +216,7 @@ struct GenTrackInfo {
     GenType type = GenType::mono;
     uint8_t sub = 0;             // the OSC page's SUB (0 on a machine without one)
     uint8_t clp = 0;             // SNARE's CLP (0 on any other machine)
+    uint8_t opn = 0;             // HAT's OPN (0 on any other machine)
     uint8_t slices = 0;          // the sampler's slice or zone count
     bool zones = false;
 };
