@@ -8,8 +8,8 @@
 # ring into a running engine, so the beat must still be sounding with no overrun afterwards.
 #
 # Track 1 (KICK) is selected on a fresh project, and the list opens on the sound it plays now,
-# 909 on row 1. DOWN then OK loads 808; DOWN twice then OK loads PUNCH; DOWN nine times then OK
-# loads HEAVY, which plays with everything KICK has up (PNCH's knock and tick, TAIL's choke and
+# TECHNO on row 1 (the factory kick, first in the KCK list). DOWN then OK loads 909; DOWN twice
+# then OK loads DEEP; DOWN nine times then OK loads HEAVY, which plays with everything KICK has up (PNCH's knock and tick, TAIL's choke and
 # rumble), so the peak below includes all of it; LEFT three times (a page up each, to the first row) then OK is AS WAS; CLR goes back to EDIT.
 #
 # Keys (third_party/enaga/include/enaga/abi.h): F5 = 22 PLAY, F8 = 28 EDIT, OK = 23, DOWN = 25,
@@ -43,7 +43,7 @@ STAGE="$ENAGA_BUILD/stage/STRATA"
 mkdir -p "$ENAGA_BUILD"
 LOG="$ENAGA_BUILD/scenario_sounds.log"
 
-echo "running the emulator for $CYCLES cycles: play, EDIT, SOUNDS, 808, PUNCH, HEAVY, AS WAS ..."
+echo "running the emulator for $CYCLES cycles: play, EDIT, SOUNDS, 909, DEEP, HEAVY, AS WAS ..."
 python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
     --key 22@300000000 \
     --key 28@340000000 \
@@ -91,8 +91,8 @@ check("run int" in log, "the transport started", f"log={log}")
 
 check("scr SOUNDS" in log, "OK in EDIT opened SOUNDS on the kick track", f"log={log}")
 loads = [line for line in log if line.startswith("snd ")]
-check(loads == ["snd 808", "snd PUNCH", "snd HEAVY", "snd AS WAS"],
-      "808, then PUNCH, then HEAVY, then AS WAS loaded in order", f"lines={loads}")
+check(loads == ["snd 909", "snd DEEP", "snd HEAVY", "snd AS WAS"],
+      "909, then DEEP, then HEAVY, then AS WAS loaded in order", f"lines={loads}")
 screens = [line for line in log if line.startswith("scr ")]
 check(bool(screens) and screens[-1].startswith("scr EDIT"), "CLR went back to EDIT",
       f"screens={screens}")

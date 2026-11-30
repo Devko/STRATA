@@ -97,6 +97,14 @@ the project file format or the controls.
   original is never written over; slice points move with the trim.
 ### Changed
 
+- **The demo's kick is TECHNO, and every SOUNDS list plays at one level.** The factory kit's
+  kick is SOUNDS' TECHNO (first in the KCK list; a new KICK track gets it), its fader at 0.43 so
+  A01's kick sits about 2 LU over the old 909's. In each list the sounds play about as loud as
+  the track's factory sound (BS.1770 loudness, soloed on A01): the snare list was 10.6 LU from
+  end to end and is 3.9, VA MONO 8.2 and 1.8, VA POLY's stabs within 0.2. The older, short kicks
+  stay 3-7 dB under TECHNO at LVL's top. BREAK plays 2 LU under PEAK (it was 1.9 over): the
+  chord softer, its sends, the clap's reverb and the perc ticks a little down. ACID's LVL came
+  down 5 dB and the demo's acid fader went up to match. Saved projects keep their sounds.
 - **GENERATE reads the other tracks.** On the bass (the MONO track with the most SUB) it writes
   from C2, on the off-beats and off the kick's steps; on any other MONO track, while there is a
   bass, an octave or more above the bass and in its gaps. PERC on a sliced SAMPLE track spreads

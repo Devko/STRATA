@@ -11,6 +11,13 @@
 // which is already at the top: VA MONO GROWL, WAVE MONO RESO and the three sparse GRAIN presets
 // (STUTTR, CHOPS, GLITCH) stay quieter.
 //
+// The second review (2026-11-30) measured the lists again, each preset soloed on its track's A01
+// phrase (BS.1770 integrated loudness), and found them 4-13 LU from end to end. LVL now brings
+// the KICK, SNARE, HAT, VA MONO and VA POLY lists to the track's factory sound: TECHNO, CLAP,
+// CLOSED, ROLL and STAB. Left as they were: HEAVY (LVL feeds its drive) and the hats' OPEN (it
+// rings, and the factory's open steps lock it); the older kicks are at LVL's top, 3-7 LU under
+// TECHNO; VA POLY's held PAD (A05's pad), STRING and SWELL stay at LVL 72 or under.
+//
 // The pitched drums stay on the factory kit's tuning (KICK TUN 55 is G1, the fifth of C), so a
 // preset does not knock a kick out of the key the factory patterns are written in.
 #include "sounds.hpp"
@@ -30,21 +37,24 @@ namespace {
 
 // --- KICK: TUN FMA FMD CLK / DEC TON DRT LVL (dsp/kick.cpp) ---------------
 constexpr SoundPreset kKickPresets[] = {
-    // The factory kick: a 909-ish techno kick, 27 ms pitch drop, 280 ms to -40 dB, a little drive,
-    // and since 2026-11-29 a wider sweep and the PNCH page's knock and tick (core/factory.cpp).
-    {"909", {55, 90, 56, 72}, {28, 127, 20, 0}, {72, 60, 44, 108}, {110, 50, 40, 0}, NO_OSC},
+    // The factory kick (2026-11-30): TECHNO, described with its family below. First in the list
+    // because a new KICK track takes the list's first sound (machine_defaults_apply).
+    {"TECHNO", {55, 127, 56, 127}, {70, 127, 20, 0}, {72, 100, 60, 95}, {127, 50, 40, 30}, {90, 0, 0, 41}},
+    // The 909-ish kick the factory kit had until 2026-11-30: 27 ms pitch drop, 280 ms to -40 dB,
+    // a little drive, a wider sweep and the PNCH page's knock and tick (2026-11-29).
+    {"909", {55, 90, 56, 72}, {28, 127, 20, 0}, {72, 60, 44, 127}, {110, 50, 40, 0}, NO_OSC},
     // The long one: DEC 118 is a 400 ms time constant, little click and sweep, a clean sine.
-    {"808", {55, 30, 40, 20}, FLAT, {118, 40, 10, 94}, NO_ASR, NO_OSC},
+    {"808", {55, 30, 40, 20}, FLAT, {118, 40, 10, 127}, NO_ASR, NO_OSC},
     // Deep house: a rounder, slower drop (FMD 70) and a dark top, a little longer than the 909.
     // The PNCH page's knock and tick (KNK 110, KND 50, TCK 40), as the factory 909 has since the
     // review of 2026-11-29: its attack was 15-20 dB short of the library's kicks from 250 Hz up.
-    {"DEEP", {55, 55, 70, 40}, {10, 127, 20, 0}, {90, 45, 20, 112}, {110, 50, 40, 0}, NO_OSC},
+    {"DEEP", {55, 55, 70, 40}, {10, 127, 20, 0}, {90, 45, 20, 127}, {110, 50, 40, 0}, NO_OSC},
     // Short and hard: a big fast sweep, full click, a bright top and real drive. Hard techno.
     // PNCH's knock and tick as the 909 (2026-11-29).
-    {"PUNCH", {55, 90, 45, 100}, {40, 127, 20, 0}, {56, 80, 60, 105}, {110, 50, 40, 0}, NO_OSC},
+    {"PUNCH", {55, 90, 45, 100}, {40, 127, 20, 0}, {56, 80, 60, 127}, {110, 50, 40, 0}, NO_OSC},
     // Industrial: DRT at the top and the drive near it, a long body that distorts into rumble.
     // PNCH's knock and tick as the 909 (2026-11-29).
-    {"DIST", {55, 80, 60, 90}, {100, 127, 20, 0}, {84, 100, 127, 52}, {110, 50, 40, 0}, NO_OSC},
+    {"DIST", {55, 80, 60, 90}, {100, 127, 20, 0}, {84, 100, 127, 67}, {110, 50, 40, 0}, NO_OSC},
     // Dub: soft attack, no click, a dull top. A kick that sits under a chord rather than on it.
     {"SOFT", {55, 40, 50, 10}, FLAT, {70, 20, 0, 127}, NO_ASR, NO_OSC},
     // The rumble layer, for a second KICK track under the main one (the "low rumble" of a layered
@@ -54,15 +64,15 @@ constexpr SoundPreset kKickPresets[] = {
     // and 250 Hz at -29 dB under the fundamental, theirs -16 and -36. DRP 60 lets the pitch fall
     // half an octave as it decays, which puts the low end into the 31 Hz band (-8 dB, theirs -8).
     // Duck it from the main kick.
-    {"RUMBLE", {55, 40, 70, 0}, {120, 50, 60, 40}, {96, 40, 127, 36}, {0, 0, 0, 60}, NO_OSC},
+    {"RUMBLE", {55, 40, 70, 0}, {120, 50, 60, 40}, {96, 40, 127, 51}, {0, 0, 0, 60}, NO_OSC},
     // Tight: a fast, clicky modern techno kick that leaves room for the bass between hits.
     // PNCH's knock and tick as the 909 (2026-11-29).
-    {"TIGHT", {55, 85, 35, 100}, {20, 127, 20, 0}, {40, 75, 20, 117}, {110, 50, 40, 0}, NO_OSC},
+    {"TIGHT", {55, 85, 35, 100}, {20, 127, 20, 0}, {40, 75, 20, 127}, {110, 50, 40, 0}, NO_OSC},
     // Ambient: a slow, deep drop, no click, the longest tail. A boom on the one, not a groove.
-    {"BOOM", {55, 35, 100, 0}, FLAT, {127, 10, 0, 100}, NO_ASR, NO_OSC},
+    {"BOOM", {55, 35, 100, 0}, FLAT, {127, 10, 0, 127}, NO_ASR, NO_OSC},
     // Hard: a big fast sweep into a fully dirty body, driven hard. Hard and industrial techno.
     // PNCH's knock and tick as the 909 (2026-11-29).
-    {"HARD", {55, 110, 30, 120}, {120, 127, 20, 0}, {64, 110, 127, 43}, {110, 50, 40, 0}, NO_OSC},
+    {"HARD", {55, 110, 30, 120}, {120, 127, 20, 0}, {64, 110, 127, 60}, {110, 50, 40, 0}, NO_OSC},
     // The techno benchmark (2026-11-28) measured the presets above against techno kicks from
     // sample libraries, twice: the first 20 ms (the knock), and the hit tiled four-on-the-floor
     // (how it sits in a loop). The 909 is 11-25 dB short of them in the attack from 250 Hz to
@@ -76,13 +86,12 @@ constexpr SoundPreset kKickPresets[] = {
     // held at full level for ~130 ms (TAIL's HLD 41), then falls faster (DEC 72), and CHK 90 cuts
     // it at the next hit. As first voiced (DEC 95, no hold, no choke) its low end still rang at
     // -20 dB under the next hit, where library kicks are cut. Score against them 9.9 -> 8.4, the
-    // 2-8 kHz part of the attack 4 dB closer (2026-11-29).
-    {"TECHNO", {55, 127, 56, 127}, {70, 127, 20, 0}, {72, 100, 60, 95}, {127, 50, 40, 30}, {90, 0, 0, 41}},
+    // 2-8 kHz part of the attack 4 dB closer (2026-11-29). It is the first entry, above.
     // Warehouse: TECHNO as first voiced, with a longer body (DEC 102) and nothing else. Three
     // blind tests against library kicks (Roland, 2026-11-28): TECHNO and this passed as samples;
     // variants with heavier drive or a big pitch fall were caught every time. So the family keeps
     // TECHNO's recipe.
-    {"WHOUSE", {55, 127, 56, 127}, {70, 127, 20, 0}, {102, 100, 60, 88}, {127, 50, 40, 30}, {60, 0, 0, 0}},
+    {"WHOUSE", {55, 127, 56, 127}, {70, 127, 20, 0}, {102, 100, 60, 93}, {127, 50, 40, 30}, {60, 0, 0, 0}},
     // Heavy: matched to the one library kick Roland singled out in the blind tests
     // (2026-11-28: "basically the thing we would need"), a massive layered techno kick that
     // sweeps from about 300 Hz over 50 ms and holds its sub near full level for 300 ms before it
@@ -93,12 +102,12 @@ constexpr SoundPreset kKickPresets[] = {
     // than LVL, which would take the drive's density with it.
     {"HEAVY", {55, 127, 72, 127}, {90, 127, 20, 0}, {110, 100, 127, 80}, {127, 100, 40, 0}, {100, 100, 80, 90}},
     // Minimal: TECHNO with a shorter body (DEC 75). Leaves room for a rolling bass between hits.
-    {"MINIM", {55, 127, 56, 127}, {70, 127, 20, 0}, {75, 100, 60, 110}, {127, 50, 40, 30}, NO_OSC},
+    {"MINIM", {55, 127, 56, 127}, {70, 127, 20, 0}, {75, 100, 60, 121}, {127, 50, 40, 30}, NO_OSC},
     // Fat: TECHNO with TAIL's hold (HLD 90: the body at full level for about 280 ms, as RY
     // Divinity's layered kicks hold their sub) and its rumble (low noise and the note swelling
     // after each hit, into the chain's drive), cut at the next hit by CHK. The hold is the one
     // change to TECHNO's recipe, which three blind tests showed is what passes as a sample.
-    {"FAT", {55, 127, 56, 127}, {70, 127, 20, 0}, {95, 100, 60, 78}, {127, 50, 40, 30}, {100, 100, 80, 90}},
+    {"FAT", {55, 127, 56, 127}, {70, 127, 20, 0}, {95, 100, 60, 74}, {127, 50, 40, 30}, {100, 100, 80, 90}},
 };
 
 // --- SNARE: TUN SNP TON CLP / DEC SPR BDY LVL (dsp/snare.cpp) ------------
@@ -109,45 +118,45 @@ constexpr SoundPreset kSnarePresets[] = {
     // tuned down so the noise reaches 1 kHz without a drum body's boom (core/factory.cpp).
     {"CLAP", {40, 127, 36, 64}, FLAT, {54, 28, 0, 111}, {0, 50, 0, 0}, NO_OSC},
     // The 909 snare: 200 Hz (TUN 64), more drum than noise, a bright band, no clap.
-    {"909SN", {64, 70, 70, 0}, FLAT, {50, 28, 40, 100}, NO_ASR, NO_OSC},
+    {"909SN", {64, 70, 70, 0}, FLAT, {50, 28, 40, 91}, NO_ASR, NO_OSC},
     // The 808 snare: tuned higher, less snap, a darker band, a short body.
-    {"808SN", {80, 50, 56, 0}, FLAT, {40, 28, 20, 104}, NO_ASR, NO_OSC},
+    {"808SN", {80, 50, 56, 0}, FLAT, {40, 28, 20, 108}, NO_ASR, NO_OSC},
     // A big clap: four bursts (CLP 100), a longer tail. TUN 40 (about 150 Hz) is the point: the
     // noise's high-pass sits at ten times TUN, and at the old 200 Hz it cut everything under 2 kHz
     // while the drum body filled 200 Hz. Techno claps (the benchmark, 2026-11-28) peak at 1-2 kHz
     // with 250 Hz 20 dB down; so does this, and TON 36 keeps some of their 4-8 kHz. Scored as the
     // kicks are (core/sounds.cpp, KICK), 8 against the old voicing's 15.
     // TUN 28 (2026-11-29) lets the noise reach a little lower still, as TCLAP's does.
-    {"CLAP4", {28, 127, 36, 100}, FLAT, {48, 22, 0, 106}, NO_ASR, NO_OSC},
+    {"CLAP4", {28, 127, 36, 100}, FLAT, {48, 22, 0, 118}, NO_ASR, NO_OSC},
     // A snare rim: tuned up, almost no noise, very short. A tick for a sparse groove.
-    {"RIMSN", {110, 20, 90, 0}, FLAT, {10, 10, 0, 96}, NO_ASR, NO_OSC},
+    {"RIMSN", {110, 20, 90, 0}, FLAT, {10, 10, 0, 127}, NO_ASR, NO_OSC},
     // Dirty: noisy, darker, driven hard in the chain. Breaks and electro.
-    {"DIRTY", {58, 90, 50, 0}, {50, 127, 20, 0}, {64, 28, 50, 70}, NO_ASR, NO_OSC},
+    {"DIRTY", {58, 90, 50, 0}, {50, 127, 20, 0}, {64, 28, 50, 57}, NO_ASR, NO_OSC},
     // A short clap: three bursts close together (SPR 15), a short tail. Tight on the 2 and 4.
     // All noise (SNP 127, 2026-11-29): the drum body boomed 20 dB over the library's claps at
     // 125-250 Hz.
-    {"SHORT", {64, 127, 30, 64}, FLAT, {30, 15, 20, 112}, NO_ASR, NO_OSC},
+    {"SHORT", {64, 127, 30, 64}, FLAT, {30, 15, 20, 127}, NO_ASR, NO_OSC},
     // A tight snare: more drum than noise, short. Busy grooves. Tuned a little lower with more
     // body (BDY 90): its 125-250 Hz were 15-20 dB under the library's snares.
-    {"TIGHT", {54, 54, 80, 0}, FLAT, {25, 28, 90, 113}, NO_ASR, NO_OSC},
+    {"TIGHT", {54, 54, 80, 0}, FLAT, {25, 28, 90, 106}, NO_ASR, NO_OSC},
     // A noise wash: all noise, a bright band, a long tail. Ambient hits and risers' ends. TON 80
     // takes off the 16 kHz fizz that stood 11 dB over the library's crashes.
     {"NOISE", {50, 127, 80, 0}, FLAT, {90, 28, 0, 61}, NO_ASR, NO_OSC},
     // A dark clap: tuned down (so the noise reaches down to 1 kHz), the band low, a little drive.
     // Deep and dub techno. No drum body (BDY 0; it boomed 14 dB over the library's claps at 125
     // Hz), the band a little up, and CLAP's HUM 50 so the bursts are not a machine's even 10 ms.
-    {"DARK", {36, 127, 24, 64}, {40, 127, 20, 0}, {50, 28, 0, 80}, {0, 50, 0, 0}, NO_OSC},
+    {"DARK", {36, 127, 24, 64}, {40, 127, 20, 0}, {50, 28, 0, 91}, {0, 50, 0, 0}, NO_OSC},
     // The techno clap: voiced like CLAP4 (TUN 40, the body nearly gone), short. Scored against
     // the benchmark's claps: 8, where CLAP scores 18. The CLAP page (2026-11-29): four bursts
     // (BRS 70) at uneven gaps (HUM 50), and the band up (TON 40) for the 4-8 kHz the library's
     // claps have (14-18 dB short before).
-    {"TCLAP", {40, 127, 40, 64}, FLAT, {48, 22, 10, 87}, {70, 50, 0, 0}, NO_OSC},
+    {"TCLAP", {40, 127, 40, 64}, FLAT, {48, 22, 10, 106}, {70, 50, 0, 0}, NO_OSC},
     // Hats on the snare's noise (the techno benchmark, 2026-11-28). Modern techno hats are
     // broadband noise rising to 8 kHz with real energy from 1 kHz up; HAT's 808 model is a narrow
     // band over six squares, and its CLOSED scores 33 against them (mean dB off, attack + loop).
     // All noise (SNP 127, no body), TUN 70 puts the noise's high-pass near 3.5 kHz and its band
     // wide open: 5. A closed hat, short, for the offbeat and the 16ths.
-    {"CLHAT", {70, 127, 64, 0}, FLAT, {10, 28, 0, 61}, NO_ASR, NO_OSC},
+    {"CLHAT", {70, 127, 64, 0}, FLAT, {10, 28, 0, 75}, NO_ASR, NO_OSC},
     // And open: tuned a little lower, a 60 ms hold before a longer fall. Under 2 dB from the
     // references' open hats from 500 Hz up, where HAT's OPEN is 5-20 dB thin.
     {"OPHAT", {60, 127, 64, 0}, FLAT, {60, 28, 0, 68}, NO_ASR, NO_OSC},
@@ -170,26 +179,26 @@ constexpr SoundPreset kHatPresets[] = {
     {"OPEN", {64, 86, 70, 64}, FLAT, {60, 50, 64, 73}, NO_ASR, NO_OSC},
     // Tight: short, a fast choke, for busy 16ths. More noise and the band lower than it was (TON
     // 80, NOI 110): it scored 39 against the library's closed hats, a whistle more than a hat; 17 now.
-    {"TIGHT", {70, 80, 110, 64}, FLAT, {16, 40, 64, 66}, NO_ASR, NO_OSC},
+    {"TIGHT", {70, 80, 110, 64}, FLAT, {16, 40, 64, 71}, NO_ASR, NO_OSC},
     // The 808's squares with a breath of noise, darker, a little longer: the classic metallic tick.
-    {"808HH", {64, 80, 30, 64}, FLAT, {30, 60, 64, 88}, NO_ASR, NO_OSC},
+    {"808HH", {64, 80, 30, 64}, FLAT, {30, 60, 64, 87}, NO_ASR, NO_OSC},
     // A shaker: all noise, short, squares nearly in unison, the band down at TON 80 where a
     // shaker's grains are (its 500 Hz-1 kHz were 15-25 dB under the library's shakers).
-    {"SHAKE", {64, 80, 127, 40}, FLAT, {26, 30, 64, 68}, NO_ASR, NO_OSC},
+    {"SHAKE", {64, 80, 127, 40}, FLAT, {26, 30, 64, 69}, NO_ASR, NO_OSC},
     // A ride: lower, clangy (DTN 110), long. Use it open, on the offbeat or on every beat. The
     // band lower and some noise for the stick's wash, and CYM's tail (TLV 80) for the ring.
-    {"RIDE", {50, 84, 60, 110}, FLAT, {90, 90, 64, 46}, {80, 60, 40, 0}, NO_OSC},
+    {"RIDE", {50, 84, 60, 110}, FLAT, {90, 90, 64, 44}, {80, 60, 40, 0}, NO_OSC},
     // Trash: noisy and metallic, medium length. An industrial open hat.
     // The band lower (TON 69, 2026-11-29), as the other re-voiced hats.
-    {"TRASH", {80, 69, 90, 127}, FLAT, {56, 60, 64, 56}, NO_ASR, NO_OSC},
+    {"TRASH", {80, 69, 90, 127}, FLAT, {56, 60, 64, 57}, NO_ASR, NO_OSC},
     // Dark: a closed hat with the band down (TON 70), for deep and dub grooves.
-    {"DARK", {58, 70, 40, 64}, FLAT, {22, 64, 64, 90}, NO_ASR, NO_OSC},
+    {"DARK", {58, 70, 40, 64}, FLAT, {22, 64, 64, 94}, NO_ASR, NO_OSC},
     // A tick: very short, 16ths that sit under everything. Noise and a lower band (TON 90) so it
     // ticks rather than whistles: 48 against the library's closed hats before, 21 now.
-    {"TICK", {74, 90, 100, 64}, FLAT, {10, 30, 64, 66}, NO_ASR, NO_OSC},
+    {"TICK", {74, 90, 100, 64}, FLAT, {10, 30, 64, 71}, NO_ASR, NO_OSC},
     // Sizzle: a long, noisy, bright open hat. The offbeat in a big room. The body shorter (DEC
     // 60, it rang 4x longer than the library's open hats) and the sizzle in CYM's tail.
-    {"SIZZLE", {64, 92, 116, 64}, FLAT, {60, 70, 64, 52}, {70, 50, 50, 0}, NO_OSC},
+    {"SIZZLE", {64, 92, 116, 64}, FLAT, {60, 70, 64, 51}, {70, 50, 50, 0}, NO_OSC},
     // A shimmer: metallic squares spread wide (DTN 110), a long ring. A cymbal for ambient
     // sections. The body about a second and the rest of the ring in CYM's tail (TLV 100, TDC 90),
     // the band lower with noise: it had nothing under 2 kHz and rang for four seconds.
@@ -264,20 +273,20 @@ constexpr SoundPreset kMonoPresets[] = {
     // loudest and 500 Hz-1 kHz 23 dB under the references: a dull bass rather than acid. FDE 50
     // holds the sweep open a little longer than the old tie: 1-4 kHz of the line 2-5 dB closer
     // to the acid loops (2026-11-29).
-    {"ACID", {64, 20, 40, 90}, {50, 64, 0, 0}, {50, 80, 0, 94}, {0, 100, 8, 0}, {0, 0, 0, 90}},
+    {"ACID", {64, 20, 40, 90}, {50, 64, 0, 0}, {50, 80, 0, 70}, {0, 100, 8, 0}, {0, 0, 0, 90}},
     // The same line on a square: hollower, rubberier. FDE 50 and more drive, as ACID.
-    {"ACIDSQ", {64, 20, 44, 90}, {50, 64, 0, 0}, {50, 80, 0, 96}, {0, 100, 8, 0}, {40, 0, 0, 100}},
+    {"ACIDSQ", {64, 20, 44, 90}, {50, 64, 0, 0}, {50, 80, 0, 65}, {0, 100, 8, 0}, {40, 0, 0, 100}},
     // A thick bass: two saws 14 cents apart, the sub under them, driven hard into a 24 dB filter
     // that opens higher (CUT 58) and closes slowly (FDE 70). Holds for its LEN. It was the sub at
     // the top into a filter at 220 Hz: 2-8 kHz 30-50 dB under the bass loops. Now within 6 dB of
     // them up to 2 kHz, the sub's rumble under 45 Hz high-passed (TON 76).
-    {"FAT", {64, 30, 58, 36}, {70, 76, 0, 0}, {70, 60, 0, 127}, {0, 100, 24, 24}, {0, 30, 60, 100}},
+    {"FAT", {64, 30, 58, 36}, {70, 76, 0, 0}, {70, 60, 0, 93}, {0, 100, 24, 24}, {0, 30, 60, 100}},
     // A reese: wider detune (46 cents), slower beating, long, driven hard so the beating grinds.
     // CUT 72 and the drive bring 2-4 kHz up about 40 dB, to the bass loops'; TON 78 keeps the sub
     // from booming under the kick. Drum and bass, dubstep, dark techno.
-    {"REESE", {64, 40, 72, 30}, {0, 78, 0, 0}, {80, 40, 0, 126}, {0, 110, 30, 60}, {0, 55, 40, 100}},
+    {"REESE", {64, 40, 72, 30}, {0, 78, 0, 0}, {80, 40, 0, 91}, {0, 110, 30, 60}, {0, 55, 40, 100}},
     // A sub: 12 dB at 100 Hz, the triangle sub at full and little else. Weight under a busy kit.
-    {"SUB", {64, 70, 22, 0}, VOICE, {90, 10, 0, 112}, NO_ASR, {0, 0, 127, 0}},
+    {"SUB", {64, 70, 22, 0}, VOICE, {90, 10, 0, 96}, NO_ASR, {0, 0, 127, 0}},
     // A pluck: a 33% pulse, brighter, short, a fast sweep with some bite. Lines and arps. FDE 40
     // and a little more drive and CUT for the top the synth loops have; TON 80 (60 Hz) thins the
     // low end a lead line does not need.
@@ -288,19 +297,19 @@ constexpr SoundPreset kMonoPresets[] = {
     {"GROWL", {64, 100, 46, 40}, VOICE, {84, 60, 10, 127}, NO_ASR, {0, 20, 60, 80}},
     // A glide bass: portamento on every note (GLD 64, about 40 ms), a rounder filter, the sub,
     // its rumble under 45 Hz high-passed (TON 76).
-    {"GLIDE", {64, 40, 56, 50}, {0, 76, 0, 0}, {60, 70, 64, 127}, NO_ASR, {0, 0, 80, 16}},
+    {"GLIDE", {64, 40, 56, 50}, {0, 76, 0, 0}, {60, 70, 64, 120}, NO_ASR, {0, 0, 80, 16}},
     // A sync lead: OSC 2 synced an octave and a bit above (S+14), held, a little glide. Play it
     // an octave or two up.
-    {"SYNC", {64, 70, 88, 30}, VOICE, {80, 40, 30, 80}, {0, 110, 40, 80}, {0, 100, 0, 40}},
+    {"SYNC", {64, 70, 88, 30}, VOICE, {80, 40, 30, 57}, {0, 110, 40, 80}, {0, 100, 0, 40}},
     // A lead: a square with a slight detune, 12 dB, resonance and glide. Melodies.
-    {"LEAD", {64, 70, 78, 60}, VOICE, {70, 46, 36, 62}, {0, 115, 40, 90}, {40, 22, 0, 30}},
+    {"LEAD", {64, 70, 78, 60}, VOICE, {70, 46, 36, 51}, {0, 115, 40, 90}, {40, 22, 0, 30}},
     // A drone: SUS up, so each note holds for its LEN; a slow attack and a long tail, the
     // filter held half open (FSU), two saws beating slowly. Long notes, one or two a bar.
-    {"DRONE", {64, 40, 60, 50}, VOICE, {80, 40, 20, 74}, {40, 110, 80, 64}, {0, 40, 60, 0}},
+    {"DRONE", {64, 40, 60, 50}, VOICE, {80, 40, 20, 59}, {40, 110, 80, 64}, {0, 40, 60, 0}},
     // A dub bass: the 24 dB filter nearly closed, a soft sweep, the sub strong, held for its
     // LEN. Round and deep under a dub chord. A touch of drive and CUT 42 so it is heard on small
     // speakers too (it had nothing above 500 Hz), TON 74 under 40 Hz.
-    {"DUBBAS", {64, 30, 42, 20}, {0, 74, 0, 0}, {90, 30, 0, 96}, {0, 100, 30, 0}, {0, 0, 110, 40}},
+    {"DUBBAS", {64, 30, 42, 20}, {0, 74, 0, 0}, {90, 30, 0, 75}, {0, 100, 30, 0}, {0, 0, 110, 40}},
     // A rubber bass: a square, short, resonant, a quick sweep. The offbeat techno bass. More
     // drive and its own filter decay (FDE 40) for bite, TON 76 under the kick.
     {"RUBBER", {64, 40, 46, 80}, {40, 76, 0, 0}, {38, 80, 0, 127}, NO_ASR, {32, 0, 60, 70}},
@@ -317,38 +326,38 @@ constexpr SoundPreset kPolyPresets[] = {
     // A05 PAD's sound: 0.4 s swell, 70% sustain, 2 s release, darker, wider: two saws a voice.
     {"PAD", {64, 70, 58, 30}, VOICE, {96, 56, 80, 60}, {85, 89, 91, 0}, {0, 40, 0, 0}},
     // Strings: brighter and wider than PAD, a slower swell, the filter held open (FSU).
-    {"STRING", {64, 70, 80, 16}, VOICE, {100, 30, 100, 65}, {95, 100, 96, 50}, {0, 50, 0, 0}},
+    {"STRING", {64, 70, 80, 16}, VOICE, {100, 30, 100, 72}, {95, 100, 96, 50}, {0, 50, 0, 0}},
     // Keys: a quick attack, half sustain, a short release, on a square: an organ-ish comp.
-    {"KEYS", {64, 70, 64, 24}, VOICE, {80, 50, 40, 55}, {0, 64, 60, 30}, {40, 0, 40, 0}},
+    {"KEYS", {64, 70, 64, 24}, VOICE, {80, 50, 40, 54}, {0, 64, 60, 30}, {40, 0, 40, 0}},
     // The rave stab: two saws a voice, open, a short decay, resonance, driven. 5TH OCT chords.
-    {"RAVE", {64, 64, 90, 56}, VOICE, {50, 70, 60, 88}, NO_ASR, {0, 45, 0, 50}},
+    {"RAVE", {64, 64, 90, 56}, VOICE, {50, 70, 60, 103}, NO_ASR, {0, 45, 0, 50}},
     // A poly pluck: a 33% pulse, the 24 dB filter, a fast deep sweep. Arps and chord riffs.
     // Re-voiced 2026-11-29 against RY Oblivion's synth loops: CUT 66, FDE 40 and more drive for
     // 4-8 kHz (19-33 dB under them before, 7-10 now), TON 82 (70 Hz) to keep a chord's low notes
     // off the bass.
-    {"PLUCK", {64, 40, 66, 64}, {40, 82, 0, 0}, {40, 80, 30, 90}, NO_ASR, {64, 0, 0, 40}},
+    {"PLUCK", {64, 40, 66, 64}, {40, 82, 0, 0}, {40, 80, 30, 100}, NO_ASR, {64, 0, 0, 40}},
     // Brass: a swell on two saws, the 24 dB filter opening with it and holding (FSU). Opened up
     // (CUT 76, ENV 60) and driven (2026-11-29): 4-8 kHz of a chord line had sat 36-61 dB under
     // RY Oblivion's stab loops, 17-27 now. TON 78 keeps the chord's low end off the bass.
-    {"BRASS", {64, 40, 76, 30}, {0, 78, 0, 0}, {70, 60, 50, 61}, {40, 100, 40, 60}, {0, 20, 0, 60}},
+    {"BRASS", {64, 40, 76, 30}, {0, 78, 0, 0}, {70, 60, 50, 66}, {40, 100, 40, 60}, {0, 20, 0, 60}},
     // The dub chord: like STAB but darker, longer and more resonant, OSC 2 a little apart.
     // Put the delay send up and filter it.
     // A little more open, with more envelope (2026-11-29): its top was 20-30 dB short of the stabs.
-    {"DUBCHD", {64, 70, 68, 50}, VOICE, {80, 65, 30, 71}, NO_ASR, {0, 20, 40, 0}},
+    {"DUBCHD", {64, 70, 68, 50}, VOICE, {80, 65, 30, 73}, NO_ASR, {0, 20, 40, 0}},
     // A warm pad: the 24 dB filter low, a slow swell and a long release, two saws a voice.
     // CUT 60 and ENV 45 (2026-11-29): still warm, but it had nothing above 1 kHz.
-    {"WARM", {64, 40, 60, 20}, VOICE, {100, 45, 70, 63}, {70, 100, 100, 30}, {0, 35, 20, 0}},
+    {"WARM", {64, 40, 60, 20}, VOICE, {100, 45, 70, 65}, {70, 100, 100, 30}, {0, 35, 20, 0}},
     // A swell: a slow attack with the filter opening over it (ENV up, a long DEC). Ambient.
-    {"SWELL", {64, 70, 54, 40}, VOICE, {110, 90, 60, 64}, {95, 110, 100, 0}, {0, 45, 0, 0}},
+    {"SWELL", {64, 70, 54, 40}, VOICE, {110, 90, 60, 72}, {95, 110, 100, 0}, {0, 45, 0, 0}},
     // A hoover-ish rave chord: two wide saws, driven, a little resonance, held.
-    {"HOOVER", {64, 64, 80, 40}, VOICE, {60, 60, 40, 70}, {10, 100, 40, 60}, {0, 60, 0, 60}},
+    {"HOOVER", {64, 64, 80, 40}, VOICE, {60, 60, 40, 72}, {10, 100, 40, 60}, {0, 60, 0, 60}},
     // An organ: a square with the sub, the filter open, held while the key is. Chords.
-    {"ORGAN", {64, 70, 90, 10}, VOICE, {64, 0, 30, 47}, {0, 127, 20, 64}, {40, 0, 80, 0}},
+    {"ORGAN", {64, 70, 90, 10}, VOICE, {64, 0, 30, 57}, {0, 127, 20, 64}, {40, 0, 80, 0}},
     // The techno stab (the benchmark, 2026-11-28, against Riemann's chords and RY Divinity's
     // stabs): STAB's sub under every voice is mud and its top stops short of 8 kHz. One saw a
     // voice, no sub, the filter higher (CUT 76) with a wider, shorter sweep, a little drive and TON
     // 80 (a high-pass near 60 Hz) to keep it off the kick and bass. Scores 5.5 where STAB scores 10.
-    {"TSTAB", {64, 70, 76, 40}, {0, 80, 0, 0}, {55, 75, 28, 105}, NO_ASR, {0, 0, 0, 30}},
+    {"TSTAB", {64, 70, 76, 40}, {0, 80, 0, 0}, {55, 75, 28, 102}, NO_ASR, {0, 0, 0, 30}},
 };
 
 // --- WAVE MONO: TBL POS CUT RES / DEC ENV MOT LVL, ASR, OSC WRP DET SUB GLD (dsp/va.cpp) ----

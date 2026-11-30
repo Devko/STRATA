@@ -98,18 +98,12 @@ void factory_kit(Kit &kit) {
         k.level = 1.0f;
     }
 
-    // KICK (dsp/kick.cpp, the 909-ish model). TUN 55 is 25 * 2^(2.2572 * 55/127) = 49.2 Hz,
-    // G1: the fifth of C, the usual place for a kick in a minor key when the root would be
-    // either 33 Hz (too low to punch) or 65 Hz (too high to be a kick). FMA/FMD give a pitch
-    // drop with an 8 * 2^(4 * 56/127) = 27 ms time constant, inside the 20-70 ms docs/SOUND.md
-    // says gives the click. DEC 72: 20 ms * 2^(5 * 0.567^2) = 61 ms time constant, about 280 ms
-    // to -40 dB -- a techno kick, not an 808 boom. A little drive in the chain, which the 909
-    // takes well. The preset review (2026-11-29): its first 20 ms was 10-20 dB short of the
-    // library's kicks from 500 Hz to 8 kHz, so a wider sweep (FMA 90) and the PNCH page's knock
-    // and tick (KNK 110, KND 50, TCK 40) put the attack there without changing the body.
-    set(kit.tracks[kKick], {55, 90, 56, 72}, {72, 60, 44, 108});
-    set_asr(kit.tracks[kKick], {110, 50, 40, 0});
-    kit.tracks[kKick].params[kDrv] = 28;
+    // KICK: SOUNDS' TECHNO (core/sounds.cpp), the second review's pick (2026-11-30). Until then
+    // the kit had the 909-ish kick (SOUNDS' 909), 11-25 dB short of library techno kicks in the
+    // attack; TECHNO is the preset closest to them and one of the two that passed Roland's blind
+    // tests as a sample. TUN 55 is 49.2 Hz, G1, the fifth of C: the usual place for a kick in a
+    // minor key. Its fader is set further down, by render.
+    (void)sound_preset_apply(uint8_t(MachineId::kick), 0, kit.tracks[kKick].params);
 
     // CLAP: the SNARE machine in clap mode (CLP 64 = three bursts), mostly noise (SNP 100), the
     // bursts 2 + 38 * 28/127 = 10 ms apart, which is a 909 clap's spacing. TON 22 puts the noise
@@ -184,12 +178,17 @@ void factory_kit(Kit &kit) {
     // little between, only 14% of the mix's energy from 250 Hz to 4 kHz. Now the bass sits about
     // 6 dB under the kick and the chord about 3 under. 1.5 is as far as a fader turns (the
     // MIXER's ceiling), so the kick, clap and hats come down rather than the bass going further.
-    kit.tracks[kKick].level = 0.8f;
+    // The TECHNO kick (2026-11-30) at 0.43: it is 7 dB louder than the 909 it replaced, soloed
+    // on A01 (a long, driven body), and LVL feeds its drive, so the fader takes it down. A01's
+    // kick now sits 2.4 LU over the 909's (-15.4 LUFS soloed against -17.8).
+    kit.tracks[kKick].level = 0.43f;
     kit.tracks[kClap].level = 0.85f;
     kit.tracks[kHats].level = 0.7f;
-    // ACID at 0.63 (-4 dB): PEAK's line sits where it did on the bass track (render, 2026-11-30:
+    // ACID at 0.63 (-4 dB) put PEAK's line where it sat on the bass track (render, 2026-11-30:
     // -22.5 dBFS RMS soloed against -22.2), and A01's locked-shut murmur 3 dB under the bass.
-    kit.tracks[kAcid].level = 0.63f;
+    // SOUNDS' ACID came down 5.1 dB (LVL 94 -> 70) when the lists were matched to the factory
+    // sounds (2026-11-30); the fader takes it back up so the line sits where it did.
+    kit.tracks[kAcid].level = 1.14f;
     kit.tracks[kPerc].level = 1.2f;
     kit.tracks[kBass].level = 1.5f;
     kit.tracks[kChord].level = 1.25f;
@@ -414,7 +413,7 @@ void breakdown(Pattern &p) {
     begin(p, 0x0B4EA4Du, 54);
 
     trig(p, kClap, 12, C4, 92);
-    pattern_set_lock(p, kClap, 12, uint8_t(kSnb), 96);
+    pattern_set_lock(p, kClap, 12, uint8_t(kSnb), 72);
 
     // Closed hats on the offbeats and an open one on the last, which rings into the next bar.
     for (int b = 0; b < 3; b++) trig(p, kHats, b * 4 + 2, C4, 56);
@@ -422,7 +421,7 @@ void breakdown(Pattern &p) {
 
     p.tracks[kPerc].length = 12;
     for (int i = 0; i < 12; i++) {
-        Step &s = trig(p, kPerc, i, C5, i == 0 ? 80 : 54);
+        Step &s = trig(p, kPerc, i, C5, i == 0 ? 72 : 44);
         s.probability = i == 0 ? 100 : 35;
     }
 
@@ -430,12 +429,15 @@ void breakdown(Pattern &p) {
     const ChordType types[2] = {ChordType::min7, ChordType::maj7};
     for (int i = 0; i < 2; i++) {
         const int step = i * 8;
-        Step &s = trig(p, kChord, step, roots[i], 84);
+        // Velocity 40 and the sends a little down (2026-11-30): with the chord at 84 BREAK was
+        // the loudest pattern, 1.9 LU over PEAK (host/render.cpp, BS.1770). With them, the clap's
+        // reverb and the perc ticks a little down, it is 2.0 LU under: a breakdown, not a peak.
+        Step &s = trig(p, kChord, step, roots[i], 40);
         s.chord = chord_pack(types[i], 0);
         s.length = 10;                                       // two steps
         pattern_set_lock(p, kChord, step, uint8_t(kAmp0), 96);    // DEC: about 0.7 s
-        pattern_set_lock(p, kChord, step, uint8_t(kSna), 110);
-        pattern_set_lock(p, kChord, step, uint8_t(kSnb), 104);
+        pattern_set_lock(p, kChord, step, uint8_t(kSna), 92);
+        pattern_set_lock(p, kChord, step, uint8_t(kSnb), 88);
     }
 
     p.tracks[kLoop].length = 7;

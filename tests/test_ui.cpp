@@ -10065,7 +10065,7 @@ TEST(ui_screenshots) {
     write_shot(folder, "samples");
     key(ENAGA_KEY_CLR);
 
-    // The factory sounds on track 1, the default beat's kick: AS WAS, then 909 marked NOW.
+    // The factory sounds on track 1, the default beat's kick: AS WAS, then TECHNO marked NOW.
     key(ENAGA_KEY_F4);
     app.on_pad_press(0, 100);
     app.on_pad_release(0);
@@ -11120,7 +11120,7 @@ TEST(ui_sounds_ok_loads_a_preset_into_the_selected_track_only_and_keeps_its_mix)
     TrackParams others[kTracks];
     for (int t = 0; t < kTracks; t++) others[t] = app_engine().params(t);
 
-    sounds_cursor_to(2);                           // AS WAS, 909, 808
+    sounds_cursor_to(2);                           // AS WAS, TECHNO, 909
     key(ENAGA_KEY_OK);
     pump(2);
     CHECK_EQ(UiProbe::mode(app), int(Mode::sounds));       // stays, for the next try

@@ -20,6 +20,7 @@
 #include "chain.hpp"
 
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 
@@ -680,4 +681,42 @@ TEST(sounds_re_voiced_hats_fill_the_band_the_squares_leave) {
     for (const char *name : kHats) CHECK(mid_share(named(MachineId::hat, name)) > 2.0f * closed);
     static const char *const kTails[] = {"SIZZLE", "RIDE", "SHIMMR"};
     for (const char *name : kTails) CHECK(named(MachineId::hat, name).asr[0] > 0);   // CYM's TLV
+}
+
+// The second review (2026-11-30) found the lists 6-13 dB apart from end to end, so flipping
+// through one jumped in level more than it changed in sound. LVL now brings each preset to the
+// factory sound on that track (the list's first, or the hats' CLOSED), measured soloed on that
+// track's A01 phrase (host/render.cpp, BS.1770 loudness). Here, as one hit through the machine
+// and the chain, the snares and hats stay within a few dB of their list's first; the kicks and
+// the synths are pinned by the golden renders. Kicks that cannot reach TECHNO on LVL (the older,
+// short ones, at LVL's top) and HEAVY (its drive's density is in LVL) are left out.
+namespace {
+
+template <class M>
+float hit_db(const SoundPreset &s) {
+    static float x[19200];
+    drum_hit<M>(s, x, 19200);
+    double sum = 0.0;
+    for (float v : x) sum += double(v) * double(v);
+    return float(10.0 * std::log10(sum + 1e-20));
+}
+
+template <class M>
+void check_list_level(MachineId machine, float within) {
+    const uint8_t m = uint8_t(machine);
+    const float first = hit_db<M>(*sound_preset(m, 0));
+    for (int i = 1; i < sound_preset_count(m); i++) {
+        const SoundPreset &s = *sound_preset(m, i);
+        if (std::strcmp(s.name, "OPEN") == 0) continue;   // the open hat rings: louder by design
+        const float d = hit_db<M>(s) - first;
+        if (std::getenv("STRATA_LEVELS")) std::printf("%-6s %-7s %+5.1f dB\n", "", s.name, d);
+        CHECK(d < within && d > -within);
+    }
+}
+
+}  // namespace
+
+TEST(sounds_snare_and_hat_presets_sit_near_the_factory_sound) {
+    check_list_level<Snare>(MachineId::snare, 3.5f);
+    check_list_level<Hat>(MachineId::hat, 3.5f);
 }
