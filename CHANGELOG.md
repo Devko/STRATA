@@ -27,9 +27,14 @@ is the app alone. Release notes: [docs/release/v0.7.0.md](docs/release/v0.7.0.md
   TAIL and TAPS, the snare's CLAP and the hat's CYM in page bytes every kit already stored, at
   values that read as off. A project from 0.6.0 opens with all of them off, x1, or on each
   machine's own type.
-- **One thing a saved project can sound different in:** a WID left on a mono track (from a POLY
-  machine swapped out) did nothing in 0.6.0 and now widens the track's highs. Set it to OFF on
-  MIXER's WID page to hear the track as before.
+- **Bytes 0.6.0 ignored are cleared on opening.** 0.6.0 kept a synth's ASR, OSC and SCAN bytes
+  on a track switched to KICK, SNARE or HAT, and those bytes are now PNCH, TAIL, TAPS, CLAP and
+  CYM; a WID left on a mono track (from a POLY machine swapped out) did nothing and now widens
+  the track's highs. A kit saved by 0.6.0 or earlier opens with those pages and that WID at 0,
+  as 0.6.0 played it. Scenes and locks are not cleared: a scene captured in 0.6.0 on such a
+  drum track, or a lock on one of those slots, sets the new page when it plays. User sounds
+  for KCK, SNR and HAT saved from such a track carry the old bytes too; load one, set the page
+  to 0 and save it again.
 - **What new projects and loaded sounds get:** the re-voiced presets, the new factory kit (A01
   sounds different) and the reworked demo apply to new tracks, NEW, LOAD DEMO and sounds loaded
   from SOUNDS, not to saved kits. Switching a track to WAVE MONO loads the new SWEEP.
@@ -88,8 +93,8 @@ is the app alone. Release notes: [docs/release/v0.7.0.md](docs/release/v0.7.0.md
   STRING), MIXER's WID 1-4 / 5-8 now widens the track's highs: everything above about 150 Hz is
   copied 12 ms late, added to the left and taken from the right, so hats, claps, rides and stabs
   open up while the lows stay in the middle, and a mono sum is the track exactly as it was. POLY
-  tracks keep their spread and unison. Off by default; a project that kept a WID on a mono track
-  (from a POLY machine swapped out) now hears it.
+  tracks keep their spread and unison. Off by default; a kit from 0.6.0 opens with WID at 0 on its
+  mono tracks, where 0.6.0 ignored it.
 
 - **GENERATE has six types.** The track menu's new **TYPE** row picks what GENERATE writes on
   the track: **KICK** (four on the floor, pickups), **SNARE** (two and four, ghost notes, a

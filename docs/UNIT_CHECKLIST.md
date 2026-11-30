@@ -1286,6 +1286,18 @@ hat) selected.
   hats no longer louder than the snare or clap; no crackle. MAX under 60% on DEEP and DRIFT
   (their A05). `____`
 
+**W96. The review's fixes: STOP, RDK at rest, TAPS at a new tempo, a 0.6.0 kit (6 min).** Beat
+playing, A01, track 1 SOUNDS FAT.
+- Track 1, EDIT `TAIL`: RMB about 90, HLD about 60; `TAPS`: TAP about 70. STOP twice while the
+  rumble and taps ring: silence at once. PLAY: the first kick is the plain hit, with no old
+  rumble or taps under it. `____`
+- With TAP up, turn the tempo from 120 to 90 without touching a knob: the taps slow with it. `____`
+- MIXER ROUTE, D (RDK) to 100, every SNB at 0, the reverb silent for a few seconds: the kick's duck
+  adds nothing, no buzz under the kicks. `____`
+- A project saved by 0.6.0 with a track switched from a synth to KICK, SNARE or HAT: it opens
+  and plays as it did in 0.6.0, the drum's PNCH, TAIL, TAPS, CLAP or CYM page at 0, and a WID
+  left on a mono track at OFF. `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 
