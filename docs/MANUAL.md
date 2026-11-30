@@ -1134,7 +1134,7 @@ and mellows as it rings (**IEN** says how much).
 | AMP | **DEC** decay, 15 ms to 8 s | **IEN** how much of IDX the index envelope moves (0 = a fixed timbre) | **VEL** velocity to index: harder is brighter (velocity always reaches the level) | **LVL** |
 | ENV | **ATK** | **SUS** (0 = one-shot) | **REL** | **ISU** index sustain: where the brightness settles while held |
 | OSC | **DET** second pair sharp: `OFF`, up to `D25` cents | **FIN** fine ratio, ±0.5 around RAT (`0` at 64) | **BRT** keytrack: high notes get less index, so they stay sweet | **CAR** carrier ratio: 1, 0.5, 2, 3, 4 |
-| OPS | **WAV** the modulators' wave: `SIN`, `SIN2`, `HALF`, `DBL` | `---` | `---` | `---` |
+| OPS | **WAV** the modulators' wave: `SIN`, `SIN2`, `HALF`, `DBL` | **ACC** how much brighter an accented note is | `---` | `---` |
 
 The algorithms: `A1` one stack 4>3>2>1 (the brightest), `A2` 3 and 4 into 2 into 1, `A3` 3>2>1
 with 4 into 1, `A4` 4>3>1 with 2 into 1, `A5` two pairs 2>1 and 4>3 (the e-piano), `A6` 4 into
@@ -1157,6 +1157,12 @@ On `A6`, `A7` and `A8` operator 2 or 4 plays straight out, so there the wave is 
 on `A8`, the organ, WAV is another drawbar. WAV costs no CPU. On very high notes at high RAT a
 wave's own harmonics would fold back, so those notes play the sine. The sounds REED (`SIN2`),
 HORN (`HALF`) and TINE (`DBL`) start from each wave; every other sound sets `SIN`.
+
+**ACC** on the same page is the accent's reach into the tone. An accented step is always louder;
+with ACC up it is brighter as well, as a key struck harder is: the index rises with ACC, to twice
+its value at 127. At 0 an accent only changes the level. Notes without an accent do not hear the
+knob, and high notes stay inside the same limit that holds IDX. EPIANO, BASS, BLIP and DUBSTB
+come with ACC up; put accents on a few steps of a bass line or a chord riff to hear it.
 
 High notes at high IDX are held back so they stay clean: in a stack the sidebands multiply, and
 past a point they would fold back as harsh, out-of-tune tones. The cap looks at the whole chain

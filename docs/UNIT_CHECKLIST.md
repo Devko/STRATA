@@ -3773,3 +3773,10 @@ track on a different file from the kit's own (a loud one-shot on step 1 is easie
   up to the boundary. Again on the next pass. `____`
 - On entry 2, turn a knob of any track, then FUNC + HOME, OK: `SAVING  K2 UNCHANGED`. Let the
   chain come round to entry 2 again: the stored K2 plays, without the edit. `____`
+**W124. FM4's ACC (3 min).** Track 7 on FM4, SOUNDS: BASS, a line with accents on a few steps.
+EDIT, the ninth page, OPS: the second knob reads ACC `64`.
+- The accented notes are louder and clearly brighter than the others. ACC to 0: they are only
+  louder. ACC to 127: brighter still, never harsh or folding on the high notes. `____`
+- Notes without an accent do not change as ACC turns. `____`
+- A project saved before this build with an FM4 track and accents: opens with ACC `0` and
+  sounds as it did. `____`

@@ -822,5 +822,15 @@ drum bus clip (their fold-over is at -40 dB or lower).
   (`kit_param_max(machine, index)`). The other three slots stay free. **The file.** An FM4 track
   that was once a WAVE track can hold a scan mode there, so the generation byte on LFO SLOW's
   section goes to 2 and `kit_read` puts an FM4 track's slot at 0 below that. No byte is added.
+- **FM4's ACC: accent to the index.** #303 sent FM4's accent to the level (1.4, the VA's). On
+  an FM voice the struck-harder sound is in the index, so OPS takes a second knob: an accented
+  note's index is multiplied by 1 + ACC/127, after IEN, VEL and BRT and before `fm_index_cap`,
+  which therefore holds an accent as it holds IDX. A knob and not a fixed lift, so that 0 is
+  the accent every existing song has. **The slot** is the SCN page's second, which every kit
+  fills with SCN's default SPD (28): the generation byte goes to 3 and `kit_read` puts an FM4
+  track's slot at 0 below it. For the same reason an FM4 preset writes its OPS numbers as they
+  stand (`value_of` takes the machine): on the WAVE pair and KICK a preset that leaves the page
+  out writes the SCN defaults. EPIANO (the machine's default sound, so a new FM4 track too),
+  BASS, BLIP and DUBSTB set ACC 40 to 64.
   **KICK's TAP.** The same slot is TAP on KICK, and the limit of 9 was by index alone, so TAP
   never passed 7%: the limit takes the machine.

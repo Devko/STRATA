@@ -514,6 +514,63 @@ TEST(fm_velocity_and_accent_reach_the_level) {
     CHECK(peak > 0.2f);
 }
 
+TEST(fm_accent_lifts_the_index_by_acc_and_only_on_an_accent) {
+    // ACC, the OPS page's second slot: at 0 an accent is the plain note 1.4 times as loud,
+    // sample for sample; turned up, the accented note has up to twice the index, so more of it is
+    // in the sidebands. A note without an accent does not hear the knob.
+    TrackParams p = fm_params();
+    p.set(1, 16);     // RAT 1
+    p.set(2, 20);     // IDX: a mild tone, far under the cap at middle C
+    static float out[5][4800];
+    const int acc[5] = {0, 0, 127, 127, 64};
+    const bool accent[5] = {false, true, false, true, true};
+    for (int k = 0; k < 5; k++) {
+        p.set(kScnFirst + 1, uint8_t(acc[k]));
+        const FmSettings s = FmSettings::make(p, kRate, 1.0f / kRate);
+        CHECK_NEAR(s.accent_index, float(acc[k]) / 127.0f, 1e-6f);
+        FmVoice v;
+        v.reset();
+        v.set_note(60.0f, 100.0f / 127.0f, accent[k]);
+        v.gate_on();
+        for (float &x : out[k]) x = 0.0f;
+        render(v, s, out[k], 4800);
+    }
+    for (int i = 0; i < 4800; i++) {
+        CHECK_NEAR(out[1][i], 1.40f * out[0][i], 1e-5f);    // ACC 0: louder, the same tone
+        CHECK(out[2][i] == out[0][i]);                      // no accent: the knob is not heard
+    }
+    // How much of the note is not its fundamental.
+    const double f = 261.6256;
+    const auto bright = [&](const float *x) {
+        const double all = rms(x, 4800), first = harmonic(x, 4800, f) / std::sqrt(2.0);
+        return std::sqrt(all * all > first * first ? all * all - first * first : 0.0) / all;
+    };
+    CHECK(bright(out[4]) > 1.3 * bright(out[1]));           // half way: brighter
+    CHECK(bright(out[3]) > 1.2 * bright(out[4]));           // all the way: brighter again
+    // And no louder for it than an accent is: the lift is the tone's, within a dB.
+    CHECK_NEAR(float(rms(out[3], 4800) / rms(out[1], 4800)), 1.0f, 0.12f);
+}
+
+TEST(fm_accent_to_the_index_stops_at_the_fold_over_cap) {
+    // Where IDX is already at the cap (a high note, a wide ratio), an accent with ACC at the
+    // top is the capped note and louder: the lift comes before the cap, not after it.
+    TrackParams p = fm_params();
+    p.set(1, 64);     // a wide ratio
+    p.set(2, 127);    // IDX at the top
+    static float out[2][2400];
+    for (int k = 0; k < 2; k++) {
+        p.set(kScnFirst + 1, k == 0 ? 0 : 127);
+        const FmSettings s = FmSettings::make(p, kRate, 1.0f / kRate);
+        FmVoice v;
+        v.reset();
+        v.set_note(96.0f, 100.0f / 127.0f, true);
+        v.gate_on();
+        for (float &x : out[k]) x = 0.0f;
+        render(v, s, out[k], 2400);
+    }
+    for (int i = 0; i < 2400; i++) CHECK(out[1][i] == out[0][i]);
+}
+
 // --- WAV: the modulator pair's wave --------------------------------------------------------
 
 TEST(fm_wave_numbers_names_and_tables) {

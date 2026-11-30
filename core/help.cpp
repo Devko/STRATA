@@ -790,6 +790,7 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
                 add_row(rows, count, "SIN2 HOLLOW  ODD");
                 add_row(rows, count, "HALF NASAL  EVEN");
                 add_row(rows, count, "DBL  GLASSY");
+                add_row(rows, count, "ACC: ACCENTS BRIGHTER");
                 break;
             }
             add_row(rows, count, "POS TO END EACH NOTE");
@@ -1076,7 +1077,7 @@ const char *help_param_words(uint8_t machine, int index) {
                 static const char *const taps[4] = {"GHOST HITS", "DIVISION", "EACH TO NEXT", "GHOST LENGTH"};
                 return taps[slot];
             }
-            if (machine_is_fm(machine)) return slot == 0 ? "MODULATOR WAVE" : "";
+            if (machine_is_fm(machine)) return slot == 0 ? "MODULATOR WAVE" : slot == 1 ? "ACCENT TO INDEX" : "";
             return machine_reads_scn(machine) ? kScnWords[slot] : "";
         default: return "";
     }
