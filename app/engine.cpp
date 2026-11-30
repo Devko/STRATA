@@ -1151,7 +1151,12 @@ bool Engine::apply_perform(const Command &command, int track, int step) {
             // The track's TYPE: the user's, or the machine's while none is chosen.
             const GenSettings settings = GenSettings::make(int(command.a), int(command.b),
                                                            int(command.c), int(command.d));
-            if (!generate_track(live(), track, gen_type(track), settings, command.u)) {
+            // In the ensemble (core/generate.hpp): the track's role read off the others.
+            GenTrackInfo info[kTracks];
+            gen_infos(info);
+            info[track].skip = false;
+            if (!generate_track(live(), track, gen_type(track), settings, command.u,
+                                gen_context(live(), info, track))) {
                 status_.bump_refused();
                 status_.bump_mutate_unchanged();
             }
@@ -1165,12 +1170,11 @@ bool Engine::apply_perform(const Command &command, int track, int step) {
             // (launch_refuses); the rest of the pattern still gets its parts.
             const GenSettings settings = GenSettings::make(int(command.a), int(command.b),
                                                            int(command.c), int(command.d));
-            bool changed = false;
-            for (int t = 0; t < kTracks; t++) {
-                if (muted_[t] || lane_borrowed(project_, t)) continue;
-                if (generate_track(live(), t, gen_type(t), settings, command.u)) changed = true;
-            }
-            if (!changed) status_.bump_refused();
+            // Written as an ensemble (review of 2026-11-30, proposal 2): the kicks, then the
+            // bass off them, then the answers in the bass's gaps (core/generate.hpp).
+            GenTrackInfo info[kTracks];
+            gen_infos(info);
+            if (generate_all(live(), info, settings, command.u) == 0) status_.bump_refused();
             break;
         }
 
@@ -3415,6 +3419,28 @@ GenType Engine::gen_type(int track) const {
     if (track < 0 || track >= kTracks) return GenType::mono;
     return gen_type_resolve(project_.settings.gen_type[track], machine_id_[track],
                             pool_[track].sampler.slices());
+}
+
+// What GEN reads of each track for its ensemble (core/generate.hpp): skipped when muted or
+// playing another pattern's lane, the type, the OSC page's SUB, SNARE's CLP, and the slices or
+// zones a SAMPLE track picks by note.
+void Engine::gen_infos(GenTrackInfo (&info)[kTracks]) const {
+    for (int t = 0; t < kTracks; t++) {
+        GenTrackInfo &i = info[t];
+        const uint8_t machine = machine_id_[t];
+        i.skip = muted_[t] || lane_borrowed(project_, t);
+        i.type = gen_type(t);
+        i.sub = machine_reads_osc(machine) ? params_[t].v[kKitAsrEnd + 2] : uint8_t(0);
+        i.clp = machine_is_snare(machine) ? params_[t].v[3] : uint8_t(0);
+        i.slices = 0;
+        i.zones = false;
+        if (machine == uint8_t(MachineId::sample)) {
+            const int zones = pool_[t].sampler.zone_count();
+            const int slices = zones >= 2 ? zones : pool_[t].sampler.slice_count();
+            i.slices = uint8_t(slices > 64 ? 64 : slices < 0 ? 0 : slices);
+            i.zones = zones >= 2;
+        }
+    }
 }
 
 // The project's copy, which is what PROJECT.BIN saves (core/project.hpp). Written whenever the
