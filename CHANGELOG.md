@@ -97,6 +97,10 @@ the project file format or the controls.
   its hits over the slices in loop order (LEAP the chance of another slice), and over zones by
   a repeating figure; WHAT NOTES on such a track rewrites the slices only. A SNARE part on a clap
   (CLP 32 or more) has two ghost notes at most.
+- **ENERGY up is a peak, ENERGY down keeps the off-beat hat.** Up lifts every hit towards full
+  velocity (the quiet ones most), opens a HAT track's off-beat hats from +32 when its OPN is up,
+  and never puts three ghosts in a row on a track. Down thins a HAT track's 16ths, then its
+  beats, and the off-beat hats last.
 - **ENERGY is FUNC + turn VALUE, on every screen.** The one knob from breakdown to peak no
   longer needs PERFORM: hold FUNC and turn VALUE on GRID, EDIT, the MIXER or anywhere else, an
   effect picked or not. FUNC + tap VALUE (no effect picked) drops it straight back to 0. A turn

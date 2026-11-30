@@ -32,6 +32,8 @@ uint32_t draw(uint32_t seed, int track, int step, uint32_t what, uint32_t n) {
 constexpr uint32_t kDrawStrength = 1;
 constexpr uint32_t kDrawGhost = 2;
 constexpr uint32_t kDrawVelocity = 3;
+constexpr uint32_t kDrawOpen = 4;
+constexpr int kOpenFrom = 32;        // the hats' off-beats start to open here
 
 // Where a step sits in a 16-step bar, as GEN counts it: 0 the one, 1 another beat, 2 an off-beat
 // 8th, 3 a 16th.
@@ -120,7 +122,16 @@ int energy_cut(int8_t energy, EnergyTier tier) {
 }
 
 int energy_strength(uint32_t seed, int track, int step, bool accent) {
-    const int band = (3 - position_class(step)) * 25;
+    return energy_strength(seed, track, step, accent, EnergyTier::mid);
+}
+
+int energy_strength(uint32_t seed, int track, int step, bool accent, EnergyTier tier) {
+    // The rank of each position class, 3 the strongest: the bar's (the one, a beat, an 8th, a
+    // 16th), or the hats' (the off-beat 8th, the one, a beat, a 16th).
+    constexpr int kBar[4] = {3, 2, 1, 0};
+    constexpr int kHats[4] = {2, 1, 3, 0};
+    const int cls = position_class(step);
+    const int band = (tier == EnergyTier::hats ? kHats[cls] : kBar[cls]) * 25;
     const int strength = band + int(draw(seed, track, step, kDrawStrength, 25)) + (accent ? 15 : 0);
     return strength > 99 ? 99 : strength;
 }
@@ -129,7 +140,22 @@ bool energy_keeps(int8_t energy, EnergyTier tier, uint32_t seed, int track, int 
                   bool accent) {
     const int cut = energy_cut(energy, tier);
     if (cut <= 0) return true;
-    return energy_strength(seed, track, step, accent) >= cut;
+    return energy_strength(seed, track, step, accent, tier) >= cut;
+}
+
+uint8_t energy_lift(uint8_t velocity, int8_t energy) {
+    if (energy <= 0) return velocity;
+    const int up = clamp_int(int(energy), 0, kEnergyRange);
+    const int v = clamp_int(int(velocity), 1, 127);
+    // v + (127 - v) * up / 128: half the headroom at +64, a shift since the range is 64.
+    return uint8_t(clamp_int(v + (((127 - v) * up + 64) >> 7), 1, 127));
+}
+
+bool energy_opens(int8_t energy, EnergyTier tier, uint32_t seed, int track, int step) {
+    if (tier != EnergyTier::hats || energy <= kOpenFrom || (step & 3) != 2) return false;
+    const int up = clamp_int(int(energy), 0, kEnergyRange) - kOpenFrom;    // 1 .. 32
+    // Each off-beat opens at its own point between +32 and +64: draw 0..31 < up.
+    return int(draw(seed, track, step, kDrawOpen, uint32_t(kEnergyRange - kOpenFrom))) < up;
 }
 
 uint8_t energy_probability(uint8_t probability, int8_t energy) {
@@ -160,6 +186,57 @@ bool energy_ghost(int8_t energy, EnergyTier tier, uint32_t seed, int track, int 
                                            : 40 + spread + (up >> 2);   // 40 .. 86
     velocity = uint8_t(clamp_int(v, 1, 127));
     return true;
+}
+
+namespace {
+
+// When on the way up empty `step` would take its ghost: the larger, the later. A ghost plays
+// once draw < weight * up * gain >> 14, so it turns on in the order of draw / weight; compared
+// by cross-multiplying, with the step as the tie-break, so no two steps turn on together.
+bool turns_on_later(uint32_t seed, int track, int a, int b) {
+    const int64_t da = int64_t(draw(seed, track, a, kDrawGhost, 100));
+    const int64_t db = int64_t(draw(seed, track, b, kDrawGhost, 100));
+    const int64_t ka = da * kGhostWeight[position_class(b)];
+    const int64_t kb = db * kGhostWeight[position_class(a)];
+    return ka != kb ? ka > kb : a > b;
+}
+
+bool empty_step(const TrackPattern &track, int s) {
+    return (track.steps[s].flags & (kStepTrig | kStepTrigless)) == 0;
+}
+
+}  // namespace
+
+bool energy_ghost_run(const TrackPattern &track, int length, int8_t energy, EnergyTier tier,
+                      uint32_t seed, int track_index, int step) {
+    (void)energy;
+    (void)tier;
+    const int n = clamp_int(length, 1, kStepsPerTrack);
+    if (n < 3) return false;
+    int index = step;
+    while (index >= n) index -= n;
+    if (index < 0) index = 0;
+    // Every window of three empty steps that holds this one: if it is the last of the three to
+    // take a ghost on the way up, it never does, so no three ghosts ever play in a row. Fixed per
+    // step, not per energy, so a ghost that has come never goes again as the knob climbs.
+    for (int first = -2; first <= 0; first++) {
+        int w[3];
+        bool all_empty = true;
+        for (int k = 0; k < 3; k++) {
+            int s = index + first + k;
+            if (s < 0) s += n;
+            if (s >= n) s -= n;
+            w[k] = s;
+            all_empty = all_empty && empty_step(track, s);
+        }
+        if (!all_empty) continue;
+        bool latest = true;
+        for (int k = 0; k < 3; k++) {
+            if (w[k] != index && !turns_on_later(seed, track_index, index, w[k])) latest = false;
+        }
+        if (latest) return true;
+    }
+    return false;
 }
 
 int energy_source_step(const TrackPattern &track, int length, int step) {

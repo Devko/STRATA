@@ -1467,6 +1467,14 @@ hit on every 16th, PLAY.
 - SOUNDS, step through the hat presets: OPN stays where it was. Hold OK, GENERATE with TYPE
   HATS: the off-beats come back open, with no locks on them (the step page shows none). `____`
 
+**W112. ENERGY as a peak (4 min).** Load the demo (FUNC menu, LOAD DEMO), A04 PEAK playing; the
+hat track's OPN at about 60 (W111).
+- FUNC + turn VALUE up from 0 to +64 slowly: the beat gets harder all the way, not only to +32;
+  from about +34 the off-beat hats start to open, all of them by +64. `____`
+- A01, FUNC + VALUE to +64: the clap's extra hits never come three in a row. `____`
+- FUNC + tap VALUE, then down to -32: the off-beat hats still play when the on-beat ones are
+  gone. Does the breakdown keep its pulse? Loudness at +64 against 0, by ear: `____` `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

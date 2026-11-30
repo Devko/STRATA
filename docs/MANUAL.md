@@ -1733,7 +1733,8 @@ moment is VALUE the tempo (or the morph, or the effect) again.
 
 **Turn it down and the beat thins out**, the way a DJ strips a track for a breakdown. Every track
 drops its weakest hits first (the 16ths, then the off-beat 8ths, then the beats; an accented step
-holds on longer), and the tracks go in an order: the hats straight away, then the percussion, the
+holds on longer; on a HAT track the 16ths, then the beats, and the off-beat hat last, since it is
+the one a techno groove hangs on), and the tracks go in an order: the hats straight away, then the percussion, the
 snare and the samples, the bass and lead lines, the pads, and the kick last, from -40. At -64 the
 drums and lines are gone and only the pads and textures play, on their strongest hits.
 
@@ -1742,7 +1743,10 @@ sound of the hit before them on the same track (one that plays every pass: a cra
 with FILL, a 1:4 hit or a step at 0% is passed over), so a ghost on a tuned kick is the same kick and a
 ghost on a bass line repeats the note it follows. The hats fill most, then the percussion, the
 snare and the samples, and the lines; the kick only in the top half, and pads and MID tracks
-never. A track with nothing on it stays silent. A ghost is one note even on a track whose arp is
+never. A track never gets three ghosts in a row. A track with nothing on it stays silent.
+Every hit that plays is lifted towards full velocity as well, the quiet ones most (half their
+headroom at +64), so the top of the knob still pushes a pattern with no empty steps. From +32 a
+HAT track's off-beat hats open one by one, all of them by +64, when its OPN is up (see HAT). A ghost is one note even on a track whose arp is
 on, and it lights no step and no trig glow in GRID: the lights show the pattern, not the fill.
 Steps with a probability play more often too: a 50% hat plays every pass at +64.
 

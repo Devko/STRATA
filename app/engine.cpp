@@ -4534,8 +4534,8 @@ void Engine::fire(const StepEvent &event) {
         }
         // HAT's OPN (dsp/hat.hpp): a step longer than one plays open. A roll's hits and an
         // ENERGY ghost are short, so closed.
-        trig.open = event.span_ticks == 0 && !event.ghost &&
-                    length_sixteenths(event.length_index) > kLengthSixteenthsOfStep[8];
+        trig.open = event.open || (event.span_ticks == 0 && !event.ghost &&
+                                   length_sixteenths(event.length_index) > kLengthSixteenthsOfStep[8]);
 
         // MIDI out's copy of the trig. An accent is the top velocity, the nearest thing MIDI
         // has, and a step with no gate lasts a step, because a note-on needs a note-off.
