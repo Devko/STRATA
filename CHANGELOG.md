@@ -101,6 +101,12 @@ the project file format or the controls.
 
 ### Gestures that moved
 
+- **CLR is back on every sample screen** (the second review, 2026-11-30). ZONES: CLR goes back
+  to the track menu as OK does; a zone is removed by holding OK, then holding it again within
+  2 s (`HOLD AGAIN: REMOVE 3`); turning A or B opens PREP on the zone, START and END's one home.
+  PREP SLICE: push B twice removes the point, CLR goes back. PREP WRITE: CLR goes back, dropping
+  an OK that waits for its second press. A run of CLRs now walks out to GRID and removes nothing.
+
 | Was | Is |
 | --- | --- |
 | FUNC + turn C in PERFORM: ENERGY | FUNC + turn VALUE, on every screen |

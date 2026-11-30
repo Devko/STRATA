@@ -155,6 +155,8 @@ struct UiProbe {
     static int track_menu_cursor(const Strata &app) { return app.track_menu_cursor_; }
     static bool zones_view(const Strata &app) { return app.zones_view_; }
     static bool prep_view(const Strata &app) { return app.prep_view_; }
+    // ZONES' and PREP's one write of a zone field, on the zone under ZONES' cursor.
+    static void zone_write(Strata &app, ZoneField field, uint32_t value) { app.zone_write(field, value); }
     static int help_screen(const Strata &app) { return int(app.help_place().screen); }
     static int prep_zone(const Strata &app) { return app.prep_zone_; }
     static int prep_zoom(const Strata &app) { return app.prep_zoom_; }
@@ -15416,16 +15418,19 @@ TEST(ui_zones_lists_the_zones_and_edits_the_sound_of_the_one_under_the_cursor) {
     key(ENAGA_KEY_DOWN);
     CHECK_EQ(UiProbe::zone_cursor(app), 1);
     CHECK_EQ(UiProbe::notice(app), "ZONE 2 C#4");
-    // A and B: START and END, a step each with no length known yet (480 frames).
+    // A and B: START and END live in PREP (review 2026-11-30, proposal 5), so either turn opens
+    // it on this zone and moves nothing; CLR comes back.
     app.on_encoder(0, 2);
-    CHECK_EQ(int(zone_in_kit(1).start), 960);
-    CHECK_EQ(UiProbe::notice(app), "Z2 STA 0.020S");
-    app.on_encoder(1, 1);                                // END: no length known, stays "to the end"
-    CHECK_EQ(int(zone_in_kit(1).end), 0);
-    app.on_key(ENAGA_KEY_F1, true);
-    app.on_encoder(0, -1);                               // FUNC: a millisecond
-    app.on_key(ENAGA_KEY_F1, false);
-    CHECK_EQ(int(zone_in_kit(1).start), 912);
+    CHECK(UiProbe::prep_view(app));
+    CHECK_EQ(UiProbe::notice(app), "PREP T1 Z2");
+    CHECK_EQ(int(zone_in_kit(1).start), 0);
+    key(ENAGA_KEY_CLR);
+    CHECK(!UiProbe::prep_view(app));
+    CHECK(UiProbe::zones_view(app));
+    CHECK_EQ(UiProbe::zone_cursor(app), 1);
+    app.on_encoder(1, 1);
+    CHECK(UiProbe::prep_view(app));
+    key(ENAGA_KEY_CLR);
     // C, D: LVL and TUN; FUNC + C: GAIN.
     app.on_encoder(2, -30);
     CHECK_EQ(int(zone_in_kit(1).level), int(kZoneLevelMin));
@@ -15458,10 +15463,18 @@ TEST(ui_zones_lists_the_zones_and_edits_the_sound_of_the_one_under_the_cursor) {
     CHECK_EQ(int(zone_in_kit(0).start), 0);
     CHECK_EQ(int(zone_in_kit(0).level), 0);
     CHECK(app_storage().dirty());
-    // OK goes back to the track menu's rows, CLR there closes it.
+    // OK goes back to the track menu's rows, and so does CLR; CLR there closes it.
     key(ENAGA_KEY_OK);
     CHECK(!UiProbe::zones_view(app));
     CHECK(UiProbe::track_menu(app));
+    CHECK_EQ(UiProbe::notice(app), "TRACK MENU");
+    key(ENAGA_KEY_OK);
+    pump(2);
+    CHECK(UiProbe::zones_view(app));
+    key(ENAGA_KEY_CLR);
+    CHECK(!UiProbe::zones_view(app));
+    CHECK(UiProbe::track_menu(app));
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 3);
     key(ENAGA_KEY_CLR);
     CHECK(!UiProbe::track_menu(app));
 }
@@ -15483,12 +15496,13 @@ TEST(ui_zones_the_sampler_takes_a_sound_edit_on_a_loaded_zone) {
     sampler.set_zones(layout);
     CHECK_EQ(sampler.zone_count(), 2);
     zones_open();
-    // A with the length known: a 128th of 4,800 frames is 38 a click.
-    app.on_encoder(0, 1);
+    // START, as PREP's A writes it (ZONES' A opens PREP): the sampler moves its window with no
+    // reload.
+    UiProbe::zone_write(app, ZoneField::start, 38);
     pump(2);
     CHECK_EQ(int(zone_in_kit(0).start), 38);
-    CHECK_EQ(sampler.window_start(), 38);              // the sampler moved its window
-    key(ENAGA_KEY_OK);
+    CHECK_EQ(sampler.window_start(), 38);
+    key(ENAGA_KEY_CLR);                                  // ZONES -> the track menu
     key(ENAGA_KEY_CLR);
     layout.count = 0;                                    // the inbox outlives fresh()
     sampler.set_sample(nullptr, 0, 1, 48000.0f);
@@ -15512,25 +15526,49 @@ TEST(ui_zones_the_first_edit_of_a_track_loaded_as_its_file_loads_it_as_a_zone) {
     key(ENAGA_KEY_CLR);
 }
 
-TEST(ui_zones_clr_twice_removes_and_func_up_down_moves) {
+namespace {
+
+// OK held on ZONES past the hold time, then let go.
+void zones_ok_hold() {
+    the_app().on_key(ENAGA_KEY_OK, true);
+    g_ms += 600;
+    pump(2);
+    the_app().on_key(ENAGA_KEY_OK, false);
+    pump(1);
+}
+
+}  // namespace
+
+// Review 2026-11-30, proposal 5: CLR is back on every sample screen, so removing a zone moved to
+// OK held, asked twice (each hold within 2 s of the first).
+TEST(ui_zones_ok_held_twice_removes_and_func_up_down_moves) {
     Strata &app = fresh();
     zone_track(3);
     zones_open();
     key(ENAGA_KEY_DOWN);                                 // zone 2, B.WAV
-    key(ENAGA_KEY_CLR);
-    CHECK_EQ(UiProbe::notice(app), "CLR AGAIN: REMOVE 2");
+    zones_ok_hold();
+    CHECK(UiProbe::zones_view(app));                     // the hold's release goes nowhere
+    CHECK_EQ(UiProbe::notice(app), "HOLD AGAIN: REMOVE 2");
     CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 3);
-    key(ENAGA_KEY_CLR);
+    zones_ok_hold();
     CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 2);
     CHECK(std::strcmp(zone_in_kit(1).path, "/SAMPLES/C.WAV") == 0);
     CHECK_EQ(UiProbe::notice(app), "Z2 REMOVED");
-    // A CLR long after the first asks again.
-    key(ENAGA_KEY_CLR);
+    // A hold long after the first asks again.
+    zones_ok_hold();
     g_ms += 3000;
     pump(2);
-    key(ENAGA_KEY_CLR);
+    zones_ok_hold();
     CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 2);
-    CHECK_EQ(UiProbe::notice(app), "CLR AGAIN: REMOVE 2");
+    CHECK_EQ(UiProbe::notice(app), "HOLD AGAIN: REMOVE 2");
+    // A plain OK after a hold goes back and removes nothing.
+    key(ENAGA_KEY_OK);
+    CHECK(!UiProbe::zones_view(app));
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 2);
+    key(ENAGA_KEY_OK);
+    pump(2);
+    CHECK(UiProbe::zones_view(app));
+    key(ENAGA_KEY_DOWN);
     // FUNC + UP: C.WAV up to zone 1, and the track's file with it.
     shift_key(ENAGA_KEY_UP);
     CHECK(std::strcmp(zone_in_kit(0).path, "/SAMPLES/C.WAV") == 0);
@@ -15555,9 +15593,10 @@ TEST(ui_zones_on_a_track_with_no_zones_says_how_to_add_them) {
     CHECK_EQ(UiProbe::notice(app), "ADD ZONES IN SAMPLES");
     key(ENAGA_KEY_PUSH_A);
     CHECK_EQ(UiProbe::notice(app), "ADD ZONES IN SAMPLES");
-    key(ENAGA_KEY_CLR);
+    zones_ok_hold();
     CHECK_EQ(UiProbe::notice(app), "NO ZONES TO REMOVE");
-    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_CLR);
+    CHECK_EQ(UiProbe::notice(app), "TRACK MENU");
     key(ENAGA_KEY_CLR);
 }
 
@@ -15872,8 +15911,9 @@ TEST(ui_prep_opens_on_the_zone_under_zones_cursor_and_clr_goes_back) {
 }
 
 TEST(ui_prep_clr_presses_on_the_way_out_never_remove_a_zone) {
-    // Review 2026-11-30, B1: CLR out of PREP lands on ZONES, where CLR twice removes the zone
-    // under the cursor. A run of CLR presses to get out removed a zone, with no undo.
+    // Review 2026-11-30, B1 and proposal 5: CLR out of PREP lands on ZONES, where CLR twice used
+    // to remove the zone under the cursor. CLR is back on every sample screen now, so a run of
+    // CLRs walks out, PREP to ZONES to the track menu to GRID, and removes nothing.
     Strata &app = fresh();
     zone_track(3);
     zones_open();
@@ -15882,35 +15922,19 @@ TEST(ui_prep_clr_presses_on_the_way_out_never_remove_a_zone) {
     CHECK(UiProbe::prep_view(app));
     key(ENAGA_KEY_CLR);                               // out of PREP, onto ZONES
     CHECK(UiProbe::zones_view(app));
+    CHECK(notice_is(app, "ZONES"));
     key(ENAGA_KEY_CLR);
+    CHECK(!UiProbe::zones_view(app));
+    CHECK(UiProbe::track_menu(app));
+    CHECK(notice_is(app, "TRACK MENU"));
     key(ENAGA_KEY_CLR);
     pump(2);
+    CHECK(!UiProbe::track_menu(app));
     CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 3);
-    CHECK(notice_is(app, "OK GOES BACK"));
-    // The run goes on as long as the presses come within 2 s of each other.
-    g_ms += 1500;
-    pump(1);
-    key(ENAGA_KEY_CLR);
-    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 3);
-    // After a pause, CLR twice removes as ever.
-    g_ms += 2500;
-    pump(1);
-    key(ENAGA_KEY_CLR);
-    CHECK(notice_is(app, "CLR AGAIN: REMOVE 2"));
-    key(ENAGA_KEY_CLR);
-    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 2);
-    // OK out of PREP arms nothing: CLR twice straight after it removes.
-    key(ENAGA_KEY_PUSH_C);
-    CHECK(UiProbe::prep_view(app));
-    key(ENAGA_KEY_OK);
-    key(ENAGA_KEY_CLR);
-    CHECK(notice_is(app, "CLR AGAIN: REMOVE 2"));
-    key(ENAGA_KEY_OK);
-    key(ENAGA_KEY_CLR);
 }
 
 TEST(ui_prep_confirmations_lapse_after_two_seconds) {
-    // Review 2026-11-30, B2: CLR AGAIN: REMOVE on SLICE and OK AGAIN: WRITE stayed armed until
+    // Review 2026-11-30, B2: B AGAIN: REMOVE on SLICE and OK AGAIN: WRITE stayed armed until
     // another key; every confirmation lasts 2 s (docs/CONTROLS.md, rule 5).
     Strata &app = fresh();
     prep_take();
@@ -15923,15 +15947,15 @@ TEST(ui_prep_confirmations_lapse_after_two_seconds) {
     key(ENAGA_KEY_OK);
     pump(1);
     CHECK_EQ(int(prep_kit().slice_man.count), 1);
-    key(ENAGA_KEY_CLR);
-    CHECK(notice_is(app, "CLR AGAIN: REMOVE"));
+    key(ENAGA_KEY_PUSH_B);
+    CHECK(notice_is(app, "B AGAIN: REMOVE"));
     g_ms += 2500;
     pump(2);
-    key(ENAGA_KEY_CLR);
+    key(ENAGA_KEY_PUSH_B);
     pump(1);
     CHECK_EQ(int(prep_kit().slice_man.count), 1);     // asked again, not removed
-    CHECK(notice_is(app, "CLR AGAIN: REMOVE"));
-    key(ENAGA_KEY_CLR);
+    CHECK(notice_is(app, "B AGAIN: REMOVE"));
+    key(ENAGA_KEY_PUSH_B);
     pump(1);
     CHECK_EQ(int(prep_kit().slice_man.count), 0);
     key(ENAGA_KEY_SELECT_RIGHT);                      // WRITE
@@ -15944,9 +15968,9 @@ TEST(ui_prep_confirmations_lapse_after_two_seconds) {
     key(ENAGA_KEY_OK);
     CHECK(notice_is(app, "OK AGAIN: WRITE"));         // asked again, nothing written
     CHECK(!app_storage().prep_writing());
-    key(ENAGA_KEY_CLR);                               // takes the OK back
-    key(ENAGA_KEY_CLR);                               // and leaves
+    key(ENAGA_KEY_CLR);                               // back, the OK dropped with it
     CHECK(!UiProbe::prep_view(app));
+    CHECK(!app_storage().prep_writing());
     key(ENAGA_KEY_CLR);
     post_track(Cmd::set_slice_mode, 0, kSliceEqual);
     pump(2);
@@ -16024,14 +16048,14 @@ TEST(ui_prep_slice_places_moves_snaps_and_removes_points_by_hand) {
     CHECK_EQ(UiProbe::prep_point(app), 1);
     CHECK(prep_kit().slice_man.at[1] > moved);
     check_layout(app, "PREP SLICE, MAN");
-    // LEFT walks back; CLR twice removes.
+    // LEFT walks back; push B twice removes (CLR is back on every sample screen).
     key(ENAGA_KEY_LEFT);
     CHECK_EQ(UiProbe::prep_point(app), 0);
     key(ENAGA_KEY_RIGHT);
-    key(ENAGA_KEY_CLR);
-    CHECK(notice_is(app, "CLR AGAIN: REMOVE"));
-    CHECK(UiProbe::prep_view(app));                   // CLR does not leave SLICE
-    key(ENAGA_KEY_CLR);
+    key(ENAGA_KEY_PUSH_B);
+    CHECK(notice_is(app, "B AGAIN: REMOVE"));
+    CHECK_EQ(int(prep_kit().slice_man.count), 2);
+    key(ENAGA_KEY_PUSH_B);
     pump(1);
     CHECK(notice_is(app, "POINT 2 REMOVED"));
     CHECK_EQ(int(prep_kit().slice_man.count), 1);
@@ -16108,8 +16132,8 @@ TEST(ui_prep_write_asks_twice_and_puts_the_new_file_on_the_track) {
     key(ENAGA_KEY_OK);
     CHECK(notice_is(app, "OK AGAIN: WRITE"));
     check_layout(app, "PREP WRITE, asked");
-    key(ENAGA_KEY_CLR);
-    CHECK(notice_is(app, "WRITE CANCELLED"));
+    key(ENAGA_KEY_LEFT);                              // any other key drops the OK
+    CHECK(notice_is(app, "WRITE: OK TWICE"));
     CHECK(UiProbe::prep_view(app));
     key(ENAGA_KEY_OK);
     key(ENAGA_KEY_OK);

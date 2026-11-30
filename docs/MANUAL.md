@@ -848,7 +848,7 @@ zones and edits the one under the cursor:
 | Key | Does |
 | --- | --- |
 | UP / DOWN | the zone, which plays (a BAR zone waits for the beat) |
-| A / B | START / END, a 128th of the file a click; with FUNC, a millisecond |
+| A / B | opens PREP on this zone: START and END are set there, on the waveform |
 | C | LVL; with FUNC, GAIN in half dB |
 | D | TUN |
 | push A, LEFT / RIGHT | MODE |
@@ -856,8 +856,8 @@ zones and edits the one under the cursor:
 | push C | PREP for this zone (below) |
 | push D | SAMPLES, to put another file on this zone (its settings stay) |
 | FUNC + UP / DOWN | moves the zone, and so its note |
-| CLR twice | removes the zone |
-| OK | back to the track menu |
+| OK held, held again | removes the zone (`HOLD AGAIN: REMOVE 3`, then `Z3 REMOVED`) |
+| OK or CLR | back to the track menu |
 
 The SRC page's file line on a zone track reads `Z1/3 KICK.WAV ONE`: the picture is zone 1's, of
 three. PROJECT's SMP line marks a loaded zone track with a small Z.
@@ -882,7 +882,7 @@ in front of it, or too quiet, plays right with the beat running.
 | push C | hear it; again stops |
 | push D | NORM: the GAIN that brings the loudest point between START and END to -1 dBFS; again sets GAIN back to 0 |
 | UP / DOWN | the zone before or after |
-| OK or CLR | back to the track menu, or to ZONES |
+| OK or CLR | back to the track menu, or to ZONES; CLR does the same on SLICE and WRITE |
 
 "The first sound" is the first point above -50 dBFS, so a little hiss before a take counts as
 silence. NORM never turns a sample down. A track with one file becomes a track of one zone, which
@@ -903,7 +903,7 @@ want them: push D steps EVEN, AUTO and MAN. MAN starts from the cuts you hear, t
 | C | ZOOM |
 | push C | hear the slice that starts at the point; again stops |
 | OK | add a point: where push C's slice is playing, or else halfway to the next point |
-| CLR, CLR | remove the point |
+| push B, push B | remove the point |
 
 To chop a loop while it plays, push C on the first point and press OK on each hit as you hear it.
 Up to 15 points make 16 slices, C4 playing the first as always. In MAN the SLC knob reads `MAN`.
@@ -912,6 +912,9 @@ AUTO (`T8 SLICES RESET`). SLICE is for a track's one file; zones are not sliced,
 keys go from TRIM straight to WRITE.
 
 <p><img src="screens/prep_slice.png" width="256" alt="PREP SLICE: points placed by hand"></p>
+
+On ZONES, PREP and the track menu CLR only ever goes back, so pressing it a few times walks out to
+GRID without removing anything on the way.
 
 **Writing the result.** The last page, WRITE, turns the prep into a file of its own: OK, and OK
 again, renders START to END with GAIN into a new WAV named after the original with `-E1` (then

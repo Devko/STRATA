@@ -375,6 +375,7 @@
         if (!track_menu_ && prep_view_) close_prep();
         if (!track_menu_ && zones_view_) close_zones();
         service_prep();
+        service_zones();
         if (!track_ok_held_) return;
         if (!track_ok_target()) {
             track_ok_held_ = false;

@@ -142,6 +142,13 @@ HOME "system", PLAY "◀◀", STOP "▶▶", MIXER "fx", EDIT "rec src".
    `OK AGAIN: DELETE`, `OK AGAIN: OPEN`, `CLR AGAIN: REMOVE`, `DOWN AGAIN: REPLACE`, `A AGAIN:
    HEAR`. A delete that starts on a push asks `OK TWICE: DELETE` first. tools/check_rules.sh
    holds the wording.
+6. **CLR goes back on a screen stacked over another** (the second review, 2026-11-30): on the
+   track menu, ZONES and every PREP page, CLR is back and nothing else, so a run of CLRs walks
+   out to GRID and never removes or clears on the way. A removal there sits on a push or on OK
+   held, asked twice as in rule 5 (`B AGAIN: REMOVE`, `HOLD AGAIN: REMOVE 3`).
+7. **One value has one home.** Where two screens could set the same thing, one sets it and the
+   other opens it: a zone's START and END are set in PREP, with the waveform and zero-cross snap;
+   turning A or B on ZONES opens PREP on that zone.
 
 ## Function block
 
@@ -490,15 +497,15 @@ move) loads the track again.
 | --- | --- | --- |
 | UP / DOWN | The zone; it plays, held until the cursor moves on (a BAR zone does not: nothing but a cut would stop it) | `ZONE 3 D4` |
 | FUNC + UP / DOWN | Moves the zone up or down the list, which moves its note | `MOVED TO 2 C#4`, `AT THE END` |
-| Turn A / B | START / END, a 128th of the file a click; FUNC: a millisecond. END past the file's end is `OF FILE` (the whole rest) | `Z3 STA 0.120S`, `Z3 END OF FILE` |
+| Turn A / B | Opens PREP on this zone, where START and END are set (rule 7); CLR there comes back here | `PREP T8 Z3` |
 | Turn C | LVL, -24 to +6 dB; FUNC: GAIN, half a dB, 0 to +48 | `Z3 LVL -3DB`, `Z3 GAIN +1.5DB` |
 | Turn D | TUN, -24 to +24 semitones | `Z3 TUN +2` |
 | Push A, LEFT / RIGHT | MODE: ONE, LOOP, BAR1, BAR2, BAR4, BAR8 (LEFT goes back) | `Z3 BAR2` |
 | Push B | CHK: OFF, 1, 2, 3, 4 | `Z3 CHK 1` |
 | Push C | PREP for this zone (below, "PREP"); OK or CLR there comes back here | `PREP T8 Z3` |
 | Push D | SAMPLES for this zone: OK there puts the file on it, its settings kept (`ZONE 3 LOADING`); CLR at the top comes back here | |
-| CLR twice | Removes the zone (within 2 s); the ones after it move a note down. CLRs that follow the CLR that left PREP, each within 2 s of the last, are the way out and remove nothing | `CLR AGAIN: REMOVE 3`, `Z3 REMOVED`, `OK GOES BACK` |
-| OK | Back to the track menu's rows | `TRACK MENU` |
+| OK held twice | Removes the zone: held 500 ms it asks, held again within 2 s it removes; the ones after it move a note down. The release of a hold goes nowhere | `HOLD AGAIN: REMOVE 3`, `Z3 REMOVED`, `NO ZONES TO REMOVE` |
+| OK / CLR | Back to the track menu's rows (rule 6) | `TRACK MENU` |
 
 FUNC + OK / CLR stay redo and undo, FUNC + push A / B / C / D the kill switches, FUNC + LEFT /
 RIGHT free. A turn or push with no zones says `ADD ZONES IN SAMPLES`.
@@ -552,8 +559,9 @@ and a mark under the waveform where the track plays. Samples step, PREP PR 2 (SL
 | Turn C | ZOOM, as on TRIM | `ZOOM X16` |
 | Push C | Hear the slice that starts at the point (C4 is slice 1), held; again stops | `HEARING`, `HEAR OFF` |
 | OK | A point at the playhead while push C plays the slice (chop while you hear it), else halfway from the point to the next, even while the pattern plays the track | `POINT 4 ADDED`, `15 POINTS: FULL`, `A POINT IS THERE`, `NO ROOM HERE` |
-| CLR, CLR | The point removed | `CLR AGAIN: REMOVE`, `POINT 4 REMOVED`, `NO POINT TO REMOVE` |
-| Turn B / D, push B | Nothing here: they are TRIM's | `ON TRIM: B AND D` |
+| Push B, push B | The point removed | `B AGAIN: REMOVE`, `POINT 4 REMOVED`, `NO POINT TO REMOVE` |
+| CLR | Back to the track menu or ZONES, as on TRIM (rule 6) | `TRACK MENU`, `ZONES` |
+| Turn B / D | Nothing here: they are TRIM's | `ON TRIM: B AND D` |
 | UP / DOWN | As on TRIM (back to TRIM on another zone) | `ONE ZONE ONLY` |
 
 An edit in EVEN or AUTO first makes the cuts heard into MAN points, so nothing else moves. In MAN
@@ -573,9 +581,9 @@ SLC MAN's points moved with the window. The file on the card is never written ov
 | Key | Does | Says |
 | --- | --- | --- |
 | OK, OK | Write it | `OK AGAIN: WRITE`, `WRITING`, then `WROTE KICK-E1.WAV`, or `NOT WRITTEN: CARD FULL` (the part written is removed and the track stays on its file), `PREP: NOT LOADED`, `WRITE REFUSED` |
-| CLR | Takes an OK back; again, back to the track menu or ZONES | `WRITE CANCELLED`, `TRACK MENU`, `ZONES` |
+| CLR | Back to the track menu or ZONES (rule 6); an OK waiting for its second press goes with it | `TRACK MENU`, `ZONES` |
 | UP / DOWN | The zone before or after | `PREP Z2`, `ONE ZONE ONLY` |
-| A-D turns and pushes, LEFT / RIGHT | Nothing here | `WRITE: OK TWICE` |
+| A-D turns and pushes, LEFT / RIGHT | Nothing here; an OK waiting for its second press lapses | `WRITE: OK TWICE` |
 
 ## FEEL (the PATTERN page)
 
