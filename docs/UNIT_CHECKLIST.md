@@ -1449,6 +1449,10 @@ track 8, in a project saved at least once. PLAY.
 - On a PC, the new file is in the project's SAMPLES folder and the original is unchanged. A new,
   never-saved project: WRITE says `TO /RECORD` and writes there. `____`
 
+**Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
+`W14: MAX 61.2`.
+
+---
 **W110. The second review's fixes (4 min).** A SAMPLE track with three zones (W103), PLAY.
 - ZONES, push C on zone 2 (PREP), then CLR three times quickly: `ZONES`, then `OK GOES BACK`;
   all three zones are still listed. Wait 3 s, CLR twice: `CLR AGAIN: REMOVE 2`, then it goes.
@@ -3692,3 +3696,11 @@ hat track's OPN at about 60 (W111).
 - HAT, CLOSED and OPEN and RIDE: the tone is the same, with less harsh fizz at the very top. `____`
 - SNR, 909SN and 808SN: each hit has a short downward bend at its start, more "struck"; TUN
   still sets the pitch it settles on. `____`
+**W116. The TECHNO kick and level-matched SOUNDS (4 min).** Load the demo (FUNC menu, LOAD
+DEMO), A01 playing.
+- The kick is TECHNO: SOUNDS on track 1 shows NOW on TECHNO, the first row after AS WAS. Is the
+  kick on top of the mix without burying the bass? `____`
+- SOUNDS on track 2, then on track 6 and 7: walk each list with OK. The level stays about the
+  same from sound to sound (PAD, STRING and SWELL on track 7 are quieter). Biggest jump by ear:
+  `____`
+- A03 BREAK against A04 PEAK: BREAK is the quieter of the two. `____`

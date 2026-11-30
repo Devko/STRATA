@@ -68,7 +68,8 @@ TEST(factory_the_kit_has_drums_on_1_to_4_and_music_on_5_to_8_and_every_track_can
         CHECK_EQ(int(k.machine), int(spec[t]));
         // A blank kit has LVL 0: that was the silent NEW project this module exists to fix.
         CHECK(k.params[kLvl] >= 64);
-        CHECK(k.level > 0.5f && k.level <= 1.5f);           // 1.5: the MIXER fader ceiling
+        // 1.5: the MIXER fader ceiling. 0.4: the TECHNO kick's fader is the lowest (core/factory.cpp).
+        CHECK(k.level > 0.4f && k.level <= 1.5f);
         for (int i = 0; i < kKitParams; i++) CHECK(k.params[i] <= 127);
         CHECK_EQ(int(k.sample[0]), 0);
     }
