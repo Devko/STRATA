@@ -491,6 +491,17 @@ public:
     // slot (1-8) that failed, for `KIT 3 EMPTY`.
     uint8_t section_kit_lates() const { return sk_lates_; }
     uint8_t section_kit_errors() const { return sk_errors_; }
+    // Preload (review 2026-11-30, proposal 9): the tracks whose file for the held section kit is
+    // loaded and handed over (Cmd::stage_sample), and how many such files have played from a
+    // boundary since start. Tests and the `kit landed` log line.
+    uint8_t staged_tracks() const { return staged_; }
+    uint32_t staged_landings() const { return stage_landings_; }
+    // The song kit a section landed last (1-8), 0 after a project load or a recall from the kit
+    // browser, and whether the kit was edited since it landed. SAVE writes the kit as it plays
+    // into KIT.BIN and leaves KIT_n.BIN as stored, so the section's next start plays the stored
+    // kit: SAVE says so when edits would be left out of it (review 2026-11-30, proposal 9).
+    uint8_t live_song_kit() const { return live_kit_; }
+    bool live_kit_edited() const { return live_kit_ != 0 && live_kit_edited_; }
     uint8_t section_kit_error() const { return sk_error_slot_; }
 
     // --- your own sounds (core/usersounds.hpp) -----------------------------
@@ -616,8 +627,11 @@ public:
     void note_file_info(int track, uint32_t frames, uint32_t frames_rate, uint32_t file_rate) {
         if (track < 0 || track >= kTracks || frames_rate == 0) return;
         // 32-bit only (a 64-bit divide drags libgcc's unwinder into the link, see progress()).
-        file_ms_[track] = frames / frames_rate * 1000u + frames % frames_rate * 1000u / frames_rate;
-        file_rate_[track] = file_rate;
+        // A staged file's (preload, below) waits beside the playing one's until its kit lands.
+        uint32_t *ms = staging_ ? stage_ms_ : file_ms_;
+        uint32_t *rate = staging_ ? stage_rate_ : file_rate_;
+        ms[track] = frames / frames_rate * 1000u + frames % frames_rate * 1000u / frames_rate;
+        rate[track] = file_rate;
     }
 
     // True while a PROJECT load is in flight -- the job that rewrites pattern memory a pass at a
@@ -815,7 +829,29 @@ private:
     // song kit it was for, and whether it was late; the Status counters last seen.
     void service_section_kits();
     void forget_song_kits();
-    void section_kit_landed(bool late);
+    void section_kit_landed(bool late, uint8_t taken);
+
+    // Preload (review 2026-11-30, proposal 9). A held section kit's files that differ from the
+    // playing ones are loaded, one job each, into the tracks' staging slots (core/samplepool.hpp)
+    // during the section before, and handed over with Cmd::stage_sample. The audio side takes
+    // them at the boundary with the kit (Status::section_kit_staged); the main context then
+    // swaps the slots and releases the ranges they replaced, which nothing reads any more. A
+    // file that would stream, a zone track, a file that does not fit beside the playing one, or
+    // a kit dropped: nothing is staged, and the file loads after the boundary as before.
+    void start_stage();
+    void hand_stage_over(int track, int channels);
+    void stage_drop(uint8_t tracks);           // ranges staged and never taken
+    int load_slot(int track) const { return staging_ ? staging_slot(track) : track; }
+    uint8_t stage_queue_ = 0;                  // tracks to stage for the held kit
+    uint8_t staged_ = 0;                       // staged and posted, waiting for the boundary
+    uint8_t stage_hand_ = 0;                   // the hand-off the job in flight stages for
+    bool staging_ = false;                     // the sample job in flight is a stage
+    uint32_t stage_landings_ = 0;
+    uint8_t live_kit_ = 0;
+    bool live_kit_edited_ = false;
+    WaveOverview stage_overviews_[kTracks];
+    uint32_t stage_ms_[kTracks] = {};
+    uint32_t stage_rate_[kTracks] = {};
     bool sk_busy_ = false;         // posted, and the audio side has not answered yet
     uint8_t sk_hand_ = 0;
     int sk_entry_ = -1;            // the entry of the last kit posted, -1 none

@@ -748,7 +748,11 @@ a CHAIN entry opens its SECTION view; the list's own keys are unchanged.
 - **A KIT is read from the card one entry ahead** and lands on its entry's first step. One the
   entry could not get in time (the chain's first entry as it starts, a slow card) lands at once
   and says `KIT LATE`; an empty or damaged song kit says `KIT K3 NOT READ` and the entry plays
-  with the kit it has. A track whose sample differs is silent until its file is in.
+  with the kit it has. A sample that differs loads during the entry before, into the track's
+  staging range beside the playing one, and plays from the boundary (review 2026-11-30, proposal
+  9); one that does not fit beside it, would stream, or is a zone track's is silent until it is
+  in, after the boundary. SAVE with a song kit playing that was edited since it landed says
+  `SAVING  K2 UNCHANGED`: the save keeps the edit in KIT.BIN, not in KIT_2.BIN.
 - `--` leaves that thing as it is, so an entry with every field `--` plays exactly as a chain
   entry always has. NRG, BPM and TRN leave `--` on any turn, at ENERGY 0, the tempo playing and
   TRANSPOSE 0.

@@ -497,6 +497,8 @@ const Expect kTable[] = {
     // 1,076-byte write.
     {Cmd::clear_sample, kDirtyKit, "clear_sample"},
     {Cmd::set_sample, kDirtyKit, "set_sample"},
+    // A section's staged sample reaches the kit only when its kit lands, which marks the kit then.
+    {Cmd::stage_sample, 0u, "stage_sample"},
     // A streamed file is the same swap's second half. Attaching its stream changes nothing on
     // the card: it is the card side telling the audio side the stream is open.
     {Cmd::set_stream, kDirtyKit, "set_stream"},
@@ -6468,6 +6470,88 @@ TEST(storage_a_section_kit_lands_on_its_entrys_boundary) {
     CHECK_EQ(int(kit_value(0, kLvl)), 120);
     host.set_running(false);
     post(Cmd::set_chain, 0, 0, 0);
+    pump(2);
+}
+
+// Review 2026-11-30, proposal 9: a section kit's file that differs from the playing one loads
+// during the section before, into the track's staging slot, and plays from the boundary: no
+// placeholder at the section's start, and the old file plays until then.
+TEST(storage_a_section_kits_sample_is_loaded_ahead_and_plays_from_the_boundary) {
+    section_kit_project(2);
+    FakeHost &host = FakeHost::the();
+    make_wav("/SAMPLES/A.WAV", 48000, 1, 16, 3000);
+    make_wav("/SAMPLES/B.WAV", 48000, 2, 16, 5000);
+    kit_sample(kLoopTrack, "/SAMPLES/B.WAV");
+    CHECK(storage().request_kit_save(Storage::kSongKitFirst + 1));
+    CHECK(kit_settle());
+    kit_sample(kLoopTrack, "/SAMPLES/A.WAV");
+    CHECK(load_sample(kLoopTrack));
+    CHECK_EQ(slot_of(kLoopTrack).frames, 3000u);
+    const uint32_t landings = storage().staged_landings();
+
+    host.set_running(true);
+    sk_tick();
+    post(Cmd::set_chain, 0, 0, 1);
+    // Entry 1 plays A while B loads beside it.
+    for (int i = 0; i < 60 && storage().staged_tracks() == 0; i++) sk_tick();
+    CHECK_EQ(int(storage().staged_tracks()), 1 << kLoopTrack);
+    CHECK_EQ(int(engine().chain().entry), 0);
+    CHECK_EQ(slot_of(kLoopTrack).frames, 3000u);
+    CHECK(slot_of(kLoopTrack).state == SampleState::ready);
+    CHECK(storage().samples().slot(staging_slot(kLoopTrack)).state == SampleState::ready);
+    const uint32_t used = storage().samples().used();
+    for (int i = 0; i < 400 && engine().chain().entry != 1; i++) sk_tick();
+    CHECK_EQ(int(engine().chain().entry), 1);
+    pump(2);
+    // B is the track's own, never through the placeholder, and A's range is given back.
+    CHECK_EQ(storage().staged_landings(), landings + 1);
+    CHECK(slot_of(kLoopTrack).state == SampleState::ready);
+    CHECK_EQ(slot_of(kLoopTrack).frames, 5000u);
+    CHECK_EQ(int(slot_of(kLoopTrack).channels), 2);
+    CHECK(storage().samples().slot(staging_slot(kLoopTrack)).state == SampleState::empty);
+    CHECK(storage().samples().used() < used);
+    CHECK(std::strcmp(engine().project().kit.tracks[kLoopTrack].sample, "/SAMPLES/B.WAV") == 0);
+    CHECK(storage().has_overview(kLoopTrack));
+    CHECK(storage().last_error() == nullptr);
+    // K2 plays: an edit now is the project's and not K2's, which SAVE says (live_kit_edited).
+    CHECK_EQ(int(storage().live_song_kit()), 2);
+    CHECK(!storage().live_kit_edited());
+    storage().note_command(Cmd::set_param, 0, -1);
+    CHECK(storage().live_kit_edited());
+    // Nothing queued to load again after the boundary.
+    CHECK(settle());
+    CHECK_EQ(slot_of(kLoopTrack).frames, 5000u);
+    CHECK_EQ(storage().staged_landings(), landings + 1);
+    host.set_running(false);
+    post(Cmd::set_chain, 0, 0, 0);
+    pump(2);
+}
+
+// A kit dropped before its boundary (here the chain turned off) takes its staged file with it:
+// the range is given back and the track keeps playing its own.
+TEST(storage_a_staged_sample_is_given_back_when_its_kit_is_dropped) {
+    section_kit_project(2);
+    FakeHost &host = FakeHost::the();
+    make_wav("/SAMPLES/A.WAV", 48000, 1, 16, 3000);
+    make_wav("/SAMPLES/B.WAV", 48000, 1, 16, 5000);
+    kit_sample(kLoopTrack, "/SAMPLES/B.WAV");
+    CHECK(storage().request_kit_save(Storage::kSongKitFirst + 1));
+    CHECK(kit_settle());
+    kit_sample(kLoopTrack, "/SAMPLES/A.WAV");
+    CHECK(load_sample(kLoopTrack));
+    const uint32_t used = storage().samples().used();
+    host.set_running(true);
+    sk_tick();
+    post(Cmd::set_chain, 0, 0, 1);
+    for (int i = 0; i < 60 && storage().staged_tracks() == 0; i++) sk_tick();
+    CHECK_EQ(int(storage().staged_tracks()), 1 << kLoopTrack);
+    post(Cmd::set_chain, 0, 0, 0);
+    for (int i = 0; i < 20; i++) sk_tick();
+    CHECK_EQ(int(storage().staged_tracks()), 0);
+    CHECK(storage().samples().slot(staging_slot(kLoopTrack)).state == SampleState::empty);
+    CHECK_EQ(storage().samples().used(), used);
+    CHECK_EQ(slot_of(kLoopTrack).frames, 3000u);
+    host.set_running(false);
     pump(2);
 }
 

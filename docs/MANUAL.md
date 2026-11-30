@@ -1449,13 +1449,17 @@ C BPM, D TRN) and **KIT** (A KIT). Every field reads `--` until you turn it, and
 machine, a sample, a whole drum kit for the drop. Store up to eight on the KIT page's third page
 (below, "The kit library"), then pick one with KIT. STRATA reads it from the card while the entry
 before plays, so it lands on the first step of its entry and the beat goes on. The tracks it
-changes start their new sound there; a track whose sample is another file is silent until that
-file is in. If the kit could not be read in time, it lands at once and STRATA says `KIT LATE`.
+changes start their new sound there. A sample the kit names that is another file loads during the
+entry before too, beside the one playing, and plays from the section's first step; one that does
+not fit in the free sample memory beside it, a file long enough to stream, or a track with zones
+loads after the boundary instead and is silent until it is in. If the kit could not be read in
+time, it lands at once and STRATA says `KIT LATE`.
 A section kit makes the project UNSAVED, as a recall does. A save writes the kit that is playing
 as the project's own kit (KIT.BIN), whichever section brought it, and leaves the song kits as they
 are. An edit made while a section's kit plays belongs to the project's kit, not to the song kit:
-the next entry that names that song kit brings the stored one back. To keep an edit in a song
-kit, store it again on KIT's third page (`FUNC+DOWN`).
+the next entry that names that song kit brings the stored one back, and SAVE says so
+(`SAVING  K2 UNCHANGED`). To keep an edit in a song kit, store it again on KIT's third page
+(`FUNC+DOWN`).
 
 A push on a knob puts its field back to `--`. UP/DOWN go to the previous or next entry without
 leaving the view, and OK or CLR go back to the list. **Hold OK** to fill the fields from what

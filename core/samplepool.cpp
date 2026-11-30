@@ -208,6 +208,13 @@ const SampleSlot &SamplePool::slot(int index) const {
     return slot_ok(index) ? slots_[index] : kNoSlot;
 }
 
+void SamplePool::swap(int a, int b) {
+    if (!slot_ok(a) || !slot_ok(b) || a == b) return;
+    const SampleSlot held = slots_[a];
+    slots_[a] = slots_[b];
+    slots_[b] = held;
+}
+
 // --- reporting ------------------------------------------------------------
 
 uint32_t SamplePool::used() const {
