@@ -1384,7 +1384,7 @@ under `/SAMPLES` (the W101 ones in `/SAMPLES/ZONES/` do). Open A01, PLAY.
   then it is gone and the track reloads. OK: back to the track menu. `____`
 - EDIT SRC on track 8: the file line reads `Z1/N NAME`. PROJECT's SMP line shows the Z mark.
   SAVE, reload the project: the zones, their modes and their edits come back. `____`
-**W105. Collect without a new name, and PROJECT in the browser (3 min).** A project of your own
+**W104. Collect without a new name, and PROJECT in the browser (3 min).** A project of your own
 saved before W102, that plays at least one file.
 - PROJECTS, push D: `COLLECTING`, then `SAVED 1 SAMPLE` (your count); the name stays. Push D
   again: `NOTHING TO COLLECT`. `____`
