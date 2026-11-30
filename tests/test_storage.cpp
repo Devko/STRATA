@@ -653,6 +653,8 @@ const Expect kTable[] = {
     {Cmd::launch_cancel, 0u, "launch_cancel"},
     {Cmd::launch_pin, kDirtyProject, "launch_pin"},
     {Cmd::launch_capture, kDirtyBank | kDirtyProject, "launch_capture"},
+    // ZONES: a zone's sound is a kit setting.
+    {Cmd::zone_set, kDirtyKit, "zone_set"},
 };
 
 // A command added without an entry here does not compile, which is the whole point of the table:

@@ -212,3 +212,88 @@ TEST(zones_the_sound_of_a_record_is_sanitized_and_bar_counts_its_bars) {
     CHECK_EQ(zone_bars(kZoneModeBar4), 4u);
     CHECK_EQ(zone_bars(kZoneModeBar8), 8u);
 }
+
+// --- editing (ZONES) -------------------------------------------------------------------------
+
+TEST(zones_set_path_swaps_a_zones_file_and_keeps_its_sound) {
+    fresh(g_track, "");
+    zone_add(g_track, "/SAMPLES/A.WAV");
+    zone_add(g_track, "/SAMPLES/B.WAV");
+    g_track.zones[1].level = -6;
+    g_track.zones[1].flags = kZoneFlagLocal;
+    CHECK(zone_set_path(g_track, 1, "/SAMPLES/C.WAV"));
+    CHECK(is(g_track.zones[1].path, "/SAMPLES/C.WAV"));
+    CHECK_EQ(int(g_track.zones[1].level), -6);
+    CHECK_EQ(int(g_track.zones[1].flags), 0);              // not the collected file any more
+    CHECK(is(g_track.sample, "/SAMPLES/A.WAV"));
+    // Zone 1's is the sample's too.
+    CHECK(zone_set_path(g_track, 0, "/SAMPLES/D.WAV"));
+    CHECK(is(g_track.sample, "/SAMPLES/D.WAV"));
+    CHECK(!zone_set_path(g_track, 2, "/SAMPLES/E.WAV"));
+    CHECK(!zone_set_path(g_track, -1, "/SAMPLES/E.WAV"));
+    CHECK(!zone_set_path(g_track, 0, ""));
+    char longer[kSamplePathBytes + 4];
+    std::memset(longer, 'A', sizeof longer);
+    longer[sizeof longer - 1] = '\0';
+    CHECK(!zone_set_path(g_track, 0, longer));
+    CHECK(is(g_track.sample, "/SAMPLES/D.WAV"));
+}
+
+TEST(zones_set_field_writes_one_field_sanitized) {
+    fresh(g_track, "");
+    zone_add(g_track, "/SAMPLES/A.WAV");
+    CHECK(zone_set_field(g_track, 0, ZoneField::start, 1000));
+    CHECK(zone_set_field(g_track, 0, ZoneField::end, 90000));
+    CHECK(zone_set_field(g_track, 0, ZoneField::level, uint32_t(uint8_t(int8_t(-30)))));
+    CHECK(zone_set_field(g_track, 0, ZoneField::tune, uint32_t(uint8_t(int8_t(7)))));
+    CHECK(zone_set_field(g_track, 0, ZoneField::mode, 9));
+    CHECK(zone_set_field(g_track, 0, ZoneField::choke, 3));
+    CHECK(zone_set_field(g_track, 0, ZoneField::gain, 200));
+    const KitZone &z = g_track.zones[0];
+    CHECK_EQ(int(z.start), 1000);
+    CHECK_EQ(int(z.end), 90000);
+    CHECK_EQ(int(z.level), int(kZoneLevelMin));            // -30 clamped
+    CHECK_EQ(int(z.tune), 7);
+    CHECK_EQ(int(z.mode), int(kZoneModeOne));               // no mode 9
+    CHECK_EQ(int(z.choke), 3);
+    CHECK_EQ(int(z.gain), int(kZoneGainMax));
+    CHECK(!zone_set_field(g_track, 1, ZoneField::start, 0));
+    // And the sound reads back as it was written.
+    const ZoneSound sound = zone_sound(z);
+    CHECK_EQ(int(zone_field(sound, ZoneField::level)), int(uint8_t(kZoneLevelMin)));
+    CHECK_EQ(int(zone_field(sound, ZoneField::tune)), 7);
+    CHECK_EQ(int(zone_field(sound, ZoneField::end)), 90000);
+    CHECK_EQ(int(zone_field(sound, ZoneField::count)), 0);
+}
+
+TEST(zones_mode_and_choke_steps_go_round) {
+    uint8_t mode = kZoneModeOne;
+    const uint8_t want[] = {kZoneModeLoop, kZoneModeBar1, kZoneModeBar2, kZoneModeBar4,
+                            kZoneModeBar8, kZoneModeOne};
+    for (uint8_t w : want) {
+        mode = zone_mode_next(mode);
+        CHECK_EQ(int(mode), int(w));
+    }
+    uint8_t group = 0;
+    for (int i = 1; i <= 4; i++) {
+        group = zone_choke_next(group);
+        CHECK_EQ(int(group), i);
+    }
+    CHECK_EQ(int(zone_choke_next(group)), 0);
+}
+
+TEST(zones_start_and_end_turn_inside_the_file) {
+    CHECK_EQ(int(zone_start_moved(0, -10, 1000)), 0);
+    CHECK_EQ(int(zone_start_moved(100, 50, 1000)), 150);
+    CHECK_EQ(int(zone_start_moved(990, 50, 1000)), 1000);
+    CHECK_EQ(int(zone_start_moved(990, 50, 0)), 1040);      // no length known yet
+    // END 0 is the end: down starts from the file's end, up past it is 0 again.
+    CHECK_EQ(int(zone_end_moved(0, -100, 1000)), 900);
+    CHECK_EQ(int(zone_end_moved(900, 50, 1000)), 950);
+    CHECK_EQ(int(zone_end_moved(950, 50, 1000)), 0);
+    CHECK_EQ(int(zone_end_moved(0, 100, 1000)), 0);
+    CHECK_EQ(int(zone_end_moved(10, -100, 1000)), 1);       // never 0 from below: that is the end
+    CHECK_EQ(int(zone_end_moved(5000, -100, 1000)), 900);   // a stale END past a shorter file
+    CHECK_EQ(int(zone_end_moved(0, -100, 0)), 0);           // no length: only "to the end"
+    CHECK_EQ(int(zone_end_moved(500, 100, 0)), 0);
+}

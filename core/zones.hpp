@@ -30,6 +30,11 @@ bool zone_remove(KitTrack &track, int index);
 // note each plays on. False at either end or for an index the track does not have.
 bool zone_move(KitTrack &track, int index, int step);
 
+// Puts `path` on zone `index`, which keeps its settings (a file swapped under its sound): SAMPLES'
+// OK when ZONES opened it for that zone. Zone 1's is the track's `sample` too. False for an index
+// the track does not have, an empty path or one longer than kSamplePathBytes allows.
+bool zone_set_path(KitTrack &track, int index, const char *path);
+
 // Drops every zone and leaves `sample` as it is: what a single file put on the track does
 // (SAMPLES' OK, a resample into the track).
 void zones_clear(KitTrack &track);
@@ -90,5 +95,34 @@ constexpr uint32_t zone_bars(uint8_t mode) {
 // `length`. END 0 or past the file is the file's end; END at or under START is nothing
 // (length 0), as the design says. START past the file is nothing too.
 void zone_window(const ZoneSound &sound, uint32_t file_frames, uint32_t &first, uint32_t &length);
+
+// --- editing a zone's sound (ZONES, app/ui_zones.hpp) -------------------------------------
+//
+// One field of a zone's record, as Cmd::zone_set carries it to the audio side: START and END in
+// frames, LVL and TUN as their signed byte, MODE, CHK and GAIN as theirs.
+enum class ZoneField : uint8_t { start, end, level, tune, mode, choke, gain, count };
+
+// The field's value as the record holds it (a signed byte as its int8 bits in a uint32).
+uint32_t zone_field(const ZoneSound &sound, ZoneField field);
+// Writes the field, sanitized as KIT.BIN reads it. A field past `count` changes nothing.
+void zone_set_field(ZoneSound &sound, ZoneField field, uint32_t value);
+// The same, onto the record in the kit; false for an index the track does not have.
+bool zone_set_field(KitTrack &track, int index, ZoneField field, uint32_t value);
+
+// MODE's next step, as push A on ZONES walks it: ONE, LOOP, BAR 1, 2, 4, 8, ONE.
+constexpr uint8_t zone_mode_next(uint8_t mode) {
+    return mode + 1u < kZoneModes ? uint8_t(mode + 1u) : kZoneModeOne;
+}
+// And CHK's, as push B: OFF, 1, 2, 3, 4, OFF.
+constexpr uint8_t zone_choke_next(uint8_t group) {
+    return group < kZoneChokeGroups ? uint8_t(group + 1u) : uint8_t(0);
+}
+
+// START or END moved by `delta` frames on a file of `file_frames` (0: not known yet), as A and B
+// turn them. END 0 is "to the end": turning it down starts from the file's end, and turning it up
+// past the end (or at all, with no length known) gives 0 again. START stops at 0 and at the
+// file's end. Both stay in u32.
+uint32_t zone_start_moved(uint32_t start, int32_t delta, uint32_t file_frames);
+uint32_t zone_end_moved(uint32_t end, int32_t delta, uint32_t file_frames);
 
 }  // namespace strata

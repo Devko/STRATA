@@ -52,6 +52,7 @@
 //     quality is cheap in the direction this machine is already bound.
 #include "sample.hpp"
 
+#include "loopsync.hpp"
 #include "sampleloops.h"
 
 namespace strata {
@@ -308,6 +309,7 @@ void Sampler::zone_play_window(int zone, int32_t &base, int32_t &len) const {
 // LVL and GAIN in dB as one factor, TUN as a ratio, and the window: control rate, when a zone's
 // sound arrives (Cmd::set_sample, Cmd::kit_recall), never per trigger.
 void Sampler::apply_zone_sound(ZonePlay &zone, const ZoneSound &sound) {
+    zone.sound = sound;
     uint32_t first = 0, length = 0;
     zone_window(sound, uint32_t(zone.file_frames), first, length);
     zone.first = zone.file_base + int32_t(first);
@@ -348,8 +350,84 @@ void Sampler::set_zone_sound(int index, const ZoneSound &sound) {
     recompute_window();
 }
 
+void Sampler::set_zone_field(int index, ZoneField field, uint32_t value) {
+    if (index < 0 || index >= zone_count_) return;
+    ZoneSound sound = zones_[index].sound;
+    zone_set_field(sound, field, value);
+    apply_zone_sound(zones_[index], sound);
+    recompute_window();
+}
+
 void Sampler::set_tick_frames(float frames) {
     bar_frames_ = frames > 0.0f ? frames * 384.0f : 0.0f;     // 384 ticks: a 4/4 bar at 96 PPQN
+    inv_bar_frames_ = bar_frames_ > 0.0f ? reciprocal(bar_frames_) : 0.0f;
+}
+
+// --- BAR on the bar line ---------------------------------------------------
+
+namespace {
+
+// 1 / bars for a BAR zone's 1, 2, 4 or 8: no divide.
+inline float inv_bars(uint32_t bars) {
+    return bars >= 8u ? 0.125f : (bars >= 4u ? 0.25f : (bars >= 2u ? 0.5f : 1.0f));
+}
+
+}  // namespace
+
+// Where in a BAR zone's window of `len` frames the song is, `into` frames past bar `bar`'s line:
+// the share of its bars that have gone by since the last multiple of `bars`, counted from the
+// transport's bar 0, so the window's first frame is on that bar line. Control rate.
+int32_t Sampler::bar_phase(uint32_t bars, uint32_t bar, float into, int32_t len) const {
+    float u = (float(bar & (bars - 1u)) + into * inv_bar_frames_) * inv_bars(bars);
+    u -= float(int32_t(u));           // into may be negative, or past the bar: wrap to [0, 1)
+    if (u < 0.0f) u += 1.0f;
+    const int32_t pos = int32_t(u * float(len));
+    return pos < 0 ? 0 : (pos >= len ? len - 1 : pos);
+}
+
+// A BAR voice reading at exactly its bars' rate: nothing but the tempo sets its step. PIT, TUN,
+// the trig note's pitch or the LFO on PIT move it off, and it is then left to run.
+bool Sampler::on_bar_rate(const Voice &v) const {
+    const float other = rate_ratio_ * pitch_ratio_ * v.note_ratio * pitch_mod_ratio_;
+    return other > 0.999f && other < 1.001f;
+}
+
+void Sampler::on_bar(uint32_t bar, int32_t frame) {
+    clock_known_ = true;
+    clock_bar_ = bar;
+    clock_line_ = frame;
+    if (bar_frames_ <= 0.0f) return;
+    for (Voice &v : voices_) {
+        if (!v.playing || v.bars == 0 || v.fade > 0 || v.len < kMinFrames || !on_bar_rate(v)) {
+            continue;
+        }
+        // Where the read belongs at this block's start, `frame` frames before the line.
+        const uint32_t bars = v.bars;
+        const int32_t want = bar_phase(bars, bar, float(-frame), v.len);
+        if ((bar & (bars - 1u)) != 0u) {
+            // Not the loop's own first bar: moved only when it is lost (dsp/loopsync.hpp), as
+            // far off as kLoopLostFrames of time is in the window's frames.
+            const float lost = float(kLoopLostFrames) * float(v.len) * inv_bar_frames_ *
+                               inv_bars(bars);
+            const int32_t d = want >= v.pos ? want - v.pos : v.pos - want;
+            const int32_t apart = d < v.len - d ? d : v.len - d;
+            if (float(apart) <= lost) continue;
+        }
+        v.pos = want;
+        v.frac = 0;
+    }
+}
+
+void Sampler::advance_clock(int frames, bool running) {
+    if (!running) {
+        clock_known_ = false;
+        return;
+    }
+    if (!clock_known_) return;
+    clock_line_ -= frames;
+    // Hours without a bar line (the clock stalled under an outside sync): forget it rather than
+    // wrap. A bar line puts it back.
+    if (clock_line_ < -(1 << 30)) clock_known_ = false;
 }
 
 void Sampler::set_slice_points(const SlicePoints &points) {
@@ -487,6 +565,11 @@ void Sampler::trigger(const Trig &trig) {
     v.next = trig;
     v.release_on_start = false;
     v.wait = trig.frame > 65535u ? 65535 : int(trig.frame);
+    // Where this falls on the bar clock, for a BAR zone (start). From the trig's own frame: a
+    // fade before it starts is 0.5 ms the loop takes no account of.
+    v.sync_known = clock_known_ && bar_frames_ > 0.0f;
+    v.sync_bar = clock_bar_;
+    v.sync_into = int32_t(v.wait) - clock_line_;
     if (v.wait < v.fade) v.wait = v.fade;
     v.pending = true;
     active_ = true;
@@ -645,6 +728,11 @@ void Sampler::start(Voice &v) {
     v.loop = loop;
     v.pos = 0;
     v.frac = 0;
+    // A BAR zone starts where the song is in its bars, so its first frame is on a bar line
+    // (on_bar). Stopped, or before the first bar line, it starts at its START.
+    if (v.bars != 0 && v.sync_known && bar_frames_ > 0.0f) {
+        v.pos = bar_phase(v.bars, v.sync_bar, float(v.sync_into), len);
+    }
 
     // The safe interior, in window positions: the range of pos over which all four taps are
     // inside the buffer. Forward the taps are base-1..base+2, so the read frame must be in

@@ -444,12 +444,13 @@ the pads. There the pads stay the piano, and the arrows are the menu's until CLR
 | PLAY | the track's play mode: FWD, REV, PING, RND1, RND2, RND4, RND8, RND16. Which step sounds in each slot; the pattern is not changed. One undo level a change | `T3 PLAY RND4` |
 | FREEZE | OK: freeze the track (its loop from the next bar line), or unfreeze it; the menu stays open. LEFT/RIGHT: the loop's length. The row reads `1 BAR` (1 2 4 8), `WAIT` / `REC` while recording, `ON` frozen | `FREEZE ARMED`, `UNFROZEN` |
 | RELOAD SAMPLE | OK: load the track's sample again, the way back from a `FAIL` or a card that was out | `LOADING`, `NO SAMPLE` |
+| ZONES | OK: the track's zone list (below, "ZONES"). SAMPLE tracks only; the row reads how many zones the track has, `-` on another machine | `ZONES T8`, `ZONES: SAMPLE ONLY` |
 | CAPTURE | OK: Track Launch's CAPTURE (LAUNCH, below) into the playing bank: what plays, launched lanes and all, becomes a pattern of its own in the first free slot, so a READ ONLY lane edits again. The row reads `TO A`, the bank; the menu stays open | `CAPTURING`, `CAPTURED A05` |
 
 UP/DOWN or A pick the row, LEFT/RIGHT or B change it, OK runs (and steps a setting forward), CLR
 closes. A lower pad still selects the track, so one menu walks GEN over a kit; the menu keeps its
-row between openings. The list wraps: from GENERATE, UP reaches CAPTURE, RELOAD SAMPLE, FREEZE,
-PLAY and SPEED. While the menu is open in GRID, notices show as a toast over the page tabs' line.
+row between openings. The list wraps: from GENERATE, UP reaches CAPTURE, ZONES, RELOAD SAMPLE,
+FREEZE, PLAY and SPEED. While the menu is open in GRID, notices show as a toast over the page tabs' line.
 
 - **TYPE** (Roland, 2026-11-29), each a part of its own kind: **KICK** four on the floor from
   DENSITY 40 (the one and the three from 25) with pickups; **SNARE** two and four, ghosts on the
@@ -471,6 +472,38 @@ PLAY and SPEED. While the menu is open in GRID, notices show as a toast over the
   section 7). HOME is not: a project opens evolving from the pattern as it was saved, and a save
   writes what plays. A project from before this opens with nothing evolving.
 
+
+## ZONES (the track menu's ZONES row, on a SAMPLE track)
+
+Zones PR 3 (Roland, 2026-11-30), `app/ui_zones.hpp`, docs/DESIGN_NOTES.md "Zones". Over the track
+menu, on the selected track: a row per zone (its number, which is its note from C4, its MODE and
+its file), and under them the zone under the cursor: START and END in seconds, LVL, TUN, the note
+that plays it, CHK and GAIN (`GN`). A track with no zones shows its one file and how to add zones.
+A sound edit is heard at the zone's next hit, with no reload; a file edit (add, file, remove,
+move) loads the track again.
+
+| Key | Does | Says |
+| --- | --- | --- |
+| UP / DOWN | The zone; it plays, held until the cursor moves on (a BAR zone does not: nothing but a cut would stop it) | `ZONE 3 D4` |
+| FUNC + UP / DOWN | Moves the zone up or down the list, which moves its note | `MOVED TO 2 C#4`, `AT THE END` |
+| Turn A / B | START / END, a 128th of the file a click; FUNC: a millisecond. END past the file's end is `OF FILE` (the whole rest) | `Z3 STA 0.120S`, `Z3 END OF FILE` |
+| Turn C | LVL, -24 to +6 dB; FUNC: GAIN, half a dB, 0 to +48 | `Z3 LVL -3DB`, `Z3 GAIN +1.5DB` |
+| Turn D | TUN, -24 to +24 semitones | `Z3 TUN +2` |
+| Push A, LEFT / RIGHT | MODE: ONE, LOOP, BAR1, BAR2, BAR4, BAR8 (LEFT goes back) | `Z3 BAR2` |
+| Push B | CHK: OFF, 1, 2, 3, 4 | `Z3 CHK 1` |
+| Push D | SAMPLES for this zone: OK there puts the file on it, its settings kept (`ZONE 3 LOADING`); CLR at the top comes back here | |
+| CLR twice | Removes the zone (within 2 s); the ones after it move a note down | `CLR AGAIN: REMOVE 3`, `Z3 REMOVED` |
+| OK | Back to the track menu's rows | `TRACK MENU` |
+
+FUNC + OK / CLR stay redo and undo, FUNC + push A / B / D the kill switches, FUNC + LEFT / RIGHT
+free. A turn or push with no zones says `ADD ZONES IN SAMPLES`.
+
+**Adding a zone is FUNC + OK in SAMPLES** (zones design, 2026-11-29): the file under the cursor
+becomes the selected track's next zone (`ZONE 3/16 ADDED`, `ZONES FULL` at 16), with the beat
+playing; on a one-file track that file becomes zone 1 and the new one zone 2. SAMPLE tracks only
+(`ZONES: SAMPLE ONLY`); on a folder it says `FUNC+OK ADDS FILES`. Redo has nothing of SAMPLES' to
+redo, so FUNC + OK is free there. A plain OK on a track of two or more zones asks first
+(`OK AGAIN: REPLACE ALL`): one file replaces every zone.
 ## FEEL (the PATTERN page)
 
 CyDrums' P8, `core/timing.hpp`. A pattern setting like swing, so its home is the PATTERN page
