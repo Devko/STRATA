@@ -428,7 +428,8 @@ void open_keys() {
 // The FUNC menu's rows, in order (app/ui_perfmix.hpp, MenuItem).
 enum MenuRow : int { kMenuSave, kMenuJam, kMenuArr, kMenuClick, kMenuCountIn, kMenuRecMode,
                      kMenuQuantize, kMenuAutofill, kMenuGlide, kMenuTranspose, kMenuLoopLen,
-                     kMenuChain, kMenuSong, kMenuArrUndo, kMenuProgOut, kMenuSaveAs, kMenuOpen,
+                     kMenuChain, kMenuSong, kMenuArrUndo, kMenuProgOut, kMenuTempoGuard,
+                     kMenuSaveAs, kMenuOpen,
                      kMenuKits, kMenuNew, kMenuReload, kMenuClear, kMenuDemo, kMenuGenAll,
                      kMenuRowCount };
 
@@ -14673,6 +14674,106 @@ TEST(ui_value_taps_set_the_tempo_and_it_is_saved) {
     app.on_encoder(4, int(before) - 1286);
     pump(2);
     CHECK_EQ(UiProbe::tempo_tenths(app), before);
+}
+
+// TEMPO GUARD (FUNC menu, review 2026-11-29 proposal 9): on, VALUE's plain turn and its taps show
+// the tempo and leave it; the nudge, VariSpeed and swing still move. Off again, VALUE turns it.
+TEST(ui_the_tempo_guard_holds_the_tempo_against_value) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    pump(2);
+    const uint32_t before = UiProbe::tempo_tenths(app);
+    menu_to(kMenuTempoGuard);
+    CHECK(screen_has(app, "TEMPO GUARD"));
+    CHECK(screen_has(app, "OFF"));
+    key(ENAGA_KEY_RIGHT);
+    pump(2);
+    CHECK_EQ(UiProbe::notice(app), "TEMPO GUARD ON");
+    CHECK(app_engine().project().settings.tempo_guard);
+    CHECK(screen_has(app, "ON"));
+    check_layout(app, "the FUNC menu on TEMPO GUARD");
+    key(ENAGA_KEY_CLR);
+    CHECK_EQ(UiProbe::mode(app), int(Mode::grid));
+
+    // A plain turn: refused, the tempo named, the clock and the project untouched.
+    app.on_encoder(4, 5);
+    pump(2);
+    char expect[24];
+    std::snprintf(expect, sizeof(expect), "TEMPO GUARD %u.%u", unsigned(before / 10),
+                  unsigned(before % 10));
+    CHECK(std::strcmp(UiProbe::notice(app), expect) == 0);
+    CHECK_EQ(UiProbe::tempo_tenths(app), before);
+    CHECK_NEAR(host.tempo(), float(before) * 0.1f, 0.01f);
+    CHECK_EQ(int(app_engine().project().settings.tempo_centi_bpm), int(before * 10));
+    check_layout(app, "GRID, TEMPO GUARD refusing a turn");
+
+    // Taps that agree: refused too, none of them counted.
+    tap_value_after(app, 3000);
+    CHECK(std::strcmp(UiProbe::notice(app), expect) == 0);
+    tap_value_after(app, 500);
+    tap_value_after(app, 500);
+    tap_value_after(app, 500);
+    CHECK(std::strcmp(UiProbe::notice(app), expect) == 0);
+    CHECK_EQ(UiProbe::tempo_tenths(app), before);
+
+    // Push + turn is still the swing, and FUNC + push + turn still nudges.
+    const uint8_t swing = app_engine().pattern().swing;
+    app.on_key(ENAGA_KEY_PUSH_VALUE, true);
+    app.on_encoder(4, 2);
+    app.on_key(ENAGA_KEY_PUSH_VALUE, false);
+    pump(2);
+    CHECK(int(app_engine().pattern().swing) != int(swing));
+    app.on_key(ENAGA_KEY_F1, true);
+    app.on_key(ENAGA_KEY_PUSH_VALUE, true);
+    app.on_encoder(4, 1);
+    app.on_key(ENAGA_KEY_PUSH_VALUE, false);
+    app.on_key(ENAGA_KEY_F1, false);
+    CHECK_EQ(UiProbe::notice(app), "NUDGE FASTER");
+    g_ms += 300;
+    pump(2);
+    CHECK_EQ(UiProbe::tempo_tenths(app), before);
+
+    // A picked effect still owns VALUE: the guard is only on the tempo.
+    app.on_key(ENAGA_KEY_PUSH_VALUE, true);
+    key(ENAGA_KEY_STEP1 + 3);
+    app.on_key(ENAGA_KEY_PUSH_VALUE, false);
+    pump(2);
+    app.on_encoder(4, 4);
+    pump(2);
+    CHECK(app_engine().perf_fx() != PerfFx::none);
+    CHECK(std::strncmp(UiProbe::notice(app), "TEMPO GUARD", 11) != 0);
+    app.on_key(ENAGA_KEY_PUSH_VALUE, true);
+    key(ENAGA_KEY_STEP1 + 3);
+    app.on_key(ENAGA_KEY_PUSH_VALUE, false);
+    pump(2);
+
+    // Off again: VALUE turns the tempo.
+    menu_to(kMenuTempoGuard);
+    key(ENAGA_KEY_OK);
+    pump(2);
+    CHECK_EQ(UiProbe::notice(app), "TEMPO GUARD OFF");
+    CHECK(!app_engine().project().settings.tempo_guard);
+    key(ENAGA_KEY_CLR);
+    app.on_encoder(4, 5);
+    pump(2);
+    CHECK_EQ(UiProbe::tempo_tenths(app), before + 5);
+    app.on_encoder(4, -5);
+    pump(2);
+}
+
+// Under an outside clock the tempo is not STRATA's: EXT CLOCK says so before the guard does.
+TEST(ui_the_tempo_guard_gives_way_to_ext_clock) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    pump(2);
+    post_cmd(Cmd::set_tempo_guard, 1);
+    pump(2);
+    host.set_source(ENAGA_CLOCK_MIDI);
+    app.on_encoder(4, 3);
+    CHECK_EQ(UiProbe::notice(app), "EXT CLOCK");
+    host.set_source(ENAGA_CLOCK_INTERNAL);
+    post_cmd(Cmd::set_tempo_guard, 0);
+    pump(2);
 }
 
 TEST(ui_value_taps_are_refused_under_an_outside_clock) {

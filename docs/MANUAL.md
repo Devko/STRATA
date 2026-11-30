@@ -1450,6 +1450,14 @@ SLOWER`) for a quarter of a second, then the tempo goes back to where it was set
 up a little earlier or later and the tempo stays put, which is how to line STRATA up by ear with
 a turntable or a band that sends no clock. Both are refused under an outside clock (`EXT CLOCK`).
 
+**TEMPO GUARD** (FUNC menu, `OFF` or `ON`) keeps VALUE off the tempo during a set, where a hand
+brushing the knob would move the BPM on any screen. With it on, a turn or a tap of VALUE where it
+would set the tempo changes nothing and shows the tempo instead (`TEMPO GUARD 128.0`). To change
+the tempo, turn the row off. The nudge, VariSpeed, swing (push + turn) and a section's BPM are
+moves of their own and still play, and VALUE still turns a picked effect, the morph and the
+fields it edits. Under an outside clock `EXT CLOCK` comes first. It is off in a new project and
+saved with the project.
+
 ### Mutes
 
 - `FUNC + lower pad`: mute or unmute that track **on the next bar**.
