@@ -8,6 +8,12 @@ the project file format or the controls.
 
 ### Added
 
+- **AUTO REC.** On RESAMPLE with an input as the source, knob D sets a threshold (OFF, then -60
+  to -6 dB). OK then waits for the input (`WAITING`) instead of a bar, with the transport stopped
+  or running, and the take starts on the first sound over the threshold, keeping the 20 ms before
+  it. A sets 1, 2, 4 or 8 bars, or FREE: until OK, 2 s of quiet or 30 s, with the quiet end cut.
+  The meter marks the threshold, holds the last second's peak and keeps CLIP lit for 2 s (MIXER IN
+  too), and `FLOOR` shows the input's noise before OK.
 - **Next song.** On PROJECTS, push A queues the project under the cursor as the next song
   (`NEXT FIRST`, shown on every screen). When the transport stops, at the end of a SONG chain or
   on STOP, it opens while the last song's delay and reverb ring out, and under the internal clock
