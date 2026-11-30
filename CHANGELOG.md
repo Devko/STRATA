@@ -43,6 +43,17 @@ the project file format or the controls.
   sharing a CHK group cut each other. SLC reads `ZON` on a zone track and does nothing. GRAIN
   plays the first zone. A zone that cannot load (missing, NO ROOM) keeps the ones before it. The
   screens that build a zone list come next; until then zones arrive with a kit.
+- **Collect.** SAVE AS copies every file the kit plays (each track's file and every zone, from
+  `/SAMPLES`, `/RECORD` or the SmplTrek's POOL) into the new project's `SAMPLES` folder and plays
+  the copies, so the project folder carries its sound to a rename, another card or a PC. The
+  originals stay where they were. The screen counts `COLLECT 3/11` and then says `SAVED 11
+  SAMPLES`, `2 SAMPLES MISSING` or `CARD FULL: 3 LEFT OUT`. A SAVE of a collected project copies
+  the files added since; an autosave copies nothing. Two files with one name become `KICK.WAV`
+  and `KICK-2.WAV`. Rename takes the SAMPLES folder along, delete removes it, and a kit stored in
+  the kit library keeps full paths. The mark is FLAGS bit 0 of the zone record, so an older build
+  plays the copies by their full path while the project keeps its name. Push D on PROJECTS
+  collects the open project without a new name (`NOTHING TO COLLECT` when all is there), and the
+  sample browser's top level starts with `PROJECT`, the project's own folder.
 ### Changed
 
 - **ENERGY is FUNC + turn VALUE, on every screen.** The one knob from breakdown to peak no

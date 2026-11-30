@@ -15212,3 +15212,69 @@ TEST(ui_a_song_position_under_midi_clock_moves_the_chain_and_not_under_the_inter
     post_cmd(Cmd::queue_pattern, 0, 0, uint8_t(QueueMode::end_of_pattern));
     pump(2);
 }
+
+TEST(ui_samples_a_collected_track_opens_in_the_projects_own_folder) {
+    Strata &app = fresh();
+    seed_sample_card();
+    sample_track_in_edit();
+    CHECK(app_storage().request_sample_file(0, "/SAMPLES/A_HIT.WAV"));
+    CHECK(app_storage().request_save_as("COLLECTED"));
+    CHECK(pump_until_idle());
+    for (int i = 0; i < 400 && app_storage().busy_text() != nullptr; i++) pump();
+    CHECK(collect_track_local(app_engine().project().kit.tracks[0]));
+    char own[kSamplePathBytes];
+    CHECK(app_storage().samples_folder(own, sizeof own));
+
+    key(ENAGA_KEY_OK);
+    pump(4);
+    const SampleList &list = app_storage().browse_list();
+    CHECK(std::strcmp(list.folder(), own) == 0);
+    CHECK_EQ(list.count(), 1);
+    CHECK(std::strcmp(list.name(0), "A_HIT.WAV") == 0);
+    check_layout(app, "SAMPLES in PROJECT");
+    // Up from it is the top level, PROJECT first and under the cursor, not the data folder.
+    key(ENAGA_KEY_CLR);
+    pump(4);
+    {
+        enaga::Canvas canvas(g_pixels);
+        app.draw(canvas);
+    }
+    CHECK(list.at_root());
+    CHECK(std::strcmp(list.name(0), "PROJECT") == 0);
+    CHECK_EQ(UiProbe::sample_cursor(app), 0);
+    check_layout(app, "SAMPLES top level with PROJECT");
+    key(ENAGA_KEY_OK);
+    pump(4);
+    CHECK(std::strcmp(list.folder(), own) == 0);
+    key(ENAGA_KEY_CLR);
+    pump(2);
+    key(ENAGA_KEY_CLR);
+    CHECK_EQ(UiProbe::mode(app), int(Mode::edit));
+    key(ENAGA_KEY_F4);
+}
+
+TEST(ui_projects_push_d_collects_the_open_project) {
+    Strata &app = fresh();
+    seed_sample_card();
+    CHECK(app_storage().request_sample_file(0, "/SAMPLES/A_HIT.WAV"));
+    app_storage().request_save();
+    CHECK(pump_until_idle());
+    CHECK(!collect_track_local(app_engine().project().kit.tracks[0]));
+    to_projects_page(app);
+    key(ENAGA_KEY_PUSH_D);
+    CHECK(std::strcmp(UiProbe::notice(app), "COLLECTING") == 0);
+    for (int i = 0; i < 400 && std::strcmp(UiProbe::notice(app), "SAVED 1 SAMPLE") != 0; i++) {
+        pump();
+    }
+    CHECK(std::strcmp(UiProbe::notice(app), "SAVED 1 SAMPLE") == 0);
+    CHECK(collect_track_local(app_engine().project().kit.tracks[0]));
+    check_layout(app, "PROJECTS after a collect");
+    key(ENAGA_KEY_PUSH_D);
+    for (int i = 0; i < 400 && std::strcmp(UiProbe::notice(app), "NOTHING TO COLLECT") != 0;
+         i++) {
+        pump();
+    }
+    CHECK(std::strcmp(UiProbe::notice(app), "NOTHING TO COLLECT") == 0);
+    key(ENAGA_KEY_CLR);
+    key(ENAGA_KEY_F4);
+}

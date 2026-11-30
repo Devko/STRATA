@@ -73,8 +73,11 @@ public:
     static const Root &root(int i);           // 0 <= i < kRoots
 
     // The virtual top level, as folders: SAMPLES and RECORD, and POOL and SMPLTREK between them
-    // when `smpltrek` (the card has a /SmplTrek folder).
-    void open_root(bool smpltrek = false);
+    // when `smpltrek` (the card has a /SmplTrek folder). `project`, when given, is the open
+    // project's own SAMPLES folder (core/collect.hpp), shown first as PROJECT: where collected
+    // files are.
+    void open_root(bool smpltrek = false, const char *project = nullptr);
+    static constexpr const char *kProjectLabel = "PROJECT";
 
     // Start listing `folder` (an absolute path such as "/SAMPLES/KICKS"): empties the table and
     // remembers the folder. False, with nothing changed, when the folder does not fit
@@ -142,7 +145,8 @@ private:
     int count_ = 0;
     int skipped_ = 0;
     char folder_[kFolderBytes] = {};
-    int8_t root_of_[kRoots] = {};             // at the root: entry -> index into root()
+    int8_t root_of_[kRoots + 1] = {};         // at the root: entry -> index into root(), -1 PROJECT
+    char project_root_[kFolderBytes] = {};    // the PROJECT entry's folder
 };
 
 }  // namespace strata

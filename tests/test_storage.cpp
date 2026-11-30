@@ -48,6 +48,7 @@
 #include "perform.hpp"
 #include "project.hpp"
 #include "serialize.hpp"
+#include "collect.hpp"
 #include "zones.hpp"
 
 #include <cmath>
@@ -4772,9 +4773,10 @@ TEST(storage_a_rename_that_fails_midway_leaves_the_original_and_cleans_up) {
     alpha_and_beta();
     FakeHost &host = FakeHost::the();
     CHECK(storage().request_rename("ALPHA", "GAMMA"));
-    // Into the copy: the folder made and a file or two in it.
+    // Into the copy: the folder made and a file or two in it. pump(), not a bare service(): the
+    // rename lists the SAMPLES folder first, and a listing answers through the fake's queue.
     for (int i = 0; i < 400 && !host.has_file(folder_of("GAMMA", "PERFORM.BIN")); i++) {
-        storage().service();
+        pump();
     }
     CHECK(host.has_file(folder_of("GAMMA", "PERFORM.BIN")));
     host.set_full(true);
@@ -5750,6 +5752,423 @@ TEST(storage_the_zone_scenario_kit_reads_back) {
     CHECK_EQ(int(zoned.zones[1].level), -3);
     CHECK_EQ(int(zoned.zones[2].mode), int(kZoneModeLoop));
     CHECK_EQ(int(back.tracks[kLoopTrack].machine), int(track.machine));
+}
+
+// =============================================================================================
+// Collecting samples into the project (core/collect.hpp, request_save_as)
+// =============================================================================================
+
+namespace {
+
+// "<data folder>/PROJECTS/<name>/SAMPLES/<leaf>".
+const char *collected(const char *name, const char *leaf) {
+    static char path[ENAGA_FILE_PATH_MAX + 1];
+    std::snprintf(path, sizeof path, "%s/PROJECTS/%s/SAMPLES/%s", kDataFolder, name, leaf);
+    return path;
+}
+
+const KitTrack &kit_track(int track) { return engine().project().kit.tracks[track]; }
+
+// Two files with the same bytes?
+bool same_bytes(const char *a, const char *b) {
+    const int32_t na = FakeHost::the().read_file(a, g_scratch, kScratchBytes);
+    const int32_t nb = FakeHost::the().read_file(b, g_pristine, kScratchBytes);
+    return na > 0 && na == nb && std::memcmp(g_scratch, g_pristine, size_t(na)) == 0;
+}
+
+// A SAVE AS that collects, run to the end, its message taken.
+const char *save_as_collecting(const char *name) {
+    CHECK(storage().request_save_as(name));
+    CHECK(settle());
+    return storage().take_collect_message();
+}
+
+}  // namespace
+
+TEST(storage_save_as_copies_every_sample_into_the_project_and_plays_the_copies) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    make_wav("/SAMPLES/LOOP.WAV", 48000, 1, 16, 2400);
+    make_wav("/RECORD/STRATA_7.WAV", 48000, 2, 16, 1200);
+    kit_sample(kLoopTrack, "/SAMPLES/LOOP.WAV");
+    kit_sample(2, "/RECORD/STRATA_7.WAV");
+    kit_sample(3, "/SAMPLES/LOOP.WAV");                  // the same file twice: one copy
+    CHECK(load_sample(kLoopTrack));
+
+    const char *said = save_as_collecting("TRAVELS");
+    CHECK(storage().last_error() == nullptr);
+    CHECK(said != nullptr && std::strcmp(said, "SAVED 2 SAMPLES") == 0);
+    CHECK(storage().take_collect_message() == nullptr);  // said once
+    CHECK(host.logged("collect 2 0 0"));
+    CHECK(host.logged("saved"));
+    CHECK(host.has_file(folder_of("TRAVELS", "PROJECT.BIN")));
+    // The copies, byte for byte; the originals stay where they were.
+    CHECK(same_bytes(collected("TRAVELS", "LOOP.WAV"), "/SAMPLES/LOOP.WAV"));
+    CHECK(same_bytes(collected("TRAVELS", "STRATA_7.WAV"), "/RECORD/STRATA_7.WAV"));
+    CHECK(host.has_file("/SAMPLES/LOOP.WAV"));
+    CHECK(host.has_file("/RECORD/STRATA_7.WAV"));
+    // The kit plays the copies, marked local; the track that played it keeps its sound loaded.
+    const int both[2] = {kLoopTrack, 3};
+    for (int t : both) {
+        CHECK(collect_track_local(kit_track(t)));
+        CHECK_EQ(std::strcmp(kit_track(t).sample, collected("TRAVELS", "LOOP.WAV")), 0);
+    }
+    CHECK(collect_track_local(kit_track(2)));
+    CHECK_EQ(int(slot_of(kLoopTrack).state), int(SampleState::ready));
+    CHECK(!storage().dirty());
+
+    // KIT.BIN says so: reopened, the kit still names the copies.
+    storage().request_reload();
+    CHECK(settle());
+    CHECK(collect_track_local(kit_track(kLoopTrack)));
+    CHECK_EQ(int(slot_of(kLoopTrack).state), int(SampleState::ready));
+}
+
+TEST(storage_a_collected_project_plays_after_a_rename_with_the_originals_gone) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    g_ramp = true;
+    make_wav("/SAMPLES/RAMP.WAV", 48000, 1, 16, 3000);
+    g_ramp = false;
+    kit_sample(kLoopTrack, "/SAMPLES/RAMP.WAV");
+    CHECK(load_sample(kLoopTrack));
+    save_as_collecting("FIRST NAME");
+    CHECK(save_as_collecting("OTHER") != nullptr);     // somewhere else open, so FIRST can move
+
+    CHECK(storage().request_rename("FIRST NAME", "SECOND"));
+    CHECK(settle());
+    CHECK(storage().last_error() == nullptr);
+    CHECK_EQ(entries_in("FIRST NAME"), 0);               // SAMPLES and all
+    CHECK(host.has_file(collected("SECOND", "RAMP.WAV")));
+    // No original and no old folder: only the marked name in the new folder can be found.
+    host.remove_file("/SAMPLES/RAMP.WAV");
+
+    CHECK(storage().request_open("SECOND"));
+    CHECK(settle());
+    CHECK(storage().last_error() == nullptr);
+    CHECK_EQ(int(slot_of(kLoopTrack).state), int(SampleState::ready));
+    CHECK_EQ(slot_of(kLoopTrack).frames, 3000u);
+    // The stored path still names the old folder until a save writes the new one.
+    CHECK(std::strstr(kit_track(kLoopTrack).sample, "/FIRST NAME/") != nullptr);
+    storage().request_save();
+    CHECK(settle());
+    CHECK_EQ(std::strcmp(kit_track(kLoopTrack).sample, collected("SECOND", "RAMP.WAV")), 0);
+}
+
+TEST(storage_save_as_from_a_collected_project_copies_into_the_new_folder) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    make_wav("/SAMPLES/HIT.WAV", 48000, 1, 16, 500);
+    kit_sample(kLoopTrack, "/SAMPLES/HIT.WAV");
+    save_as_collecting("ONE");
+    host.remove_file("/SAMPLES/HIT.WAV");                // only ONE's copy is left
+
+    const char *said = save_as_collecting("TWO");
+    CHECK(said != nullptr && std::strcmp(said, "SAVED 1 SAMPLE") == 0);
+    CHECK(host.has_file(collected("ONE", "HIT.WAV")));   // the old folder keeps its own
+    CHECK(same_bytes(collected("TWO", "HIT.WAV"), collected("ONE", "HIT.WAV")));
+    CHECK(collect_track_local(kit_track(kLoopTrack)));
+    CHECK_EQ(std::strcmp(kit_track(kLoopTrack).sample, collected("TWO", "HIT.WAV")), 0);
+}
+
+TEST(storage_two_files_with_one_name_get_two_names) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    make_wav("/SAMPLES/A/KICK.WAV", 48000, 1, 16, 400);
+    make_wav("/SAMPLES/B/KICK.WAV", 48000, 1, 16, 800);
+    kit_sample(0, "/SAMPLES/A/KICK.WAV");
+    kit_sample(1, "/SAMPLES/B/KICK.WAV");
+    const char *said = save_as_collecting("KICKS");
+    CHECK(said != nullptr && std::strcmp(said, "SAVED 2 SAMPLES") == 0);
+    CHECK(same_bytes(collected("KICKS", "KICK.WAV"), "/SAMPLES/A/KICK.WAV"));
+    CHECK(same_bytes(collected("KICKS", "KICK-2.WAV"), "/SAMPLES/B/KICK.WAV"));
+    CHECK_EQ(std::strcmp(kit_track(1).sample, collected("KICKS", "KICK-2.WAV")), 0);
+    (void)host;
+}
+
+TEST(storage_a_missing_sample_is_left_where_it_was_and_said) {
+    clean();
+    make_wav("/SAMPLES/HERE.WAV", 48000, 1, 16, 400);
+    kit_sample(0, "/SAMPLES/HERE.WAV");
+    kit_sample(1, "/SAMPLES/GONE.WAV");
+    const char *said = save_as_collecting("HOLES");
+    CHECK(said != nullptr && std::strcmp(said, "1 SAMPLE MISSING") == 0);
+    CHECK(FakeHost::the().logged("collect 1 1 0"));
+    CHECK(storage().last_error() == nullptr);
+    CHECK(collect_track_local(kit_track(0)));
+    CHECK(!collect_track_local(kit_track(1)));
+    CHECK_EQ(std::strcmp(kit_track(1).sample, "/SAMPLES/GONE.WAV"), 0);
+}
+
+TEST(storage_a_name_too_long_for_the_kit_is_shortened_keeping_its_extension) {
+    clean();
+    // 60 characters of name: the folder part of a project with a 10-letter name leaves 64.
+    const char *path = "/SAMPLES/ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTU.WAV";
+    make_wav(path, 48000, 1, 16, 400);
+    kit_sample(0, path);
+    save_as_collecting("TWENTYTHREE CHARS NAMEX");
+    CHECK(collect_track_local(kit_track(0)));
+    const char *copy = kit_track(0).sample;
+    CHECK(int(std::strlen(copy)) <= kSamplePathBytes - 1);
+    CHECK(std::strcmp(copy + std::strlen(copy) - 4, ".WAV") == 0);
+    CHECK(FakeHost::the().has_file(copy));
+    CHECK(same_bytes(copy, path));
+}
+
+TEST(storage_a_plain_save_copies_only_what_was_added_and_an_autosave_nothing) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    make_wav("/SAMPLES/ONE.WAV", 48000, 1, 16, 400);
+    make_wav("/SAMPLES/TWO.WAV", 48000, 1, 16, 400);
+    kit_sample(0, "/SAMPLES/ONE.WAV");
+    save_as_collecting("GROWS");
+
+    // A second file onto a track, then an autosave: nothing is copied.
+    CHECK(storage().request_sample_file(1, "/SAMPLES/TWO.WAV"));
+    CHECK(settle());
+    storage().request_autosave();
+    CHECK(settle());
+    CHECK(!host.has_file(collected("GROWS", "TWO.WAV")));
+    CHECK(!collect_track_local(kit_track(1)));
+
+    // A deliberate save copies the new one, and only it.
+    storage().request_save();
+    CHECK(settle());
+    CHECK(host.logged("collect 1 0 0"));
+    CHECK(host.has_file(collected("GROWS", "TWO.WAV")));
+    CHECK(!host.has_file(collected("GROWS", "ONE-2.WAV")));
+    CHECK(collect_track_local(kit_track(1)));
+    const char *said = storage().take_collect_message();
+    CHECK(said != nullptr && std::strcmp(said, "SAVED 1 SAMPLE") == 0);
+}
+
+TEST(storage_a_project_never_collected_saves_as_before) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    make_wav("/SAMPLES/LOOSE.WAV", 48000, 1, 16, 400);
+    kit_sample(0, "/SAMPLES/LOOSE.WAV");
+    storage().request_save();
+    CHECK(settle());
+    CHECK(!host.has_file(card_path("SAMPLES/LOOSE.WAV")));
+    CHECK(!collect_track_local(kit_track(0)));
+    CHECK(storage().take_collect_message() == nullptr);
+}
+
+TEST(storage_a_full_card_leaves_the_rest_on_their_originals) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    make_wav("/SAMPLES/FIRST.WAV", 48000, 1, 16, 400);
+    make_wav("/SAMPLES/SECOND.WAV", 48000, 1, 16, 400);
+    kit_sample(0, "/SAMPLES/FIRST.WAV");
+    kit_sample(1, "/SAMPLES/SECOND.WAV");
+    CHECK(storage().request_save_as("CRAMPED"));
+    for (int i = 0; i < 2000 && !collect_track_local(kit_track(0)); i++) pump();
+    CHECK(collect_track_local(kit_track(0)));
+    host.set_full(true);
+    settle();
+    host.set_full(false);
+    CHECK(host.logged("collect 1 0 1"));
+    CHECK(!collect_track_local(kit_track(1)));
+    CHECK_EQ(std::strcmp(kit_track(1).sample, "/SAMPLES/SECOND.WAV"), 0);
+    CHECK(!host.has_file(collected("CRAMPED", "SECOND.WAV")));   // no part-copy left behind
+    // The save that followed hit the same full card and says so; the collect's tally waits.
+    check_error("a save onto a full card", "CARD FULL");
+    CHECK(storage().take_collect_message() == nullptr);
+
+    // With room again, the next save picks up what was left.
+    storage().request_save();
+    CHECK(settle());
+    CHECK(collect_track_local(kit_track(1)));
+    CHECK(host.has_file(collected("CRAMPED", "SECOND.WAV")));
+}
+
+TEST(storage_a_card_pulled_during_a_collect_leaves_no_project_under_the_new_name) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    make_wav("/SAMPLES/ONE.WAV", 48000, 1, 16, 400);
+    make_wav("/SAMPLES/TWO.WAV", 48000, 1, 16, 400);
+    kit_sample(0, "/SAMPLES/ONE.WAV");
+    kit_sample(1, "/SAMPLES/TWO.WAV");
+    CHECK(storage().request_save_as("HALF"));
+    for (int i = 0; i < 2000 && !collect_track_local(kit_track(0)); i++) pump();
+    host.set_card(false);
+    storage().on_card(false);
+    pump(4);
+    CHECK(!host.has_file(folder_of("HALF", "PROJECT.BIN")));
+    CHECK(!host.has_file(folder_of("HALF", "KIT.BIN")));
+    CHECK(!collect_track_local(kit_track(1)));
+    host.set_card(true);
+    storage().on_card(true);
+    settle();
+}
+
+TEST(storage_delete_takes_the_collected_samples_with_the_project) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    make_wav("/SAMPLES/ONE.WAV", 48000, 1, 16, 400);
+    kit_sample(0, "/SAMPLES/ONE.WAV");
+    save_as_collecting("DOOMED");
+    save_as_collecting("KEEPER");
+    CHECK(host.has_file(collected("DOOMED", "ONE.WAV")));
+    CHECK(storage().request_delete("DOOMED"));
+    CHECK(settle());
+    CHECK(storage().last_error() == nullptr);
+    CHECK_EQ(entries_in("DOOMED"), 0);
+    CHECK(host.has_file("/SAMPLES/ONE.WAV"));            // the original stays
+    CHECK(host.has_file(collected("KEEPER", "ONE.WAV")));
+}
+
+TEST(storage_a_kit_slot_stores_full_paths_without_the_local_mark) {
+    clean();
+    make_wav("/SAMPLES/ONE.WAV", 48000, 1, 16, 400);
+    kit_sample(0, "/SAMPLES/ONE.WAV");
+    save_as_collecting("SLOTTED");
+    CHECK(collect_track_local(kit_track(0)));
+    CHECK(storage().request_kit_save(5));
+    CHECK(kit_settle());
+    static Kit read_back;
+    const int32_t got = FakeHost::the().read_file(kit_slot_path(5), g_scratch, kScratchBytes);
+    CHECK(got > 0);
+    CHECK(kit_read(read_back, g_scratch, uint32_t(got)) == SerializeResult::ok);
+    CHECK(!collect_any_local(read_back));
+    CHECK_EQ(std::strcmp(read_back.tracks[0].sample, collected("SLOTTED", "ONE.WAV")), 0);
+    // The project's own kit keeps its mark.
+    CHECK(collect_track_local(kit_track(0)));
+}
+
+// tests/scenario_collect.sh recalls this kit from slot 1: the default kit with a file on track 8
+// (a SAMPLE track) and a take on track 7, which a SAVE AS then collects. Written through the real
+// kit_write: `STRATA_COLLECT_KIT=tests/scenario_collect_kit.bin build/host/strata-tests --only
+// storage_the_collect_scenario_kit_reads_back` makes it again after a format change.
+TEST(storage_the_collect_scenario_kit_reads_back) {
+    clean();
+    Kit &kit = engine().project_for_load().kit;
+    kit_sample(kLoopTrack, "/SAMPLES/COLLECT/CL1.WAV");
+    kit_sample(kLoopTrack - 1, "/RECORD/CL2.WAV");
+
+    static uint8_t bytes[kKitMaxBytes];
+    const char *out = std::getenv("STRATA_COLLECT_KIT");
+    if (out != nullptr && out[0] != '\0') {
+        uint32_t written = 0;
+        CHECK(kit_write(kit, bytes, sizeof bytes, &written) == SerializeResult::ok);
+        FILE *f = std::fopen(out, "wb");
+        CHECK(f != nullptr);
+        if (f == nullptr) return;
+        CHECK(std::fwrite(bytes, 1, written, f) == size_t(written));
+        std::fclose(f);
+        return;
+    }
+
+    // __FILE__ is tests/test_storage.cpp, absolute as host/Makefile compiles it.
+    char path[512];
+    std::strcpy(path, __FILE__);
+    char *slash = std::strrchr(path, '/');
+    CHECK(slash != nullptr);
+    if (slash == nullptr) return;
+    std::strcpy(slash + 1, "scenario_collect_kit.bin");
+    FILE *f = std::fopen(path, "rb");
+    CHECK(f != nullptr);
+    if (f == nullptr) return;
+    const size_t got = std::fread(bytes, 1, sizeof bytes, f);
+    std::fclose(f);
+    static Kit back;
+    CHECK(kit_read(back, bytes, uint32_t(got)) == SerializeResult::ok);
+    CHECK_EQ(std::strcmp(back.tracks[kLoopTrack].sample, "/SAMPLES/COLLECT/CL1.WAV"), 0);
+    CHECK_EQ(std::strcmp(back.tracks[kLoopTrack - 1].sample, "/RECORD/CL2.WAV"), 0);
+    CHECK(!collect_any_local(back));
+    CHECK_EQ(int(back.tracks[kLoopTrack].machine), int(kit.tracks[kLoopTrack].machine));
+}
+
+TEST(storage_a_collected_zone_track_loads_every_zone_from_the_renamed_folder) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    make_wav("/SAMPLES/Z/LOW.WAV", 48000, 1, 16, 1000);
+    make_wav("/SAMPLES/Z/HIGH.WAV", 48000, 1, 16, 1500);
+    KitTrack &track = engine().project_for_load().kit.tracks[kLoopTrack];
+    kit_sample(kLoopTrack, "");
+    zones_clear(track);
+    CHECK_EQ(zone_add(track, "/SAMPLES/Z/LOW.WAV"), 0);
+    CHECK_EQ(zone_add(track, "/SAMPLES/Z/HIGH.WAV"), 1);
+    CHECK(load_sample(kLoopTrack));
+    CHECK(save_as_collecting("ZONED") != nullptr);
+    CHECK_EQ(int(kit_track(kLoopTrack).zone_count), 2);
+    CHECK(collect_any_local(engine().project().kit));
+    CHECK((kit_track(kLoopTrack).zones[1].flags & kZoneFlagLocal) != 0);
+    save_as_collecting("ELSEWHERE");
+    CHECK(storage().request_rename("ZONED", "MOVED"));
+    CHECK(settle());
+    host.remove_file("/SAMPLES/Z/LOW.WAV");
+    host.remove_file("/SAMPLES/Z/HIGH.WAV");
+
+    CHECK(storage().request_open("MOVED"));
+    CHECK(settle());
+    CHECK(storage().last_error() == nullptr);
+    CHECK(host.logged("zones 2"));
+    CHECK_EQ(int(slot_of(kLoopTrack).state), int(SampleState::ready));
+}
+
+TEST(storage_collect_without_a_new_name_copies_an_older_project_and_saves_it) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    make_wav("/SAMPLES/OLD.WAV", 48000, 1, 16, 400);
+    kit_sample(0, "/SAMPLES/OLD.WAV");
+    storage().request_save();                            // saved before collecting existed
+    CHECK(settle());
+    CHECK(!collect_track_local(kit_track(0)));
+    char name[Storage::kNameBytes];
+    std::strcpy(name, storage().project_name());
+
+    storage().request_collect();
+    CHECK(settle());
+    CHECK_EQ(std::strcmp(storage().project_name(), name), 0);   // the same project
+    CHECK(collect_track_local(kit_track(0)));
+    CHECK(host.has_file(collected(name, "OLD.WAV")));
+    const char *said = storage().take_collect_message();
+    CHECK(said != nullptr && std::strcmp(said, "SAVED 1 SAMPLE") == 0);
+    CHECK(!storage().dirty());
+
+    // Again: nothing left to copy, and it says so.
+    storage().request_collect();
+    CHECK(settle());
+    said = storage().take_collect_message();
+    CHECK(said != nullptr && std::strcmp(said, "NOTHING TO COLLECT") == 0);
+    // A plain save after that says nothing at all.
+    storage().request_save();
+    CHECK(settle());
+    CHECK(storage().take_collect_message() == nullptr);
+}
+
+TEST(storage_a_file_picked_from_the_projects_folder_is_marked_at_the_next_save) {
+    clean();
+    make_wav("/SAMPLES/ONE.WAV", 48000, 1, 16, 400);
+    kit_sample(0, "/SAMPLES/ONE.WAV");
+    save_as_collecting("PICKS");
+    // The copy, picked by its full path for another track (the browser's PROJECT entry).
+    CHECK(storage().request_sample_file(1, collected("PICKS", "ONE.WAV")));
+    CHECK(settle());
+    CHECK(!collect_track_local(kit_track(1)));
+    storage().request_save();
+    CHECK(settle());
+    CHECK(collect_track_local(kit_track(1)));
+    CHECK(FakeHost::the().logged("collect 0 0 0"));
+    CHECK(!FakeHost::the().has_file(collected("PICKS", "ONE-2.WAV")));   // no second copy
+}
+
+TEST(storage_the_browser_top_level_shows_project_once_there_are_collected_files) {
+    clean();
+    CHECK(storage().request_browse(""));
+    CHECK_EQ(storage().browse_list().find("PROJECT"), -1);
+    make_wav("/SAMPLES/ONE.WAV", 48000, 1, 16, 400);
+    kit_sample(0, "/SAMPLES/ONE.WAV");
+    save_as_collecting("SHOWN");
+    CHECK(storage().request_browse(""));
+    const int at = storage().browse_list().find("PROJECT");
+    CHECK_EQ(at, 0);
+    char path[kSamplePathBytes];
+    CHECK(storage().browse_list().path_of(at, path, sizeof path));
+    char own[kSamplePathBytes];
+    CHECK(storage().samples_folder(own, sizeof own));
+    CHECK_EQ(std::strcmp(path, own), 0);
 }
 
 // --- a section's KIT ---------------------------------------------------------------
