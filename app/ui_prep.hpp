@@ -105,6 +105,17 @@
         if (prep_from_zones_ && zones_view_) zone_cursor_ = prep_zone_;
     }
 
+    // OK or CLR out of PREP. A CLR that lands on ZONES starts a guard there: CLR is ZONES'
+    // remove, and the presses that follow are still the way out (review 2026-11-30, B1).
+    void prep_leave(bool by_clr) {
+        close_prep();
+        if (by_clr && zones_view_) {
+            zone_clr_guard_ = true;
+            zone_clr_guard_ms_ = last_ms_;
+        }
+        notice_logged(zones_view_ ? "ZONES" : "TRACK MENU");
+    }
+
     // One field of the zone PREP edits: ZONES' write, on PREP's zone.
     void prep_write(ZoneField field, uint32_t value) {
         const int keep = zone_cursor_;
@@ -339,8 +350,7 @@
         switch (key) {
             case ENAGA_KEY_OK:
             case ENAGA_KEY_CLR:
-                close_prep();
-                notice_logged(zones_view_ ? "ZONES" : "TRACK MENU");
+                prep_leave(key == ENAGA_KEY_CLR);
                 break;
             case ENAGA_KEY_UP:
             case ENAGA_KEY_DOWN:
@@ -901,8 +911,7 @@
                 notice("WRITE CANCELLED");
                 return;
             }
-            close_prep();
-            notice_logged(zones_view_ ? "ZONES" : "TRACK MENU");
+            prep_leave(true);
             return;
         }
         prep_write_armed_ = false;

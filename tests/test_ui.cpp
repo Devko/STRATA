@@ -15869,6 +15869,44 @@ TEST(ui_prep_opens_on_the_zone_under_zones_cursor_and_clr_goes_back) {
     key(ENAGA_KEY_CLR);
 }
 
+TEST(ui_prep_clr_presses_on_the_way_out_never_remove_a_zone) {
+    // Review 2026-11-30, B1: CLR out of PREP lands on ZONES, where CLR twice removes the zone
+    // under the cursor. A run of CLR presses to get out removed a zone, with no undo.
+    Strata &app = fresh();
+    zone_track(3);
+    zones_open();
+    key(ENAGA_KEY_DOWN);
+    key(ENAGA_KEY_PUSH_C);
+    CHECK(UiProbe::prep_view(app));
+    key(ENAGA_KEY_CLR);                               // out of PREP, onto ZONES
+    CHECK(UiProbe::zones_view(app));
+    key(ENAGA_KEY_CLR);
+    key(ENAGA_KEY_CLR);
+    pump(2);
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 3);
+    CHECK(notice_is(app, "OK GOES BACK"));
+    // The run goes on as long as the presses come within 2 s of each other.
+    g_ms += 1500;
+    pump(1);
+    key(ENAGA_KEY_CLR);
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 3);
+    // After a pause, CLR twice removes as ever.
+    g_ms += 2500;
+    pump(1);
+    key(ENAGA_KEY_CLR);
+    CHECK(notice_is(app, "CLR AGAIN: REMOVE 2"));
+    key(ENAGA_KEY_CLR);
+    CHECK_EQ(int(app_engine().project().kit.tracks[0].zone_count), 2);
+    // OK out of PREP arms nothing: CLR twice straight after it removes.
+    key(ENAGA_KEY_PUSH_C);
+    CHECK(UiProbe::prep_view(app));
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_CLR);
+    CHECK(notice_is(app, "CLR AGAIN: REMOVE 2"));
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_CLR);
+}
+
 TEST(ui_prep_slice_places_moves_snaps_and_removes_points_by_hand) {
     Strata &app = fresh();
     prep_take();
