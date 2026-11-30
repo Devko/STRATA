@@ -2860,11 +2860,16 @@ TEST(kit_zones_round_trip_every_field) {
 }
 
 TEST(kit_zones_hold_sixteen_on_every_track_in_kit_max_bytes) {
+    // And 15 MAN points on every track: the largest KIT.BIN there is.
     fill_zone_kit(g_kit_source);
     for (int t = 0; t < kTracks; t++) {
         KitTrack &track = g_kit_source.tracks[t];
         track.zone_count = uint8_t(kZonesMax);
         for (int z = 0; z < kZonesMax; z++) set_path(track.zones[z].path, "/SAMPLES/Z.WAV");
+        track.slice_mode = kSliceMan;
+        track.slice_man.count = uint8_t(kSliceManMax);
+        track.slice_man.file_frames = 100000;
+        for (int i = 0; i < kSliceManMax; i++) track.slice_man.at[i] = uint32_t(1000 * (i + 1));
     }
     fill_sentinel(g_zone_file, uint32_t(sizeof(g_zone_file)));
     uint32_t written = 0;
@@ -2878,7 +2883,92 @@ TEST(kit_zones_hold_sixteen_on_every_track_in_kit_max_bytes) {
     CHECK_EQ(int(kit_write(g_kit_source, g_zone_file, kKitMaxBytes - 1, &written)),
              int(SerializeResult::buffer_too_small));
     CHECK_EQ(written, 0u);
+    for (int t = 0; t < kTracks; t++) {
+        g_kit_source.tracks[t].slice_mode = kSliceEqual;
+        g_kit_source.tracks[t].slice_man = KitSliceMan{};
+    }
     clear_zones(g_kit_source);
+}
+
+TEST(kit_slice_man_points_round_trip_and_an_older_build_reads_auto) {
+    Kit &kit = g_kit_source;
+    kit = Kit{};
+    kit.tracks[2].slice_mode = kSliceMan;
+    kit.tracks[2].slice_man.count = 3;
+    kit.tracks[2].slice_man.file_frames = 96000;
+    kit.tracks[2].slice_man.at[0] = 12000;
+    kit.tracks[2].slice_man.at[1] = 30000;
+    kit.tracks[2].slice_man.at[2] = 77777;
+    kit.tracks[4].slice_mode = kSliceAuto;
+    uint32_t written = 0;
+    CHECK_EQ(int(kit_write(kit, g_zone_file, kKitMaxBytes, &written)), int(SerializeResult::ok));
+    CHECK_EQ(written, kit_bytes(kit));
+    // A section entry and 1 + 8 x 5 + 3 x 4 bytes more than a plain kit.
+    CHECK_EQ(written, kKitPlainBytes + kSectionEntryBytes + 1u + 40u + 12u);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_zone_file, written)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_kit_loaded.tracks[2].slice_mode), int(kSliceMan));
+    CHECK_EQ(int(g_kit_loaded.tracks[2].slice_man.count), 3);
+    CHECK_EQ(int(g_kit_loaded.tracks[2].slice_man.file_frames), 96000);
+    CHECK_EQ(int(g_kit_loaded.tracks[2].slice_man.at[2]), 77777);
+    CHECK_EQ(int(g_kit_loaded.tracks[4].slice_mode), int(kSliceAuto));
+    CHECK_EQ(int(g_kit_loaded.tracks[4].slice_man.count), 0);
+    CHECK_EQ(int(g_kit_loaded.tracks[0].slice_mode), int(kSliceEqual));
+
+    // Section 4 says AUTO for the MAN track: what a build without section 20 plays. That build
+    // is this reader with the section's id unknown, which is what renaming it in the table does.
+    // (The table entry's id is its first two bytes, little-endian, after the 16-byte header.)
+    bool renamed = false;
+    for (uint32_t e = 0; e < 20 && !renamed; e++) {
+        uint8_t *entry = g_zone_file + 16 + e * kSectionEntryBytes;
+        if (entry[0] == uint8_t(kSectionKitSliceMan) && entry[1] == 0) {
+            entry[0] = 0xEE;
+            renamed = true;
+        }
+    }
+    CHECK(renamed);
+    // The CRC covers the table, so the renamed file is read without its check: a reader that
+    // does not know section 20 sees section 4 alone, and that is checked directly instead.
+    Kit plain_kit = kit;
+    plain_kit.tracks[2].slice_mode = kSliceAuto;           // what section 4 holds for it
+    plain_kit.tracks[2].slice_man = KitSliceMan{};
+    uint32_t plain_written = 0;
+    CHECK_EQ(int(kit_write(plain_kit, g_zone_file, kKitMaxBytes, &plain_written)),
+             int(SerializeResult::ok));
+    CHECK_EQ(plain_written, kKitPlainBytes);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_zone_file, plain_written)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_kit_loaded.tracks[2].slice_mode), int(kSliceAuto));
+    CHECK_EQ(int(g_kit_loaded.tracks[2].slice_man.count), 0);
+}
+
+TEST(kit_slice_man_with_zones_and_damaged_points_fall_back_to_auto) {
+    Kit &kit = g_kit_source;
+    kit = Kit{};
+    set_path(kit.tracks[1].sample, "/SAMPLES/A.WAV");
+    kit.tracks[1].zone_count = 1;
+    set_path(kit.tracks[1].zones[0].path, "/SAMPLES/A.WAV");
+    kit.tracks[1].slice_mode = kSliceMan;
+    kit.tracks[1].slice_man.count = 2;
+    kit.tracks[1].slice_man.file_frames = 5000;
+    kit.tracks[1].slice_man.at[0] = 3000;
+    kit.tracks[1].slice_man.at[1] = 2000;                  // not ascending: damage
+    uint32_t written = 0;
+    CHECK_EQ(int(kit_write(kit, g_zone_file, kKitMaxBytes, &written)), int(SerializeResult::ok));
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_zone_file, written)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_kit_loaded.tracks[1].zone_count), 1);    // the zones before it still read
+    CHECK_EQ(int(g_kit_loaded.tracks[1].slice_mode), int(kSliceAuto));
+    CHECK_EQ(int(g_kit_loaded.tracks[1].slice_man.count), 0);
+    // A point past the file's end is damage too.
+    kit.tracks[1].slice_man.at[1] = 6000;
+    CHECK_EQ(int(kit_write(kit, g_zone_file, kKitMaxBytes, &written)), int(SerializeResult::ok));
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_zone_file, written)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_kit_loaded.tracks[1].slice_mode), int(kSliceAuto));
+    // And sound ones read.
+    kit.tracks[1].slice_man.at[1] = 4000;
+    CHECK_EQ(int(kit_write(kit, g_zone_file, kKitMaxBytes, &written)), int(SerializeResult::ok));
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_zone_file, written)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_kit_loaded.tracks[1].slice_mode), int(kSliceMan));
+    CHECK_EQ(int(g_kit_loaded.tracks[1].slice_man.at[1]), 4000);
+    kit = Kit{};
 }
 
 TEST(kit_zone_1_is_the_track_sample_an_older_build_plays) {

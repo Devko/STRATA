@@ -478,6 +478,16 @@ constexpr uint8_t zone_flags_sanitized(uint8_t flags) {
     return uint8_t(flags & kZoneFlagsKnown);
 }
 
+// SLC MAN's points (KitTrack::slice_man): up to 15, so 16 slices, the note map SLC has always
+// had (C4 slice 1). `file_frames` is the length of the file they were placed on: a file that
+// loads at another length (replaced on the card) drops them. count 0 is no MAN.
+constexpr int kSliceManMax = 15;
+struct KitSliceMan {
+    uint8_t count = 0;
+    uint32_t file_frames = 0;
+    uint32_t at[kSliceManMax] = {};
+};
+
 // One track's sound, as the project stores it.
 struct KitTrack {
     uint8_t params[kKitParams] = {};
@@ -542,6 +552,11 @@ struct KitTrack {
     // KIT.BIN's optional section 19, written only by a kit that has zones.
     uint8_t zone_count = 0;
     KitZone zones[kZonesMax];
+    // SLC MAN (PREP's SLICE page): the slice points placed by hand, in frames of the file, and
+    // the file's length when they were placed. Like slice_mode, the audio side's: Cmd::slice_man
+    // writes them there and in the sampler. KIT.BIN's optional section 20, written only by a kit
+    // with a MAN track.
+    KitSliceMan slice_man;
 };
 
 constexpr int kLfoSlows = 3;
@@ -601,6 +616,9 @@ constexpr uint8_t kLfoTrigs = 3;
 
 constexpr uint8_t kSliceEqual = 0;
 constexpr uint8_t kSliceAuto = 1;
+// SLC MAN: the points in KitTrack::slice_man. KIT.BIN's section 4 stores it as AUTO, so an older
+// build cuts at the found hits, the nearest thing it can play; section 20 holds the points.
+constexpr uint8_t kSliceMan = 2;
 
 struct Kit {
     KitTrack tracks[kTracks];
@@ -1060,6 +1078,14 @@ constexpr uint16_t kSectionKitLfoSlow = 18;
 // which the track section holds as the track's sample.
 constexpr uint16_t kSectionKitZones = 19;
 constexpr uint32_t kKitZoneRecordBytes = uint32_t(kSamplePathBytes) + 4 + 4 + 6;
+// SLC MAN's points (KitTrack::slice_man), after the zones' section when both are there:
+//   1 byte   the track count, 8
+//   per track: 1 byte point count (0 = not MAN), 4 bytes the file's frames, then the points,
+//            4 bytes each, ascending
+// Optional on read: a KIT.BIN without it has no MAN track. An older build ignores it and reads
+// section 4's AUTO.
+constexpr uint16_t kSectionKitSliceMan = 20;
+constexpr uint32_t kKitSliceManMaxBytes = 1 + uint32_t(kTracks) * (1 + 4 + 4 * uint32_t(kSliceManMax));
 
 constexpr uint16_t kBankVersion = 1;
 constexpr uint16_t kSectionBankPatterns = 1;
@@ -1082,10 +1108,12 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
 
 // KIT.BIN: the eight tracks' sounds. Its size depends on the zones: `kit_bytes(kit)` is the
 // file `kit_write` makes of this kit. A kit with no zones is kKitPlainBytes, as every KIT.BIN was
-// before them; one with 16 zones on every track is kKitMaxBytes (a section entry and the zones).
+// before them; one with 16 zones and 15 MAN points on every track is kKitMaxBytes (a section
+// entry and the zones, another and the points).
 constexpr uint32_t kKitPlainBytes = 1614;
 constexpr uint32_t kKitMaxBytes = kKitPlainBytes + kSectionEntryBytes + 2 +
-                                  uint32_t(kTracks) * (1 + uint32_t(kZonesMax) * kKitZoneRecordBytes);
+                                  uint32_t(kTracks) * (1 + uint32_t(kZonesMax) * kKitZoneRecordBytes) +
+                                  kSectionEntryBytes + kKitSliceManMaxBytes;
 uint32_t kit_bytes(const Kit &kit);
 SerializeResult kit_write(const Kit &kit, uint8_t *buffer, uint32_t capacity,
                           uint32_t *written = nullptr);
