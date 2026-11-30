@@ -244,6 +244,12 @@
                                 : key == ENAGA_KEY_PUSH_B ? 1
                                 : key == ENAGA_KEY_PUSH_C ? 2
                                                           : 3;
+            // STA and LEN: a push opens PREP on the track's file, where START and END are set
+            // on the waveform (review 2026-11-30, proposal 6: the door from SRC).
+            if (edit_index(encoder) == kSlcParam - 2 || edit_index(encoder) == kSlcParam - 1) {
+                if (down) open_prep_from_edit();
+                return;
+            }
             if (edit_index(encoder) == kSlcParam) {
                 if (!down) return;
                 if (slices_man(selected_)) {
@@ -810,9 +816,10 @@
                 }
                 if (mode_ == Mode::resample && take_free_ &&
                     engine_.status().resample_state.load(std::memory_order_relaxed) == 2u) {
-                    // AUTO REC FREE: OK ends the take here, its silent tail cut.
+                    // A FREE take ends here (with AUTO REC, its silent tail cut); the card write
+                    // asked for at the arm follows.
                     post(Cmd::resample_finish);
-                    notice("TAKE STOPPED");
+                    notice_logged("TAKE STOPPED");
                     break;
                 }
                 if (mode_ == Mode::resample) {
@@ -840,10 +847,9 @@
                     {
                         const TakeSource &source = kTakeSources[take_source_];
                         take_from_track_ = source.track;
-                        settle_take_bars();
                         // AUTO REC: the threshold rides in c, and FREE is 0 bars.
                         take_auto_ = take_auto_on();
-                        take_free_ = take_auto_ && take_free();
+                        take_free_ = take_free();
                         post(Cmd::resample_arm, uint8_t(source.track >= 0 ? source.track : 0), 0,
                              take_free_ ? uint8_t(0) : kTakeBars[take_bars_index_],
                              uint8_t(source.input >= 0 ? 1 : (source.track >= 0 ? 2 : 0)),
@@ -861,6 +867,8 @@
                         *out = 0;
                         enaga::log(notice_buffer_);
                         notice("WAITING FOR INPUT");
+                    } else if (take_free_) {
+                        notice_logged("RECORDING: OK STOPS");
                     } else {
                         notice(enaga::clock::running() ? "ARMED" : "ARMED: PRESS PLAY");
                     }

@@ -29,15 +29,11 @@
     bool take_auto_on() const {
         return take_threshold_ > 0 && kTakeSources[take_source_].input >= 0;
     }
-    // FREE is the fifth length, there only while AUTO REC is on.
+    // FREE is the fifth length, for every source (review 2026-11-30, proposal 6).
     bool take_free() const { return take_bars_index_ >= kTakeBarChoices; }
     void walk_take_bars(int delta) {
-        const int n = take_auto_on() ? kTakeBarChoices + 1 : kTakeBarChoices;
-        take_bars_index_ = ((take_bars_index_ + delta) % n + n) % n;
-    }
-    // After the source or the threshold moves: FREE without AUTO REC is 8 bars.
-    void settle_take_bars() {
-        if (!take_auto_on() && take_free()) take_bars_index_ = kTakeBarChoices - 1;
+        take_bars_index_ = ((take_bars_index_ + delta) % kTakeLengthChoices + kTakeLengthChoices) %
+                           kTakeLengthChoices;
     }
     void turn_take_threshold(int delta) {
         if (kTakeSources[take_source_].input < 0) {
@@ -49,7 +45,6 @@
             return;
         }
         take_threshold_ = clamp_int(take_threshold_ + delta, 0, kAutoRecSteps - 1);
-        settle_take_bars();
         char *out = notice_buffer_;
         append(out, "AUTO REC ");
         append_auto_rec(out, take_threshold_);
@@ -128,12 +123,12 @@
         const Status &status = engine_.status();
         const uint8_t state = status.resample_state.load(std::memory_order_relaxed);
         const uint32_t frames = status.resample_frames.load(std::memory_order_relaxed);
-        // FREE (AUTO REC): one bar on screen, as long as the buffer. What a take on its way was
-        // armed as counts while it runs; the knobs, before.
+        // FREE: one bar on screen, as long as the buffer. What a take on its way was armed as
+        // counts while it runs; the knobs, before.
         const bool busy = state != 0u;
-        const bool free = busy ? take_free_ : (take_auto_on() && take_free());
+        const bool free = busy ? take_free_ : take_free();
         const bool autorec = busy ? take_auto_ : take_auto_on();
-        const int bars = free ? 1 : int(kTakeBars[take_free() ? kTakeBarChoices - 1 : take_bars_index_]);
+        const int bars = free ? 1 : int(kTakeBars[take_bars_index_]);
         // A bar's frames at the tempo: 48000 x 60 / 96 frames a beat's tick over the BPM.
         const float tempo = enaga::clock::state().tempo;
         const float tick_frames = tempo > 1.0f ? 30000.0f / tempo : 230.77f;

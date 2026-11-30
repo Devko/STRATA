@@ -14,9 +14,10 @@
 #   push B                           -> `prep trim end`
 #   push D                           -> `prep norm <n>`: the take peaks near -13.4 dBFS, so n
 #                                       (half dB) is 22-26
-#   CLR, CLR, CLR                    -> `ZONES`, `OK GOES BACK`: the CLRs that follow the one
-#                                       that left PREP remove no zone (review 2026-11-30, B1)
-#   push C                           -> `PREP T8 Z1` again
+#   CLR, CLR                         -> `ZONES`, `TRACK MENU`: CLR is back on every sample
+#                                       screen and removes no zone (review 2026-11-30, B1 and
+#                                       proposal 5)
+#   OK, push C                       -> `ZONES T8`, `PREP T8 Z1` again
 #   OK, OK                           -> `ZONES`, `TRACK MENU`
 #
 # The menu opens on OK held 500 ms, longer than emulate.py's --key holds, so this drives the
@@ -155,18 +156,20 @@ gain = int(norm.split()[-1]) if norm else -1
 d.check(22 <= gain <= 26, "NORM set GAIN to about +12 dB", f"line={norm}")
 d.go(1000 * M)                       # the beat plays the trimmed, louder take
 
-# Review 2026-11-30, B1: CLR out of PREP and two more straight after it (well inside 2 s) are
-# the way out, and remove no zone.
+# Review 2026-11-30, B1 and proposal 5: CLR is back on every sample screen, so CLR out of PREP
+# and one more straight after it walk out to the track menu and remove no zone.
 before = len(d.log)
 d.tap(CLR)
 d.tap(CLR)
-d.tap(CLR)
-d.check(wait_for("OK GOES BACK", before - 1, limit=60 * M) >= 0,
-        "CLRs after the one that left PREP said OK GOES BACK", f"log={d.log[-12:]}")
+d.check(wait_for("TRACK MENU", before - 1, limit=60 * M) >= 0,
+        "CLR, CLR went back to ZONES and then the track menu", f"log={d.log[-12:]}")
 d.go(100 * M)
 d.check(all(line != "zone removed" for line in d.log[before:]), "and removed no zone",
         f"log={d.log[-12:]}")
 again = len(d.log)
+d.tap(OK)                            # the track menu's cursor is still on ZONES
+d.check(wait_for("ZONES T8", again - 1, limit=60 * M) >= 0, "OK opened ZONES again",
+        f"log={d.log[-12:]}")
 d.tap(PUSH_C)
 d.check(wait_for("PREP T8 Z1", again - 1, limit=60 * M) >= 0, "zone 1 is still there for PREP",
         f"log={d.log[-12:]}")

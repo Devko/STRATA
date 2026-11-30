@@ -1454,8 +1454,8 @@ track 8, in a project saved at least once. PLAY.
 
 ---
 **W110. The second review's fixes (4 min).** A SAMPLE track with three zones (W103), PLAY.
-- ZONES, push C on zone 2 (PREP), then CLR three times quickly: `ZONES`, then `OK GOES BACK`;
-  all three zones are still listed. Wait 3 s, CLR twice: `CLR AGAIN: REMOVE 2`, then it goes.
+- ZONES, push C on zone 2 (PREP), then CLR three times quickly: `ZONES`, `TRACK MENU`, then
+  GRID; all three zones are still listed when ZONES opens again (W118 has the new removal).
   `____`
 - PREP WRITE: OK once (`OK AGAIN: WRITE`), wait 3 s; the line is gone, and OK asks again rather
   than writing. `____`
@@ -3705,3 +3705,18 @@ DEMO), A01 playing.
 - HAT, CLOSED and OPEN and RIDE: the tone is the same, with less harsh fizz at the very top. `____`
 - SNR, 909SN and 808SN: each hit has a short downward bend at its start, more "struck"; TUN
   still sets the pitch it settles on. `____`
+
+**W118. CLR is back on the sample screens (4 min).** The W110 track, PLAY.
+- ZONES, zone 2: turn A one click. PREP opens on zone 2 (`PREP T8 Z2`); turn A there moves
+  START on the waveform; CLR comes back to ZONES. `____`
+- ZONES, zone 2: hold OK about a second, let go: `HOLD AGAIN: REMOVE 2`, ZONES stays. Hold it
+  again: zone 2 goes, the beat plays on. A short tap of OK goes back to the track menu. `____`
+- PREP SLICE on a one-file track (MAN, two points): push B, push B removes the point; CLR goes
+  back. PREP WRITE: OK once, then CLR: back, nothing written. `____`
+
+**W119. The road to PREP (4 min).** A SAMPLE track with a file, the beat stopped.
+- EDIT, SRC page: push B (STA's knob). PREP opens on the file (`PREP T8 Z1`); CLR, CLR is
+  GRID. Push C (LEN's) does the same. `____`
+- RESAMPLE (FUNC + REC), A to `FREE`, B to MIC or LINE: OK, make a sound, OK. `TAKE STOPPED`,
+  then the take is offered; OK on the SAMPLE track opens PREP on it. Push A cuts the silence
+  before the sound. Length of the take as the screen said it: `____`

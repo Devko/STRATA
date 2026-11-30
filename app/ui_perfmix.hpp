@@ -1186,6 +1186,12 @@
         append_number(log_out, uint32_t(track) + 1);
         *log_out = 0;
         enaga::log(line);
+        // On a SAMPLE track the take goes straight on to PREP, to trim its silence and set its
+        // level (review 2026-11-30, proposal 6); GRAIN plays it as it is.
+        if (engine_.machine_id(track) == uint8_t(MachineId::sample)) {
+            selected_ = track;
+            open_prep_from_edit();
+        }
     }
 
     // Route the input as the screen says. Enaga answers 0, -1 for a source or level it does not
