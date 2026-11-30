@@ -122,6 +122,9 @@ struct Trig {
     uint8_t velocity = 100;   // 1-127
     bool accent = false;
     bool slide = false;       // MONO machines only
+    // The step is longer than one step: HAT plays it open when its OPN knob is up (dsp/hat.hpp,
+    // review of 2026-11-30, proposal 3). Every other machine ignores it.
+    bool open = false;
 
     // How long the note should sound for, in frames from `frame`. **0 means no gate**: the
     // machine's own envelope decides when the note ends, which is what every drum wants and what

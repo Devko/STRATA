@@ -763,14 +763,19 @@ The 808 recipe: six square oscillators through a band-pass, plus optional noise.
 an open hat is a step with **DEC** locked longer, and the next hit, which plays the kit's short
 DEC, takes the ringing open hat down with it: the closed hat closes the open one, as on a 909.
 The demo's track 3 works this way: its open steps lock SOUNDS' OPEN (DEC, NOI and LVL) over the
-kit's CLOSED, and a little reverb. **Two hat tracks:** with HAT on tracks 3 and 4, a hit on
+kit's CLOSED, and a little reverb. **OPN** (the CYM page's D) does the same without locks: with it
+above 0, a step longer than one step (LEN over 1) plays open with OPN as its decay, on DEC's scale,
+and the next hit on the track cuts it at CHO's speed. A roll's hits and ENERGY's ghosts stay
+closed. GENERATE's HATS on a HAT with OPN up writes the off-beat 8ths two steps long (open) and
+the rest one step. OPN 0 plays every step as DEC says, whatever its length; a SOUNDS preset keeps
+OPN, as it keeps CHK. **Two hat tracks:** with HAT on tracks 3 and 4, a hit on
 track 3 cuts track 4's ring short at **CHO**'s speed.
 
 | Page | A | B | C | D |
 | --- | --- | --- | --- | --- |
 | SRC | **TUN** 180-940 Hz | **TON** band-pass, 150 Hz-9.6 kHz | **NOI** squares to noise | **DTN** detune: near unison, 808 (64), clangy |
 | AMP | **DEC** decay, 7 ms-0.9 s | **CHO** how fast a choke cuts it, 2-120 ms | **CHK** choke group, 0-4 (shown; the choke itself is track 3 onto track 4) | **LVL** |
-| CYM | **TLV** tail level, 0 off | **TDC** tail decay, 0.2-6 s | **THP** tail high-pass, 1.5-12 kHz | - |
+| CYM | **TLV** tail level, 0 off | **TDC** tail decay, 0.2-6 s | **THP** tail high-pass, 1.5-12 kHz | **OPN** a long step's decay, 7 ms-0.9 s, 0 off |
 
 **CYM** (the seventh EDIT page) adds the second band a ride or crash has and a hat does not: the
 same metallic source, high-passed and given its own, much longer decay, under the band-passed

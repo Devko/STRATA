@@ -1458,6 +1458,15 @@ track 8, in a project saved at least once. PLAY.
 - Mute track 1, GEN ALL again: the bass may land on the beats now. Unmute, hold OK on track 6,
   GENERATE: the new bass still keeps off the kick. `____`
 
+**W111. Open hats from the step's length (4 min).** A HAT track with the kit's CLOSED sound, a
+hit on every 16th, PLAY.
+- EDIT, the CYM page: D reads `OPN`, at 0. On GRID hold step 3 and press step 4 (`LEN 2 STP`);
+  the same on 7, 11 and 15: nothing changes while OPN is 0. `____`
+- Turn OPN to about 60: the off-beats ring open and each is cut by the 16th after it, as a 909's
+  open hat by its closed one. MAX on the CPU page: `________ %` `____`
+- SOUNDS, step through the hat presets: OPN stays where it was. Hold OK, GENERATE with TYPE
+  HATS: the off-beats come back open, with no locks on them (the step page shows none). `____`
+
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

@@ -8,6 +8,12 @@ the project file format or the controls.
 
 ### Added
 
+- **OPN: open hats from the step's length.** HAT's CYM page has a fourth knob, OPN. Above 0, a
+  step longer than one step plays open with OPN as its decay, and the next hit on the track cuts
+  it, so an open hat needs no locks. A roll's hits and ENERGY's ghosts stay closed. GENERATE's
+  HATS on such a track writes the off-beat 8ths open. 0, the default and what an older kit
+  loads as, plays every step as before.
+
 - **Next song.** On PROJECTS, push A queues the project under the cursor as the next song
   (`NEXT FIRST`, shown on every screen). When the transport stops, at the end of a SONG chain or
   on STOP, it opens while the last song's delay and reverb ring out, and under the internal clock

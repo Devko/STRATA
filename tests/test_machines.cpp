@@ -1362,6 +1362,67 @@ TEST(hat_cym_tail_rings_on_after_the_ping) {
     CHECK(sign_changes(g_other + from, kBlk * 50) > 600);
 }
 
+// HAT's OPN (review of 2026-11-30, proposal 3): 0 is off, a long trig plays as the hat always
+// did; up, a trig marked open rings on with OPN's decay, and the next hit cuts it.
+TEST(hat_opn_plays_long_steps_open_and_the_next_hit_cuts_them) {
+    TrackParams p = uniform(64);
+    p.set(8, 20);                    // DEC: a closed hat
+    const int blocks = 375;          // 0.5 s
+    const int from = int(0.15f * kRate);
+    Trig open = hit(60, 110);
+    open.open = true;
+
+    // OPN 0: a trig marked open is the closed hit, sample for sample.
+    Hat off;
+    off.init(kRate);
+    off.prepare(p);
+    off.trigger(open);
+    clear(g_buffer, blocks * kBlk);
+    render_blocks(off, p, g_buffer, blocks);
+    Hat plain;
+    plain.init(kRate);
+    plain.prepare(p);
+    plain.trigger(hit(60, 110));
+    clear(g_other, blocks * kBlk);
+    render_blocks(plain, p, g_other, blocks);
+    for (int i = 0; i < blocks * kBlk; i++) CHECK_EQ(g_buffer[i], g_other[i]);
+    const float closed_late = energy(g_other + from, blocks * kBlk - from);
+
+    // OPN up: open rings on; a plain hit on the same hat stays closed.
+    p.set(kAsrFirst + 3, 70);
+    Hat hat;
+    hat.init(kRate);
+    hat.prepare(p);
+    hat.trigger(open);
+    clear(g_buffer, blocks * kBlk);
+    render_blocks(hat, p, g_buffer, blocks);
+    const float open_late = energy(g_buffer + from, blocks * kBlk - from);
+    CHECK(open_late > 100.0f * (closed_late + 1e-12f));
+    CHECK(finite_within(g_buffer, blocks * kBlk, 4.0f));
+
+    Hat closed;
+    closed.init(kRate);
+    closed.prepare(p);
+    closed.trigger(hit(60, 110));
+    clear(g_other, blocks * kBlk);
+    render_blocks(closed, p, g_other, blocks);
+    CHECK(energy(g_other + from, blocks * kBlk - from) < 2.0f * closed_late + 1e-9f);
+
+    // The next hit chokes the open one: 0.1 s after a closed hit lands on it, only the closed
+    // hit's own short tail is left.
+    Hat cut;
+    cut.init(kRate);
+    cut.prepare(p);
+    cut.trigger(open);
+    const int gap = 30;              // blocks, 40 ms
+    clear(g_buffer, blocks * kBlk);
+    render_blocks(cut, p, g_buffer, gap);
+    cut.trigger(hit(60, 110));
+    render_blocks(cut, p, g_buffer + gap * kBlk, blocks - gap);
+    const int later = gap * kBlk + from;
+    CHECK(energy(g_buffer + later, blocks * kBlk - later) < 0.05f * open_late);
+}
+
 // --- HAT ------------------------------------------------------------------
 
 TEST(hat_carries_the_808_square_ratios) {

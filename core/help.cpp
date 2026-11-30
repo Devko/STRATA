@@ -606,7 +606,7 @@ constexpr const char *kSampleAsrWords[4] = {"", "SUSTAIN", "RELEASE", ""};
 constexpr const char *kKickPunchWords[4] = {"KNOCK", "KNOCK TIME", "TICK", "PITCH DROP"};
 // SNARE's CLAP and HAT's CYM pages (dsp/snare.hpp, dsp/hat.hpp).
 constexpr const char *kSnareClapWords[4] = {"BURSTS", "UNEVEN GAPS", "VEL > BRIGHT", ""};
-constexpr const char *kHatCymWords[4] = {"TAIL LEVEL", "TAIL DECAY", "TAIL HIGH-PASS", ""};
+constexpr const char *kHatCymWords[4] = {"TAIL LEVEL", "TAIL DECAY", "TAIL HIGH-PASS", "OPEN DECAY"};
 constexpr const char *kGrainOscWords[4] = {"SCAN SPEED", "PITCH SPRAY", "", ""};
 // The WAVE pair's SCAN page (dsp/va.cpp, "SCN").
 constexpr const char *kScnWords[4] = {"SCAN MODE", "SCAN SPEED", "SCAN END FRAME", "SCAN CURVE"};

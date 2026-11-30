@@ -595,7 +595,7 @@ namespace {
 void band(GenTrackInfo (&info)[kTracks]) {
     const GenType types[kTracks] = {GenType::kick, GenType::snare, GenType::hats, GenType::perc,
                                     GenType::mono, GenType::mono, GenType::poly, GenType::perc};
-    for (int t = 0; t < kTracks; t++) info[t] = GenTrackInfo{false, types[t], 0, 0, 0, false};
+    for (int t = 0; t < kTracks; t++) info[t] = GenTrackInfo{false, types[t], 0, 0, 0, 0, false};
     info[1].clp = 64;
     info[5].sub = 80;
     info[7].slices = 8;
@@ -749,4 +749,32 @@ TEST(gen_hits_over_repeats_a_short_track) {
     g_a.tracks[1].length = 64;
     g_a.tracks[1].steps[63].flags |= kStepTrig;
     CHECK((gen_hits_over(g_a, 1, 64)) == (uint64_t(1) << 63));
+}
+
+// HATS on a HAT with OPN up (proposal 3): the off-beat 8ths two steps long, which HAT plays open,
+// the rest one step. OPN 0 leaves the lengths as they were.
+TEST(gen_hats_write_open_off_beats_when_opn_is_up) {
+    GenTrackInfo info[kTracks];
+    band(info);
+    fresh(g_a, 32, 0, Scale::minor);
+    GenContext c = gen_context(g_a, info, 2);
+    CHECK(!c.open_hats);
+    for (int i = 0; i < 32; i++) g_a.tracks[2].steps[i].length = 6;
+    generate_track(g_a, 2, GenType::hats, GenSettings::make(80, 1, 0, 0), 1, c);
+    for (int i = 0; i < 32; i++) CHECK_EQ(int(g_a.tracks[2].steps[i].length), 6);
+
+    info[2].opn = 70;
+    c = gen_context(g_a, info, 2);
+    CHECK(c.open_hats);
+    generate_track(g_a, 2, GenType::hats, GenSettings::make(80, 1, 0, 0), 1, c);
+    int open = 0;
+    for (int i = 0; i < 32; i++) {
+        const Step &st = g_a.tracks[2].steps[i];
+        if ((st.flags & kStepTrig) == 0) continue;
+        CHECK_EQ(int(st.length), (i & 3) == 2 ? 10 : 8);
+        open += (i & 3) == 2;
+    }
+    CHECK_EQ(open, 8);    // every off-beat is an anchor at DENSITY 80
+    // No lock written for it.
+    CHECK_EQ(int(g_a.tracks[2].steps[2].lock_count), 0);
 }
