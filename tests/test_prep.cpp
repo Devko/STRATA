@@ -2,6 +2,8 @@
 // silence of a take ends, what NORM sets GAIN to, and which frames a zoomed view shows.
 #include "check.hpp"
 
+#include <cstring>
+
 #include "prep.hpp"
 #include "project.hpp"
 
@@ -266,4 +268,54 @@ TEST(prep_slice_points_add_remove_and_clamp_in_order) {
     hits.at[1] = 3000;
     CHECK(prep_nearest_hit(hits, 2100, hit));
     CHECK_EQ(hit, 3000u);
+}
+
+// --- WRITE ---
+
+TEST(prep_write_name_adds_e_n_and_replaces_an_earlier_one) {
+    char out[64];
+    CHECK(prep_write_name("/SAMPLES/KICK.WAV", 1, 40, out, sizeof out));
+    CHECK(std::strcmp(out, "KICK-E1.WAV") == 0);
+    CHECK(prep_write_name("/SAMPLES/KICK-E1.WAV", 2, 40, out, sizeof out));
+    CHECK(std::strcmp(out, "KICK-E2.WAV") == 0);
+    CHECK(prep_write_name("loop.wav", 12, 40, out, sizeof out));
+    CHECK(std::strcmp(out, "loop-E12.WAV") == 0);
+    // A stem that only looks like one keeps its letters.
+    CHECK(prep_write_name("/X/HE7.WAV", 1, 40, out, sizeof out));
+    CHECK(std::strcmp(out, "HE7-E1.WAV") == 0);
+    // Cut to fit, the stem first.
+    CHECK(prep_write_name("/X/LONGNAME.WAV", 3, 10, out, sizeof out));
+    CHECK(std::strcmp(out, "LON-E3.WAV") == 0);
+    CHECK(!prep_write_name("/X/A.WAV", 1, 6, out, sizeof out));
+}
+
+TEST(prep_render_applies_gain_rounds_and_clamps) {
+    int16_t pcm[6] = {100, -100, 20000, -20000, 0, 1};
+    const PrepPcm stereo{pcm, 3, 2};
+    uint8_t out[12];
+    CHECK_EQ(prep_render(stereo, 1, 2, 1.0f, out), 8u);
+    CHECK_EQ(int(int16_t(uint16_t(out[0] | out[1] << 8))), 20000);
+    CHECK_EQ(int(int16_t(uint16_t(out[2] | out[3] << 8))), -20000);
+    CHECK_EQ(prep_render(stereo, 0, 3, 2.0f, out), 12u);
+    CHECK_EQ(int(int16_t(uint16_t(out[0] | out[1] << 8))), 200);
+    CHECK_EQ(int(int16_t(uint16_t(out[2] | out[3] << 8))), -200);
+    CHECK_EQ(int(int16_t(uint16_t(out[4] | out[5] << 8))), 32767);
+    CHECK_EQ(int(int16_t(uint16_t(out[6] | out[7] << 8))), -32768);
+    CHECK_EQ(int(int16_t(uint16_t(out[10] | out[11] << 8))), 2);
+    // Past the end: only what is there.
+    CHECK_EQ(prep_render(stereo, 2, 5, 1.0f, out), 4u);
+    CHECK_EQ(prep_render(stereo, 3, 1, 1.0f, out), 0u);
+}
+
+TEST(prep_slices_after_write_shift_and_drop) {
+    KitSliceMan man;
+    man.count = 4;
+    man.at[0] = 500; man.at[1] = 1500; man.at[2] = 2500; man.at[3] = 3500;
+    man.file_frames = 4000;
+    prep_slices_after_write(man, 1000, 3000);
+    CHECK_EQ(int(man.count), 2);
+    CHECK_EQ(man.at[0], 500u);
+    CHECK_EQ(man.at[1], 1500u);
+    CHECK_EQ(man.at[2], 0u);
+    CHECK_EQ(man.file_frames, 2000u);
 }

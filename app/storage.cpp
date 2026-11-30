@@ -8,6 +8,7 @@
 
 #include <enaga/app.hpp>
 #include <enaga/clock.hpp>
+#include <enaga/dsp.hpp>
 #include <enaga/wav.hpp>
 
 namespace strata {
@@ -1057,6 +1058,223 @@ Storage::CopyState Storage::copy_step() {
     return CopyState::done;
 }
 
+// --- PREP's WRITE ----------------------------------------------------------------
+//
+// app/storage.hpp (request_prep_write) has what it does. The order is what makes a pulled card
+// safe: the record changes only after the card says it holds the whole file.
+
+bool Storage::prep_write_to_project() const {
+    char path[ENAGA_FILE_PATH_MAX + 1];
+    if (!named_path(path, sizeof path, name_, "PROJECT.BIN")) return false;
+    enaga::files::Info info{};
+    return enaga::files::info(path, info) == ENAGA_FILE_OK;
+}
+
+bool Storage::request_prep_write(int track, int zone) {
+    if (track < 0 || track >= kTracks || !card_usable_ || prep_writing()) return false;
+    PrepPcm pcm;
+    if (!zone_pcm(track, zone, pcm)) return false;
+    prep_write_track_ = track;
+    prep_write_zone_ = zone;
+    prep_write_pending_ = true;
+    return true;
+}
+
+void Storage::end_prep_write(const char *error) {
+    if (copy_out_.is_open()) {
+        copy_out_.close();
+        enaga::files::remove(copy_dest_);
+    }
+    prep_write_track_ = -1;
+    if (error != nullptr) {
+        char *out = prep_write_text_;
+        const char *end = prep_write_text_ + sizeof prep_write_text_ - 1;
+        append_text(out, "NOT WRITTEN: ", end);
+        append_text(out, error, end);
+        *out = '\0';
+        prep_write_message_ = prep_write_text_;
+        char line[48];
+        out = line;
+        append_text(out, "prep write failed ", line + sizeof line - 1);
+        append_text(out, error, line + sizeof line - 1);
+        *out = '\0';
+        enaga::log(line);
+    }
+    finish_job(error);
+}
+
+// The next part of the window rendered into raw_ (after the header on the first) and queued.
+bool Storage::prep_write_next() {
+    PrepPcm pcm;
+    if (!zone_pcm(prep_write_track_, prep_write_zone_, pcm)) return false;
+    const uint32_t frame_bytes = uint32_t(pcm.channels) * 2u;
+    uint32_t at = 0;
+    if (prep_write_done_ == 0) {
+        enaga::wav::Format format{};
+        format.encoding = enaga::wav::pcm;
+        format.channels = uint16_t(pcm.channels);
+        format.rate = uint32_t(ENAGA_SAMPLE_RATE);
+        format.bits = 16;
+        enaga::wav::header(raw_, format, prep_write_frames_ * frame_bytes);
+        at = prep_write_bytes_ - prep_write_frames_ * frame_bytes;     // the header's size
+    }
+    uint32_t frames = (kPrepWriteChunkBytes - at) / frame_bytes;
+    const uint32_t left = prep_write_frames_ - prep_write_done_;
+    if (frames > left) frames = left;
+    at += prep_render(pcm, prep_write_from_ + prep_write_done_, frames, prep_write_gain_,
+                      raw_ + at);
+    prep_write_done_ += frames;
+    prep_write_chunk_ = at;
+    copy_io_done_ = false;
+    read_in_flight_ = true;
+    const int32_t queued = copy_out_.write<&Storage::copy_io_done>(raw_, at, this);
+    if (queued < 0) {
+        read_in_flight_ = false;
+        return false;
+    }
+    return true;
+}
+
+void Storage::step_prep_write() {
+    if (step_ == 0) {
+        step_ = 1;
+        const int track = prep_write_track_;
+        PrepPcm pcm;
+        if (track < 0 || !zone_pcm(track, prep_write_zone_, pcm)) {
+            end_prep_write("NOT LOADED");
+            return;
+        }
+        const KitZone &zone = engine_->project().kit.tracks[track].zones[prep_write_zone_];
+        const uint32_t end = zone.end == 0 || zone.end > pcm.frames ? pcm.frames : zone.end;
+        const uint32_t start = zone.start < end ? zone.start : 0u;
+        prep_write_from_ = start;
+        prep_write_frames_ = end - start;
+        prep_write_done_ = 0;
+        const float db = 0.5f * float(zone_gain_sanitized(zone.gain));
+        prep_write_gain_ = db == 0.0f ? 1.0f : enaga::dsp::exp2(db * (1.0f / 6.0206f));
+        if (prep_write_frames_ < 4u) {
+            end_prep_write("TOO SHORT");
+            return;
+        }
+
+        // Where: the project's SAMPLES once the project is on the card, /RECORD otherwise.
+        char folder[kSamplePathBytes];
+        prep_write_local_ = prep_write_to_project();
+        if (prep_write_local_) {
+            if (!samples_folder(folder, sizeof folder)) {
+                end_prep_write("BAD PATH");
+                return;
+            }
+            const int32_t made = enaga::files::make_folder(folder);
+            if (made < 0) {
+                end_prep_write(enaga::files::error_name(made));
+                return;
+            }
+        } else {
+            // /RECORD's parents are made by the open (step_take_write says why not here).
+            char *out = folder;
+            append_text(out, "/RECORD", folder + sizeof folder - 1);
+            *out = '\0';
+        }
+        int folder_length = 0;
+        while (folder[folder_length] != '\0') folder_length++;
+        const int room = kSamplePathBytes - 1 - (folder_length + 1);
+        char dest[kSamplePathBytes];
+        bool named = false;
+        for (int n = 1; n <= kPrepWriteNames && !named; n++) {
+            char leaf[kSamplePathBytes];
+            if (!prep_write_name(zone.path, n, room, leaf, int(sizeof leaf))) break;
+            if (!collect_join(folder, leaf, dest)) break;
+            enaga::files::Info info{};
+            named = enaga::files::info(dest, info) == ENAGA_FILE_NOT_FOUND;
+        }
+        if (!named) {
+            end_prep_write("NO NAME LEFT");
+            return;
+        }
+        int i = 0;
+        for (; i < kSamplePathBytes - 1 && dest[i] != '\0'; i++) copy_dest_[i] = dest[i];
+        copy_dest_[i] = '\0';
+        const uint32_t frame_bytes = uint32_t(pcm.channels) * 2u;
+        prep_write_bytes_ = 44u + prep_write_frames_ * frame_bytes;
+        const int32_t opened = copy_out_.open(copy_dest_, ENAGA_FILE_WRITE);
+        if (opened < 0) {
+            prep_write_track_ = -1;
+            end_prep_write(enaga::files::error_name(opened));
+            return;
+        }
+        if (!prep_write_next()) end_prep_write("WRITE FAILED");
+        return;
+    }
+
+    if (!copy_io_done_) return;                      // Enaga is still writing that part
+    copy_io_done_ = false;
+    if (copy_io_result_ < 0 || uint32_t(copy_io_result_) != prep_write_chunk_) {
+        end_prep_write(copy_io_result_ < 0 ? enaga::files::error_name(copy_io_result_) : "CARD FULL");
+        return;
+    }
+    if (prep_write_done_ < prep_write_frames_) {
+        if (!prep_write_next()) end_prep_write("WRITE FAILED");
+        return;
+    }
+    const int32_t closed = copy_out_.close();
+    enaga::files::Info info{};
+    const int32_t asked = closed < 0 ? closed : enaga::files::info(copy_dest_, info);
+    if (asked != ENAGA_FILE_OK || info.size != prep_write_bytes_) {
+        enaga::files::remove(copy_dest_);
+        prep_write_track_ = -1;
+        end_prep_write(asked != ENAGA_FILE_OK ? enaga::files::error_name(asked) : "CARD ERROR");
+        return;
+    }
+
+    // Whole on the card: the record plays it from here on.
+    const int track = prep_write_track_;
+    const int z = prep_write_zone_;
+    KitTrack &kit = engine_->project_for_load().kit.tracks[track];
+    if (z < int(kit.zone_count) && zone_set_path(kit, z, copy_dest_)) {
+        KitZone &zone = kit.zones[z];
+        zone.start = 0;
+        zone.end = 0;
+        zone.gain = 0;
+        zone.flags = prep_write_local_ ? kZoneFlagLocal : uint8_t(0);
+        // SLC MAN's points move with the window (the audio side's: points, then the count).
+        if (z == 0 && kit.zone_count < 2 && kit.slice_mode == kSliceMan) {
+            KitSliceMan man = kit.slice_man;
+            prep_slices_after_write(man, prep_write_from_, prep_write_from_ + prep_write_frames_);
+            for (int p = 0; p < int(man.count); p++) {
+                Command point;
+                point.cmd = Cmd::slice_man_point;
+                point.track = uint8_t(track);
+                point.step = uint8_t(p);
+                point.u = man.at[p];
+                post(point);
+            }
+            Command count;
+            count.cmd = Cmd::slice_man_count;
+            count.track = uint8_t(track);
+            count.a = man.count;
+            count.u = man.file_frames;
+            post(count);
+        }
+        kit_dirty_ = true;
+    }
+    char *out = prep_write_text_;
+    const char *end = prep_write_text_ + sizeof prep_write_text_ - 1;
+    append_text(out, "WROTE ", end);
+    append_text(out, collect_leaf_of(copy_dest_), end);
+    *out = '\0';
+    prep_write_message_ = prep_write_text_;
+    char line[64];
+    out = line;
+    append_text(out, "prep write ", line + sizeof line - 1);
+    append_text(out, copy_dest_, line + sizeof line - 1);
+    *out = '\0';
+    enaga::log(line);
+    prep_write_track_ = -1;
+    finish_job(nullptr);
+    request_sample(track);
+}
+
 // --- collecting samples into the project ---------------------------------------
 //
 // app/storage.hpp (request_save_as) has the order and why a pulled card loses nothing.
@@ -1408,6 +1626,14 @@ void Storage::on_card(bool usable) {
         copy_in_.close();
         copy_out_.close();
     }
+    // A WRITE half way: the track stays on its file; the part on the card is cut short, and
+    // the next WRITE takes another name only if this one is still there.
+    if (job_ == Job::prep_write) {
+        copy_out_.close();
+        prep_write_track_ = -1;
+        prep_write_message_ = "CARD OUT: NOT WRITTEN";
+    }
+    prep_write_pending_ = false;
     collect_done_ = false;
     collect_report_ = false;
     collect_asked_ = false;
@@ -1595,6 +1821,7 @@ const char *Storage::busy_text() const {
         case Job::sample_resample: return "RESAMPLING";
         case Job::sample_widen: return "WIDENING";
         case Job::take_write: return "WRITING";
+        case Job::prep_write: return "WRITING";
         case Job::kit_scan: return "READING KITS";
         case Job::kit_save: return "SAVING KIT";
         case Job::kit_load: return "LOADING KIT";
@@ -1726,6 +1953,7 @@ void Storage::service() {
         case Job::project_rename: step_rename(); return;
         case Job::project_delete: step_delete(); return;
         case Job::collect: step_collect(); return;
+        case Job::prep_write: step_prep_write(); return;
         // Both run start to finish in the pass that begins them, so neither is ever found here.
         case Job::kit_save:
         case Job::kit_load:
@@ -1827,6 +2055,13 @@ void Storage::service() {
         engine_->status().resample_state.load(std::memory_order_relaxed) == 3u) {
         take_pending_ = false;
         begin_job(Job::take_write);
+        return;
+    }
+
+    // PREP's WRITE, before the sample queue: the track's PCM must be the one PREP showed.
+    if (prep_write_pending_ && !read_in_flight_) {
+        prep_write_pending_ = false;
+        begin_job(Job::prep_write);
         return;
     }
 

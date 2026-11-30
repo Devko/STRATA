@@ -390,6 +390,8 @@
         if (const char *jam = storage_.take_jam_message()) notice_logged(jam);
         // What a SAVE AS (or a save of a collected project) did with the samples, once saved.
         if (const char *collected = storage_.take_collect_message()) notice(collected);
+        // PREP's WRITE: WROTE KICK-E1.WAV, or why not.
+        if (const char *wrote = storage_.take_prep_write_message()) notice_logged(wrote);
         // Frames the card was too slow for, said once a second while they keep coming.
         if (storage_.jam_running()) {
             const uint32_t lost = storage_.jam_lost_frames();

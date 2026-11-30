@@ -18,7 +18,7 @@
     //   push D          NORM: GAIN so the window peaks at -1 dBFS; again, GAIN back to 0
     //   UP / DOWN       the zone before or after, on a track with zones
     //   OK / CLR        back where PREP was opened from
-    //   screen keys     the pages: TRIM (above) and SLICE (below)
+    //   screen keys     the pages: TRIM (above), SLICE and WRITE (below)
     // The edits are the main context's, through ZONES' zone_write (Cmd::zone_set): no reload,
     // except the first edit of a one-zone track that loaded as its plain file.
     //
@@ -32,6 +32,9 @@
     //   OK              a point at the playhead while it plays, else halfway to the next
     //   CLR, CLR        the point removed
     // An edit in EVEN or AUTO makes the cuts heard MAN points first, so nothing jumps.
+    //
+    // WRITE: OK twice renders START..END with GAIN into a new file (Storage::request_prep_write)
+    // and the zone plays it; CLR, or any other key, takes the OK back; CLR again leaves.
     static constexpr int kPrepColumns = 120;
     static constexpr int kPrepMid = 57, kPrepAmp = 25;
 
@@ -83,6 +86,7 @@
         prep_page_ = kPrepTrim;
         prep_point_ = -1;
         prep_clear_armed_ = false;
+        prep_write_armed_ = false;
         prep_hear_off();
         char *out = notice_buffer_;
         append(out, "PREP T");
@@ -235,6 +239,11 @@
             prep_step_zoom(delta);
             return;
         }
+        if (prep_page_ == kPrepWrite) {
+            prep_write_armed_ = false;
+            notice("WRITE: OK TWICE");
+            return;
+        }
         if (prep_page_ == kPrepSlice) {
             if (encoder == 0) prep_slice_turn(delta);
             else notice("ON TRIM: B AND D");
@@ -285,7 +294,8 @@
             return;
         }
         prep_hear_off();
-        prep_page_ = kPrepTrim;
+        if (prep_page_ == kPrepSlice) prep_page_ = kPrepTrim;
+        prep_write_armed_ = false;
         prep_zone_ = step_wrap(prep_zone_, step, 0, count - 1);
         prep_focus_ = kit.zones[prep_zone_].start;
         prep_norm_scan_ = false;
@@ -312,9 +322,15 @@
         if (!down) return true;
         if (page) {
             prep_clear_armed_ = false;
-            prep_set_page(key == ENAGA_KEY_SELECT_LEFT ? kPrepTrim : kPrepSlice);
+            prep_write_armed_ = false;
+            prep_step_page(key == ENAGA_KEY_SELECT_LEFT ? -1 : 1);
             return true;
         }
+        if (prep_page_ == kPrepWrite && key != ENAGA_KEY_UP && key != ENAGA_KEY_DOWN) {
+            on_prep_write_key(key);
+            return true;
+        }
+        prep_write_armed_ = false;
         if (prep_page_ == kPrepSlice && key != ENAGA_KEY_UP && key != ENAGA_KEY_DOWN) {
             if (key != ENAGA_KEY_CLR) prep_clear_armed_ = false;
             on_prep_slice_key(key);
@@ -351,6 +367,10 @@
     void draw_prep(enaga::Canvas &canvas) {
         if (prep_page_ == kPrepSlice) {
             draw_prep_slice(canvas);
+            return;
+        }
+        if (prep_page_ == kPrepWrite) {
+            draw_prep_write(canvas);
             return;
         }
         char line[40];
@@ -421,26 +441,32 @@
 
     // --- SLICE ---------------------------------------------------------------------------------
 
-    static constexpr int kPrepTrim = 0, kPrepSlice = 1;
+    static constexpr int kPrepTrim = 0, kPrepSlice = 1, kPrepWrite = 2;
 
     const KitTrack &prep_kit_track() const { return engine_.project().kit.tracks[prep_track_]; }
 
     // Zones beyond one do not slice (the note picks the zone), so SLICE is the one file's.
     bool prep_slices_here() const { return prep_kit_track().zone_count < 2; }
 
+    // The screen keys: TRIM, SLICE, WRITE, SLICE left out on a track of zones.
+    void prep_step_page(int step) {
+        int page = prep_page_ + step;
+        if (page == kPrepSlice && !prep_slices_here()) page += step;
+        if (page < kPrepTrim || page > kPrepWrite) page = prep_page_;
+        prep_set_page(page);
+    }
+
     void prep_set_page(int page) {
-        if (page == kPrepSlice && !prep_slices_here()) {
-            notice("ZONES DO NOT SLICE");
-            return;
-        }
         if (page != prep_page_) prep_hear_off();
+        // Where a WRITE goes, asked of the card once here rather than every frame.
+        if (page == kPrepWrite) prep_write_local_ = storage_.prep_write_to_project();
         prep_page_ = page;
         if (page == kPrepSlice) {
             const int n = prep_list(nullptr);
             if (prep_point_ >= n) prep_point_ = n - 1;
             if (prep_point_ < 0 && n > 0) prep_point_ = 0;
         }
-        notice(page == kPrepSlice ? "PREP SLICE" : "PREP TRIM");
+        notice(page == kPrepWrite ? "PREP WRITE" : page == kPrepSlice ? "PREP SLICE" : "PREP TRIM");
     }
 
     // The window slices act in: zone 1's START..END, in file frames. False when not loaded.
@@ -840,3 +866,109 @@
         notice_logged(notice_buffer_);
         if (prep_view_) prep_point_ = -1;
     }
+
+    // --- WRITE ---------------------------------------------------------------------------------
+
+    void on_prep_write_key(int key) {
+        if (key == ENAGA_KEY_OK) {
+            if (storage_.prep_writing()) {
+                notice("WRITING");
+                return;
+            }
+            PrepPcm pcm;
+            if (!prep_pcm(pcm)) {
+                prep_write_armed_ = false;
+                notice("PREP: NOT LOADED");
+                return;
+            }
+            if (!prep_write_armed_) {
+                prep_write_armed_ = true;
+                notice("OK AGAIN: WRITE");
+                return;
+            }
+            prep_write_armed_ = false;
+            prep_hear_off();
+            if (!storage_.request_prep_write(prep_track_, prep_zone_)) {
+                notice_logged("WRITE REFUSED");
+                return;
+            }
+            notice_logged("WRITING");
+            return;
+        }
+        if (key == ENAGA_KEY_CLR) {
+            if (prep_write_armed_) {
+                prep_write_armed_ = false;
+                notice("WRITE CANCELLED");
+                return;
+            }
+            close_prep();
+            notice_logged(zones_view_ ? "ZONES" : "TRACK MENU");
+            return;
+        }
+        prep_write_armed_ = false;
+        notice("WRITE: OK TWICE");
+    }
+
+    void draw_prep_write(enaga::Canvas &canvas) {
+        char line[40];
+        const KitZone &zone = prep_zone_record();
+        PrepPcm pcm;
+        const bool loaded = prep_pcm(pcm);
+
+        char *out = line;
+        append(out, "WRITE T");
+        append_number(out, uint32_t(prep_track_ + 1));
+        append(out, " Z");
+        append_number(out, uint32_t(prep_zone_ + 1));
+        *out = 0;
+        canvas.text(0, 20, line, 12);
+
+        out = line;
+        const char *leaf = zone.path;
+        for (const char *p = zone.path; *p != '\0'; p++) {
+            if (*p == '/') leaf = p + 1;
+        }
+        int n = 0;
+        while (leaf[n] != '\0' && n < 21) *out++ = leaf[n++];
+        *out = 0;
+        canvas.text(0, 34, line, 9);
+
+        out = line;
+        if (loaded) {
+            const uint32_t end = prep_end_frame(zone, pcm.frames);
+            const uint32_t start = zone.start < end ? zone.start : 0u;
+            append(out, "LEN ");
+            append_zone_time(out, end - start);
+            append(out, "S OF ");
+            append_zone_time(out, pcm.frames);
+            append(out, "S");
+        } else {
+            append(out, storage_.loading_track() == prep_track_ ? "LOADING" : "NOT LOADED");
+        }
+        *out = 0;
+        canvas.text(0, 48, line, 12);
+
+        out = line;
+        append(out, "GAIN ");
+        append_half_db(out, zone.gain);
+        append(out, "DB");
+        *out = 0;
+        canvas.text(0, 60, line, 12);
+
+        canvas.text(0, 72, prep_write_local_ ? "TO PROJECT SAMPLES" : "TO /RECORD", 12);
+
+        const char *state = storage_.prep_writing() ? "WRITING..."
+                            : prep_write_armed_      ? "OK AGAIN: WRITE"
+                                                     : "OK TWICE: WRITE";
+        canvas.text(0, 86, state, 15);
+
+        out = line;
+        append(out, "T");
+        append_number(out, uint32_t(prep_track_ + 1));
+        append(out, " WRITE  CLR: BACK");
+        *out = 0;
+        paint::small_text(canvas.data(), 0, 97, line, 10);
+        paint::small_text(canvas.data(), 0, 105, "WRITES A NEW FILE", 10);
+        paint::small_text(canvas.data(), 0, 113, "THE ORIGINAL STAYS", 10);
+    }
+

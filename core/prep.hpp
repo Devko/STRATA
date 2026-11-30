@@ -120,4 +120,20 @@ uint32_t prep_slice_clamp(const KitSliceMan &man, int index, uint32_t at, uint32
 // The found hit nearest `at`, in `hit`; false when the file has none.
 bool prep_nearest_hit(const SlicePoints &hits, uint32_t at, uint32_t &hit);
 
+// --- PREP's WRITE page: START..END with GAIN into a new file ------------------------------------
+
+// The new file's name: the source's stem with "-E<n>" and ".WAV" (KICK.WAV, 1: KICK-E1.WAV). A
+// stem already ending "-E<digits>" loses it first, so a second WRITE gives KICK-E2, not
+// KICK-E1-E1. The stem is cut to fit `max_chars`; false when not even one character would.
+bool prep_write_name(const char *source, int n, int max_chars, char *out, int out_bytes);
+
+// `frames` frames of `pcm` from `from`, times `gain`, as little-endian int16 into `out`
+// (frames x channels x 2 bytes), rounded and clamped. A gain of exactly 1 copies bit for bit.
+// Returns the bytes written. The caller keeps from + frames inside the PCM.
+uint32_t prep_render(const PrepPcm &pcm, uint32_t from, uint32_t frames, float gain, uint8_t *out);
+
+// SLC MAN's points for the written file: shifted back by `start`, those outside (start, end)
+// dropped, the length the new file's.
+void prep_slices_after_write(KitSliceMan &man, uint32_t start, uint32_t end);
+
 }  // namespace strata
