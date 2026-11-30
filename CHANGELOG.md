@@ -6,6 +6,13 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Added
+
+- **GEN ALL**, the FUNC menu's last row (FUNC+HOME, UP, OK): a new part on every unmuted track at
+  once, each of its own GEN TYPE, with the track menu's DENSITY, RANGE, LEAP and WHAT. One undo
+  level takes every track back; the menu stays open, so OK again is the next idea. LOAD DEMO is
+  now two UPs from SAVE and CLEAR PATTERN three.
+
 ## [0.7.0] - {{RELEASE_DATE}}
 
 Everything merged since 0.6.0 (#265 to #283), the techno sound work of 2026-11-29: new kick
