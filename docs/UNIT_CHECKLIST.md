@@ -1309,17 +1309,6 @@ DEMO), A01 playing.
 - PERFORM, hold FUNC: the gauges read `REL LEN VS RND`. FUNC + turn C: `VARISPEED +0.1 ...`,
   the beat faster and higher; back down it stops on `VARISPEED 0 130.0`. Is ENERGY easier to
   reach mid-set this way, and does VariSpeed on C feel right? `____`
-**W98. The review's fixes: STOP, RDK at rest, TAPS at a new tempo, a 0.6.0 kit (6 min).** Beat
-playing, A01, track 1 SOUNDS FAT.
-- Track 1, EDIT `TAIL`: RMB about 90, HLD about 60; `TAPS`: TAP about 70. STOP twice while the
-  rumble and taps ring: silence at once. PLAY: the first kick is the plain hit, with no old
-  rumble or taps under it. `____`
-- With TAP up, turn the tempo from 120 to 90 without touching a knob: the taps slow with it. `____`
-- MIXER ROUTE, D (RDK) to 100, every SNB at 0, the reverb silent for a few seconds: the kick's duck
-  adds nothing, no buzz under the kicks. `____`
-- A project saved by 0.6.0 with a track switched from a synth to KICK, SNARE or HAT: it opens
-  and plays as it did in 0.6.0, the drum's PNCH, TAIL, TAPS, CLAP or CYM page at 0, and a WID
-  left on a mono track at OFF. `____`
 **W98. GEN ALL (4 min).** NEW PROJECT (FUNC menu), PLAY: nothing sounds.
 - FUNC+HOME, UP: `GEN ALL`, the last row. OK: `GEN ALL 8 TRACKS`, and within the bar every track
   plays a part of its own kind: a kick on the floor, a clap on two and four, off-beat hats, perc
@@ -1330,6 +1319,17 @@ playing, A01, track 1 SOUNDS FAT.
 - CLR, FUNC + lower pad 1 (the kick muted). FUNC+HOME, UP, OK: `GEN ALL 7 TRACKS`, and GRID's
   track 1 keeps what it had. MAX on the CPU page right after each press: `________ %` `____`
 
+**W99. The review's fixes: STOP, RDK at rest, TAPS at a new tempo, a 0.6.0 kit (6 min).** Beat
+playing, A01, track 1 SOUNDS FAT.
+- Track 1, EDIT `TAIL`: RMB about 90, HLD about 60; `TAPS`: TAP about 70. STOP twice while the
+  rumble and taps ring: silence at once. PLAY: the first kick is the plain hit, with no old
+  rumble or taps under it. `____`
+- With TAP up, turn the tempo from 120 to 90 without touching a knob: the taps slow with it. `____`
+- MIXER ROUTE, D (RDK) to 100, every SNB at 0, the reverb silent for a few seconds: the kick's duck
+  adds nothing, no buzz under the kicks. `____`
+- A project saved by 0.6.0 with a track switched from a synth to KICK, SNARE or HAT: it opens
+  and plays as it did in 0.6.0, the drum's PNCH, TAIL, TAPS, CLAP or CYM page at 0, and a WID
+  left on a mono track at OFF. `____`
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 
