@@ -71,6 +71,7 @@ private:
         enaga::dsp::Svf noise_band;
         enaga::dsp::OnePole drum_lp, noise_hp;
         float phase_a = 0.0f, phase_b = 0.0f;
+        float snap = 0.0f;       // how sharp the body is now: kSnap at the hit, then falling
         float ratio = kDrumRatio;   // latched at the hit, so turning CLP cannot jump the pitch
         float note_ratio = 1.0f;
         float trigger_level = 1.0f;
@@ -114,6 +115,7 @@ private:
 
     float rate_ = 48000.0f;
     float inv_rate_ = 1.0f / 48000.0f;
+    float snap_decay_ = 0.9965f;   // the snap's fall per sample (init)
     float base_hz_ = 195.0f;       // TUN
     float drum_gain_ = 0.7f;       // sqrt(1 - snappy)
     float noise_gain_ = 0.7f;      // sqrt(snappy)

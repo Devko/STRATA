@@ -737,6 +737,22 @@ rest are on the backlog with what each needs first.
   VA's 1.4. VEL still sets how much velocity moves the index.
 - **KICK TAPS.** The ghost's phase resets where its envelope fires (`strata_kick_taps`).
 
+The three taste calls, built after Roland heard prototypes against today's sound ("the differences
+are not that big, so lets go with it", 2026-11-30); each is the milder of the variants rendered:
+
+- **VA MONO filter saturation.** `strata_va_back_sat`: after each sample's step the resonant
+  stage's first integrator state goes through `enaga_soft_clip`. Its own four loops, chosen by
+  `VaSettings::filter_sat`, which only VA MONO sets, so the POLY machines' linear loop is
+  untouched. The control-rate resonance limiter stays: it is what holds self-oscillation at
+  `kResLimit`. A clip in the recurrence was dropped on 2026-11-23 on an x86 host figure; one VA
+  MONO voice a track makes it affordable here, and the device figure is in docs/BUDGET.md.
+- **HAT band-limited squares.** Each square is the per-sample difference of a triangle folded
+  out of its 32-bit phase, as an integer: the naive square between edges, the edge averaged over
+  its sample across one (a first-order DPW). Six reciprocals a block for the scales.
+- **SNARE snap.** `strata_snare_pair` multiplies both increments by `1 + snap`; `snap` starts at
+  0.35 and falls with a 6 ms time constant, per sample. Fixed, on every snare sound: SNARE has
+  no free slot for a depth.
+
 Measured and left alone: free-running oscillator phases on VA POLY (a stab's level then varies
 1.7 dB from hit to hit), oversampling anywhere, and anti-aliasing the insert chain's DRV and the
 drum bus clip (their fold-over is at -40 dB or lower).

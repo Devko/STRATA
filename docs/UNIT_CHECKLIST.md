@@ -3711,3 +3711,11 @@ DEMO), A01 playing.
 - RESAMPLE (FUNC + REC), A to `FREE`, B to MIC or LINE: OK, make a sound, OK. `TAKE STOPPED`,
   then the take is offered; OK on the SAMPLE track opens PREP on it. Push A cuts the silence
   before the sound. Length of the take as the screen said it: `____`
+**W117. The synthesis review's taste calls (5 min).** By ear, on headphones.
+- MNO with ACID, a 16th line with accents, RES up to about 118 and CUT swept: the resonance
+  squelches and thickens when pushed instead of whistling at one level; no runaway, no
+  dropouts. `____`
+- The same line on FAT and LEAD at their own RES: as before, to the ear. `____`
+- HAT, CLOSED and OPEN and RIDE: the tone is the same, with less harsh fizz at the very top. `____`
+- SNR, 909SN and 808SN: each hit has a short downward bend at its start, more "struck"; TUN
+  still sets the pitch it settles on. `____`

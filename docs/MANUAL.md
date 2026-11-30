@@ -977,6 +977,9 @@ The bass and lead voice: a saw or pulse, a second oscillator (detuned or hard-sy
 octave down and a little noise, driven into its own resonant filter with an envelope. One voice,
 with accent, slide and glide.
 
+The filter saturates: resonance compresses and thickens the harder it is driven, so a line with
+RES up squelches instead of ringing at one level. VA POLY and the WAVE machines have a clean filter.
+
 | Page | A | B | C | D |
 | --- | --- | --- | --- | --- |
 | SRC | **TUN** ±24 semitones | **MOD** voice filter: 0-63 LP24, 64-95 LP12, 96-111 BP12, 112-127 HP12 | **TON** tone: 64 flat, lower darker, higher thinner | |
