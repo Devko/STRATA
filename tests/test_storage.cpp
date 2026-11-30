@@ -587,6 +587,7 @@ const Expect kTable[] = {
     {Cmd::resample_arm, 0u, "resample_arm"},
     {Cmd::resample_cancel, 0u, "resample_cancel"},
     {Cmd::resample_release, 0u, "resample_release"},
+    {Cmd::resample_finish, 0u, "resample_finish"},
 
     // Which machine a track hosts is a KIT field -- KitTrack::machine, on disk since M4 -- which
     // is why machine switching needed no change to the file format. It dirties the project too:

@@ -2319,6 +2319,23 @@ and IN+"); otherwise listen to the source directly. Turning B or C
 makes the input quiet for about 10 ms, and Enaga puts the input back to LINE, NORM when STRATA
 stops.
 
+**AUTO REC: start on the sound.** With an input as the source, D sets a threshold: `OFF`, or
+-60 to -6 dB in 3 dB steps (`D AUTO -36DB` over the picture, a tick on the meter, two dotted
+lines across the picture). OK then waits for the input instead of a bar (`WAITING`,
+`STARTS ON THE INPUT`), whether the transport runs or not, and under an external clock too. The
+take starts with the first sound that reaches the threshold and keeps the 20 ms before it, so
+the attack is whole. A sets the length: 1, 2, 4 or 8 bars at the tempo, which still loop, or
+`FREE`, which records until OK (`TAKE STOPPED`), until the input has been quiet (6 dB under the
+threshold) for 2 s, or for 30 s, and cuts the quiet end half a second after the last sound. The
+take is written and offered like any other. `FLOOR -nn` at the right shows the input's noise
+when nothing plays; it turns bright when the threshold is at or under it, because the take
+would then start at once. MASTER and `TRK n` take no threshold (`D AUTO ---`).
+
+<p><img src="screens/resample_auto.png" width="256" alt="RESAMPLE: AUTO REC at -36 dB from LINE, FREE"></p>
+
+The meter keeps the last second's peak lit, and `CLIP` stays for 2 s after the input clips;
+MIXER's IN page does the same.
+
 **Bouncing one track.** Past the inputs, B also offers `TRK 1` to `TRK 8`. The take is then that
 track alone: its machine through its drive, filter and lo-fi, before its duck, fader, pan and
 sends, so a quiet or panned track still comes out at full level, and the duck is not baked in.
