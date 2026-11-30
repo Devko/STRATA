@@ -3731,14 +3731,6 @@ looping step. Headphones.
   sounding cloud. `____`
 - CPU with WID at 127 against WID 0 on the same cloud (the readout): `____` / `____`
 
-**W121. The menus by group (3 min).** Any project, PLAY.
-- FUNC + HOME, DOWN, OK: `GEN ALL 7 TRACKS` (or how many play). FUNC + HOME, right screen key:
-  `SET`, the cursor on CLICK; left screen key: `DO`, back on SAVE. `____`
-- GRID, hold OK: the track menu, its last line `GEN  SCREEN KEYS: GROUP`. The right screen key
-  walks EVOLVE, PLAY, SAMPLE, CAPTURE and round to GEN. `____`
-- PROJECTS (FUNC + HOME, OPEN PROJECT): push B says `HOLD OK: MENU` and does nothing else. Hold
-  OK on a project you can lose: `PROJECT MENU` with RENAME, DELETE, COLLECT OPEN PROJECT. CLR
-  closes it; a tap of OK still asks `OK AGAIN: OPEN`. `____`
 **W121. PERC's NOIS page (5 min).** Track 4 (PRC), EDIT, the seventh page: it reads NOIS with
 NSE NDC NCL.
 - NSE at 0 (`OFF`): the rim as it always was. `____`
@@ -3751,3 +3743,12 @@ NSE NDC NCL.
   RIM afterwards puts NSE back to `OFF`. `____`
 - A project saved before this build with a PRC track: opens with NSE `OFF` and sounds as it
   did. `____`
+
+**W122. The menus by group (3 min).** Any project, PLAY.
+- FUNC + HOME, DOWN, OK: `GEN ALL 7 TRACKS` (or how many play). FUNC + HOME, right screen key:
+  `SET`, the cursor on CLICK; left screen key: `DO`, back on SAVE. `____`
+- GRID, hold OK: the track menu, its last line `GEN  SCREEN KEYS: GROUP`. The right screen key
+  walks EVOLVE, PLAY, SAMPLE, CAPTURE and round to GEN. `____`
+- PROJECTS (FUNC + HOME, OPEN PROJECT): push B says `HOLD OK: MENU` and does nothing else. Hold
+  OK on a project you can lose: `PROJECT MENU` with RENAME, DELETE, COLLECT OPEN PROJECT. CLR
+  closes it; a tap of OK still asks `OK AGAIN: OPEN`. `____`
