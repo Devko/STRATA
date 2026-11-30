@@ -2350,6 +2350,9 @@ bool Engine::apply_project(const Command &command, int, int) {
                     KitTrack &to = project_.kit.tracks[t];
                     const KitTrack &from = kit_inbox_.tracks[t];
                     for (int i = 0; i < kKitParams; i++) to.params[i] = from.params[i];
+                    // GEN's TYPE goes back to the machine's, as switch_machine does: a KICK's
+                    // TYPE is no choice for the pad a recall puts on the track.
+                    if (to.machine != from.machine) project_.settings.gen_type[t] = kGenTypeMachine;
                     to.machine = from.machine;
                     to.level = from.level;
                     to.duck = from.duck;
