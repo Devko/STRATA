@@ -8,6 +8,10 @@ the project file format or the controls.
 
 ### Added
 
+- **GEN ALL**, the FUNC menu's last row (FUNC+HOME, UP, OK): a new part on every unmuted track at
+  once, each of its own GEN TYPE, with the track menu's DENSITY, RANGE, LEAP and WHAT. One undo
+  level takes every track back; the menu stays open, so OK again is the next idea. LOAD DEMO is
+  now two UPs from SAVE and CLEAR PATTERN three.
 - **Zones, the file format (first step of multi-sample tracks).** A kit can hold up to 16 files
   on a SAMPLE track, each with START, END, LVL, TUN, MODE, CHK, GAIN and FLAGS, saved in a new
   optional KIT.BIN section (19). Nothing builds or plays zones yet; a kit with zones plays its

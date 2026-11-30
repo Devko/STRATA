@@ -429,7 +429,8 @@ void open_keys() {
 enum MenuRow : int { kMenuSave, kMenuJam, kMenuArr, kMenuClick, kMenuCountIn, kMenuRecMode,
                      kMenuQuantize, kMenuAutofill, kMenuGlide, kMenuTranspose, kMenuLoopLen,
                      kMenuChain, kMenuSong, kMenuArrUndo, kMenuProgOut, kMenuSaveAs, kMenuOpen,
-                     kMenuKits, kMenuNew, kMenuReload, kMenuClear, kMenuDemo, kMenuRowCount };
+                     kMenuKits, kMenuNew, kMenuReload, kMenuClear, kMenuDemo, kMenuGenAll,
+                     kMenuRowCount };
 
 // GRID's track menu's rows, in order (app/ui_trackmenu.hpp, TrackRow).
 enum TrackMenuRow : int { kTrackGenerate, kTrackType, kTrackDensity, kTrackRange, kTrackLeap, kTrackWhat,
@@ -5543,7 +5544,7 @@ TEST(ui_undo_and_redo_work_in_project_and_the_card_actions_are_in_the_menu) {
     }
     CHECK_EQ(int(app_engine().project_for_load().kit.tracks[2].params[13]), 64);   // PAN (FX page, second byte)
 
-    // LOAD DEMO, the last row (UP from SAVE), brings the factory project back, two OKs too.
+    // LOAD DEMO, the second-last row (UP, UP from SAVE), brings the factory project back, two OKs too.
     menu_run(kMenuDemo);
     CHECK_EQ(UiProbe::notice(app), "OK AGAIN: DEMO");
     key(ENAGA_KEY_OK);
@@ -5621,6 +5622,61 @@ TEST(ui_clear_pattern_in_the_menu_empties_every_track_in_one_undo_level) {
     CHECK_EQ(UiProbe::notice(app), "OK AGAIN: CLEAR");
     CHECK(trig_at(0, 0));
     key(ENAGA_KEY_CLR);                               // close the menu
+}
+
+TEST(ui_gen_all_writes_every_unmuted_track_in_one_undo_level) {
+    // Fable review, 2026-11-29, proposal 3: an idea from nothing took six rounds of select,
+    // hold OK, OK. FUNC menu, GEN ALL, OK writes a part on every unmuted track of its own TYPE;
+    // FUNC + CLR takes all of it back, and the menu stays open for the next one.
+    Strata &app = fresh();
+    const Pattern &pattern = app_engine().pattern();
+    post_cmd_track(Cmd::set_mute, 5, 1);                // track 6 out
+    pump(2);
+    const int depth = int(undo_depth());
+
+    menu_run(kMenuGenAll);
+    pump(2);
+    CHECK_EQ(UiProbe::notice(app), "GEN ALL 7 TRACKS");
+    CHECK_EQ(UiProbe::mode(app), int(Mode::menu));
+    CHECK_EQ(int(undo_depth()), depth + 1);
+    auto trigs = [&](int t) {
+        int count = 0;
+        for (int s = 0; s < kStepsPerTrack; s++) count += (step_of(t, s).flags & kStepTrig) != 0;
+        return count;
+    };
+    int written = 0;
+    for (int t = 0; t < kTracks; t++) written += trigs(t) > 0;
+    CHECK(written >= 6);                                // DENSITY 50: a sparse type may miss
+    CHECK_EQ(trigs(5), 0);
+
+    // OK again: another idea, another undo level.
+    Pattern first = pattern;
+    key(ENAGA_KEY_OK);
+    pump(2);
+    CHECK_EQ(int(undo_depth()), depth + 2);
+    bool differs = false;
+    for (int t = 0; t < kTracks; t++) {
+        for (int s = 0; s < kStepsPerTrack; s++) {
+            differs |= first.tracks[t].steps[s].flags != pattern.tracks[t].steps[s].flags;
+        }
+    }
+    CHECK(differs);
+
+    // FUNC + CLR twice: back to the empty pattern.
+    shift_key(ENAGA_KEY_CLR);
+    shift_key(ENAGA_KEY_CLR);
+    pump(2);
+    for (int t = 0; t < kTracks; t++) CHECK_EQ(trigs(t), 0);
+
+    // Every track muted: nothing is written and no undo level is spent.
+    for (int t = 0; t < kTracks; t++) post_cmd_track(Cmd::set_mute, t, 1);
+    pump(2);
+    const int before = int(undo_depth());
+    key(ENAGA_KEY_OK);
+    pump(2);
+    CHECK_EQ(UiProbe::notice(app), "GEN ALL: ALL MUTED");
+    CHECK_EQ(int(undo_depth()), before);
+    key(ENAGA_KEY_CLR);
 }
 
 // --- the arrow keys ---------------------------------------------------------------------------

@@ -2,7 +2,7 @@
 # CLEAR PATTERN (FUNC menu, docs/CONTROLS.md) in the emulator, on the factory beat while it plays:
 #
 #   PLAY                                  -> the beat runs, track 1's grid line is not empty
-#   FUNC + HOME, UP x2, OK, OK             -> round from SAVE past LOAD DEMO to CLEAR PATTERN:
+#   FUNC + HOME, UP to CLEAR PATTERN, OK, OK -> round from SAVE past GEN ALL and LOAD DEMO:
 #                                            `g0000 u1`: track 1 empty, one undo level
 #   FUNC + CLR                            -> the grid line is back, undo depth 0
 #
@@ -40,13 +40,17 @@ STAGE="$ENAGA_BUILD/stage/STRATA"
 mkdir -p "$ENAGA_BUILD"
 LOG="$ENAGA_BUILD/scenario_clear.log"
 
+# UP from SAVE, round the bottom, to CLEAR PATTERN: counted from the FUNC menu's own order
+# (app/ui_perfmix.hpp, MenuItem; tools/menu_rows.py), so a row added there does not move it.
+keys=(--key 22@300000000 --key 19@400000000 --key 27@405000000)
+ups=$(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem clear --up)
+for ((i = 0; i < ups; i++)); do
+    keys+=(--key "17@$((460000000 + i * 60000000))")
+done
+keys+=(--key 23@760000000 --key 23@820000000 --key 19@940000000 --key 30@945000000)
+
 echo "running the emulator for $CYCLES cycles: PLAY, FUNC menu CLEAR PATTERN, FUNC + CLR ..."
-python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
-    --key 22@300000000 \
-    --key 19@400000000 --key 27@405000000 \
-    --key 17@460000000 --key 17@520000000 \
-    --key 23@760000000 --key 23@820000000 \
-    --key 19@940000000 --key 30@945000000 \
+python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" "${keys[@]}" \
     > "$LOG" 2>&1 || {
     echo "FAIL: emulate.py exited non-zero" >&2
     tail -30 "$LOG" >&2
