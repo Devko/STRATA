@@ -83,6 +83,16 @@ the project file format or the controls.
   original is never written over; slice points move with the trim.
 ### Changed
 
+- **VA POLY and WAVE POLY: the filter follows the keys.** Above middle C the cutoff rises three
+  quarters of an octave for each octave played, so the top notes of a chord keep their
+  harmonics. Middle C and everything below it sound as before. Projects with high chords on
+  these machines get brighter there. VA MONO and WAVE MONO keep the fixed filter.
+- **FM4: velocity and accent reach the level.** A softer note is quieter as well as duller:
+  velocity 127 is 1.5 dB above velocity 100, velocity 40 is 4.8 dB below it, and an accent adds
+  3 dB. Notes at velocity 100, the default, keep their level.
+- **FM4: FBK is clean to the top.** Above about 108 operator 4 rang at half the sample rate,
+  which put a hard edge on the note. The feedback path averages two samples, as Yamaha's
+  operators do. Sounds with FBK under 60 are all but unchanged.
 - **ENERGY is FUNC + turn VALUE, on every screen.** The one knob from breakdown to peak no
   longer needs PERFORM: hold FUNC and turn VALUE on GRID, EDIT, the MIXER or anywhere else, an
   effect picked or not. FUNC + tap VALUE (no effect picked) drops it straight back to 0. A turn
@@ -107,6 +117,8 @@ the project file format or the controls.
 
 ### Fixed
 
+- **KICK TAPS: no click on the ghost hits.** Each ghost starts its sine at zero; it used to
+  start wherever the run's phase had got to, which stepped the output.
 - **CLR out of PREP no longer removes a zone.** Leaving PREP with CLR lands on ZONES, where CLR
   twice removes the zone under the cursor; a run of CLRs to get out removed one, with no undo.
   CLRs that follow the one that left PREP, each within 2 s of the last, say `OK GOES BACK` and
