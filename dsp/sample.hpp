@@ -134,6 +134,17 @@ public:
     // The zone the last trigger played, whose window wave_view shows.
     int zone_view() const { return zone_view_; }
     void set_tick_frames(float frames) override;
+    // BAR on the bar line (docs/DESIGN_NOTES.md, "Zones"): the engine says where each bar line
+    // falls, as the frozen tracks and the looper hear it (Engine::on_bar), and how far each block
+    // moved the clock (Engine::process). A BAR zone then starts where the song is in its 1, 2, 4
+    // or 8 bars, counted from the transport's bar 0, so the loop's first frame lands on a bar line
+    // whichever step triggers it: a four-bar loop retriggered every bar plays through all four.
+    // At each bar line a playing BAR zone is put back in place on its own first bar, and on the
+    // others when it is lost (dsp/loopsync.hpp's rule, after a tempo change or a stop and start).
+    // Not while PIT, TUN or the LFO move its rate off the bars: then it runs at that rate, from
+    // the place it started. Stopped, or before the first bar line, a BAR zone starts at its START.
+    void on_bar(uint32_t bar, int32_t frame);
+    void advance_clock(int frames, bool running);
     bool auto_slices() const { return auto_; }
     // How many slices the next trigger chooses among, and whether they are the detected ones.
     int slice_count() const { return zone_count_ >= 2 ? 1 : (cuts_ > 0 ? cuts_ : slices_); }
@@ -232,6 +243,11 @@ private:
         uint8_t bars = 0;
         bool zone_gated = false;
         float zone_gain = 1.0f;
+        // Where the trig fell on the bar clock (on_bar), for a BAR zone's start: `bar` and the
+        // frames past its line (negative: before it). Taken when it is triggered.
+        bool sync_known = false;
+        uint32_t sync_bar = 0;
+        int32_t sync_into = 0;
         Trig next{};
 
         // An Envelope with sustain 0 parks in the `sustain` stage rather than reaching `idle`
@@ -248,6 +264,8 @@ private:
     void recompute_window();
     void zone_play_window(int zone, int32_t &base, int32_t &len) const;
     void cut_zone_voices(const Voice &starting);
+    int32_t bar_phase(uint32_t bars, uint32_t bar, float into, int32_t len) const;
+    bool on_bar_rate(const Voice &voice) const;
     void start(Voice &voice);
     void open_gate(Voice &voice, const Trig &trig);
     void silence(Voice &voice);
@@ -320,6 +338,12 @@ private:
     int zone_count_ = 0;
     int zone_view_ = 0;
     float bar_frames_ = 0.0f;      // one 4/4 bar at the tempo now, for BAR; 0 before the first
+    float inv_bar_frames_ = 0.0f;
+    // The bar clock (on_bar, advance_clock): the last bar line's bar and its frame relative to
+    // this block's start (0 or less once the block it fell in is over).
+    bool clock_known_ = false;
+    uint32_t clock_bar_ = 0;
+    int32_t clock_line_ = 0;
 
     // Stream mode (set_stream). data_ and frames_ are the head.
     StreamFifo *fifo_ = nullptr;

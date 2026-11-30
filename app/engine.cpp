@@ -3216,6 +3216,9 @@ void Engine::on_bar() {
     // master looper, which also starts an armed take here.
     for (int t = 0; t < kTracks; t++) frozen_[t].on_bar(bar_, bar_line);
     looper_.on_bar(bar_, bar_line);
+    // And BAR zones (dsp/sample.hpp, on_bar): every track's sampler, playing or not, so one
+    // switched to SAMPLE mid-bar knows where the bar is.
+    for (int t = 0; t < kTracks; t++) pool_[t].sampler.on_bar(bar_, bar_line);
 }
 
 void Engine::cross_boundary(uint32_t boundary) {
@@ -5105,6 +5108,10 @@ void Engine::process(const float *in, float *out, uint32_t frames) {
     status_.running.store(clock.running ? 1u : 0u, std::memory_order_relaxed);
     status_.bump_blocks();
     waves_.audio_block();   // a WAVE slot taken out two blocks ago is no longer being read
+    // The samplers' bar clock moves on by this block (on_bar above sets it on each bar line).
+    for (int t = 0; t < kTracks; t++) {
+        pool_[t].sampler.advance_clock(int(frames), clock.running != 0);
+    }
     status_.voices.store(voices, std::memory_order_relaxed);
     status_.undo_depth.store(uint8_t(undo_.depth()), std::memory_order_relaxed);
     status_.redo_depth.store(uint8_t(undo_.redo_depth()), std::memory_order_relaxed);
