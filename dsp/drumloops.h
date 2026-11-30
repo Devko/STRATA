@@ -103,6 +103,18 @@ void strata_hat_back(float *buf, const float *env, int n, enaga_svf *band,
                      const enaga_svf_coefficients *band_c, enaga_svf *high,
                      const enaga_svf_coefficients *high_c, float trigger_level);
 
+/* ---- PERC ---- */
+
+/* PERC's FM pair (perc.cpp): one bend for both operators from the pitch sweep, both phases
+ * wrapped, out[i] = sin(carrier + index * sin(modulator)), the sweep and the index decaying
+ * geometrically. Was perc.cpp's fm_block, a C++ loop GCC compiled for the device: 8% of the
+ * guest's samples on scenario_stack, the largest single function (cl6x profile, 2026-11-30).
+ * Moved unchanged, so bit-exact (test_drumloops.cpp). The four states carry on by pointer;
+ * dp_cap is the cap on a phase increment a sample (PERC's kMaxDt). */
+void strata_perc_fm(float *out, int n, float *carrier_phase, float *mod_phase, float *index,
+                    float *sweep, float dt_carrier, float dt_mod, float sweep_amount,
+                    float sweep_decay, float index_decay, float dp_cap);
+
 /* ---- shared ---- */
 
 /* Steps the xorshift generator *state n times without using the numbers: what enaga_noise_add
