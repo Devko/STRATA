@@ -3651,3 +3651,13 @@ sends), rim -35.6, blips -37.7; the mix -17.0 RMS with peaks at the limiter.
   above 1): its hits on different slices, the loop's own order heard. `____`
 - Mute track 1, GEN ALL again: the bass may land on the beats now. Unmute, hold OK on track 6,
   GENERATE: the new bass still keeps off the kick. `____`
+
+**W113. The MIX page (4 min).** A01, PLAY. Select track 3 (the hats), EDIT, SELECT LEFT from SRC.
+- The last tab is MIX: WID CHO SLP DCK, the info line `ALSO ON MIXER`. Turn B (CHO) to 60; MIXER
+  CHO 1-4 shows track 3 at 60, and the hats sound wider. `____`
+- Back on EDIT MIX, hold step 5 on GRID and turn A (WID) to 127: only that hit is wider. `____`
+- Assign a macro to track 6's DCK with its top at 0 (PERFORM): turning it up, the bass stops
+  pumping under the kick; back at 0 it pumps as before. A scene storing DCK 0, morphed to: the
+  same. `____`
+- Select track 1 (the duck's source), EDIT MIX: `SOURCE: NO DCK`. SAVE, reopen: every value and
+  the scene come back. `____`
