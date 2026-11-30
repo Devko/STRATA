@@ -6,7 +6,7 @@
 #   PLAY                        -> A01, 16 steps: a pass is about 690 M cycles at 130 BPM
 #   FUNC + HOME, DOWN x2, OK    -> "ARR REC ON", the menu closes
 #   FUNC + MIXER                -> PERFORM
-#   FUNC + turn C -2            -> "ENERGY -4", inside the take's second pass
+#   FUNC + turn VALUE -2        -> "ENERGY -4", inside the take's second pass (VALUE since #288)
 #   STOP                        -> "ARR 2 SECTIONS" (the first pass, cut in early, is kept whole)
 #   FUNC + HOME, UP to ARR UNDO, OK -> ARR UNDO: "ARR UNDONE"
 #
@@ -15,7 +15,7 @@
 # chain written from the audio side, under the load target.
 #
 # Keys (third_party/enaga/include/enaga/abi.h): F5 = 22, F6 = 29, F1 = 19, F4 = 27, F7 = 21,
-# DOWN = 25, UP = 17, OK = 23; encoder C is 2. A chord is FUNC and the second key 5 M cycles later;
+# DOWN = 25, UP = 17, OK = 23; encoder VALUE is 4. A chord is FUNC and the second key 5 M cycles later;
 # a turn 2 M cycles after FUNC is FUNC + turn (scenario_energy). The first press must come LATE
 # (tests/scenario_m1.sh).
 set -euo pipefail
@@ -49,7 +49,7 @@ keys=(--key 22@300000000)
 keys+=(--key 19@340000000 --key 27@345000000 --key 25@380000000 --key 25@420000000)
 keys+=(--key 23@460000000)
 keys+=(--key 19@560000000 --key 21@565000000)
-keys+=(--key 19@1300000000 --turn 2:-2@1302000000)
+keys+=(--key 19@1300000000 --turn 4:-2@1302000000)
 keys+=(--key 29@2600000000)
 keys+=(--key 19@2800000000 --key 27@2805000000)
 # UP from SAVE, round the bottom, to ARR UNDO: counted from the FUNC menu's own order
@@ -95,7 +95,7 @@ check(report.get("app_status") == "APP RUNNING", "app is running",
 check(not report.get("crash_reason"), "no crash", f'reason={report.get("crash_reason")!r}')
 # The log ring keeps the last 16 lines; this run writes about a dozen after PLAY.
 check("ARR REC ON" in log, "the menu's third row started a take", f"log={log}")
-check(any(l.startswith("ENERGY -") for l in log), "FUNC + turn C moved ENERGY", f"log={log}")
+check(any(l.startswith("ENERGY -") for l in log), "FUNC + turn VALUE moved ENERGY", f"log={log}")
 ended = [l for l in log if re.fullmatch(r"ARR \d+ SECTIONS?", l)]
 check(len(ended) == 1, "STOP ended the take and said what it wrote", f"log={log}")
 if ended:
