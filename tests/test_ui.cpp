@@ -97,6 +97,9 @@ struct UiProbe {
     static int page(const Strata &app) { return app.page_; }
     static int param_page(const Strata &app) { return app.param_page_; }
     static int mixer_bank(const Strata &app) { return app.mixer_bank_; }
+    static void mixer_knob(Strata &app, int slot, char *name, char *value, bool &empty) {
+        app.mixer_knob_parts(slot, name, value, empty);
+    }
     static void mixer_knob_parts(Strata &app, int slot, char *name, char *value, bool &empty) {
         app.mixer_knob_parts(slot, name, value, empty);
     }
@@ -455,7 +458,7 @@ enum MenuRow : int { kMenuSave, kMenuGenAll, kMenuJam, kMenuArr, kMenuArrUndo, k
                      kMenuOpen, kMenuKits, kMenuNew, kMenuReload, kMenuClear, kMenuDemo,
                      kMenuClick, kMenuCountIn, kMenuRecMode, kMenuQuantize, kMenuAutofill,
                      kMenuGlide, kMenuTranspose, kMenuLoopLen, kMenuChain, kMenuSong,
-                     kMenuProgOut, kMenuTempoGuard,
+                     kMenuProgOut, kMenuTempoGuard, kMenuKeysLayout,
                      kMenuRowCount };
 
 // GRID's track menu's rows, in order (app/ui_trackmenu.hpp, TrackRow).
@@ -3330,6 +3333,54 @@ TEST(ui_the_mixer_pages_walk_the_faders_the_sends_and_the_master) {
 void press_key(Strata &app, int code) {
     app.on_key(code, true);
     app.on_key(code, false);
+}
+
+// LUD, the CLIP page's knob C (core/loud.hpp): one turn moves PSH, CLP, MNO and GLU together,
+// a hand-turned CLP takes the master off the curve (OWN), and LUD again puts all four back.
+TEST(ui_loud_turns_the_four_master_bytes_together) {
+    Strata &app = fresh();
+    Engine &engine = app_engine();
+    const int clip_page = kMixerShapePage + 1;
+    mixer_page(app, clip_page);
+    CHECK_EQ(int(kMixerPages[clip_page].field[2]), int(kMixerLoudField));
+    const uint8_t *master = engine.project().settings.master;
+    const int before = loud_start(master);
+
+    app.on_encoder(2, +3);
+    pump();
+    const int after = before + 3 * kLoudClick;
+    CHECK_EQ(loud_position(master), after);
+    const LoudBytes want = loud_curve(after);
+    CHECK_EQ(int(master[int(MasterField::push)]), int(want.push));
+    CHECK_EQ(int(master[int(MasterField::clip)]), int(want.clip));
+    CHECK_EQ(int(master[int(MasterField::mono_low)]), int(want.mono));
+    CHECK_EQ(int(master[int(MasterField::drum_glue)]), int(want.glue));
+    char said[24];
+    std::snprintf(said, sizeof said, "LOUD %d", after);
+    CHECK_EQ(UiProbe::notice(app), static_cast<const char *>(said));
+
+    // CLP by hand: off the curve, which LUD's value says.
+    app.on_encoder(0, +2);
+    pump();
+    CHECK_EQ(loud_position(master), -1);
+    char name[8], value[8];
+    bool empty = false;
+    UiProbe::mixer_knob(app, 2, name, value, empty);
+    CHECK(std::strcmp(name, "LUD") == 0);
+    CHECK(std::strcmp(value, "OWN") == 0);
+
+    // LUD from there starts at the master's PSH and lands back on the curve.
+    app.on_encoder(2, -1);
+    pump();
+    CHECK_EQ(loud_position(master), after - kLoudClick);
+
+    // All the way down is OFF: the four at 0.
+    app.on_encoder(2, -100);
+    pump();
+    CHECK_EQ(loud_position(master), 0);
+    CHECK_EQ(UiProbe::notice(app), "LOUD OFF");
+    UiProbe::mixer_knob(app, 2, name, value, empty);
+    CHECK(std::strcmp(value, "OFF") == 0);
 }
 
 // SLAP: the selected track's echo, its four knobs and two pushes, said and logged.
@@ -10382,6 +10433,92 @@ TEST(ui_keys_plays_the_pads_as_a_piano) {
     pump(2);
 }
 
+// KEYS LAYOUT SCALE (FUNC menu; review 2026-11-29, proposal 5): the lower pads are the key's
+// degrees and the octave, an upper pad the lower one to its left an octave up, the octave pads
+// stay; on a chord track a lower pad plays its degree's triad, recorded onto one step.
+TEST(ui_keys_scale_layout_plays_the_key_and_chords_on_a_poly_track) {
+    Strata &app = fresh();
+    post_cmd(Cmd::set_root, 9);                            // A
+    post_cmd(Cmd::set_scale, uint8_t(Scale::minor));
+    post_track(Cmd::set_machine, 6, uint8_t(MachineId::va_poly));
+    pump(4);
+    CHECK(!app_engine().project().settings.keys_scale);
+    menu_toggle(kMenuKeysLayout);
+    pump(2);
+    CHECK(app_engine().project().settings.keys_scale);
+    open_keys();
+    pump(2);
+    check_layout(app, "KEYS, SCALE");
+
+    // A minor from the A of the current octave: A B C D E F G A.
+    const int a = UiProbe::pad_note(app, 0);
+    CHECK_EQ(a % 12, 9);
+    const int degrees[8] = {0, 2, 3, 5, 7, 8, 10, 12};
+    for (int i = 0; i < 8; i++) CHECK_EQ(UiProbe::pad_note(app, 2 * i) - a, degrees[i]);
+    // The upper pads: the lower pad to their left an octave up; 5 and 13 still walk the octave.
+    for (int k : {0, 1, 3, 4, 5}) CHECK_EQ(UiProbe::pad_note(app, 2 * k + 1), UiProbe::pad_note(app, 2 * k) + 12);
+    CHECK_EQ(UiProbe::pad_note(app, 5), -1);
+    CHECK_EQ(UiProbe::pad_note(app, 13), -1);
+    // Every pad is in the key: none of them dark.
+    for (int pad = 0; pad < 15; pad++) {
+        const int sum = UiProbe::pad_r(app, pad) + UiProbe::pad_g(app, pad) + UiProbe::pad_b(app, pad);
+        CHECK(sum > 0);
+    }
+
+    // On a mono track a pad is one note.
+    app.on_pad_press(0, 100);
+    CHECK_EQ(UiProbe::pad_held_note(app, 0), a);
+    CHECK(std::strncmp(UiProbe::notice(app), "T1 A", 4) == 0);
+    app.on_pad_release(0);
+
+    // On the POLY track the lower pads are the key's triads: i is A minor, III C major, ii dim.
+    while (UiProbe::selected(app) != 6) key(ENAGA_KEY_DOWN);
+    app.on_pad_press(0, 100);
+    pump(2);
+    CHECK(std::strstr(UiProbe::notice(app), " MIN") != nullptr);
+    app.on_pad_release(0);
+    app.on_pad_press(4, 100);
+    CHECK(std::strstr(UiProbe::notice(app), " MAJ") != nullptr);
+    app.on_pad_release(4);
+    app.on_pad_press(2, 100);
+    CHECK(std::strstr(UiProbe::notice(app), " DIM") != nullptr);
+    app.on_pad_release(2);
+    app.on_pad_press(1, 100);                              // upper: one note, a melody over them
+    CHECK(std::strstr(UiProbe::notice(app), " MIN") == nullptr);
+    CHECK(std::strstr(UiProbe::notice(app), " MAJ") == nullptr);
+    app.on_pad_release(1);
+    pump(4);
+    check_layout(app, "KEYS, SCALE, a chord played");
+
+    // Recorded, the chord is one step of three notes.
+    FakeHost &host = FakeHost::the();
+    host.set_running(true);
+    host.set_position(96);
+    key(ENAGA_KEY_F2);                                     // REC on
+    app.on_pad_press(8, 90);                               // v: E minor
+    pump(2);
+    app.on_pad_release(8);
+    pump(2);
+    key(ENAGA_KEY_F2);
+    host.set_running(false);
+    int where = -1;
+    for (int st = 0; st < kStepsPerTrack; st++) {
+        if (trig_at(6, st)) where = st;
+    }
+    CHECK(where >= 0);
+    if (where >= 0) {
+        uint8_t notes[1 + kStepExtraNotes];
+        notes[0] = step_of(6, where).note;
+        const int count = 1 + step_extra_notes(app_engine().pattern(), 6, where, notes + 1);
+        CHECK_EQ(count, 3);
+        CHECK_EQ(int(notes[0]), a + 7);
+    }
+
+    menu_toggle(kMenuKeysLayout);                          // back to the piano
+    pump(2);
+    CHECK(!app_engine().project().settings.keys_scale);
+}
+
 TEST(ui_keys_pads_record_at_their_own_velocity) {
     Strata &app = fresh();
     open_keys();
@@ -14818,7 +14955,7 @@ TEST(ui_func_menu_has_do_and_set_parts_and_the_screen_keys_jump_between_them) {
     CHECK_EQ(UiProbe::menu_cursor(app), int(kMenuSave));
     CHECK_EQ(UiProbe::notice(app), "DO");
     key(ENAGA_KEY_UP);
-    CHECK_EQ(UiProbe::menu_cursor(app), int(kMenuTempoGuard));   // round, to the last of SET
+    CHECK_EQ(UiProbe::menu_cursor(app), int(kMenuKeysLayout));   // round, to the last of SET
     key(ENAGA_KEY_CLR);
 }
 

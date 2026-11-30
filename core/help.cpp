@@ -478,6 +478,18 @@ constexpr Text kMenu = {"FUNC MENU:", {
     "FUNC+REC TWICE  JAM",
 }};
 
+// KEYS LAYOUT, the FUNC menu's row that turns the KEYS pads from a piano into the key's scale.
+constexpr Text kKeysLayout = {"KEYS LAYOUT:", {
+    "FUNC MENU KEYS LAYOUT",
+    "PIANO  A KEYBOARD",
+    "SCALE  LOWER PADS ARE",
+    "DEGREES OF THE KEY",
+    "UPPER PADS OCTAVE UP",
+    "POLY OR MID TRACK:",
+    "LOWER PAD PLAYS CHORD",
+    "SAVED WITH PROJECT",
+}};
+
 // TEMPO GUARD, the FUNC menu's row that keeps VALUE off the tempo during a set.
 constexpr Text kTempoGuard = {"TEMPO GUARD:", {
     "ON: A VALUE TURN IS",
@@ -558,8 +570,9 @@ constexpr Text kMixer[kHelpMixerPages] = {
                     "PUSH A  IN ON OR OFF", "PUSH D  GAIN", "SAVED IN THE PROJECT", nullptr}},
     {"MIXER RUMBLE:", {"A RDR RETURN DRIVE", "B RLP LOW-PASS 24DB", "MONO REV INTO DRIVE",
                        "LOW-PASS THEN RDK", "KICK INTO REV SNB", nullptr}},
-    {"MIXER CLIP:", {"A CLP SOFT CLIPPER", "B MNO MONO BELOW HZ", "CLP ROUNDS PEAKS",
-                     "PSH THEN LIFTS IT", nullptr}},
+    {"MIXER CLIP:", {"A CLP SOFT CLIPPER", "B MNO MONO BELOW HZ", "C LUD LOUD: ONE KNOB",
+                     "LUD MOVES PSH CLP", "MNO AND GLU TOGETHER", "OWN = ONE SET BY HAND",
+                     "CLP ROUNDS PEAKS", "PSH THEN LIFTS IT", nullptr}},
     {"MIXER DRUMS:", {"A DRV BUS DRIVE", "B BOM BOOM AT KICK", "C GLU GLUE COMP",
                       "D OTT LIFT THE LOWS", "KCK SNR HAT PRC DRY", "ALL 0 = NO BUS", nullptr}},
     {"MIXER MST:", {"A DJ  DJ FILTER", "B CMP COMPRESSOR", "C LIM LIMITER", "D LVL LEVEL",
@@ -947,6 +960,7 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
             list[listed++] = &kKeysPads;
             knobs = true;
             list[listed++] = &kKeysLights;
+            list[listed++] = &kKeysLayout;
             list[listed++] = &kTrackMenu;
             list[listed++] = &kZones;
             break;
@@ -983,6 +997,7 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
             list[listed++] = &kGenAll;
             list[listed++] = &kArrRec;
             list[listed++] = &kTempoGuard;
+            list[listed++] = &kKeysLayout;
             break;
         case HelpScreen::prep:
             list[listed++] = &kPrep;

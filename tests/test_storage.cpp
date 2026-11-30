@@ -528,6 +528,7 @@ const Expect kTable[] = {
     // from, so both dirty the project.
     {Cmd::set_sends, kDirtyProject, "set_sends"},
     {Cmd::set_master, kDirtyProject, "set_master"},
+    {Cmd::set_loud, kDirtyProject, "set_loud"},
     {Cmd::set_duck, kDirtyKit, "set_duck"},
     {Cmd::set_input, kDirtyProject, "set_input"},
     // The kill EQ's switches, in the same section as the master bytes.
@@ -603,6 +604,7 @@ const Expect kTable[] = {
     // live state, so neither touches a file.
     {Cmd::set_program_out, kDirtyProject, "set_program_out"},
     {Cmd::set_tempo_guard, kDirtyProject, "set_tempo_guard"},
+    {Cmd::set_keys_layout, kDirtyProject, "set_keys_layout"},
     {Cmd::set_midi_channel, 0u, "set_midi_channel"},
     {Cmd::locate, 0u, "locate"},
 
@@ -853,8 +855,8 @@ TEST(storage_every_file_of_a_project_round_trips_through_the_card) {
 
     // The sizes tests/test_project.cpp pins from the serializer, reached here through the real
     // card protocol: a file that came out a different size means the two have drifted apart.
-    CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN")), 1081);
-    CHECK_EQ(project_bytes(), 1081u);
+    CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN")), 1082);
+    CHECK_EQ(project_bytes(), 1082u);
     CHECK_EQ(host.file_bytes(card_path("KIT.BIN")), 1615);
     CHECK_EQ(kit_bytes(engine().project().kit), 1615u);
     CHECK_EQ(host.file_bytes(card_path("PERFORM.BIN")), 6425);
@@ -1767,7 +1769,7 @@ TEST(storage_an_autosave_writes_every_file_and_leaves_the_project_dirty) {
         }
         CHECK(host.has_file(card_path(kFiles[i], true)));
     }
-    CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN", true)), 1081);
+    CHECK_EQ(host.file_bytes(card_path("PROJECT.BIN", true)), 1082);
     CHECK_EQ(host.file_bytes(card_path("KIT.BIN", true)), 1615);
     CHECK_EQ(host.file_bytes(card_path("PERFORM.BIN", true)), 6425);
 

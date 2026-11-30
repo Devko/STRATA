@@ -227,6 +227,9 @@ enum class Cmd : uint8_t {
     // the value the mixer runs on, and for the delay's time it needs the tempo to do it.
     set_sends,         // a: SendField, b: int8 delta
     set_master,        // a: MasterField, b: int8 delta
+    // LOUD (core/loud.hpp): b an int8 delta along the curve, from where the master's four bytes
+    // are on it (or its PSH, off it); the engine writes all four.
+    set_loud,
     // The sidechain duck (core/project.hpp, KitDuck): a: DuckField, b: int8 delta; track is the
     // track whose depth moves for DuckField::depth. Kit bytes, so a kit save keeps them.
     set_duck,
@@ -392,6 +395,9 @@ enum class Cmd : uint8_t {
     // TEMPO GUARD (core/project.hpp, `tempo_guard`): a: 1 on, 0 off. On, a plain turn or tap of
     // VALUE leaves the tempo alone (app/ui_gestures.hpp). Saved with the project.
     set_tempo_guard,
+    // KEYS LAYOUT (core/project.hpp, `keys_scale`): a: 1 SCALE, 0 PIANO. Only the pads read it
+    // (app/ui_browsers.hpp); the engine keeps it so it is saved with the project.
+    set_keys_layout,
     // The user's MIDI CH (Enaga's setting, 0-15), which only the main context reads: posted at
     // start and whenever it changes. a: the channel. Live state, not saved.
     set_midi_channel,

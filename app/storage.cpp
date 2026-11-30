@@ -190,6 +190,7 @@ bool mutates_project(Cmd cmd) {
         // setting was lost the moment the app restarted.
         case Cmd::set_sends:
         case Cmd::set_master:
+        case Cmd::set_loud:
         // And the kill EQ's switches, which sit in the same section.
         case Cmd::eq_kill:
         // The live-record quantize amount, which has a field in PROJECT.BIN and until now was
@@ -203,6 +204,8 @@ bool mutates_project(Cmd cmd) {
         case Cmd::set_program_out:
         // And TEMPO GUARD, after it.
         case Cmd::set_tempo_guard:
+        // And KEYS LAYOUT, after that.
+        case Cmd::set_keys_layout:
         // A LOCK tap puts the send and master bytes and the live mutes back.
         case Cmd::lock_tap:
         // Track Launch: the lane sources and pins are PROJECT.BIN's section 8, and CAPTURE moves

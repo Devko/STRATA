@@ -130,6 +130,12 @@ HOME "system", PLAY "◀◀", STOP "▶▶", MIXER "fx", EDIT "rec src".
      a keyboard: the root bright in the track's colour, the scale's other notes dim, the rest
      dark, a held pad white, the two octave pads dim white. The octave is LEFT/RIGHT and the two
      octave pads; the STEP keys are steps (D12), so you play on the pads and edit at once.
+     **KEYS LAYOUT** (FUNC menu) `SCALE` turns the pads into the key instead (review 2026-11-29,
+     proposal 5): lower pad n is the key's degree n from the root of the current octave (the
+     eighth the octave), the upper pad to its right the same degree an octave up, every pad in
+     the key; the two octave pads stay. On a chord track (VA POLY, WAVE POLY, FM4, MID) a lower
+     pad plays its degree's triad in the key and says it (`T7 A3 MIN`); the upper pads stay
+     single notes, a melody over the chords. Every pad lights as a scale note, the roots bright.
 2. **FUNC + something is either the key's printed second label or a performance move.** The
    rare setup actions are in the FUNC menu, named on the screen, not on chords that change from
    page to page.
@@ -210,6 +216,7 @@ the setting rows used to sit between SAVE and the file rows.)
 | CHAIN END | | SONG (play once) / LOOP |
 | PROG CHG OUT | | `OFF` (a new project) / `ON`: a program change on MIDI CH every time the playing pattern changes, the pattern's number 0-127. Saved with the project |
 | TEMPO GUARD | | `OFF` (a new project) / `ON`: a plain turn of VALUE where it would set the tempo is ENERGY (`ENERGY +12`; review 2026-11-30, proposal 10), and a tap there changes nothing and says `TEMPO GUARD 130.0`; turn the row off to change the tempo. The nudge, VariSpeed, swing and a section's BPM still play (review 2026-11-29, proposal 9; Roland chose this over push + turn, which is swing, 2026-11-30). A tap says `EXT CLOCK` first under an outside clock; the turn is ENERGY under any clock. Saved with the project |
+| KEYS LAYOUT | | `PIANO` (a new project) / `SCALE`: KEYS's pads as a keyboard, or as the key's degrees with chords on a chord track's lower pads (`KEYS SCALE`, `KEYS PIANO`). Saved with the project |
 
 Moved here from: FUNC + PROJECT twice (save), PROJECT's FUNC + UP/DOWN/LEFT/RIGHT (chain,
 reload, new), PROJECTS' FUNC + DOWN (save as, still there too), CHAIN's FUNC +

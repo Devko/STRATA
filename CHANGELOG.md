@@ -72,6 +72,17 @@ the project file format or the controls.
   swing and a section's BPM still play. Off in a new project, saved with the project: one byte
   on the end of PROJECT.BIN's MIDI section, which older builds ignore and which reads as off in
   an older file.
+- **LOUD.** MIXER's CLIP page, knob C (LUD): one knob that turns PSH, CLP, MNO and the drum
+  bus's GLU together along one curve, from `OFF` (none of them) through `40` (the factory
+  master) to `127`, about 6 LU louder than the factory with the peaks under -2 dB. A stage turned
+  on its own page shows `OWN` until LUD is turned again. Nothing new in the file: the four
+  bytes are the setting.
+- **KEYS LAYOUT.** A FUNC menu row under TEMPO GUARD. `SCALE` turns KEYS's pads into the key:
+  the lower pads are its degrees from the root, the upper pads the same an octave up, so no pad
+  is out of key. On a chord track (VA POLY, WAVE POLY, FM4, MID) a lower pad plays its degree's
+  triad and names it (`T7 A3 MIN`). `PIANO` in a new project; saved as one byte on the end of
+  PROJECT.BIN's MIDI section, which older builds ignore and which reads as `PIANO` in an older
+  file.
 - **GEN ALL**, the FUNC menu's last row (FUNC+HOME, UP, OK): a new part on every unmuted track at
   once, each of its own GEN TYPE, with the track menu's DENSITY, RANGE, LEAP and WHAT. One undo
   level takes every track back; the menu stays open, so OK again is the next idea. LOAD DEMO is
