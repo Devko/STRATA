@@ -398,6 +398,15 @@ A held kit is dropped on a chain edit and a project load. Samples the kit names 
 the loaded ones reload after the boundary (the kit-load path); preloading them is a later step.
 `tests/scenario_sectionkit.sh` stores K2, sets entry 2 to it and checks it lands on time.
 
+**Song switching (2026-11-30).** NEXT is push A on PROJECTS, the knob that turns the cursor (push D there collects the open project's samples). RAM holds one project, so nothing is double-buffered: NEXT
+(`Storage::queue_next`) only remembers a name, and the transport's stop opens it through the
+ordinary `request_open` (`begin_next`), with all a load's rules. The UI watches the clock's
+running state each frame (`service_next_song`) rather than `on_transport`, because SONG END stops
+the clock from this side and the stop must open NEXT whoever made it. `Storage::next_state` says
+loading until the load and every sample it queued are in, then ready or failed once; ready under
+the internal clock locates to 0 and starts. The sends are not reset by `Cmd::project_loaded`, so
+the old song's delay and reverb ring over the load. A set list file is left for later.
+
 ## ARR REC
 
 The second step of the arrangement concept (Roland, 2026-11-28). `core/arrrec.hpp` is plain

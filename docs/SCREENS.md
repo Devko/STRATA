@@ -159,7 +159,7 @@ track's SPEED, PLAY, FREEZE (`1 BAR`, `WAIT`, `REC`, `ON`) and RELOAD SAMPLE.
 MENU, SETUP and PROJECTS have no caption that names them: MENU's rows start at y 20 (nine of
 them), SETUP's caption is the device and `DRW` (Enaga's font, which the input audit masks as a
 live reading), PROJECTS' is the open project (or the delete question, lit) with the cursor's place
-at the right and `OPEN` on the open project's row. HELP's title is a lit band where the toasts go,
+at the right and `OPEN` on the open project's row, `NEXT` on the queued next song's. While a next song is queued, every screen's strip under the progress line reads `NEXT <NAME>` when nothing else is there. HELP's title is a lit band where the toasts go,
 its page count small at 113. The step page draws the track's lane (y 84) with the step bracketed
 and its note on it: LEN long, MICR off the grid, as bright as VEL, dimmer under PROB, RTCH's hits
 as notches.

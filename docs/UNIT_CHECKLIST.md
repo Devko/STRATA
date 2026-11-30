@@ -1367,6 +1367,16 @@ three WAVs in `$ENAGA_BUILD/scenario_zones/` to `/SAMPLES/ZONES/` (ZK1, ZK2, ZK3
 - A K2 whose SAMPLE track names another file: that track is silent until the file is in (the
   SMP line shows it), everything else plays on. `____`
 - SAVE AS a new name, open it: K2 is still there (KIT page lists it). `____`
+
+**W106. Next song (5 min).** Two saved projects with samples, the second with a SONG chain.
+- Playing the first: PROJECTS, push A on the second. `NEXT <NAME>` under the progress line on
+  every screen, `NEXT` on its row. `____`
+- STOP: the reverb and delay ring out while it loads, then it starts from the top by itself
+  (`NEXT PLAYS`). Seconds from STOP to the first beat: `____ s` `____`
+- Queue the first again and let the second's SONG chain end: the first opens and plays. `____`
+- Push A on the queued one: `NEXT OFF`, and STOP opens nothing. `____`
+- MIDI clock from outside: queue one (`NEXT WAITS FOR STOP`); the outside STOP opens it, the
+  outside START plays it. `____`
 **Done.** Reply with the numbers: `all pass`, or for example `W3 fail: reads 055`,
 `W14: MAX 61.2`.
 

@@ -497,8 +497,13 @@
                 clock_refused_ = !enaga::clock::stop();
                 if (!clock_refused_ || !enaga::clock::running()) enaga::clock::locate(0);
                 notice("SONG END");
+                // A NEXT waits for the outside STOP when the outside clock runs on.
+                if (clock_refused_ && enaga::clock::running() && storage_.next_name() != nullptr) {
+                    notice("NEXT WAITS FOR STOP");
+                }
             }
         }
+        service_next_song();
 
         // The user's MIDI CH, for PROG CHG OUT: Enaga's setting, which only this context reads.
         {

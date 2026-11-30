@@ -2310,6 +2310,16 @@ of eight at a time.
   (`OK AGAIN: DELETE`), deletes its folder and everything in it (`DELETING`). CLR, or any other
   key, keeps it. The open project cannot be deleted (`PROJECT IS OPEN`): open another one first.
   A delete cannot be undone.
+- **Next song:** push A on a project queues it as the NEXT song (`NEXT FIRST`; the row reads
+  `NEXT` and every screen shows `NEXT FIRST` under the progress line). Nothing is read yet. When
+  the transport stops, at the end of a SONG chain or on STOP, the next song opens while the delay
+  and the reverb of the last one ring out, and under the internal clock it starts by itself, from
+  the top, once its samples are in (`NEXT PLAYS`). Under MIDI or SYNC clock it opens on the
+  outside STOP and plays on the outside START; until then the screen says `NEXT WAITS FOR STOP`.
+  Push A on another project queues that one instead; on the queued one, or the open one, it takes
+  the queue off (`NEXT OFF`). With unsaved edits the push takes a second press within 2 s
+  (`A AGAIN: LOSE EDITS`), as opening does. Queued while stopped, it opens at once and waits for
+  PLAY. A next song that cannot be opened says `NEXT NOT OPENED`, and the song you had stays.
 - `FUNC+UP` reads the card again. CLR goes back to the slots.
 
 Both are safe if the card is pulled or the power goes in the middle. The unit's file system has

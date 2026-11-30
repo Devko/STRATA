@@ -146,6 +146,25 @@ public:
     // False for a name that could not be a project's (valid_name).
     bool request_open(const char *name);
 
+    // --- song switching (docs/DESIGN_NOTES.md, "Song switching") ------------------------------
+    //
+    // NEXT: a project queued to open when the transport stops, so a set moves from one song to
+    // the next while the old one's tails ring (the sends keep running through a load). RAM holds
+    // one project: nothing is read until the stop. The UI watches the transport and calls
+    // begin_next on the stop, then next_state until the song is in.
+    //
+    // False for a name that could not be a project's. Queuing another replaces it.
+    bool queue_next(const char *name);
+    void cancel_next() { next_name_[0] = '\0'; }
+    // The queued project's name, or nullptr when none is.
+    const char *next_name() const { return next_name_[0] != '\0' ? next_name_ : nullptr; }
+    // Open the queued project now, as request_open does. False when none is queued.
+    bool begin_next();
+    enum class NextState : uint8_t { none, loading, ready, failed };
+    // Where an opened NEXT is: loading until its files and samples are all in, then ready once
+    // (or failed once, when the folder did not open), then none.
+    NextState next_state();
+
     // Save under a new name: a new folder with all ten files, the old one left as it is. The
     // project is called `name` from here on. False for a name that could not be one.
     bool request_save_as(const char *name);
@@ -646,6 +665,8 @@ private:
     char name_[kNameBytes] = {};
     // request_open: the name the pending load reads, and the one to go back to if it fails.
     char open_name_[kNameBytes] = {};
+    char next_name_[kNameBytes] = {};      // queue_next: opens when the transport stops
+    char next_opening_[kNameBytes] = {};   // begin_next: the one being opened, until next_state
     char kept_name_[kNameBytes] = {};
     bool open_pending_ = false;    // the pending load is an open of open_name_
     bool opening_ = false;         // the load in flight is one

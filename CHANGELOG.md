@@ -8,6 +8,12 @@ the project file format or the controls.
 
 ### Added
 
+- **Next song.** On PROJECTS, push A queues the project under the cursor as the next song
+  (`NEXT FIRST`, shown on every screen). When the transport stops, at the end of a SONG chain or
+  on STOP, it opens while the last song's delay and reverb ring out, and under the internal clock
+  it starts from the top by itself once its samples are in. Under MIDI or SYNC clock it opens on
+  the outside STOP and plays on the outside START. Push A on the queued one takes it off; unsaved
+  edits take a second push (`A AGAIN: LOSE EDITS`).
 - **A kit per section.** A chain entry's SECTION view has a third page, KIT, whose knob A picks
   one of eight song kits, K1-K8, or `--`. The song kits live in the project's folder
   (KIT_1.BIN … KIT_8.BIN) and show on the KIT browser's third page, where FUNC+DOWN stores the

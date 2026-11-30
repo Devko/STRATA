@@ -363,10 +363,10 @@ constexpr Text kProjects = {"PROJECTS:", {
     "PUSH B     RENAME",
     "PUSH C     DELETE",
     "  THEN OK TWICE",
+    "PUSH A     NEXT SONG",
     "FUNC+DOWN  SAVE AS",
     "FUNC+UP    READ AGAIN",
     "CLR        BACK",
-    nullptr,
 }};
 
 constexpr Text kNaming = {"NAMING:", {

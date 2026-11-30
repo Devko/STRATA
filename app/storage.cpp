@@ -450,6 +450,33 @@ bool Storage::request_open(const char *name) {
     return true;
 }
 
+bool Storage::queue_next(const char *name) {
+    if (!valid_name(name)) return false;
+    copy_name(next_name_, name, kNameBytes);
+    return true;
+}
+
+bool Storage::begin_next() {
+    if (next_name_[0] == '\0') return false;
+    copy_name(next_opening_, next_name_, kNameBytes);
+    next_name_[0] = '\0';
+    return request_open(next_opening_);
+}
+
+Storage::NextState Storage::next_state() {
+    if (next_opening_[0] == '\0') return NextState::none;
+    // Loading until the load has run and every sample it queued is in: a pending save (the
+    // stop's autosave) runs first, so that waits too.
+    if (load_pending_ || open_pending_ || job_ != Job::idle || sample_queue_ != 0 ||
+        read_in_flight_) {
+        return NextState::loading;
+    }
+    // A folder that did not open leaves the name it had (finish_job puts it back).
+    const bool opened = same_name(name_, next_opening_);
+    next_opening_[0] = '\0';
+    return opened ? NextState::ready : NextState::failed;
+}
+
 bool Storage::request_save_as(const char *name) {
     if (!valid_name(name)) return false;
     if (!same_name(name, name_)) {

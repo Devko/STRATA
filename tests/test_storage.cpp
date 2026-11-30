@@ -4526,6 +4526,53 @@ TEST(storage_opening_a_folder_that_is_not_a_project_changes_nothing) {
     CHECK(settle());
 }
 
+TEST(storage_a_next_song_waits_for_begin_then_reports_ready_or_failed_once) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    CHECK(!storage().queue_next("../X"));
+    CHECK(storage().next_name() == nullptr);
+    CHECK(!storage().begin_next());                         // nothing queued
+    CHECK(storage().next_state() == Storage::NextState::none);
+
+    // A project on the card, queued: nothing is read until begin_next.
+    char kept[Storage::kNameBytes];
+    std::strcpy(kept, storage().project_name());
+    CHECK(storage().request_save_as("SONG TWO"));
+    CHECK(pump_until_idle());
+    CHECK(storage().request_save_as(kept));
+    CHECK(pump_until_idle());
+    CHECK(storage().queue_next("SONG TWO"));
+    CHECK(std::strcmp(storage().next_name(), "SONG TWO") == 0);
+    CHECK(!pump_until_idle(20));
+    CHECK(std::strcmp(storage().project_name(), kept) == 0);
+    CHECK(storage().next_state() == Storage::NextState::none);
+
+    CHECK(storage().begin_next());
+    CHECK(storage().next_name() == nullptr);
+    CHECK(storage().next_state() == Storage::NextState::loading);
+    CHECK(pump_until_idle());
+    CHECK(settle());
+    CHECK(storage().next_state() == Storage::NextState::ready);
+    CHECK(storage().next_state() == Storage::NextState::none);   // once
+    CHECK(std::strcmp(storage().project_name(), "SONG TWO") == 0);
+
+    // A folder that is not a project: failed, once, and the song stays.
+    CHECK(host.write_file("/ENAGA/DATA/STRATA/PROJECTS/JUNK/NOTES.TXT", "x", 1));
+    CHECK(storage().queue_next("JUNK"));
+    CHECK(storage().begin_next());
+    CHECK(pump_until_idle());
+    CHECK(settle());
+    CHECK(storage().next_state() == Storage::NextState::failed);
+    CHECK(storage().next_state() == Storage::NextState::none);
+    CHECK(std::strcmp(storage().project_name(), "SONG TWO") == 0);
+
+    // Cancelled before the stop: nothing opens.
+    CHECK(storage().queue_next(kept));
+    storage().cancel_next();
+    CHECK(storage().next_name() == nullptr);
+    CHECK(!storage().begin_next());
+}
+
 TEST(storage_project_names_are_what_the_panel_can_type) {
     CHECK(Storage::valid_name("A"));
     CHECK(Storage::valid_name("LIVE SET 2"));

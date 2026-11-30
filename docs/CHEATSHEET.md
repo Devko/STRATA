@@ -51,7 +51,7 @@ pads and the performance mixer.
 | CHAIN | PROJECT, then screen key RIGHT | The pattern chain as a list |
 | PATTERN | PROJECT, screen key RIGHT twice | Master length (LEN), swing (SWG), FEEL and each track's own swing of the playing pattern |
 | SETUP | PROJECT, screen key RIGHT three times | Record quantize; shows clock and MIDI settings |
-| PROJECTS | PROJECT, screen key RIGHT four times, or the menu's OPEN PROJECT | Open another project from the card, save this one under a new name, rename or delete one |
+| PROJECTS | PROJECT, screen key RIGHT four times, or the menu's OPEN PROJECT | Open another project from the card, queue the next song, save this one under a new name, rename or delete one |
 | LAUNCH | PROJECT twice quickly | Each track from another pattern: STEP launches that slot on the selected track (or held pads, silent here), CLR back to its own part, push B pins, **hold OK** CAPTUREs what plays into a free slot. A launched track is READ ONLY, but COPY copies the part it plays |
 | RESAMPLE | FUNC+REC ("sampling") | Record the output, or the audio input, to a file or a track |
 | Step page | Hold STEP + OK | One step's own fields (opens over GRID) |
@@ -245,6 +245,10 @@ under that name (NAME TAKEN if another project has it), CLR cancels. FUNC+UP rea
 Push B renames the project under the cursor (the same entry, titled RENAME; the open one too).
 Push C deletes it: OK TWICE: DELETE, then OK twice within 2 s; CLR or any other key keeps it; the
 open project cannot be deleted (PROJECT IS OPEN).
+Push A queues the project under the cursor as the NEXT song (`NEXT FIRST` on every screen): it
+opens when the transport stops (SONG END or STOP) while the tails ring, and starts by itself under
+the internal clock (`NEXT PLAYS`); under an outside clock it opens on the outside STOP. Push A on
+the queued or open one: `NEXT OFF`. Unsaved edits: `A AGAIN: LOSE EDITS`.
 **CHAIN:** a STEP key puts that slot of the shown bank into the entry under the cursor (or starts
 the chain); VALUE also sets repeats; OK adds a copy after the cursor (the playing pattern when
 empty), up to 64 entries. CLR twice within 2 s removes the entry under the cursor (`CLR AGAIN: REMOVE`, then `ENTRY REMOVED`; not undoable); on an empty chain CLR goes back. B recalls a mute state as the entry starts. The FUNC menu's CHAIN turns the chain on and off, and CHAIN END
