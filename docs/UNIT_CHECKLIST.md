@@ -3831,3 +3831,11 @@ POLY) selected, KEYS (HOME twice).
   the demo before the master. `____`
 - PLAY, STEMS, OK on the row again: `STEMS STOPPING` then `SAVED STEMS <n+1>`, the music plays
   on. Start JAM REC and STEMS together, stop both: both files whole. `____`
+
+**W131. HALL's cost on poly pads (3 min).** The line layout fix (docs/BUDGET.md, "HALL's lines
+and the cache"). A01, track 7 to a VA POLY pad, a held four-note chord every bar, its REV send
+well up. MIXER, REV+, push A: `REV HALL`.
+- STOP, PLAY, 30 s: **MAX `________ %`**. Push A back to `REV ROOM`, STOP, PLAY, 30 s:
+  **MAX `________ %`**. HALL should cost a few points over ROOM, not tens (before the fix,
+  switching to HALL added about 40). `____`
+- Repeat W5's LONG + HALL reading and write it beside the old one. `____`
