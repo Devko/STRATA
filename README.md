@@ -76,36 +76,46 @@ is pretty safe as long as the bootloader is left alone
 
 - **Eleven machines on eight tracks, any machine on any track:** KICK, SNARE, HAT, PERC, SAMPLE,
   GRAIN, VA MONO, VA POLY, WAVE MONO, WAVE POLY and FM4, plus MID for an outboard synth.
-  WAVE scans its wavetable with each note in ten modes. 129 factory sounds load into one track at a time while the beat plays, and any two to eight
-  tracks can choke each other.
+  The kick has the layers of a modern techno kick (knock, tick, a held body, a choke, rumble and
+  rolling ghost hits), WAVE scans its wavetable with each note in ten modes, and FM4 has the
+  classic modulator waves. 135 factory sounds load into one track at a time while the beat plays,
+  and any two to eight tracks can choke each other.
 - **A sequencer built for techno:** up to 64 steps per track with their own length, speed,
   swing and play mode (forward, reverse, ping-pong, random), parameter locks, trig conditions,
   ratchets and rolls over a step's length, accents, slides, chords, micro-timing, a Euclidean
   generator, live and motion recording (chords note for note, note-repeat rolls, a click and a
-  count-in), triplet speeds, and 16 levels of undo.
+  count-in), CATCH (what you played with REC off, written in after the fact), triplet speeds, and
+  16 levels of undo.
 - **Songs from a jam:** the chain is a list of song sections, each able to set the scene, the
-  morph, ENERGY, TRANSPOSE, the tempo and the mutes as it starts. ARR REC writes a jam into it as
-  you play, and Track Launch plays one track from another pattern, captured into a free slot when
-  you want to keep it.
+  morph, ENERGY, TRANSPOSE, the tempo, the mutes and a kit of its own as it starts. ARR REC writes
+  a jam into it as you play, Track Launch plays one track from another pattern, captured into a
+  free slot when you want to keep it, and the next project waits on PROJECTS to follow the song
+  that is playing.
 - **Parts that write and move themselves:** GENERATE writes a kick, snare, hat or percussion part,
-  a line or chord stabs in the key, and EVOLVE mutates it every few loops, orbiting the part or drifting away from it. The
-  arpeggiator has rhythms, accents, ratchets and fourteen factory arps.
-- **KEYS:** both lower pad rows become a pressure-sensitive keyboard with the pattern's scale lit.
+  a line or chord stabs in the key, GEN ALL a whole band on every track in one press, and EVOLVE
+  mutates a part every few loops, orbiting it or drifting away from it. The arpeggiator has
+  rhythms, accents, ratchets and fourteen factory arps.
+- **KEYS:** both pad rows become a pressure-sensitive keyboard with the pattern's scale lit, or
+  the key's own degrees, a chord on each pad of a chord track, so no pad is out of key.
 - **Performance:** fill, beat and note repeat, step stutter, mutes, scenes with an A/B morph,
   macros you learn by turning knobs, throws, seeded mutation you keep or revert, LOCK (store the
   moment, jump back in one tap), ENERGY (FUNC + VALUE on any screen: thins the beat to a breakdown or fills
   it towards the peak, never touching the pattern), TRANSPOSE (the melodic tracks into another
   key from any screen), VariSpeed (tempo and pitch together, like a turntable), tap tempo and
-  a nudge to play along with gear that sends no clock, and a performance mixer on VALUE with
-  fourteen effects, the morph and a looper.
+  a nudge to play along with gear that sends no clock, TEMPO GUARD to keep a brushed knob off the
+  tempo, and a performance mixer on VALUE with fourteen effects, the morph and a looper.
 - **Mixing:** a sidechain duck, delay, reverb and chorus sends (with LONG delay and HALL reverb
-  modes for ambient), stereo spread or unison on the polyphonic machines, the line input as a
-  ninth channel with its own sends, and a master with a DJ filter, kill EQ, compressor and
-  limiter.
+  modes for ambient, and a rumble stage on the reverb), each track's own echo (SLAP) and width,
+  a drum bus (drive, boom, glue and low-end lift), the line input as a ninth channel with its own
+  sends, and a master with a DJ filter, kill EQ, compressor, push, soft clipper, mono lows and
+  limiter; LOUD turns the loudness stages together on one knob.
 - **Samples and projects:** a sample browser that also reaches the stock SmplTrek folders,
-  slicing (SLC AUTO cuts a break at its hits), streaming for long files, resampling, freeze and
-  bounce, JAM REC (the whole set to a WAV on the card, for hours), your own sounds saved by
-  name and loaded into any project, and projects with autosave.
+  slicing (SLC AUTO cuts a break at its hits, or place the cuts by hand), multi-sample tracks of
+  up to 16 zones, PREP to trim, normalize and write a sample on the unit, streaming for long
+  files, resampling (AUTO REC starts a take on the sound), freeze and bounce, JAM REC (the whole
+  set to a WAV on the card, for hours), STEMS (every track to the card at once, for a computer),
+  your own sounds saved by name and loaded into any project, and projects with autosave that
+  collect their samples into their own folder.
 - **Timing is sacred:** steps land on an exact sample of Enaga's clock, and MIDI clock or SYNC IN
   can lead, song position included; pattern changes can go out as program changes.
 - **Help on every screen:** hold FUNC to see what the knobs and keys do where you are.

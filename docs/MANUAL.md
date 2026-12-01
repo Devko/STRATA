@@ -22,8 +22,8 @@ page or bank). FUNC + a function key does what is printed under that key: REC "s
 is RESAMPLE, PROJECT "pool" is the sample browser, HOME "system" is the **FUNC menu**, MIXER "fx"
 is PERFORM. The project-wide setup actions (save as, open, new, reload, kits, chain on/off, song
 mode, auto-fill, quantize, the click) live in the FUNC menu, named on the screen; the selected
-track's own settings (its speed, play order, freeze, sample reload) and GENERATE are in the track
-menu, OK held in GRID. The upper pads are
+track's own settings (its speed, play order, freeze, sample reload, zones and PREP), GENERATE,
+EVOLVE and CAPTURE are in the track menu, OK held in GRID. The upper pads are
 printed TRK 1-7, but in STRATA they are the performance pads: each is lit in its own colour and
 names itself on the screen when pressed. Hold FUNC alone for a moment for help on the screen you
 are on: what the four knobs do there and the gestures it has. Keep holding FUNC and tap
@@ -55,8 +55,9 @@ rows LEFT/RIGHT change; the right screen key jumps to SET, the left one back to 
 
 <sub>The factory project playing. Top: GRID, the step page, EDIT. Middle: MIXER, PERFORM (with the
 factory macros B, C and D), KEYS. Bottom: MACHINE, the KIT browser, PROJECT. Every screenshot in
-this manual is a frame of the device build running in the emulator (`tools/emulator_screens.sh`),
-so it shows what the unit shows; MUTATE and SCENE, which need pads, are the host build's draw.</sub>
+this manual is drawn by STRATA's own screen code, the same the unit runs: `tools/screenshots.sh`
+draws them from the host build, `tools/emulator_screens.sh` from the device build in the
+emulator.</sub>
 
 ---
 
@@ -66,10 +67,12 @@ so it shows what the unit shows; MUTATE and SCENE, which need pads, are the host
 
 STRATA has **eight tracks**. The eight lower pads are the tracks, left to right: tap one to select
 it and hear it. Each track holds one **machine** (the sound source) followed by the same fixed
-**insert chain**: drive, a multimode filter, lo-fi, the amplitude stage, the sidechain duck, pan
-and level. From there each track goes to the mixer, the two send effects (delay and reverb) and
-the master bus: the DJ filter, a three-band kill EQ, the glue compressor, the limiter and the
-output level.
+**insert chain**: drive, a multimode filter, lo-fi, the amplitude stage, the track's own echo
+(SLAP), the sidechain duck, pan, width and level. From there each track goes to the mixer, the
+three send effects (delay, reverb and chorus) and the master bus; the KICK, SNARE, HAT and PERC
+tracks pass through the drum bus on the way. The master bus: the DJ filter, a three-band kill EQ,
+the glue compressor, the push, the soft clipper and mono lows, the limiter and the output level
+(section 5, "The master kill EQ").
 
 The selected track is the one the STEP keys, the encoders, KEYS and MUTATE work on. UP and DOWN
 also walk the tracks in GRID, EDIT and KEYS.
@@ -100,8 +103,11 @@ arpeggiator stay as they were, and so does a MID track's page.
 | 8 | SMP (SAMPLE) | Loop, cut into slices |
 
 Every track has **16 parameters on four pages** of four, one parameter per encoder A-D, then a
-fifth and a sixth page for its LFO and its arpeggiator (below). The VA, WAVE and FM4 machines add a
-seventh and an eighth, ENV and OSC, and FM4 a ninth, OPS.
+fifth and a sixth page for its LFO and its arpeggiator (below), and last the **MIX** page, the
+track's mixer settings (section 5). Between the arpeggiator and MIX come the machine's own pages:
+ENV and OSC on the VA, WAVE and FM4 machines, then SCAN on WAVE and OPS on FM4; PNCH, TAIL and
+TAPS on KICK; CLAP on SNARE; CYM on HAT; NOIS on PERC (section 3). A kick has ten pages, a
+SAMPLE track seven.
 
 - **SRC** and **AMP** belong to the machine and change meaning with it (section 3).
 - **FLTR** and **FX** belong to the insert chain: FLTR = DRV drive, CUT cutoff, RES resonance,
@@ -440,13 +446,15 @@ level: OK keeps it, CLR takes it back.
 
 ### The track menu: GEN, EVOLVE and the track's settings
 
-<p><img src="screens/trackmenu.png" width="256" alt="The track menu, held OK in GRID: GENERATE, TYPE and its settings, EVOLVE, MODE, MUTATION, AMOUNT"></p>
+<p><img src="screens/trackmenu.png" width="256" alt="The track menu, held OK in GRID: GENERATE, TYPE, DENSITY, RANGE, LEAP, WHAT, EVOLVE, MODE, MUTATION; GEN and SCREEN KEYS: GROUP at the bottom"></p>
 
 **Hold OK in GRID** (or in KEYS) for the track menu: everything that belongs to the selected track. A lower
-pad picks another track with the menu open. Its last four rows are the track's **SPEED** and
-**PLAY** (see "Length, speed and swing"), **FREEZE** (see "Freeze") and **RELOAD SAMPLE**, which
-loads the track's sample again after a `FAIL` or a card that was out; the list wraps, so UP from
-GENERATE reaches them. The rows come in groups, GEN, EVOLVE, PLAY, SAMPLE and CAPTURE, and the
+pad picks another track with the menu open. After GENERATE and EVOLVE (below) come the track's
+**SPEED** and **PLAY** (see "Length, speed and swing") and **FREEZE** (see "Freeze"); then the
+sample rows: **RELOAD SAMPLE**, which loads the track's sample again after a `FAIL` or a card
+that was out, **ZONES** and **PREP** (see "Zones" and "Prepping a sample" in section 3); last
+**CAPTURE** (see "Track Launch"). The list wraps, so UP from GENERATE reaches CAPTURE. The rows
+come in groups, GEN, EVOLVE, PLAY, SAMPLE and CAPTURE, and the
 **screen keys** jump from group to group (right to the next, left to the one before); the
 bottom line names the group the cursor is in. **GENERATE** writes a new part on the selected track, of the kind its
 **TYPE** row names:
@@ -637,7 +645,9 @@ octave, and each upper pad plays the degree to its left an octave higher. On a c
 POLY, WAVE POLY, FM4 or MID) a lower pad plays the triad on its degree, the key's own chord, and
 the screen names it (`T7 A3 MIN`); the upper pads stay single notes for a melody on top. The
 octave pads and LEFT/RIGHT move the octave as on the piano. It is `PIANO` in a new project and
-saved with the project. Press **REC** (it lights red) while playing and what you play is
+saved with the project.
+
+Press **REC** (it lights red) while playing and what you play is
 recorded onto the selected track, quantized by the SETUP page's QUANTIZE amount (100% by
 default). Pads record too, with their velocity. REC again stops. Turning A-D while recording
 writes locks onto the steps as they pass (motion recording).
@@ -649,8 +659,8 @@ Press **PROJECT**. The 16 slots of bank A are on screen and on the STEP keys. Pr
 a change lands: END, after 16 or 32 steps, or NOW. Go on to A03 and A04. In PEAK, hold the
 **FILL** pad (upper pad 1) for the last bar to hear the kick and clap rolls.
 
-To let STRATA play the arrangement itself, press **FUNC+HOME**, scroll to CHAIN and press OK
-(`CHAIN ON`), then CLR to close the menu.
+To let STRATA play the arrangement itself, press **FUNC+HOME**, then the right screen key for
+the menu's SET part, scroll to CHAIN and press OK (`CHAIN ON`), then CLR to close the menu.
 **FUNC+STOP** stops and resets everything, and puts a running chain back to its first entry.
 
 ### 7. Perform
@@ -917,7 +927,7 @@ in front of it, or too quiet, plays right with the beat running.
 
 "The first sound" is the first point above -50 dBFS, so a little hiss before a take counts as
 silence. NORM never turns a sample down. A track with one file becomes a track of one zone, which
-plays exactly as before. A file too long for RAM, which streams, cannot be prepped
+plays the same as the one file. A file too long for RAM, which streams, cannot be prepped
 (`PREP: FILE STREAMS`).
 
 <p><img src="screens/prep.png" width="256" alt="PREP: a take trimmed and normalized"></p>
@@ -1962,8 +1972,8 @@ The master has a DJ-style **kill EQ** (an isolator) after the DJ filter: three b
   latches: push to take the band out, push again to bring it back. On the MIXER's EQ page a
   plain push of A, B or C does the same.
 - **All three at once**: FUNC + push D, in any mode, takes every band out (`KILL ALL`); with all
-  three out, the same push brings them back (`ALL BANDS BACK`). Since 0.6.0 this is FUNC + push
-  D in PERFORM too, so LIVE RND's tracks are picked with FUNC + a lower pad instead.
+  three out, the same push brings them back (`ALL BANDS BACK`). This holds in PERFORM too, where
+  LIVE RND's tracks are picked with FUNC + a lower pad instead.
 - **The knobs**: MIXER, then the screen keys (or LEFT/RIGHT) to the last page, `EQ`. A, B and
   C are LOW, MID and HI: centre (`0`) is flat, down to `KILL` at the bottom, up to +6 dB at the
   top (`+63`). D is **PSH**, below.
@@ -1980,7 +1990,11 @@ out: look for `KILL` on the EQ page.
 is mastered dense: about 8 dB between its peaks and its average, where a STRATA mix sits near
 12, and LVL stops at unity, so nothing else drives the limiter. A few dB (`+2DB` to `+4DB`) brings
 a mix to that density and loudness; more starts to squash the kick. At `+0DB`, where every
-project starts and every older project opens, the master is exactly as it was.
+older project opens, PSH adds nothing.
+
+<p><img src="screens/mixer_clip.png" width="256" alt="MIXER's CLIP page: CLP +2DB, MNO 85HZ, LUD 40, over the master's spectrum, the stereo field and the compressor and limiter"> <img src="screens/mixer_drums.png" width="256" alt="MIXER's DRUMS page: DRV 24, BOM 0, GLU 40, OTT 20"></p>
+
+<sub>The factory master: CLIP with LOUD at 40, and the drum bus on DRUMS.</sub>
 
 **CLIP**, two pages before MST (MIXER, LEFT/RIGHT, or DOWN to the shaping group), holds two more
 master stages:
@@ -2022,8 +2036,8 @@ instrument, the way a producer glues the drums together on a bus:
   the hits. Silence is never lifted.
 
 With any of the four up, a 12 dB high-pass at 27 Hz keeps the sub's rumble out of the clip. All
-four at 0, the default and what every older project opens with, is no bus at all: the drums go to
-the mix as before. The sends (SNA, SNB, the chorus) still take each track's own sound, so the
+four at 0, the default and what every older project opens with, is no bus at all: the drums go
+straight to the mix. The sends (SNA, SNB, the chorus) still take each track's own sound, so the
 reverb is not driven by DRV. SAMPLE, GRAIN and the synths never go through the bus.
 
 ### Tape stop and delay freeze
@@ -2228,14 +2242,14 @@ mode; the old mode's echoes ring out underneath, so a switch never clicks.
   duck (MIXER `DUCK`: which track fires it, and its attack, hold and release). This is the
   rumble-techno move: send the kick into a long, dark reverb (REV: HPF low, DMP high, a long DEC;
   the kick's SNB up), turn RDK up, and the tail pulls away under every kick and swells back
-  between them. At 0 the reverb is never ducked, as before; a project from before it opens at 0.
+  between them. At 0 the reverb is never ducked; an older project opens at 0.
 - **RUMBLE, the return's rumble stage** (the page before CLIP: A **RDR** `OFF`, `+1DB` to
   `+24DB`; B **RLP** `OFF`, `250HZ` down to `60HZ`). The rest of the rumble chain: the reverb's
   return is summed to mono, driven by RDR into a soft clip, and low-passed at 24 dB by RLP before
   RDK ducks it. With the kick sent into a long reverb, RDR around `+12DB` and RLP near `100HZ`
   turn the tail into the low, distorted growl under a techno kick rather than a wash; a reverb
   that also carries the clap and the hats loses their tails to it, so give the rumble its own
-  project or keep the other sends low. Both `OFF` is the reverb exactly as before.
+  project or keep the other sends low. Both `OFF` leave the reverb untouched.
 
 The modes and their knobs are saved with the project; a project from before they existed opens
 with both sends classic. Both cost more CPU than the classic modes while they sound (about
@@ -2282,6 +2296,8 @@ it. A project or kit from before it opens with every track mono. Spread costs a 
 runs twice), and so does a wide cloud; unison costs the voices it adds (docs/BUDGET.md "Stereo width").
 
 ### The MIX page: the mixer settings as parameters
+
+<p><img src="screens/edit_mix.png" width="256" alt="EDIT's MIX page on the hat track: WID 50, CHO 24, SLP OFF, DCK 40%, ALSO ON MIXER"></p>
 
 EDIT's last page, on every machine, is **MIX**: A **WID** the width, B **CHO** the chorus send,
 C **SLP** the SLAP level and D **DCK** the duck depth in percent (0-100). They are the same four
