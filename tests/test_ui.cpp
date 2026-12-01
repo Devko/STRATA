@@ -10373,6 +10373,111 @@ TEST(ui_screenshots) {
         kit = was;
     }
 
+    // After PREP, so the shots before keep their timing: the screens the emulator walk shot
+    // alone before (docs/MANUAL.md, docs/CHEATSHEET.md), and the pages of 0.7.0.
+    {
+        // Track 1 a kick again (ZONES and PREP left it a SAMPLE track) and the beat playing.
+        post_track(Cmd::set_machine, 0, uint8_t(MachineId::kick));
+        pump(4);
+        key(ENAGA_KEY_F4);
+        key(ENAGA_KEY_F5);
+        play_blocks(900);
+
+        // The track menu, held OK in GRID, on track 1.
+        key(ENAGA_KEY_F4);
+        app.on_pad_press(0, 100);
+        app.on_pad_release(0);
+        app.on_key(ENAGA_KEY_OK, true);
+        pump(600);
+        app.on_key(ENAGA_KEY_OK, false);
+        CHECK(UiProbe::track_menu(app));
+        for (int i = 0; i < kTrackRowCount && UiProbe::track_menu_cursor(app) != 0; i++) key(ENAGA_KEY_UP);
+        CHECK_EQ(UiProbe::track_menu_cursor(app), 0);
+        write_shot(folder, "trackmenu");
+        key(ENAGA_KEY_CLR);
+
+        // The FUNC menu's SET part: the right screen key jumps to CLICK.
+        shift_key(ENAGA_KEY_F4);
+        key(ENAGA_KEY_SELECT_RIGHT);
+        CHECK_EQ(UiProbe::menu_cursor(app), 14);
+        write_shot(folder, "menu_click");
+        key(ENAGA_KEY_CLR);
+
+        // ENERGY +12 on GRID, its notice still up; then back to rest.
+        key(ENAGA_KEY_F4);
+        app.on_key(ENAGA_KEY_F1, true);
+        app.on_encoder(4, +6);
+        app.on_key(ENAGA_KEY_F1, false);
+        CHECK_EQ(int(UiProbe::energy(app)), 12);
+        write_shot(folder, "energy", 200);
+        app.on_key(ENAGA_KEY_F1, true);
+        app.on_encoder(4, -6);
+        app.on_key(ENAGA_KEY_F1, false);
+        pump(2);
+        CHECK_EQ(int(UiProbe::energy(app)), 0);
+
+        // EDIT's MIX page on track 3, the hats: some width and chorus, then put back.
+        app.on_pad_press(4, 100);
+        app.on_pad_release(4);
+        key(ENAGA_KEY_F8);
+        edit_page_to(Page::mix);
+        const TrackParams before_mix = app_engine().params(2);
+        const uint8_t mix[kMixParams] = {50, 24, 0, 40};      // WID, CHO, SLP, DCK
+        for (int i = 0; i < kMixParams; i++) post_cmd_track_param(2, uint8_t(kMixFirst + i), mix[i]);
+        pump(2);
+        write_shot(folder, "edit_mix");
+        for (int i = 0; i < kMixParams; i++) {
+            post_cmd_track_param(2, uint8_t(kMixFirst + i), before_mix.v[kMixFirst + i]);
+        }
+        pump(2);
+        edit_page_to(Page::src);
+
+        // MIXER's CLIP (LOUD) and DRUMS pages, as the factory project sets them.
+        mixer_page(app, kMixerShapePage + 1);
+        write_shot(folder, "mixer_clip");
+        mixer_page(app, kMixerShapePage + 2);
+        write_shot(folder, "mixer_drums");
+        mixer_page(app, 0);
+    }
+
+    // The live layer on the factory beat: TRANSPOSE on GRID, PERFORM's FUNC layer (VariSpeed and
+    // LIVE RND), and LAUNCH with track 3 on slot A02's part. Each is put back after its shot.
+    {
+        key(ENAGA_KEY_F4);
+        app.on_pad_press(4, 100);                   // track 3
+        app.on_pad_release(4);
+        pump(1600);
+        shift_key(ENAGA_KEY_SELECT_RIGHT);
+        shift_key(ENAGA_KEY_SELECT_RIGHT);
+        write_shot(folder, "transpose", 200);
+        shift_key(ENAGA_KEY_SELECT_LEFT);
+        shift_key(ENAGA_KEY_SELECT_LEFT);
+        pump(1600);
+
+        shift_key(ENAGA_KEY_F7);                    // PERFORM
+        pump(1600);
+        app.on_key(ENAGA_KEY_F1, true);
+        app.on_encoder(2, +12);                     // VS +1.2
+        app.on_encoder(3, +2);                      // RND
+        write_shot(folder, "perform_func", 40);
+        app.on_encoder(2, -12);
+        app.on_encoder(3, -2);
+        app.on_key(ENAGA_KEY_F1, false);
+        pump(2);
+        CHECK_EQ(UiProbe::vari(app), 0);
+
+        key(ENAGA_KEY_F4);
+        pump(2);
+        key(ENAGA_KEY_F3);                          // PROJECT twice: LAUNCH
+        key(ENAGA_KEY_F3);
+        pump(2);
+        CHECK_EQ(UiProbe::project_page(app), 5);    // the last page, LAUNCH
+        key(ENAGA_KEY_STEP1 + 1);                   // track 3 plays A02's part
+        write_shot(folder, "launch");
+        key(ENAGA_KEY_CLR);                         // and its own again
+        pump(4);
+    }
+
     key(ENAGA_KEY_F6);
     key(ENAGA_KEY_F4);
     host.set_device(0);

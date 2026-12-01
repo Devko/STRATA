@@ -40,12 +40,12 @@ PICKS = {
     "edit_vfltr": "edit_t6_p0_f00", "edit_env": "edit_t7_p4_f00", "edit_osc": "edit_t7_p5_f00",
     "edit_wave": "smp_p1_f00", "edit_wave_amp": "smp_p3_f00", "edit_grain": "grn_p0_f00",
     "mixer": "mixer_00_f00", "mixer_dck": "mixer_02_f00", "mixer_duck": "mixer_04_f00",
-    "mixer_dly": "mixer_07_f00", "mixer_in": "mixer_15_f00", "mixer_mst": "mixer_17_f00",
-    "mixer_eq": "mixer_18_f00",
+    "mixer_dly": "mixer_08_f00", "mixer_in": "mixer_16_f00", "mixer_clip": "mixer_19_f00",
+    "mixer_drums": "mixer_20_f00", "mixer_mst": "mixer_21_f00", "mixer_eq": "mixer_22_f00",
     "launch": "launch", "transpose": "transpose",
     "energy": "energy", "perform_func": "perform_func_f02",
 }
-HOST = ["mutate", "scene"]
+HOST = ["mutate", "scene", "edit_mix"]
 ORDER = ["grid", "step", "edit", "mixer", "perform", "keys", "machine", "kit", "project"]
 
 M = 1_000_000
@@ -181,9 +181,9 @@ def walk(stage, out, part):
 
     if part == "c":                                          # every MIXER page
         tap(MIXER)
-        for _ in range(19):                                  # the 19 pages wrap: back to TRK 1-4
+        for _ in range(23):                                  # the 23 pages wrap: back to TRK 1-4
             tap(SL)
-        for p in range(19):
+        for p in range(23):
             shot(f"mixer_{p:02d}", wait=40 * M, burst=2)
             tap(SR)
 
