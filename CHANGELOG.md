@@ -6,6 +6,78 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+## [0.7.0] - {{RELEASE_DATE}}
+
+Everything merged since 0.6.0 (#265 to #322). The techno sound work of 2026-11-29: new kick
+pages (PNCH, TAIL, TAPS) and new kicks, SNARE's CLAP and HAT's CYM pages, the master's push,
+soft clipper and mono lows, the drum bus (drive, boom, glue, OTT), the reverb duck and its
+rumble stage, SLAP (each track's own echo), WID on every track, LFO SLOW, GENERATE's six types,
+71 presets re-voiced against a sample library (A01's kit among them), the demo and starter
+projects reworked on all of it, an offline kick pack on the card builder, and a MIDI and
+Ableton importer for the PC. Then samples and songs: multi-sample zones, PREP (trim, normalize,
+slices by hand, WRITE), AUTO REC and a FREE length on RESAMPLE, COLLECT on SAVE AS, a kit per
+song section loaded ahead of its boundary, and the next song queued from PROJECTS. For playing
+live: ENERGY on FUNC + VALUE on every screen, GEN ALL, TEMPO GUARD, KEYS in the scale, LOUD,
+CATCH and STEMS, HAT's OPN and the demo's hats and acid line. The synthesis review: FM4's
+modulator waves and ACC, PERC's noise layer, GRAIN in stereo, VA MONO's saturating filter,
+FM4's velocity and clean feedback, the POLY filters following the keys, and EDIT's MIX page.
+It runs on **Enaga 0.4.0**, as 0.5.0 and 0.6.0 did, so an update is the app alone. Release
+notes: [docs/release/v0.7.0.md](docs/release/v0.7.0.md).
+
+### Upgrading from 0.6.0
+
+- **Same firmware: Enaga 0.4.0.** Replace `/ENAGA/APPS/STRATA/APP.ENA` and nothing else.
+- **Your projects and kits open as they are, and sound as they did.** No file's version
+  changed. New project settings went on the end of PROJECT.BIN's sections (the ten new mixer
+  settings RDK, PSH, CLP, MNO, RDR, RLP, DRV, BOM, GLU and OTT on the mixer section, GENERATE's
+  TYPE on EVOLVE's, a section's song kit on section 10, TEMPO GUARD and KEYS LAYOUT on the MIDI
+  section); new kit data in new optional KIT.BIN sections (SLAP 17, LFO SLOW 18, zones 19) or on
+  the end of one; the kick's PNCH, TAIL and TAPS, the snare's CLAP, the hat's CYM and OPN,
+  PERC's NOIS and FM4's OPS page in page bytes every kit already stored, at values that read as
+  off. A project from 0.6.0 opens with all of them off, x1, `PIANO`, `--` or on each machine's
+  own type.
+- **Bytes 0.6.0 ignored are cleared on opening.** 0.6.0 kept a synth's ASR, OSC and SCAN bytes
+  on a track switched to KICK, SNARE, HAT, PERC or FM4, and those bytes are now PNCH, TAIL, TAPS,
+  CLAP, CYM, NOIS and OPS; a WID left on a mono track (from a POLY machine swapped out) did
+  nothing and now widens the track's highs. A kit saved by 0.6.0 or earlier opens with those
+  pages and that WID at 0, as 0.6.0 played it. Scenes and locks are not cleared: a scene
+  captured in 0.6.0 on such a track, or a lock on one of those slots, sets the new page when it
+  plays. User sounds saved from such a track carry the old bytes too; load one, set the page to
+  0 and save it again.
+- **What new projects and loaded sounds get:** the re-voiced presets, the new factory kit (A01
+  sounds different, with both hats on track 3, the rim on track 4 and an acid line on track 5)
+  and the reworked demo apply to new tracks, NEW, LOAD DEMO and sounds loaded from SOUNDS, not
+  to saved kits. Switching a track to WAVE MONO loads the new SWEEP.
+- **Gestures moved:** ENERGY is FUNC + turn VALUE on every screen and VariSpeed PERFORM's FUNC +
+  turn C; the FUNC menu has a DO part and a SET part; PROJECTS' RENAME and DELETE are on a held
+  OK; CLR goes back on every sample screen. "Gestures that moved" below has the list. MIXER
+  gains RUMBLE, CLIP and DRUMS before MST and EQ, and SLAP after WID 5-8; EDIT gains the new
+  pages, and MIX as every machine's last page.
+- **Opening 0.7.0's projects in 0.6.0** works and loses the new settings: no reverb duck,
+  rumble stage, push, clipper, mono lows or drum bus; no SLAP; every LFO at x1; no PNCH, TAIL,
+  TAPS, CLAP, CYM, OPN, NOIS or OPS; WID on a mono track does nothing; a zone track plays its
+  first file, MAN slices play as AUTO, song kits and TEMPO GUARD are ignored; GENERATE on each
+  machine's own type. A collected project plays its copies by their full path. A project built
+  on the new presets or mixer stages (the new demo and starter projects among them) then sounds
+  thinner and quieter, and **saving it in 0.6.0 drops those settings for good.**
+
+### Known limits
+
+- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} The features of #265-#283 had
+  a first pass on the unit (walkthrough W84-W95); those from #285 on (W96-W130) and what 0.6.0
+  added have not been walked yet. Every other load figure comes from the emulator, which models
+  no caches.
+- **Enaga 0.4.0 exactly.** Enaga's loader checks only the ABI number, which 0.2.0, 0.3.0 and
+  0.4.0 share, so 0.7.0 on older firmware loads and may misbehave.
+- **Projects saved by 0.5.0 and later play their LFOs wrong on 0.4.0** and earlier (0.5.0's
+  format decision C).
+- The 12 POLY voices shared by VA POLY, WAVE POLY and FM4 (unison counts two a note) and the
+  CPU guard's thresholds are provisional until the unit's readings; ENERGY, TRANSPOSE,
+  VariSpeed, the performance mixer, the looper, LOCK and LIVE RND are not saved (a project opens
+  at rest); CAPTURE is not undoable; the looper borrows RESAMPLE's buffer; streamed samples play
+  forward only; a zone never streams; FREEZE is not saved; MIDI clock, SYNC, song position and
+  USB MIDI are lightly tested.
+
 ### Added
 
 - **FM4: ACC, accent to the tone.** The OPS page's second knob makes an accented note brighter
@@ -41,7 +113,6 @@ the project file format or the controls.
   it, so an open hat needs no locks. A roll's hits and ENERGY's ghosts stay closed. GENERATE's
   HATS on such a track writes the off-beat 8ths open. 0, the default and what an older kit
   loads as, plays every step as before.
-
 - **AUTO REC.** On RESAMPLE with an input as the source, knob D sets a threshold (OFF, then -60
   to -6 dB). OK then waits for the input (`WAITING`) instead of a bar, with the transport stopped
   or running, and the take starts on the first sound over the threshold, keeping the 20 ms before
@@ -62,7 +133,6 @@ the project file format or the controls.
   parameters: WID the width, CHO the chorus send, SLP the SLAP level and DCK the duck depth in
   percent. A turn there or on MIXER moves the same setting, and as parameters they can be locked
   on a step, stored in a scene and swept by a macro. Scenes saved before keep none of them.
-
 - **Next song.** On PROJECTS, push A queues the project under the cursor as the next song
   (`NEXT FIRST`, shown on every screen). When the transport stops, at the end of a SONG chain or
   on STOP, it opens while the last song's delay and reverb ring out, and under the internal clock
@@ -119,8 +189,6 @@ the project file format or the controls.
 - **BAR zones keep to the bar lines.** A BAR zone starts where the song is in its 1, 2, 4 or 8
   bars, so its first frame lands on a bar line whichever step hits it, and a tempo change or a
   stop and start is put right at the next bar line.
-  plays the first zone. A zone that cannot load (missing, NO ROOM) keeps the ones before it. The
-  screens that build a zone list come next; until then zones arrive with a kit.
 - **Collect.** SAVE AS copies every file the kit plays (each track's file and every zone, from
   `/SAMPLES`, `/RECORD` or the SmplTrek's POOL) into the new project's `SAMPLES` folder and plays
   the copies, so the project folder carries its sound to a rename, another card or a PC. The
@@ -149,173 +217,6 @@ the project file format or the controls.
   START to END with GAIN into `NAME-E1.WAV` (then E2 ...) in the project's SAMPLES folder, or in
   /RECORD before the project is first saved, and the track plays it from its start at 0 dB. The
   original is never written over; slice points move with the trim.
-### Changed
-
-- **GRAIN: WID spreads the grains.** With a GRAIN track's WID up (MIXER, WID 1-4 and 5-8), each
-  grain takes its own place between the speakers, on alternating sides, as far out as the knob
-  says: a cloud becomes a wide wash. The cloud plays the same grains at any WID, and WID 0 is the
-  mono cloud. On GRAIN this replaces the widening of the highs that WID does on the other mono
-  machines.
-- **VA MONO: the filter saturates.** Resonance compresses and thickens as it is driven, like a
-  ladder filter's, instead of keeping one shape at every level: acid lines squelch. Quiet and
-  unresonant sounds are unchanged; resonant ones come out a little lower (ACID by about 1 dB).
-  VA POLY and the WAVE machines keep the clean filter.
-- **HAT: less fizz on top.** The six metal oscillators are band-limited, so the hats lose the
-  fold-back grit above 8 kHz and keep their tone.
-- **SNARE: the body snaps.** It starts about a fourth sharp and settles within 20 ms, like a
-  struck head, on every snare sound.
-- **The demo's kick is TECHNO, and every SOUNDS list plays at one level.** The factory kit's
-  kick is SOUNDS' TECHNO (first in the KCK list; a new KICK track gets it), its fader at 0.43 so
-  A01's kick sits about 2 LU over the old 909's. In each list the sounds play about as loud as
-  the track's factory sound (BS.1770 loudness, soloed on A01): the snare list was 10.6 LU from
-  end to end and is 3.9, VA MONO 8.2 and 1.8, VA POLY's stabs within 0.2. The older, short kicks
-  stay 3-7 dB under TECHNO at LVL's top. BREAK plays 2 LU under PEAK (it was 1.9 over): the
-  chord softer, its sends, the clap's reverb and the perc ticks a little down. ACID's LVL came
-  down 5 dB and the demo's acid fader went up to match. Saved projects keep their sounds.
-- **GENERATE reads the other tracks.** On the bass (the MONO track with the most SUB) it writes
-  from C2, on the off-beats and off the kick's steps; on any other MONO track, while there is a
-  bass, an octave or more above the bass and in its gaps. PERC on a sliced SAMPLE track spreads
-  its hits over the slices in loop order (LEAP the chance of another slice), and over zones by
-  a repeating figure; WHAT NOTES on such a track rewrites the slices only. A SNARE part on a clap
-  (CLP 32 or more) has two ghost notes at most.
-- **ENERGY up is a peak, ENERGY down keeps the off-beat hat.** Up lifts every hit towards full
-  velocity (the quiet ones most), opens a HAT track's off-beat hats from +32 when its OPN is up,
-  and never puts three ghosts in a row on a track. Down thins a HAT track's 16ths, then its
-  beats, and the off-beat hats last.
-- **With TEMPO GUARD on, a plain turn of VALUE is ENERGY** where it would have been the tempo, as
-  FUNC + turn is, under any clock (the second review, 2026-11-30). A tap still shows the tempo
-  and leaves it.
-
-- **VA POLY and WAVE POLY: the filter follows the keys.** Above middle C the cutoff rises three
-  quarters of an octave for each octave played, so the top notes of a chord keep their
-  harmonics. Middle C and everything below it sound as before. Projects with high chords on
-  these machines get brighter there. VA MONO and WAVE MONO keep the fixed filter.
-- **FM4: velocity and accent reach the level.** A softer note is quieter as well as duller:
-  velocity 127 is 1.5 dB above velocity 100, velocity 40 is 4.8 dB below it, and an accent adds
-  3 dB. Notes at velocity 100, the default, keep their level.
-- **FM4: FBK is clean to the top.** Above about 108 operator 4 rang at half the sample rate,
-  which put a hard edge on the note. The feedback path averages two samples, as Yamaha's
-  operators do. Sounds with FBK under 60 are all but unchanged.
-- **ENERGY is FUNC + turn VALUE, on every screen.** The one knob from breakdown to peak no
-  longer needs PERFORM: hold FUNC and turn VALUE on GRID, EDIT, the MIXER or anywhere else, an
-  effect picked or not. FUNC + tap VALUE (no effect picked) drops it straight back to 0. A turn
-  keeps FUNC's layer until the knob rests a quarter second, so letting go of FUNC mid-turn never
-  moves the tempo.
-- **VariSpeed is PERFORM's FUNC + turn C**, where ENERGY was: held FUNC shows it on the C gauge
-  (`VS +1.2`). Rest is still a detent; the FUNC + tap VALUE snap-back now belongs to ENERGY.
-
-### Gestures that moved
-
-- **CLR is back on every sample screen** (the second review, 2026-11-30). ZONES: CLR goes back
-  to the track menu as OK does; a zone is removed by holding OK, then holding it again within
-  2 s (`HOLD AGAIN: REMOVE 3`); turning A or B opens PREP on the zone, START and END's one home.
-  PREP SLICE: push B twice removes the point, CLR goes back. PREP WRITE: CLR goes back, dropping
-  an OK that waits for its second press. A run of CLRs now walks out to GRID and removes nothing.
-- **The FUNC menu has a DO part and a SET part** (the second review, 2026-11-30). The rows OK
-  runs come first: SAVE, GEN ALL, JAM REC, ARR REC, ARR UNDO, then the file rows; the settings
-  follow from CLICK. The screen keys jump between the parts. GEN ALL is FUNC + HOME, DOWN, OK
-  (it was UP), JAM REC two DOWNs, ARR REC three.
-- **The track menu's screen keys jump group to group**: GEN, EVOLVE, PLAY, SAMPLE, CAPTURE; the
-  last line names the group.
-- **PROJECTS: RENAME, DELETE and COLLECT are a menu on a held OK.** Pushes B, C and D, where
-  they sat next to push A's NEXT, say `HOLD OK: MENU`; a tap of OK still opens.
-
-| Was | Is |
-| --- | --- |
-| FUNC + turn C in PERFORM: ENERGY | FUNC + turn VALUE, on every screen |
-| FUNC + turn VALUE: VariSpeed | FUNC + turn C in PERFORM |
-| FUNC + tap VALUE: VariSpeed back to 0 | ENERGY back to 0 (VariSpeed returns by its detent) |
-- **The demo kit plays both hats on track 3, and track 5 is an acid line.** An open hat is a
-  step with SOUNDS' OPEN locked over CLOSED; the next hit closes it, as track 3 closed track 4.
-  The rim moved to track 4, so the drums are tracks 1-4 and the music 5-8. Track 5 is a second
-  VA MONO with SOUNDS' ACID: A04 PEAK plays its acid line there with an offbeat bass under it,
-  and A01 a quiet murmur of it. Macros B and D and the DUB, DARK and TENSION scenes take the
-  acid track in. The demo sounds different; saved projects open and sound as they did.
-
-### Fixed
-
-- **KICK TAPS: TAP turns all the way up.** The knob stopped at 9 of 127, shown as 7%, where the
-  ghost hits are barely heard: the slot is the WAVE pair's MOD, which has ten modes, and every
-  machine stopped there. TAP reaches 100%, by the knob, a lock and a saved sound. A kit keeps the
-  TAP it was saved with.
-- **KICK TAPS: no click on the ghost hits.** Each ghost starts its sine at zero; it used to
-  start wherever the run's phase had got to, which stepped the output.
-- **CLR out of PREP no longer removes a zone.** Leaving PREP with CLR lands on ZONES, where CLR
-  twice removes the zone under the cursor; a run of CLRs to get out removed one, with no undo.
-  CLRs that follow the one that left PREP, each within 2 s of the last, say `OK GOES BACK` and
-  remove nothing.
-- **PREP's confirmations last 2 s**, as every other one: `CLR AGAIN: REMOVE` on SLICE and
-  `OK AGAIN: WRITE` on WRITE no longer wait for the next key.
-- **FUNC help on the track menu and on ZONES** shows their own keys. It showed GRID's, which
-  says A-D turn the EDIT page.
-- **ENERGY's ghosts after an open hat are closed hats.** A ghost copies the hit before it; it
-  passes over a hit with locks while the track has one without, so an open hat's locks are no
-  longer copied onto every ghost that follows it.
-- Docs: SLICE's OK chops at the playhead while push C plays the slice (the pattern playing the
-  track adds halfway); MIXER has twenty-three pages; what SAVE stores while a section's kit
-  plays.
-
-## [0.7.0] - {{RELEASE_DATE}}
-
-Everything merged since 0.6.0 (#265 to #283), the techno sound work of 2026-11-29: new kick
-pages (PNCH, TAIL, TAPS) and new kicks, SNARE's CLAP and HAT's CYM pages, the master's push,
-soft clipper and mono lows, the drum bus (drive, boom, glue, OTT), the reverb duck and its
-rumble stage, SLAP (each track's own echo), WID on every track, LFO SLOW, GENERATE's six types,
-71 presets re-voiced against a sample library (A01's kit among them), the demo and starter
-projects reworked on all of it, an offline kick pack on the card builder, and a MIDI and
-Ableton importer for the PC. It runs on **Enaga 0.4.0**, as 0.5.0 and 0.6.0 did, so an update
-is the app alone. Release notes: [docs/release/v0.7.0.md](docs/release/v0.7.0.md).
-
-### Upgrading from 0.6.0
-
-- **Same firmware: Enaga 0.4.0.** Replace `/ENAGA/APPS/STRATA/APP.ENA` and nothing else.
-- **Your projects and kits open as they are, and sound as they did.** No file's version
-  changed. The ten new mixer settings (RDK, PSH, CLP, MNO, RDR, RLP, DRV, BOM, GLU, OTT) went on
-  the end of PROJECT.BIN's mixer section, GENERATE's TYPE per track on the end of the EVOLVE
-  section, SLAP and LFO SLOW in new optional kit sections (17 and 18), and the kick's PNCH,
-  TAIL and TAPS, the snare's CLAP and the hat's CYM in page bytes every kit already stored, at
-  values that read as off. A project from 0.6.0 opens with all of them off, x1, or on each
-  machine's own type.
-- **Bytes 0.6.0 ignored are cleared on opening.** 0.6.0 kept a synth's ASR, OSC and SCAN bytes
-  on a track switched to KICK, SNARE or HAT, and those bytes are now PNCH, TAIL, TAPS, CLAP and
-  CYM; a WID left on a mono track (from a POLY machine swapped out) did nothing and now widens
-  the track's highs. A kit saved by 0.6.0 or earlier opens with those pages and that WID at 0,
-  as 0.6.0 played it. Scenes and locks are not cleared: a scene captured in 0.6.0 on such a
-  drum track, or a lock on one of those slots, sets the new page when it plays. User sounds
-  for KCK, SNR and HAT saved from such a track carry the old bytes too; load one, set the page
-  to 0 and save it again.
-- **What new projects and loaded sounds get:** the re-voiced presets, the new factory kit (A01
-  sounds different) and the reworked demo apply to new tracks, NEW, LOAD DEMO and sounds loaded
-  from SOUNDS, not to saved kits. Switching a track to WAVE MONO loads the new SWEEP.
-- **Opening 0.7.0's projects in 0.6.0** works and loses the new settings: no reverb duck,
-  rumble stage, push, clipper, mono lows or drum bus; no SLAP; every LFO at x1; no PNCH, TAIL,
-  TAPS, CLAP or CYM; WID on a mono track does nothing; GENERATE on each machine's own type. A
-  project built on the new presets or mixer stages (the new demo and starter projects among
-  them) then sounds thinner and quieter, and **saving it in 0.6.0 drops those settings for
-  good.**
-- **No gesture moved, but pages were added.** MIXER gains RUMBLE, CLIP and DRUMS before MST and
-  EQ (LEFT from TRK 1-4 reaches EQ, MST, DRUMS, CLIP, RUMBLE in that order) and SLAP after
-  WID 5-8, so pages after them are further on going RIGHT. EDIT gains KICK's PNCH, TAIL and TAPS
-  and SNARE's CLAP and HAT's CYM, after the pages they had.
-
-### Known limits
-
-- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} 0.7.0's own features had a
-  first pass on the unit (walkthrough W84-W95); what 0.6.0 added has not been walked yet. Every
-  other load figure comes from the emulator, which models no caches.
-- **Enaga 0.4.0 exactly.** Enaga's loader checks only the ABI number, which 0.2.0, 0.3.0 and
-  0.4.0 share, so 0.7.0 on older firmware loads and may misbehave.
-- **Projects saved by 0.5.0 and later play their LFOs wrong on 0.4.0** and earlier (0.5.0's
-  format decision C).
-- The 12 POLY voices shared by VA POLY, WAVE POLY and FM4 (unison counts two a note) and the
-  CPU guard's thresholds are provisional until the unit's readings; ENERGY, TRANSPOSE,
-  VariSpeed, the performance mixer, the looper, LOCK and LIVE RND are not saved (a project opens
-  at rest); CAPTURE is not undoable; the looper borrows RESAMPLE's buffer; streamed samples play
-  forward only; FREEZE is not saved; MIDI clock, SYNC, song position and USB MIDI are lightly
-  tested.
-
-### Added
-
 - **An offline kick and drum pack for SAMPLE** ([docs/KICKPACK.md](docs/KICKPACK.md)).
   `tools/kick_designer` renders original kicks on a PC with a chain the unit could not afford
   (two-stage pitch sweep, 4x oversampled ADAA drive and clip, bell cut, convolution rumble with a
@@ -344,7 +245,6 @@ is the app alone. Release notes: [docs/release/v0.7.0.md](docs/release/v0.7.0.md
   open up while the lows stay in the middle, and a mono sum is the track exactly as it was. POLY
   tracks keep their spread and unison. Off by default; a kit from 0.6.0 opens with WID at 0 on its
   mono tracks, where 0.6.0 ignored it.
-
 - **GENERATE has six types.** The track menu's new **TYPE** row picks what GENERATE writes on
   the track: **KICK** (four on the floor, pickups), **SNARE** (two and four, ghost notes, a
   rising fill at the end of the part), **HATS** (off-beat 8ths, 16ths filled in, ratchets),
@@ -353,7 +253,6 @@ is the app alone. Release notes: [docs/release/v0.7.0.md](docs/release/v0.7.0.md
   Each track keeps its own type, saved with the project; a track starts on its machine's type
   and returns to it when the machine changes. On a drum type LEAP reads FILL. Projects from
   before open with every track on its machine's type.
-
 - **Techno sounds, measured against sample libraries.** Every factory sound was benchmarked
   against 400+ techno one-shots and loops (octave bands over the whole hit and its first 20 ms).
   KCK adds TECHNO, WHOUSE, HEAVY and MINIM: the full sweep and click, the chain's drive, a long
@@ -396,11 +295,9 @@ is the app alone. Release notes: [docs/release/v0.7.0.md](docs/release/v0.7.0.md
   resonance at the first kick's note, GLU a glue compressor (up to 4:1 above -18 dB), with a
   27 Hz high-pass in front. All three at 0 is no bus, as before. Three more bytes at the end of
   PROJECT.BIN's mixer section (1015 bytes).
-
 - **OTT on the drum bus** (MIXER DRUMS D): upward compression of the bus's lows under 120 Hz, a
   quiet low end lifted towards -18 dB by up to +12 dB, a loud one left alone. One more byte at
   the end of PROJECT.BIN's mixer section (1016 bytes).
-
 - **KICK's TAPS page** (EDIT, ninth page): the rolling techno rumble, ghost hits at the kick's
   note on a tempo division (1/32 to 1/4) after each hit, each TFB of the last, TDC long, before
   the chain's drive. TAP 0 (every older kit, every preset) is the kick as before. It uses the
@@ -408,6 +305,63 @@ is the app alone. Release notes: [docs/release/v0.7.0.md](docs/release/v0.7.0.md
 
 ### Changed
 
+- **The demo kit plays both hats on track 3, and track 5 is an acid line.** An open hat is a
+  step with SOUNDS' OPEN locked over CLOSED; the next hit closes it, as track 3 closed track 4.
+  The rim moved to track 4, so the drums are tracks 1-4 and the music 5-8. Track 5 is a second
+  VA MONO with SOUNDS' ACID: A04 PEAK plays its acid line there with an offbeat bass under it,
+  and A01 a quiet murmur of it. Macros B and D and the DUB, DARK and TENSION scenes take the
+  acid track in. The demo sounds different; saved projects open and sound as they did.
+- **GRAIN: WID spreads the grains.** With a GRAIN track's WID up (MIXER, WID 1-4 and 5-8), each
+  grain takes its own place between the speakers, on alternating sides, as far out as the knob
+  says: a cloud becomes a wide wash. The cloud plays the same grains at any WID, and WID 0 is the
+  mono cloud. On GRAIN this replaces the widening of the highs that WID does on the other mono
+  machines.
+- **VA MONO: the filter saturates.** Resonance compresses and thickens as it is driven, like a
+  ladder filter's, instead of keeping one shape at every level: acid lines squelch. Quiet and
+  unresonant sounds are unchanged; resonant ones come out a little lower (ACID by about 1 dB).
+  VA POLY and the WAVE machines keep the clean filter.
+- **HAT: less fizz on top.** The six metal oscillators are band-limited, so the hats lose the
+  fold-back grit above 8 kHz and keep their tone.
+- **SNARE: the body snaps.** It starts about a fourth sharp and settles within 20 ms, like a
+  struck head, on every snare sound.
+- **The demo's kick is TECHNO, and every SOUNDS list plays at one level.** The factory kit's
+  kick is SOUNDS' TECHNO (first in the KCK list; a new KICK track gets it), its fader at 0.43 so
+  A01's kick sits about 2 LU over the old 909's. In each list the sounds play about as loud as
+  the track's factory sound (BS.1770 loudness, soloed on A01): the snare list was 10.6 LU from
+  end to end and is 3.9, VA MONO 8.2 and 1.8, VA POLY's stabs within 0.2. The older, short kicks
+  stay 3-7 dB under TECHNO at LVL's top. BREAK plays 2 LU under PEAK (it was 1.9 over): the
+  chord softer, its sends, the clap's reverb and the perc ticks a little down. ACID's LVL came
+  down 5 dB and the demo's acid fader went up to match. Saved projects keep their sounds.
+- **GENERATE reads the other tracks.** On the bass (the MONO track with the most SUB) it writes
+  from C2, on the off-beats and off the kick's steps; on any other MONO track, while there is a
+  bass, an octave or more above the bass and in its gaps. PERC on a sliced SAMPLE track spreads
+  its hits over the slices in loop order (LEAP the chance of another slice), and over zones by
+  a repeating figure; WHAT NOTES on such a track rewrites the slices only. A SNARE part on a clap
+  (CLP 32 or more) has two ghost notes at most.
+- **ENERGY up is a peak, ENERGY down keeps the off-beat hat.** Up lifts every hit towards full
+  velocity (the quiet ones most), opens a HAT track's off-beat hats from +32 when its OPN is up,
+  and never puts three ghosts in a row on a track. Down thins a HAT track's 16ths, then its
+  beats, and the off-beat hats last.
+- **With TEMPO GUARD on, a plain turn of VALUE is ENERGY** where it would have been the tempo, as
+  FUNC + turn is, under any clock (the second review, 2026-11-30). A tap still shows the tempo
+  and leaves it.
+- **VA POLY and WAVE POLY: the filter follows the keys.** Above middle C the cutoff rises three
+  quarters of an octave for each octave played, so the top notes of a chord keep their
+  harmonics. Middle C and everything below it sound as before. Projects with high chords on
+  these machines get brighter there. VA MONO and WAVE MONO keep the fixed filter.
+- **FM4: velocity and accent reach the level.** A softer note is quieter as well as duller:
+  velocity 127 is 1.5 dB above velocity 100, velocity 40 is 4.8 dB below it, and an accent adds
+  3 dB. Notes at velocity 100, the default, keep their level.
+- **FM4: FBK is clean to the top.** Above about 108 operator 4 rang at half the sample rate,
+  which put a hard edge on the note. The feedback path averages two samples, as Yamaha's
+  operators do. Sounds with FBK under 60 are all but unchanged.
+- **ENERGY is FUNC + turn VALUE, on every screen.** The one knob from breakdown to peak no
+  longer needs PERFORM: hold FUNC and turn VALUE on GRID, EDIT, the MIXER or anywhere else, an
+  effect picked or not. FUNC + tap VALUE (no effect picked) drops it straight back to 0. A turn
+  keeps FUNC's layer until the knob rests a quarter second, so letting go of FUNC mid-turn never
+  moves the tempo.
+- **VariSpeed is PERFORM's FUNC + turn C**, where ENERGY was: held FUNC shows it on the C gauge
+  (`VS +1.2`). Rest is still a detent; the FUNC + tap VALUE snap-back now belongs to ENERGY.
 - **The demo projects use the new sounds and the new mixer stages.** A01-A05 (and NEW) now open
   with the master's push into the soft clipper (CLP, peaks held at -1.5 dB), the lows in mono
   under 85 Hz (MNO) and the drum bus (DRV, GLU, OTT), and both hats and the rim a little wide
@@ -470,8 +424,51 @@ is the app alone. Release notes: [docs/release/v0.7.0.md](docs/release/v0.7.0.md
   compares that render with the set's own export and writes an A/B file. Tried on a 132-bar,
   30-track techno set: 31 patterns, 30 MiB of samples, 23.4% peak in the emulator (cl6x).
 
+### Gestures that moved
+
+- **CLR is back on every sample screen** (the second review, 2026-11-30). ZONES: CLR goes back
+  to the track menu as OK does; a zone is removed by holding OK, then holding it again within
+  2 s (`HOLD AGAIN: REMOVE 3`); turning A or B opens PREP on the zone, START and END's one home.
+  PREP SLICE: push B twice removes the point, CLR goes back. PREP WRITE: CLR goes back, dropping
+  an OK that waits for its second press. A run of CLRs now walks out to GRID and removes nothing.
+- **The FUNC menu has a DO part and a SET part** (the second review, 2026-11-30). The rows OK
+  runs come first: SAVE, GEN ALL, JAM REC, ARR REC, ARR UNDO, then the file rows; the settings
+  follow from CLICK. The screen keys jump between the parts. GEN ALL is FUNC + HOME, DOWN, OK
+  (it was UP), JAM REC two DOWNs, ARR REC three.
+- **The track menu's screen keys jump group to group**: GEN, EVOLVE, PLAY, SAMPLE, CAPTURE; the
+  last line names the group.
+- **PROJECTS: RENAME, DELETE and COLLECT are a menu on a held OK.** Pushes B, C and D, where
+  they sat next to push A's NEXT, say `HOLD OK: MENU`; a tap of OK still opens.
+- **ENERGY and VariSpeed swapped places** (above, under Changed):
+
+| Was | Is |
+| --- | --- |
+| FUNC + turn C in PERFORM: ENERGY | FUNC + turn VALUE, on every screen |
+| FUNC + turn VALUE: VariSpeed | FUNC + turn C in PERFORM |
+| FUNC + tap VALUE: VariSpeed back to 0 | ENERGY back to 0 (VariSpeed returns by its detent) |
+
 ### Fixed
 
+- **KICK TAPS: TAP turns all the way up.** The knob stopped at 9 of 127, shown as 7%, where the
+  ghost hits are barely heard: the slot is the WAVE pair's MOD, which has ten modes, and every
+  machine stopped there. TAP reaches 100%, by the knob, a lock and a saved sound. A kit keeps the
+  TAP it was saved with.
+- **KICK TAPS: no click on the ghost hits.** Each ghost starts its sine at zero; it used to
+  start wherever the run's phase had got to, which stepped the output.
+- **CLR out of PREP no longer removes a zone.** Leaving PREP with CLR lands on ZONES, where CLR
+  twice removes the zone under the cursor; a run of CLRs to get out removed one, with no undo.
+  CLRs that follow the one that left PREP, each within 2 s of the last, say `OK GOES BACK` and
+  remove nothing.
+- **PREP's confirmations last 2 s**, as every other one: `CLR AGAIN: REMOVE` on SLICE and
+  `OK AGAIN: WRITE` on WRITE no longer wait for the next key.
+- **FUNC help on the track menu and on ZONES** shows their own keys. It showed GRID's, which
+  says A-D turn the EDIT page.
+- **ENERGY's ghosts after an open hat are closed hats.** A ghost copies the hit before it; it
+  passes over a hit with locks while the track has one without, so an open hat's locks are no
+  longer copied onto every ghost that follows it.
+- Docs: SLICE's OK chops at the playhead while push C plays the slice (the pattern playing the
+  track adds halfway); MIXER has twenty-three pages; what SAVE stores while a section's kit
+  plays.
 - **Docs brought up to 0.6.0.** README and OVERVIEW list the arrangement (song sections, ARR REC,
   Track Launch), tap tempo and nudge, the line input, your own sounds, WAVE's scan, PROG CHG OUT
   and the song position; the factory sound count is 120. MANUAL: FUNC + push D in the kill EQ
