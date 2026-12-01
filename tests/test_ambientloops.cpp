@@ -164,7 +164,7 @@ constexpr int kLongSize = 9000;
 constexpr int kLongDiffuse = 2 * STRATA_LONG_DIFFUSERS * STRATA_LONG_DIFFUSER_RING;
 float long_rings[2][2 * kLongSize + kLongDiffuse];
 
-constexpr int kHallLines = STRATA_HALL_LINES * STRATA_HALL_RING;
+constexpr int kHallLines = STRATA_HALL_LINES * STRATA_HALL_STRIDE;
 constexpr int kHallDiffuse = STRATA_HALL_DIFFUSERS * STRATA_HALL_DIFFUSER_RING;
 float hall_rings[2][kHallLines + kHallDiffuse + STRATA_SHIMMER_RING];
 
@@ -292,4 +292,23 @@ TEST(ambientloops_the_hall_in_passes_is_bit_exact_against_the_frame_loop) {
         }
     }
     CHECK(same(hall_rings[0], hall_rings[1], sizeof hall_rings[0]));
+}
+
+// The HALL's eight lines are written at the same frame, so their write heads must not share a
+// cache set (ambientloops.h, STRATA_HALL_STRIDE): rings a power of two apart all landed in one set
+// of the unit's 4-way L2 and missed on every store. The unit's caches as Enaga sets them: L2 256
+// KiB, 4 ways, 128-byte lines (512 sets); L1D 32 KiB, 2 ways, 64-byte lines (256 sets).
+TEST(ambientloops_the_hall_lines_write_heads_fall_in_different_cache_sets) {
+    struct Level { unsigned line, sets; };
+    const Level levels[2] = {{128u, 512u}, {64u, 256u}};
+    for (const Level &c : levels) {
+        unsigned seen[STRATA_HALL_LINES];
+        for (int j = 0; j < STRATA_HALL_LINES; j++) {
+            const unsigned bytes = unsigned(j) * STRATA_HALL_STRIDE * unsigned(sizeof(float));
+            seen[j] = (bytes / c.line) % c.sets;
+            for (int k = 0; k < j; k++) CHECK(seen[k] != seen[j]);
+        }
+    }
+    // Each line's frames stay inside its own stretch.
+    CHECK(STRATA_HALL_STRIDE >= STRATA_HALL_RING);
 }
