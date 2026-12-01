@@ -6,6 +6,14 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Docs brought up to 0.7.0.** README and OVERVIEW list what 0.7.0 added; MANUAL and CHEATSHEET
+  name every machine's EDIT pages, the track menu's rows, CATCH, STEMS and CAPTURE in the menus,
+  and the insert chain and master as they are. New screenshots: ENERGY, EDIT's MIX page, MIXER's
+  CLIP and DRUMS; the track menu, the FUNC menu's SET part, TRANSPOSE, PERFORM with FUNC held and
+  LAUNCH redrawn on the current factory kit, all from `tools/screenshots.sh`.
+
 ## [0.7.0] - 2026-12-01
 
 Everything merged since 0.6.0 (#265 to #322). The techno sound work of 2026-11-29: new kick
