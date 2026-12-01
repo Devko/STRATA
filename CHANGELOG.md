@@ -6,7 +6,7 @@ the project file format or the controls.
 
 ## [Unreleased]
 
-## [0.7.0] - {{RELEASE_DATE}}
+## [0.7.0] - 2026-12-01
 
 Everything merged since 0.6.0 (#265 to #322). The techno sound work of 2026-11-29: new kick
 pages (PNCH, TAIL, TAPS) and new kicks, SNARE's CLAP and HAT's CYM pages, the master's push,
@@ -63,7 +63,7 @@ notes: [docs/release/v0.7.0.md](docs/release/v0.7.0.md).
 
 ### Known limits
 
-- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} The features of #265-#283 had
+- Tested on one SmplTrek, with the cl6x build. The unit read 15-28% on A01 with a build from after 0.5.0; 0.7.0 itself has not been read on the unit yet. The features of #265-#283 had
   a first pass on the unit (walkthrough W84-W95); those from #285 on (W96-W130) and what 0.6.0
   added have not been walked yet. Every other load figure comes from the emulator, which models
   no caches.
