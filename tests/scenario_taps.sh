@@ -2,7 +2,8 @@
 # KICK's TAPS page in the emulator (2026-11-29): the ninth EDIT page draws on the C674x as TAPS,
 # and the factory beat with the kick's ghost hits turned up stays inside the target.
 #
-# EDIT opens on SRC; the pages wrap, so one SELECT_LEFT is the last page, KICK's TAPS. Encoder A
+# EDIT opens on SRC; the pages wrap, so one SELECT_LEFT is the last page, MIX, and a second
+# the one before it, KICK's TAPS. Encoder A
 # (TAP) gets 30 detents up, about 60 of 127 if the emulator drops none; TDV stays at the kit's
 # default byte, 1/16. The roll's cost is one short loop a block (docs/BUDGET.md, "KICK's TAPS").
 #
@@ -41,6 +42,7 @@ python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
     --key 22@300000000 \
     --key 28@380000000 \
     --key 8@600000000 \
+    --key 8@640000000 \
     --turn 0:30@700000000 \
     > "$LOG" 2>&1 || {
     echo "FAIL: emulate.py exited non-zero" >&2

@@ -51,8 +51,10 @@ def step_key(n):
 
 
 class Drive:
-    def __init__(self, stage):
-        self.emu = emulate.Emulation(stage)
+    def __init__(self, stage, **emulation):
+        # Anything else for the Emulation (card_mib=8, card_files=...) goes through as given and
+        # nothing more: the PREP scenarios swap Emulation for a one-argument lambda.
+        self.emu = emulate.Emulation(stage, **emulation)
         self.seen = 0
         self.log = []
         self.failures = []
