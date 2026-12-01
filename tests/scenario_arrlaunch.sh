@@ -8,7 +8,7 @@
 #   PLAY                        -> A01, 16 steps: a pass is about 690 M cycles at 130 BPM
 #   PROJECT, PROJECT            -> LAUNCH (a double tap: 40 M cycles apart)
 #   DOWN, DOWN, STEP 7          -> T3 < A07 AT END
-#   FUNC + HOME, DOWN x2, OK    -> "ARR REC ON", the menu closes; under half of the pass is left
+#   FUNC + HOME, DOWN to ARR REC, OK -> "ARR REC ON", the menu closes; under half of the pass is left
 #   (end of A01)                -> T3 A07
 #   (end of the next pass)      -> LAUNCH IN A.. (the captured slot)
 #   STOP                        -> "ARR 1 SECTION" (the captured slot, X2)
@@ -49,8 +49,21 @@ LOG="$ENAGA_BUILD/scenario_arrlaunch.log"
 
 keys=(--key 22@300000000 --key 20@400000000 --key 20@440000000)
 keys+=(--key 25@520000000 --key 25@570000000 --key 38@650000000)
-keys+=(--key 19@740000000 --key 27@745000000 --key 25@780000000 --key 25@820000000)
-keys+=(--key 23@860000000)
+# DOWN from SAVE to ARR REC, counted from the menu's own order (app/ui_perfmix.hpp, MenuItem;
+# tools/menu_rows.py), so a row added above it does not move the walk onto another row.
+downs=$(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem arr)
+keys+=(--key 19@740000000 --key 27@745000000)
+at=780000000
+for ((i = 0; i < downs; i++)); do
+    keys+=(--key "25@$at")
+    at=$((at + 35000000))
+done
+# OK has to land before A01's first pass ends (about 990 M cycles), or the take starts a pass late.
+if [ "$at" -gt 950000000 ]; then
+    echo "FAIL: ARR REC is $downs rows down; the walk ends past A01's first pass" >&2
+    exit 1
+fi
+keys+=(--key "23@$at")
 keys+=(--key 29@2600000000)
 
 echo "running the emulator for $CYCLES cycles: ARR REC over a launch on track 3 ..."

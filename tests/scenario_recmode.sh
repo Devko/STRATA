@@ -4,7 +4,8 @@
 #
 #   PLAY
 #   F2                       -> REC on
-#   FUNC + HOME, DOWN x5     -> the FUNC menu, from SAVE to REC MODE (under COUNT-IN)
+#   FUNC + HOME, DOWN to REC MODE -> the FUNC menu, from SAVE to REC MODE, the count read from the
+#                            menu's order (app/ui_perfmix.hpp, MenuItem; tools/menu_rows.py)
 #   OK                       -> "REC ADDS NOTES", the row drawn with ADD
 #   OK                       -> "REC REPLACES"
 #   CLR                      -> back
@@ -43,16 +44,19 @@ STAGE="$ENAGA_BUILD/stage/STRATA"
 mkdir -p "$ENAGA_BUILD"
 LOG="$ENAGA_BUILD/scenario_recmode.log"
 
+# DOWN from SAVE to REC MODE, counted from the menu's own order, so a row added above it does not
+# move the walk off it (GEN ALL, CATCH, STEMS and more were, 2026-11-30, and this scenario failed on main).
+downs=$(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem rec_mode)
+keys=(--key 22@300000000 --key 26@360000000 --key 19@420000000 --key 27@425000000)
+at=460000000
+for ((i = 0; i < downs; i++)); do
+    keys+=(--key "25@$at")
+    at=$((at + 35000000))
+done
+keys+=(--key "23@$((at + 145000000))" --key "23@$((at + 225000000))" --key "30@$((at + 305000000))")
+CYCLES=$((CYCLES > at + 400000000 ? CYCLES : at + 400000000))
 echo "running the emulator for $CYCLES cycles: REC on, the FUNC menu's REC MODE row ..."
-python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
-    --key 22@300000000 \
-    --key 26@360000000 \
-    --key 19@420000000 --key 27@425000000 \
-    --key 25@460000000 --key 25@495000000 --key 25@530000000 --key 25@565000000 \
-    --key 25@600000000 \
-    --key 23@780000000 \
-    --key 23@860000000 \
-    --key 30@940000000 \
+python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" "${keys[@]}" \
     > "$LOG" 2>&1 || {
     echo "FAIL: emulate.py exited non-zero" >&2
     tail -30 "$LOG" >&2

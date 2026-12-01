@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # FM4's OPS page in the emulator (2026-11-30): scenario_fm.sh's beat, track 7 switched to FM4 on
-# keys alone, then EDIT's last page, which draws on the C674x as OPS on an FM4 track, and WAV
+# keys alone, then EDIT's page before MIX, which draws on the C674x as OPS on an FM4 track, and WAV
 # turned to DBL, the wave with the most harmonics. The loop reads a second table through a
 # second pointer and nothing else changes (dsp/fmloops.ti.c), so the peak should be
 # scenario_fm.sh's on the same commit (docs/BUDGET.md, "FM4's WAV").
 #
 #   PLAY, EDIT, DOWN x6, FUNC+EDIT, DOWN x4, EDIT   -> track 7 on FM4 (scenario_fm.sh)
-#   SELECT_LEFT                                     -> the pages wrap: scr EDIT OPS
+#   SELECT_LEFT x2                                  -> the pages wrap: MIX, then scr EDIT OPS
 #   turn A 3                                        -> WAV SIN SIN2 HALF DBL
 #   turn B 60                                       -> ACC up: accents lift the index
 #
@@ -50,7 +50,7 @@ python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
     --key 19@580000000 --key 28@585000000 \
     --key 25@620000000 --key 25@650000000 --key 25@680000000 --key 25@710000000 \
     --key 28@750000000 \
-    --key 8@830000000 --turn 0:3@950000000 --turn 1:60@1100000000 \
+    --key 8@830000000 --key 8@870000000 --turn 0:3@950000000 --turn 1:60@1100000000 \
     > "$LOG" 2>&1 || {
     echo "FAIL: emulate.py exited non-zero" >&2
     tail -30 "$LOG" >&2
@@ -93,7 +93,7 @@ check("scr MACHINE" in screens, "F1+F8 opened MACHINE", f"screens={screens}")
 check("mch 7 FM4" in log, "track 7 reached FM4", f"log={log}")
 check(not any(l.startswith("mch 7 ") and l != "mch 7 FM4" for l in log[log.index("mch 7 FM4") + 1:])
       if "mch 7 FM4" in log else False, "and stayed there", f"log={log}")
-check(screens and screens[-1] == "scr EDIT OPS", "drew EDIT OPS, FM4's last page", f"screens={screens}")
+check(screens and screens[-1] == "scr EDIT OPS", "drew EDIT OPS, the page before MIX", f"screens={screens}")
 
 blocks = report.get("audio_blocks", 0)
 check(blocks > 1000, "audio ran throughout", f"blocks={blocks}")

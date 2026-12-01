@@ -9,7 +9,8 @@
 #                               to ride, but the ride code runs on the C674x)
 #   push VALUE + STEP 10     -> "FX OFF: VALUE TEMPO", now on the RELEASE (a held STEP is the
 #                               momentary push)
-#   FUNC + HOME, DOWN x8     -> the FUNC menu, from SAVE to FX GLIDE (under AUTO-FILL)
+#   FUNC + HOME, DOWN to FX GLIDE -> the FUNC menu, from SAVE to FX GLIDE, the count read from
+#                            the menu's order (app/ui_perfmix.hpp, MenuItem; tools/menu_rows.py)
 #   RIGHT                    -> "FX GLIDE 1 BAR", and the menu drawn with the new row
 #   CLR                      -> back
 #
@@ -48,17 +49,24 @@ STAGE="$ENAGA_BUILD/stage/STRATA"
 mkdir -p "$ENAGA_BUILD"
 LOG="$ENAGA_BUILD/scenario_glide.log"
 
+keys=(--key 22@300000000)
+keys+=(--key 4@380000000 --key 35@385000000)
+keys+=(--key 4@460000000 --key 41@465000000)
+keys+=(--key 4@540000000 --key 41@545000000)
+keys+=(--key 19@620000000 --key 27@625000000)
+# DOWN from SAVE to FX GLIDE, counted from the menu's own order, so a row added above it does not
+# move the walk off it.
+downs=$(python3 -B tools/menu_rows.py app/ui_perfmix.hpp MenuItem glide)
+at=650000000
+for ((i = 0; i < downs; i++)); do
+    keys+=(--key "25@$at")
+    at=$((at + 30000000))
+done
+keys+=(--key "18@$at" --key "30@$((at + 50000000))")
+CYCLES=$((CYCLES > at + 150000000 ? CYCLES : at + 150000000))
+
 echo "running the emulator for $CYCLES cycles: mixer picks with FX GLIDE, the menu row ..."
-python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
-    --key 22@300000000 \
-    --key 4@380000000 --key 35@385000000 \
-    --key 4@460000000 --key 41@465000000 \
-    --key 4@540000000 --key 41@545000000 \
-    --key 19@620000000 --key 27@625000000 \
-    --key 25@650000000 --key 25@680000000 --key 25@710000000 --key 25@740000000 \
-    --key 25@770000000 --key 25@800000000 --key 25@830000000 --key 25@860000000 \
-    --key 18@890000000 \
-    --key 30@940000000 \
+python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" "${keys[@]}" \
     > "$LOG" 2>&1 || {
     echo "FAIL: emulate.py exited non-zero" >&2
     tail -30 "$LOG" >&2

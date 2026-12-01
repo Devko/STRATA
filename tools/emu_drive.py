@@ -51,8 +51,8 @@ def step_key(n):
 
 
 class Drive:
-    def __init__(self, stage):
-        self.emu = emulate.Emulation(stage)
+    def __init__(self, stage, card_mib=4):
+        self.emu = emulate.Emulation(stage, card_mib=card_mib)
         self.seen = 0
         self.log = []
         self.failures = []

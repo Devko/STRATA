@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # WAVE scan emulator scenario: the SCAN page (MOD SPD END CRV) on the C674x. Track 6 (the bass)
 # is switched to WAVE MONO on keys alone, SOUNDS loads WOBBLE (GROWL scanned up and back once a
-# beat: SCN PING, synced), and SELECT_LEFT from SRC lands on EDIT's SCAN page -- the ninth, past
-# the note locks' hole -- which draws its scan picture. The beat keeps running inside the load
+# beat: SCN PING, synced), and SELECT_LEFT twice from SRC (the pages wrap: MIX, the last, then
+# the one before it) lands on EDIT's SCAN page -- past the note locks' hole -- which draws its
+# scan picture. The beat keeps running inside the load
 # target with no overruns.
 #
 # The scan is control-rate only (dsp/va.cpp, "SCN"): one step per voice per 16 samples, so the
@@ -58,7 +59,7 @@ python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
     --key 25@1110000000 \
     --key 23@1150000000 \
     --key 30@1190000000 \
-    --key 8@1240000000 \
+    --key 8@1240000000 --key 8@1280000000 \
     > "$LOG" 2>&1 || {
     echo "FAIL: emulate.py exited non-zero" >&2
     tail -30 "$LOG" >&2
@@ -102,7 +103,7 @@ check("mch 6 WMN" in log or "wav CLS" in log or "wav GRL" in log, "track 6 reach
       f"log={log}")
 check("snd WOBBLE" in log, "SOUNDS loaded WOBBLE, a scanning preset", f"log={log}")
 check("wav GRL" in log, "its table (GROWL) was built on demand", f"log={log}")
-check(screens and screens[-1] == "scr EDIT SCAN", "SELECT_LEFT from SRC reached the SCAN page",
+check(screens and screens[-1] == "scr EDIT SCAN", "SELECT_LEFT twice from SRC reached the SCAN page",
       f"screens={screens}")
 
 blocks = report.get("audio_blocks", 0)
