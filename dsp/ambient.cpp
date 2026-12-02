@@ -147,7 +147,7 @@ void LongDelay::process(const float *in, float *out_l, float *out_r, int n, floa
 bool HallReverb::init(float sample_rate) {
     rate_ = sample_rate > 1.0f ? sample_rate : 48000.0f;
     state_ = strata_hall{};
-    const std::size_t lines = std::size_t(STRATA_HALL_LINES) * STRATA_HALL_RING;
+    const std::size_t lines = std::size_t(STRATA_HALL_LINES) * STRATA_HALL_STRIDE;
     const std::size_t diffuse = std::size_t(STRATA_HALL_DIFFUSERS) * STRATA_HALL_DIFFUSER_RING;
     state_.lines = zeroed(lines);
     state_.diffuse = zeroed(diffuse);

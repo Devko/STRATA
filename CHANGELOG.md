@@ -8,6 +8,9 @@ the project file format or the controls.
 
 ### Fixed
 
+- **HALL reverb's CPU cost on the unit.** Its eight delay lines sat 64 KiB apart, which put all
+  eight in one set of the processor's cache, so switching send B to HALL cost about 40 points of
+  load on the unit. They are spaced apart now; the sound is identical.
 - **Docs brought up to 0.7.0.** README and OVERVIEW list what 0.7.0 added; MANUAL and CHEATSHEET
   name every machine's EDIT pages, the track menu's rows, CATCH, STEMS and CAPTURE in the menus,
   and the insert chain and master as they are. New screenshots: ENERGY, EDIT's MIX page, MIXER's

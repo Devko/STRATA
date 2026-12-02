@@ -53,6 +53,33 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### HALL's lines and the cache (2026-12-01, unit report and a cache model)
+
+On the unit, switching send B to HALL with VA POLY pads playing added **about 40 points** to the
+load (Roland, 2026-12-01), where the emulator prices the whole HALL at 4-5 points (15% of
+`scenario_ambient`'s samples, "Where the worst case goes"). The difference is the cache, which the
+emulator does not model. The HALL's eight lines were one array of eight 16,384-frame rings, so
+each started exactly 64 KiB after the last. The eight are written at the same frame, and 64 KiB is
+one way of the C674x's L2 (256 KiB, 4 ways, 128-byte lines; Enaga sets it all cache), so all
+eight write heads fell in **one L2 set** with four ways: every store evicted a line another
+write head was about to use, and missed. Each miss is a 128-byte fill from DDR and a dirty
+write-back.
+
+`tools/cache_model.py` replays the HALL's accesses in `strata_hall_passes`' order through a model
+of L1D (32 KiB, 2 ways, 64-byte lines, read-allocate) and L2 (as above), LRU, at SIZ 1.2:
+
+| Line stride | L2 misses a frame | Write-backs a frame |
+| --- | --- | --- |
+| 16,384 frames (64 KiB, before) | 8.48 | 8.21 |
+| 17,440 frames (`STRATA_HALL_STRIDE`, after) | **0.53** | **0.25** |
+
+About 16 DDR round trips a frame before, 0.8 after: at 48 kHz and a guessed 100-200 cycles each,
+before is 21-41% of the 372 MHz core, which fits the unit's report. Each line now starts 1,056
+frames (33 L2 lines) further on, so the eight write heads sit in eight L2 sets and eight L1D
+sets (`ambientloops_the_hall_lines_write_heads_fall_in_different_cache_sets`). The audio is bit
+for bit the same: only addresses changed. Memory: +33 KiB. The emulator's figures do not move,
+which is why no scenario can show this; the unit check is W131 in docs/UNIT_CHECKLIST.md.
+
 ### PERC's FM loop in cl6x, and the per-block compares (2026-11-30, emulator, Enaga v0.4.0)
 
 A cl6x profile of `stack` (main at `e392d2d`, the guest PC sampler over 600 M cycles after its

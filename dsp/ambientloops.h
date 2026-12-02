@@ -57,13 +57,21 @@ void strata_long_delay_process(strata_long_delay *d, const strata_long_delay_blo
 
 #define STRATA_HALL_LINES 8
 #define STRATA_HALL_RING 16384              /* frames per line; a power of two */
+/* Where each line starts: its ring plus 1056 frames (33 lines of L2, 66 of L1D) unused. Rings a
+ * plain 64 KiB apart would put the eight write heads, which move together, in one set of the
+ * C674x's L2 (256 KiB, 4 ways of 64 KiB, Enaga sets it all cache): eight lines fighting over four
+ * ways miss on every store, a fill and a write-back each, about eight DDR round trips a frame.
+ * That was HALL's real price on the unit (docs/BUDGET.md, "HALL's lines and the cache"), which
+ * the emulator, having no caches, never showed. Spread like this they land in eight sets of L2
+ * and eight of L1D. */
+#define STRATA_HALL_STRIDE (STRATA_HALL_RING + 1056)
 #define STRATA_HALL_DIFFUSERS 4
 #define STRATA_HALL_DIFFUSER_RING 1024
 #define STRATA_SHIMMER_RING 8192
 #define STRATA_SHIMMER_WINDOW 4096.0f       /* frames each grain of the octave-up shifter lasts */
 
 typedef struct {
-    float *lines;            /* STRATA_HALL_LINES rings of STRATA_HALL_RING */
+    float *lines;            /* STRATA_HALL_LINES rings of STRATA_HALL_RING, STRATA_HALL_STRIDE apart */
     float *diffuse;          /* STRATA_HALL_DIFFUSERS rings of STRATA_HALL_DIFFUSER_RING */
     float *shimmer;          /* one ring of STRATA_SHIMMER_RING */
     int write;               /* shared by every ring, masked by each ring's size */

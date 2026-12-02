@@ -238,7 +238,7 @@ void strata_long_delay_process(strata_long_delay *restrict d,
 /* One line read at its gliding, modulated length, damped and scaled by its loss. */
 #define HALL_LINE(j, sweep)                                                                       \
     do {                                                                                          \
-        const float *restrict ring = lines + (j) * STRATA_HALL_RING;                             \
+        const float *restrict ring = lines + (j) * STRATA_HALL_STRIDE;                           \
         const float l = length##j + mod * (1.0f + (sweep));                                       \
         const int whole = (int)l;                                                                 \
         const float frac = l - (float)whole;                                                      \
@@ -398,14 +398,14 @@ void strata_hall_passes(strata_hall *restrict h, const strata_hall_block *restri
             v = x - g * z3[i];
             ring3[di] = v;
             x = g * v + z3[i];
-            lines[0 * STRATA_HALL_RING + wi] = r0[i] + x;
-            lines[1 * STRATA_HALL_RING + wi] = r1[i] - x;
-            lines[2 * STRATA_HALL_RING + wi] = r2[i] + x;
-            lines[3 * STRATA_HALL_RING + wi] = r3[i] - x;
-            lines[4 * STRATA_HALL_RING + wi] = r4[i] + x;
-            lines[5 * STRATA_HALL_RING + wi] = r5[i] - x;
-            lines[6 * STRATA_HALL_RING + wi] = r6[i] + x;
-            lines[7 * STRATA_HALL_RING + wi] = r7[i] - x;
+            lines[0 * STRATA_HALL_STRIDE + wi] = r0[i] + x;
+            lines[1 * STRATA_HALL_STRIDE + wi] = r1[i] - x;
+            lines[2 * STRATA_HALL_STRIDE + wi] = r2[i] + x;
+            lines[3 * STRATA_HALL_STRIDE + wi] = r3[i] - x;
+            lines[4 * STRATA_HALL_STRIDE + wi] = r4[i] + x;
+            lines[5 * STRATA_HALL_STRIDE + wi] = r5[i] - x;
+            lines[6 * STRATA_HALL_STRIDE + wi] = r6[i] + x;
+            lines[7 * STRATA_HALL_STRIDE + wi] = r7[i] - x;
         }
         w = (w + m) & HALL_MASK;
     }
@@ -470,7 +470,7 @@ void strata_hall_frames(strata_hall *restrict h, const strata_hall_block *restri
         /* Read each line at its (gliding, modulated) length, damp it, and take its loss. */
         float r[STRATA_HALL_LINES];
         for (j = 0; j < STRATA_HALL_LINES; j++) {
-            const float *restrict ring = lines + j * STRATA_HALL_RING;
+            const float *restrict ring = lines + j * STRATA_HALL_STRIDE;
             const float len = h->length[j] + mod * (1.0f + sweep[j & 3]);
             const int whole = (int)len;
             const float frac = len - (float)whole;
@@ -507,7 +507,7 @@ void strata_hall_frames(strata_hall *restrict h, const strata_hall_block *restri
         /* Back in, with the input on every line, alternating sign so the lines start apart. */
         for (j = 0; j < STRATA_HALL_LINES; j++) {
             const float sign = (j & 1) ? -1.0f : 1.0f;
-            lines[j * STRATA_HALL_RING + (w & HALL_MASK)] = m[j] + sign * x;
+            lines[j * STRATA_HALL_STRIDE + (w & HALL_MASK)] = m[j] + sign * x;
         }
 
         /* The shimmer: the tail an octave up, as two grains a half turn apart whose read heads
