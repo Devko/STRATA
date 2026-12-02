@@ -85,7 +85,7 @@ mismatch starts and then misbehaves.
 
 | STRATA | Enaga firmware |
 | --- | --- |
-| v0.7.0 (the current release), v0.6.0, v0.5.0 (the release candidate for 1.0), and a build from `main` | [v0.4.0](https://github.com/seawaffle/enaga/releases/tag/v0.4.0) |
+| v0.7.1 (the current release), v0.7.0, v0.6.0, v0.5.0 (the release candidate for 1.0), and a build from `main` | [v0.4.0](https://github.com/seawaffle/enaga/releases/tag/v0.4.0) |
 | v0.4.0 | [v0.3.0](https://github.com/seawaffle/enaga/releases/tag/v0.3.0) |
 | v0.1.0 to v0.3.1 | [v0.2.0](https://github.com/seawaffle/enaga/releases/tag/v0.2.0) |
 
@@ -143,6 +143,8 @@ The [user manual](MANUAL.md) starts with a first-beat tutorial, and the
 
 ## Updating
 
+- **From STRATA 0.7.0 to 0.7.1:** step 2 only, since both run on Enaga 0.4.0. Nothing in the
+  files changed, so projects open and sound the same in either.
 - **From STRATA 0.6.0 to 0.7.0:** step 2 only, since both run on Enaga 0.4.0. Your projects open
   and sound as they did; a project saved by 0.7.0 opens in 0.6.0 without the new mixer stages and
   sound pages, and saving it there drops them: the changelog's "Upgrading from 0.6.0" has the
