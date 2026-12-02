@@ -6,7 +6,7 @@ the project file format or the controls.
 
 ## [Unreleased]
 
-## [0.7.1] - {{RELEASE_DATE}}
+## [0.7.1] - 2026-12-02
 
 A bug fix release on 0.7.0 (#325 to #329): the HALL reverb's cost on the unit, the docs
 brought up to 0.7.0, and the MIDI importer's check on songs with a duck. It runs on **Enaga 0.4.0**, as 0.7.0 does, so an update is the app alone.
@@ -20,7 +20,7 @@ Release notes: [docs/release/v0.7.1.md](docs/release/v0.7.1.md).
 
 ### Known limits
 
-- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} The HALL fix is worked out
+- Tested on one SmplTrek, with the cl6x build. The unit read 15-28% on A01 with a build from after 0.5.0; 0.7.1 itself has not been read on the unit yet. The HALL fix is worked out
   from a model of the unit's caches; it has not been measured on the unit yet (walkthrough W131),
   and the emulator models no caches, so its load figures do not show it.
 
