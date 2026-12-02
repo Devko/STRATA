@@ -10,11 +10,16 @@ trip on the unit. A run at 2 bars is subtracted from one at 6, so init's misses 
     python3 tools/cache_probe.py                 # the default scenarios, top 8 functions each
     python3 tools/cache_probe.py --top 15 --jobs 2
     python3 tools/cache_probe.py --scenario 4,1,1   # SLOT,AMBIENT,STRESS (host/cacheprobe.cpp)
+    python3 tools/cache_probe.py --fail-above 2     # CI: exit 1 if any function passes 2 a frame
 
 Needs valgrind (the cloud sessions have it). Not cycle-accurate: cachegrind allocates L1D on a
 write where the C674x does not, and it counts no write-backs, so read it as where the misses are
 and roughly how many. HALL's lines 64 KiB apart (before #327) show as 8.6 misses a frame in
 strata_hall_passes, as tools/cache_model.py finds; a function streaming a ring shows well under 1.
+
+CI runs it with --fail-above 2 (.github/workflows/ci.yml, "Cache probe"): after #327 no function
+passes 0.9 a frame in any default scenario (2026-12-02), and HALL's old layout read 8.6, so a
+layout that sets a function thrashing again fails the PR, which the emulator cannot see.
 """
 import argparse
 import collections
@@ -77,6 +82,8 @@ def main():
                         help="SLOT,AMBIENT,STRESS; repeat for more (default: four)")
     parser.add_argument("--top", type=int, default=8, help="functions to list a scenario")
     parser.add_argument("--jobs", type=int, default=2, help="valgrind runs at once")
+    parser.add_argument("--fail-above", type=float, metavar="MISSES",
+                        help="exit 1 if any function takes more L2 misses a frame than this")
     args = parser.parse_args()
     scenarios = [tuple(int(x) for x in s.split(",")) for s in args.scenario] or DEFAULT
 
@@ -86,6 +93,7 @@ def main():
                    check=True, stdout=subprocess.DEVNULL)
     binary = os.path.join(build_dir(), "strata-cacheprobe")
 
+    over = []
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(args.jobs) as pool:
         jobs = {(s, bars): pool.submit(run, binary, s, bars, tmp)
                 for s in scenarios for bars in (SHORT, LONG)}
@@ -108,7 +116,20 @@ def main():
                 print(f"  {total:6.3f}  (read {reads:5.3f}  write {writes:5.3f}  L1D {l1:5.2f})  "
                       f"{fn[:72]}")
             print()
+            if args.fail_above is not None:
+                over += [(describe(s), total, fn) for total, *_, fn in rows if total > args.fail_above]
+
+    if args.fail_above is not None:
+        if not over:
+            print(f"ok: no function takes more than {args.fail_above:g} L2 misses a frame")
+            return 0
+        print(f"FAIL: more than {args.fail_above:g} L2 misses a frame, each a DDR round trip on the "
+              "unit (a buffer layout thrashing a cache set? docs/BUDGET.md, tools/cache_model.py):")
+        for where, total, fn in over:
+            print(f"  {total:6.3f}  {fn[:60]}  ({where})")
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

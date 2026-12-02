@@ -128,7 +128,10 @@ roughly how many, not cycles.
 
 Stress is FM4, WAVE POLY and VA POLY on tracks 5-7 and WID, CHO and SLP on every track. The
 probe finds the HALL problem on its own, at the 8.5 misses a frame `tools/cache_model.py` gives,
-and finds no second one: with #327, no function goes past 0.9 misses a frame. What is left is the
+and finds no second one: with #327, no function goes past 0.9 misses a frame. CI runs it on every
+PR with `--fail-above 2` (the `cache-probe` job): no function may pass 2 L2 misses a frame. Built
+with the old stride, the job fails on `strata_hall_passes` at 8.61 and 8.75 (checked 2026-12-02).
+What is left is the
 rings being streamed, which their size makes inherent: HALL 0.76-0.88 (eight lines read and
 written), LONG 0.51-0.63, the eight tracks' SLAP and WID lines 0.86 with SLP on all eight
 (`enaga_delay_read` and `_write_block`), the classic reverb 0.27-0.50 (its 100 KiB of lines do not
