@@ -1,0 +1,6 @@
+# Each emulator scenario's accepted peak load, in percent of a 64-frame block, one column a
+# compiler (the emulator counts guest cycles, so a build reads the same figure on every run).
+# tools/scenarios.sh fails a scenario whose peak rises more than 1 point over its figure here
+# (STRATA_LOAD_TOLERANCE). Written by `tools/scenarios.sh --update-baselines`, not by hand:
+# tools/load_baseline.py has the rules. '-' is a figure not taken yet.
+scenario      cl6x  gcc-only

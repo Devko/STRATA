@@ -14,6 +14,16 @@
 #   tools/scenarios.sh m3 m6      just those
 #   tools/scenarios.sh -j 1       one at a time, in $ENAGA_BUILD itself, as before
 #   tools/scenarios.sh -j 4 m3    at most four at once
+#   tools/scenarios.sh --accept   no run: the last run's peaks (of the scenarios that passed)
+#                                 become their baselines in tests/load_baselines.txt, for a
+#                                 deliberate rise the last run reported
+#   tools/scenarios.sh --update-baselines --changed
+#                                 the same, in one go: run, then take the peaks
+#
+# Each scenario's peak load is checked against its baseline for this compiler in
+# tests/load_baselines.txt: a rise of more than 1 point (STRATA_LOAD_TOLERANCE) fails the run even
+# when every scenario passes its own 60% line. The emulator counts guest cycles, so the same build
+# reads the same peak every time. tools/load_baseline.py has the rules.
 #
 # Every scenario takes one of $STRATA_EMU_SLOTS slots (default: seven of every eight cores) shared by
 # every run on the machine (lock files in ~/strata-build/slots), so threads in several worktrees
@@ -39,15 +49,29 @@ jobs="$(nproc 2>/dev/null || echo 2)"
 names=()
 full=0
 changed=""
+update_baselines=0
+accept=0
 while [ $# -gt 0 ]; do
     case "$1" in
         -j)  jobs="$2"; shift 2 ;;
         -j*) jobs="${1#-j}"; shift ;;
         --changed)   changed="origin/main"; shift ;;
         --changed=*) changed="${1#--changed=}"; shift ;;
+        --update-baselines) update_baselines=1; shift ;;
+        --accept) accept=1; shift ;;
         *)   names+=("$1"); shift ;;
     esac
 done
+
+# The passing scenarios' peaks of the last run with this compiler in this build folder.
+last_loads="$ENAGA_BUILD/loads_last_$(strata_cgt_label).txt"
+if [ "$accept" -eq 1 ]; then
+    if [ ! -s "$last_loads" ]; then
+        echo "error: no figures from a last $(strata_cgt_label) run in $ENAGA_BUILD" >&2
+        exit 2
+    fi
+    exec python3 -B tools/load_baseline.py update "$(strata_cgt_label)" "$last_loads"
+fi
 
 if [ -n "$changed" ]; then
     # Committed on this branch since it left $changed, plus whatever is not committed yet.
@@ -176,6 +200,11 @@ for name in "${names[@]}"; do
     if [ -n "$load" ] && awk -v a="$pct" -v b="$worst_pct" 'BEGIN { exit !(a > b) }'; then
         worst_pct=$pct worst_name=$name
     fi
+    # Every figure is checked against its baseline; only a passing scenario's becomes one.
+    if [ -n "$load" ]; then
+        echo "$name $pct" >> "$results/loads_all.txt"
+        [ "$status" -eq 0 ] && echo "$name $pct" >> "$results/loads_ok.txt"
+    fi
     wait_note=$(cat "$results/$name.wait" 2>/dev/null || true)
     if [ "$status" -eq 0 ]; then
         printf '%-9s OK    %4ss  %s%s\n' "$name" "$sec" "${load:-(no load figure)}" "${wait_note:+  ($wait_note)}"
@@ -200,9 +229,24 @@ if [ "$full" -eq 1 ]; then
 fi
 
 echo
-if [ ${#failed[@]} -eq 0 ]; then
+load_rose=0
+mkdir -p "$ENAGA_BUILD"
+if [ -s "$results/loads_ok.txt" ]; then cp "$results/loads_ok.txt" "$last_loads"; else rm -f "$last_loads"; fi
+if [ "$update_baselines" -eq 1 ]; then
+    if [ -s "$results/loads_ok.txt" ]; then
+        python3 -B tools/load_baseline.py update "$(strata_cgt_label)" "$results/loads_ok.txt"
+    else
+        echo "no passing scenario read a load figure: the baselines are unchanged"
+    fi
+elif [ -s "$results/loads_all.txt" ]; then
+    python3 -B tools/load_baseline.py check "$(strata_cgt_label)" "$results/loads_all.txt" || load_rose=1
+fi
+
+echo
+if [ ${#failed[@]} -eq 0 ] && [ "$load_rose" -eq 0 ]; then
     echo "all ${#names[@]} scenarios pass in $((end - start)) s"
     exit 0
 fi
-echo "FAILED: ${failed[*]} ($((end - start)) s)"
+[ ${#failed[@]} -gt 0 ] && echo "FAILED: ${failed[*]} ($((end - start)) s)"
+[ "$load_rose" -eq 1 ] && echo "FAILED: a peak load rose more than ${STRATA_LOAD_TOLERANCE:-1} point(s) over its baseline"
 exit 1

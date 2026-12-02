@@ -2416,6 +2416,10 @@ So the scenarios are the cost, then the uncached cl6x build. What the check loop
   after a DSP change and four smoke scenarios (`tools/scenario_pick.py`). A one-file core change
   picks 5 of 66, a DSP file about 11, a change to the harness all of them. The full pass moved to
   `main` after a batch of merges, before a card and before a release.
+- **Load baselines** (`tests/load_baselines.txt`, `tools/load_baseline.py`): every run checks each
+  scenario's peak against its last accepted figure for that compiler and fails on a rise of more
+  than 1 point, so a change that costs five points in one scenario no longer passes because it
+  stays under 60%. The emulator counts guest cycles, so the figures do not drift between runs.
 - **Machine-wide emulator slots** (`STRATA_EMU_SLOTS`, seven of every eight cores): scenario runs from
   every worktree queue for the cores instead of all slowing down at once.
 - **The device build caches each object** (`~/strata-build/cache/obj`, keyed by the source, every
