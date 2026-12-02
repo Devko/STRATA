@@ -6,6 +6,24 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+## [0.7.1] - {{RELEASE_DATE}}
+
+A bug fix release on 0.7.0 (#325 to #329): the HALL reverb's cost on the unit, the docs
+brought up to 0.7.0, and the MIDI importer's check on songs with a duck. It runs on **Enaga 0.4.0**, as 0.7.0 does, so an update is the app alone.
+Release notes: [docs/release/v0.7.1.md](docs/release/v0.7.1.md).
+
+### Upgrading from 0.7.0
+
+- **Same firmware: Enaga 0.4.0.** Replace `/ENAGA/APPS/STRATA/APP.ENA` and nothing else.
+- **Nothing in the files changed.** Projects and kits open and sound as they did, in 0.7.1 and
+  back in 0.7.0. HALL renders the same audio, bit for bit; only where its memory sits changed.
+
+### Known limits
+
+- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} The HALL fix is worked out
+  from a model of the unit's caches; it has not been measured on the unit yet (walkthrough W131),
+  and the emulator models no caches, so its load figures do not show it.
+
 ### Fixed
 
 - **HALL reverb's CPU cost on the unit.** Its eight delay lines sat 64 KiB apart, which put all
@@ -16,6 +34,9 @@ the project file format or the controls.
   and the insert chain and master as they are. New screenshots: ENERGY, EDIT's MIX page, MIXER's
   CLIP and DRUMS; the track menu, the FUNC menu's SET part, TRANSPOSE, PERFORM with FUNC held and
   LAUNCH redrawn on the current factory kit, all from `tools/screenshots.sh`.
+- **The MIDI importer refused songs with a duck** (`tools/midi_import`, on the PC). It set a
+  track's duck and width but not the MIX page bytes a kit load fills from them, so its own check
+  failed with `CHECK FAILED: params`. It fills them now, as a load does.
 
 ## [0.7.0] - 2026-12-01
 

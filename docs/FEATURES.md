@@ -14,6 +14,7 @@ and how sure we are of it. Update a row when its status changes.
   [v0.5.0](https://github.com/Devko/STRATA/releases/tag/v0.5.0), the release candidate for 1.0;
   `#210` ... `#262` = released in [v0.6.0](https://github.com/Devko/STRATA/releases/tag/v0.6.0);
   `#263` ... `#322` and `v0.7.0` = released in [v0.7.0](https://github.com/Devko/STRATA/releases/tag/v0.7.0);
+  `#323` ... `#329` and `v0.7.1` = released in [v0.7.1](https://github.com/Devko/STRATA/releases/tag/v0.7.1);
   later numbers, and `Unreleased`, = on `main`, not released yet; `WIP` = being built, not on `main`.
 - **Unit:** what the SmplTrek itself has confirmed.
   - **✔** confirmed on the unit (recorded in BUDGET.md or ticked in UNIT_CHECKLIST.md).
@@ -227,6 +228,7 @@ FM4 and GRAIN machines.
 | Send A **LONG** mode: up to 12 s, wow, diffusion, low cut, true freeze | v0.1.0 | ○ (13j) | ~2x the send's CPU while it rings; load host-estimated only (E11 owed) |
 | Send B: reverb | v0.1.0 | ◐ | |
 | Send B **HALL** mode with shimmer | v0.1.0 | ○ (13j) | As LONG |
+| **HALL's lines spaced across the cache**: the eight delay lines no longer start 64 KiB apart, so their write heads miss different L2 sets (the unit read about 40 points for HALL before) | v0.7.1 | ○ (W131) | Same audio, bit for bit; 33 KiB more memory. Worked out with `tools/cache_model.py`; the emulator models no caches, so only the unit can show it |
 | Delay into reverb (D>R) routing | v0.1.0 | ○ ("The sends, the master and SETUP") | Routing page has one empty slot |
 | Master: DJ filter, glue compressor, limiter, output level | v0.1.0 | ◐ | |
 | Master **kill EQ**: 3 bands at 250 Hz / 2.5 kHz, kill switches (FUNC + push A/B/C, FUNC + push D all three), scene-able, macro-able | v0.1.0, v0.6.0 | ○ (13d / U6, W77) | |
