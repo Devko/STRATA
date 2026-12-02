@@ -128,7 +128,10 @@ roughly how many, not cycles.
 
 Stress is FM4, WAVE POLY and VA POLY on tracks 5-7 and WID, CHO and SLP on every track. The
 probe finds the HALL problem on its own, at the 8.5 misses a frame `tools/cache_model.py` gives,
-and finds no second one: with #327, no function goes past 0.9 misses a frame. What is left is the
+and finds no second one: with #327, no function goes past 0.9 misses a frame. CI runs it on every
+PR with `--fail-above 2` (the `cache-probe` job): no function may pass 2 L2 misses a frame. Built
+with the old stride, the job fails on `strata_hall_passes` at 8.61 and 8.75 (checked 2026-12-02).
+What is left is the
 rings being streamed, which their size makes inherent: HALL 0.76-0.88 (eight lines read and
 written), LONG 0.51-0.63, the eight tracks' SLAP and WID lines 0.86 with SLP on all eight
 (`enaga_delay_read` and `_write_block`), the classic reverb 0.27-0.50 (its 100 KiB of lines do not
@@ -2416,6 +2419,10 @@ So the scenarios are the cost, then the uncached cl6x build. What the check loop
   after a DSP change and four smoke scenarios (`tools/scenario_pick.py`). A one-file core change
   picks 5 of 66, a DSP file about 11, a change to the harness all of them. The full pass moved to
   `main` after a batch of merges, before a card and before a release.
+- **Load baselines** (`tests/load_baselines.txt`, `tools/load_baseline.py`): every run checks each
+  scenario's peak against its last accepted figure for that compiler and fails on a rise of more
+  than 1 point, so a change that costs five points in one scenario no longer passes because it
+  stays under 60%. The emulator counts guest cycles, so the figures do not drift between runs.
 - **Machine-wide emulator slots** (`STRATA_EMU_SLOTS`, seven of every eight cores): scenario runs from
   every worktree queue for the cores instead of all slowing down at once.
 - **The device build caches each object** (`~/strata-build/cache/obj`, keyed by the source, every

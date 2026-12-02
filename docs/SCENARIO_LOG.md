@@ -16,7 +16,11 @@ figures are a regression guard.
 2. Add a row at the top of "Full passes" (a full run prints it at the end, ready to paste: fill
    in the other compiler's column and the notes), and replace "The latest full pass" with the new
    per-scenario figures.
-3. A failing scenario is named in the row, with the reason if known. A run of a few named
+3. The run checks each peak against `tests/load_baselines.txt` and fails on a rise of more than
+   1 point. A rise nobody can explain is a regression to find in the merges since the last pass;
+   once every figure is understood, `tools/scenarios.sh --accept` takes the run's figures; commit
+   the file.
+4. A failing scenario is named in the row, with the reason if known. A run of a few named
    scenarios is not a full pass: its figures go to `docs/BUDGET.md` with the change they measure.
 
 ## Full passes

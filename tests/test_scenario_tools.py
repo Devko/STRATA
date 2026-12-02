@@ -6,6 +6,7 @@
                          wrap_compile   one object per source, cached by its inputs, in parallel
   tools/scenario_pick.py which scenarios a change needs (tools/scenarios.sh --changed)
   tools/menu_rows.py     a menu row's place, read from the enum that orders the menu
+  tools/load_baseline.py each scenario's peak load against its baseline (tools/scenarios.sh)
 
     python3 -B tests/test_scenario_tools.py
 """
@@ -18,6 +19,7 @@ from pathlib import Path
 STRATA = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(STRATA / "tools"))
 import enaga_cached  # noqa: E402
+import load_baseline  # noqa: E402
 import menu_rows  # noqa: E402
 import scenario_pick  # noqa: E402
 
@@ -266,7 +268,32 @@ def test_menu_rows():
     check(menu_rows.down("app/ui_trackmenu.hpp", "TrackRow", "generate") == 0, "DOWN 0 is the first row")
 
 
-for test in (test_full_log, test_turn, test_compile, test_pick, test_menu_rows):
+def test_load_baseline():
+    table = {"m0": {"cl6x": 7.24}, "genall": {"cl6x": 43.59, "gcc-only": 80.10}, "gone": {"cl6x": 1.0}}
+    lines, rose = load_baseline.check("cl6x", {"m0": 7.24, "genall": 44.60, "stack": 42.8}, table, 1.0)
+    check(rose == ["genall"], "a rise over a point fails, and only that scenario", str(rose))
+    check(any("new" in l and "stack" in l for l in lines), "a scenario with no baseline is new, not a failure")
+    _, rose = load_baseline.check("cl6x", {"genall": 44.59, "m0": 3.0}, table, 1.0)
+    check(rose == [], "a rise of exactly the tolerance passes, and a fall never fails")
+    _, rose = load_baseline.check("gcc-only", {"genall": 81.5, "m0": 99.0}, table, 1.0)
+    check(rose == ["genall"], "each compiler has its own column", str(rose))
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "baselines.txt"
+        check(load_baseline.read(path) == {}, "no file is no baselines")
+        changed = load_baseline.update("cl6x", {"genall": 44.6, "m0": 7.24}, table, {"m0", "genall", "stack"})
+        load_baseline.write(table, path)
+        back = load_baseline.read(path)
+        check(back == {"m0": {"cl6x": 7.24}, "genall": {"cl6x": 44.6, "gcc-only": 80.1}},
+              "update keeps the other column, drops removed scenarios, and round-trips", str(back))
+        check([c[0] for c in changed] == ["genall", "gone"], "update reports only what moved", str(changed))
+        results = Path(tmp) / "results.txt"
+        results.write_text("m0 7.24\nstack 42.80\n")
+        check(load_baseline.read_results(results) == {"m0": 7.24, "stack": 42.8}, "the runner's results read back")
+    check(all(len(row) >= 1 for row in load_baseline.read().values()), "tests/load_baselines.txt parses")
+
+
+for test in (test_full_log, test_turn, test_compile, test_pick, test_menu_rows, test_load_baseline):
     print(test.__name__)
     test()
 print("all pass" if not failures else f"FAILED: {failures}")
