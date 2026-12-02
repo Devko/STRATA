@@ -6,7 +6,18 @@ the project file format or the controls.
 
 ## [Unreleased]
 
-## [0.7.0] - {{RELEASE_DATE}}
+### Fixed
+
+- **HALL reverb's CPU cost on the unit.** Its eight delay lines sat 64 KiB apart, which put all
+  eight in one set of the processor's cache, so switching send B to HALL cost about 40 points of
+  load on the unit. They are spaced apart now; the sound is identical.
+- **Docs brought up to 0.7.0.** README and OVERVIEW list what 0.7.0 added; MANUAL and CHEATSHEET
+  name every machine's EDIT pages, the track menu's rows, CATCH, STEMS and CAPTURE in the menus,
+  and the insert chain and master as they are. New screenshots: ENERGY, EDIT's MIX page, MIXER's
+  CLIP and DRUMS; the track menu, the FUNC menu's SET part, TRANSPOSE, PERFORM with FUNC held and
+  LAUNCH redrawn on the current factory kit, all from `tools/screenshots.sh`.
+
+## [0.7.0] - 2026-12-01
 
 Everything merged since 0.6.0 (#265 to #322). The techno sound work of 2026-11-29: new kick
 pages (PNCH, TAIL, TAPS) and new kicks, SNARE's CLAP and HAT's CYM pages, the master's push,
@@ -63,7 +74,7 @@ notes: [docs/release/v0.7.0.md](docs/release/v0.7.0.md).
 
 ### Known limits
 
-- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} The features of #265-#283 had
+- Tested on one SmplTrek, with the cl6x build. The unit read 15-28% on A01 with a build from after 0.5.0; 0.7.0 itself has not been read on the unit yet. The features of #265-#283 had
   a first pass on the unit (walkthrough W84-W95); those from #285 on (W96-W130) and what 0.6.0
   added have not been walked yet. Every other load figure comes from the emulator, which models
   no caches.

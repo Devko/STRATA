@@ -201,7 +201,7 @@ TEST(memory_init_is_what_the_budget_says) {
     const uint64_t long_delay =
         (uint64_t(48000.0f * LongDelay::kMaxSeconds + float(STRATA_LONG_AHEAD) + 64.0f) * 2u +
          2u * STRATA_LONG_DIFFUSERS * STRATA_LONG_DIFFUSER_RING) * 4u;
-    const uint64_t hall = (uint64_t(STRATA_HALL_LINES) * STRATA_HALL_RING +
+    const uint64_t hall = (uint64_t(STRATA_HALL_LINES) * STRATA_HALL_STRIDE +
                            STRATA_HALL_DIFFUSERS * STRATA_HALL_DIFFUSER_RING + STRATA_SHIMMER_RING) *
                           4u;
     CHECK(uint64_t(g_engine.mixer().long_delay().bytes()) == long_delay);

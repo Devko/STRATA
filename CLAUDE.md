@@ -71,7 +71,10 @@ every core; docs/BUDGET.md, "Build and check times"), so a PR runs only what its
 2. `tools/scenarios.sh --changed`, with cl6x: the scenarios that name a changed file, the load
    set after a DSP change, and a smoke set (boot, the factory beat, the worst load, the live
    screens). `tools/scenario_pick.py --why FILE...` shows why each is picked. Add your new or
-   changed scenario's file to the commit and it is picked too.
+   changed scenario's file to the commit and it is picked too. Each peak load is checked
+   against its baseline in tests/load_baselines.txt: a rise of more than 1 point fails. For a
+   deliberate rise, `tools/scenarios.sh --accept` takes the last run's figures (no rerun); commit
+   the file with the change.
 3. After a DSP change, `ENAGA_TI_CGT=none ENAGA_BUILD=$HOME/strata-build-<name>-gcc
    tools/scenarios.sh --changed` as well, for the GCC-only column in docs/BUDGET.md.
 

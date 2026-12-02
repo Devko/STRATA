@@ -4,7 +4,8 @@
 # toolchain (~30 min to build) and, for the real figures, TI cl6x, whose installer needs an
 # interactive licence click and exists only on Roland's PC. The emulator scenarios
 # (tools/scenarios.sh) and every load figure in docs/BUDGET.md depend on that build. Those stay
-# manual: see docs/BUILDING.md, "Checks".
+# manual: see docs/BUILDING.md, "Checks". The cache probe (cache-probe below) is the one load
+# check here: what the emulator cannot see, the caches.
 name: CI
 
 on:
@@ -131,6 +132,46 @@ jobs:
               CXX="ccache g++" CC="ccache gcc"
           make -C host test JOBS="$(nproc)" TEST_TIMEOUT=300 SANITIZE=1 ENAGA_BUILD="$RUNNER_TEMP/asan" \
               CXX="ccache g++" CC="ccache gcc"
+
+  # The emulator has no caches, so a buffer layout that thrashes the unit's L1D or L2 passes every
+  # scenario: HALL's rings 64 KiB apart cost about 40 points on the unit and 4-5 in the emulator
+  # (#327). tools/cache_probe.py runs the host engine under cachegrind with the C674x's cache
+  # geometry and fails on any function over 2 L2 misses a frame (HALL's old layout read 8.6,
+  # everything else stays under 0.9). About 40 s of valgrind after the build.
+  cache-probe:
+    name: Cache probe (the unit's L1D and L2)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          fetch-depth: 2
+
+      - name: What changed
+        id: changes
+        run: tools/ci_changes.sh "${{ github.event_name }}" >> "$GITHUB_OUTPUT"
+
+      # The compiler cache, as in host-tests.
+      - name: Compiler cache
+        if: steps.changes.outputs.code == 'true'
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ github.job }}
+          max-size: 300M
+          install: binary
+          save: ${{ github.event_name != 'pull_request' }}
+
+      - name: Install valgrind
+        if: steps.changes.outputs.code == 'true'
+        run: sudo apt-get install -y --no-install-recommends valgrind
+
+      - name: No function over 2 L2 misses a frame
+        if: steps.changes.outputs.code == 'true'
+        env:
+          CXX: ccache g++
+          CC: ccache gcc
+        run: python3 -B tools/cache_probe.py --jobs "$(nproc)" --fail-above 2
 
   checks:
     name: Repo checks
