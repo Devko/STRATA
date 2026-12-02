@@ -358,6 +358,9 @@ int main(int argc, char **argv) {
         tweak_from_file(out);
     }
     tweak_from_env(g_project);
+    // The fields (fader-side WID, duck ...) are what the import and the tweaks set; the MIX page's
+    // parameter bytes mirror them, as a load would make them.
+    for (int t = 0; t < kTracks; t++) kit_mix_to_params(g_project.kit.tracks[t]);
     if (from == nullptr) {
         char dir[512];
         std::snprintf(dir, sizeof dir, "%s/card/ENAGA/DATA/STRATA/PROJECTS/%s", out, kName);
