@@ -11,6 +11,7 @@
 #   make -C host build    build the test binary without running it
 #   make -C host warn -j8   compile core/, dsp/ and app/ at -O1 to catch the warnings only CI's -O1
 #                         sanitizer build sees (a stamp per file, nothing linked or run)
+#   make -C host cacheprobe   the engine for tools/cache_probe.py (cachegrind, the unit's caches)
 #   make -C host clean
 #
 #   make -C host test SANITIZE=1 ENAGA_BUILD=/tmp/asan
@@ -93,7 +94,7 @@ WARN_OUT   := $(OUT)/warn-O1
 WARN_STAMP := $(patsubst $(ROOT)/%.cpp,$(WARN_OUT)/%.ok,$(CORE_SRC) $(DSP_SRC) $(APP_SRC)) \
               $(patsubst $(ROOT)/%.c,$(WARN_OUT)/%.ok,$(DSP_C_SRC))
 
-.PHONY: test list build clean render probe warn starter
+.PHONY: test list build clean render probe warn starter cacheprobe
 warn: $(WARN_STAMP)
 	@echo "warn: $(words $(WARN_STAMP)) sources compile without warnings at -O1"
 
@@ -172,6 +173,17 @@ $(PROBE_BIN): $(PROBE_OBJ)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(PROBE_OBJ) -o $@
 
+# The cache probe (host/cacheprobe.cpp): a factory pattern through the engine with Enaga's heap
+# layout, for tools/cache_probe.py to run under cachegrind with the unit's cache geometry.
+CACHEPROBE_OBJ := $(filter-out $(OUT)/tests/%,$(OBJ)) $(OUT)/tests/fakehost.o $(OUT)/host/cacheprobe.o
+CACHEPROBE_BIN := $(OUT)/strata-cacheprobe
+
+cacheprobe: $(CACHEPROBE_BIN)
+
+$(CACHEPROBE_BIN): $(CACHEPROBE_OBJ)
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(CACHEPROBE_OBJ) -o $@
+
 # The card builder's starter content (host/starter.cpp): re-saves projects through app/storage.cpp
 # and renders the sample pack. It drives the app through tests/apprig, so it links that and the
 # fake host but no test. web/tools/starter.mjs runs it.
@@ -188,4 +200,4 @@ $(STARTER_BIN): $(STARTER_OBJ)
 clean:
 	rm -rf $(OUT)
 
--include $(DEP) $(OUT)/host/render.d $(OUT)/host/probe.d $(OUT)/host/starter.d $(WARN_STAMP:.ok=.d)
+-include $(DEP) $(OUT)/host/render.d $(OUT)/host/probe.d $(OUT)/host/starter.d $(OUT)/host/cacheprobe.d $(WARN_STAMP:.ok=.d)
