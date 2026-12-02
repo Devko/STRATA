@@ -79,6 +79,53 @@ separately.
 All eight pass with cl6x. The top of `stack`'s profile after it: `envelope_steps` 6.95%,
 `VaVoice::run` 6.71%, `strata_svf_inplace` 5.92%, `va_back_lp12` 5.30%, `reverb_chunk` 3.89%.
 GCC-only figures were not taken: the loop is the same C there, compiled by the same GCC.
+
+### The whole engine through the cache model (2026-12-02, cachegrind, not the unit)
+
+HALL's 40 points on the unit came from a layout the emulator cannot see, so every buffer the
+audio path touches was checked for the same thing. `tools/cache_probe.py` runs the host engine
+(`host/cacheprobe.cpp`, with Enaga's heap layout: an 8-byte header a block, allocated in init's
+order) under Valgrind's cachegrind with the unit's geometry (L1D 32 KiB, 2 ways, 64-byte lines;
+L2 256 KiB, 4 ways, 128-byte lines) and prints each function's L2 misses a frame, init's taken
+out by subtracting a 2-bar run from a 6-bar one. Each L2 miss is a DDR round trip on the unit; at
+a guessed 100-200 cycles, one miss a frame is 1.3-2.6 points. Cachegrind allocates L1D on a write
+where the C674x does not and counts no write-backs, so the figures say where the misses are and
+roughly how many, not cycles.
+
+| L2 misses a frame | main (`e473760`) | with #327's HALL stride |
+| --- | --- | --- |
+| A01, classic sends | 0.90 | 0.97 |
+| A01, LONG + HALL | **9.62** (`strata_hall_passes` 8.61) | **1.98** (`strata_hall_passes` 0.76) |
+| A04, classic sends, stress | 2.29 | 2.34 |
+| A04, LONG + HALL, stress | **11.14** (`strata_hall_passes` 8.75) | **3.43** (`strata_hall_passes` 0.88) |
+
+Stress is FM4, WAVE POLY and VA POLY on tracks 5-7 and WID, CHO and SLP on every track. The
+probe finds the HALL problem on its own, at the 8.5 misses a frame `tools/cache_model.py` gives,
+and finds no second one: with #327, no function goes past 0.9 misses a frame. What is left is the
+rings being streamed, which their size makes inherent: HALL 0.76-0.88 (eight lines read and
+written), LONG 0.51-0.63, the eight tracks' SLAP and WID lines 0.86 with SLP on all eight
+(`enaga_delay_read` and `_write_block`), the classic reverb 0.27-0.50 (its 100 KiB of lines do not
+stay in L2 against everything else a block touches), the classic delay 0.15, and BEAT REPEAT's
+ring 0.064, written every block so a repeat has the past to play. No loop interleaves more streams
+in one cache set than the set has ways: every effect but HALL works a line at a time
+(`enaga_delay_read`, `reverb_chunk`), the voices and grains read one source each, and LONG's left
+and right rings sit 18,568 bytes apart modulo a 64 KiB way.
+
+One cost shows only as a burst: when a track's SLAP tail is over, `InsertChain::clear_slap_step`
+zeroes the 128 KiB line 4,096 floats a block, eight blocks. That is 16 KiB of stores a block into
+lines that are not cached, a fill and a write-back each: about 32 KiB of DDR traffic, a guessed 4-6
+points a track for those 11 ms, which the emulator prices at under 1. Tracks whose tails end
+together (STOP with SLAP on several) add up. A smaller chunk would flatten it, but a note that comes
+back mid-clear keeps whatever was not yet cleared, so the sound would change in that case.
+
+Not data: the denormals cost nothing on the unit (the C674x takes a denormal operand as zero and
+flushes a denormal result, with no stall); Enaga marks all of DDR cacheable and STRATA uses no
+uncached or on-chip memory; the largest table read per sample is FM4's 4 KiB sine and WAVE's mip
+levels at 2 KiB, so no table walk outruns L1D. Code is the part the probe cannot judge: its I1
+figures are for x86 code. L1P is 32 KiB direct-mapped, so two functions 32 KiB apart that call
+each other in a loop would evict each other on every call; that depends on the device link, and a
+map of the cl6x build (`tic6x-elf-nm --size-sort` on the ELF) is the way to check it.
+
 ### The synthesis review's taste calls, #307 (2026-11-30, emulator, Enaga v0.4.0)
 
 VA MONO's saturating filter, HAT's band-limited squares and SNARE's snap, on the branch at
