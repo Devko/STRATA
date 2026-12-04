@@ -3839,3 +3839,15 @@ well up. MIXER, REV+, push A: `REV HALL`.
   **MAX `________ %`**. HALL should cost a few points over ROOM, not tens (before the fix,
   switching to HALL added about 40). `____`
 - Repeat W5's LONG + HALL reading and write it beside the old one. `____`
+
+**W132. Every track over USB (5 min, needs a computer with a DAW).** Enaga 0.5.0 firmware, USB
+SPEED HIGH (the default). USB cable to the computer, which shows two recording devices: pick
+**Multitrack** (18 channels; on Windows an ASIO or WASAPI exclusive driver, as shared mode records
+Main alone). A01 playing.
+- Arm 9 stereo tracks in the DAW on Main and Out 1-8 and record: the unit says `USB OUT 1-8 ON`.
+  Each Out is its track alone, after its inserts, fader and pan (Out 1 the kick, and so on); a
+  muted track's Out is silent; the delay, reverb and chorus are on Main only. `____`
+- Stop recording in the DAW: `USB OUT 1-8 OFF`. Recording Main alone (the stereo device) says
+  nothing and sends nothing. `____`
+- The MAX CPU readout over 30 s with the Multitrack device recording, against the same without:
+  **`________ %` / `________ %`**. `____`

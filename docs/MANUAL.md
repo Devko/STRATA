@@ -1621,6 +1621,15 @@ On a computer, `python3 tools/split_stems.py STEMS_3.WAV` writes `STEMS_3_T1.WAV
 1.7 MB a second; a card too slow for that says `STEMS: CARD TOO SLOW`, and the files then have
 gaps.
 
+**Every track over USB.** With Enaga 0.5.0 at USB SPEED HIGH, a computer sees two recording
+devices: **Main** (stereo) and **Multitrack** (18 channels: Main and Out 1-8). While it records the
+Multitrack device, each track also goes to its own output, track 1 to Out 1 through track 8 to
+Out 8, as the STEMS file holds it: after its inserts, fader, pan and mute, before the drum bus and
+the master. The delay, reverb and chorus are on Main only, with the full mix. The screen says
+`USB OUT 1-8 ON` when the recording starts and `USB OUT 1-8 OFF` when it stops. There is nothing to
+switch on; recording Main alone, as Windows' shared mode does, sends nothing more. It costs a few
+points of CPU while it runs.
+
 <p><img src="screens/menu_click.png" width="256" alt="The FUNC menu on CLICK, the first row of its SET part, with COUNT-IN below"></p>
 
 **CLICK and COUNT-IN** (FUNC menu, the first two rows of its SET part). CLICK `ON` clicks every beat while the transport runs, a

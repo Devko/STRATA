@@ -6,6 +6,15 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Added
+
+- **Every track over USB.** While a computer records the unit's Multitrack device (18 channels,
+  Enaga 0.5.0 at USB SPEED HIGH), each track also goes to its own output, track 1 to Out 1 and so
+  on: what it adds to the mix after its inserts, fader, pan and mute, before the drum bus and the
+  master. The delay, reverb and chorus stay on Main with the full mix. The screen says
+  `USB OUT 1-8 ON` and `USB OUT 1-8 OFF` as the recording starts and stops; with nothing
+  recording, nothing is sent.
+
 ### Changed
 
 - **Needs Enaga 0.5.0.** STRATA builds against Enaga 0.5.0, and a build from `main` refuses older
