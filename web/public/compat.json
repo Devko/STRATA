@@ -29,6 +29,14 @@
   },
   "strata": [
     {
+      "version": "0.8.0",
+      "tag": "v0.8.0",
+      "date": "2026-12-04",
+      "asset": "STRATA-v0.8.0-smpltrek.zip",
+      "sha256": "e8f7ee2298aca0389990accf443c8b005d78856e1270ed1d57f442d699e8dee1",
+      "enaga": "0.5.0"
+    },
+    {
       "version": "0.7.1",
       "tag": "v0.7.1",
       "date": "2026-12-02",

@@ -6,7 +6,7 @@ the project file format or the controls.
 
 ## [Unreleased]
 
-## [0.8.0] - {{RELEASE_DATE}}
+## [0.8.0] - 2026-12-04
 
 STRATA on **Enaga 0.5.0** (#332 to #337): every track to its own USB output while a computer
 records, the starter projects inside the app, and the files for Enaga's Apps page. **Every update
@@ -23,7 +23,7 @@ Release notes: [docs/release/v0.8.0.md](docs/release/v0.8.0.md).
 
 ### Known limits
 
-- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} USB OUT 1-8 (W132), ADD
+- Tested on one SmplTrek, with the cl6x build. The unit read 15-28% on A01 with a build from after 0.5.0; 0.8.0 itself has not been read on the unit yet. USB OUT 1-8 (W132), ADD
   STARTERS (W133) and 0.7.1's HALL fix (W131) have not been checked on the unit yet; the emulator
   models neither caches nor USB.
 - **Enaga 0.5.0 exactly.** 0.8.0 checks the firmware's host table and does not run on 0.4.0 or
