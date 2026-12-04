@@ -304,7 +304,8 @@ pins. Moving the pin is Roland's decision; once made, one commit, in this order:
    `tools/build.sh` with GCC **and** with cl6x, then `tools/scenarios.sh`. Record any load change
    in `docs/BUDGET.md`.
 4. Update the pin in `CLAUDE.md`, `docs/ENAGA_API.md`, `THIRD_PARTY_NOTICES.md` (the check fails
-   until those three name the new tag and hash), and this section.
+   until those three name the new tag and hash), `"enaga"` in `enaga-app.json` (Enaga's Apps
+   page; the check fails until it names the new release), and this section.
 5. `tools/enaga_check.sh` passes.
 
 The emulator moves the same way, by `STRATA_EMULATOR_COMMIT` in `tools/env.sh`, then

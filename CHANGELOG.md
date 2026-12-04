@@ -6,6 +6,13 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Added
+
+- **Ready for Enaga's Apps page.** The repository describes STRATA for the page that lists Enaga
+  apps (`enaga-app.json`), and each release carries `STRATA.ENA`, the same app as in the zip,
+  which the page installs or runs straight from the browser. The page lists a full release, not
+  a pre-release.
+
 ### Changed
 
 - **Needs Enaga 0.5.0.** STRATA builds against Enaga 0.5.0, and a build from `main` refuses older
