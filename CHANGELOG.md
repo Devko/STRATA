@@ -6,6 +6,14 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Changed
+
+- **Needs Enaga 0.5.0.** STRATA builds against Enaga 0.5.0, and a build from `main` refuses older
+  firmware: install `enaga-v0.5.0-smpltrek.zip` first. 0.5.0 brings a faster USB drive, catches an
+  app that hangs with interrupts off, and its compiler fixes a float-to-double conversion that
+  could go wrong next to a branch. Recording or playing audio over high-speed USB costs Enaga about
+  3 to 7% of the CPU while it runs; USB SPEED FULL avoids it.
+
 ## [0.7.1] - {{RELEASE_DATE}}
 
 A bug fix release on 0.7.0 (#325 to #329): the HALL reverb's cost on the unit, the docs

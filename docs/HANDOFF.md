@@ -35,7 +35,7 @@ the top of `docs/UNIT_CHECKLIST.md` is the next pass.
 | memory | init takes **103.92 MiB of a 120 MiB heap**: 16.08 MiB spare against an 8 MiB headroom rule. `tests/test_memory.cpp` itemises it. Never checked on the unit |
 | milestones | M0–M7 code-complete; every load and feel exit criterion waits for the unit (`docs/PLAN.md`) |
 | VA POLY | 2.16 points per voice with cl6x, 3.82 GCC-only (emulator). **A shared budget of 12 voices across all tracks** (`Engine::kPolyVoiceBudget`), WAVE POLY and FM4 included, unison counting two a note; provisional until the unit's readings |
-| Enaga | pinned at release **v0.4.0 (`7487bbf`)** since 2026-11-27; the unit must run Enaga 0.4.0 firmware. `tools/enaga_check.sh` passes |
+| Enaga | pinned at release **v0.5.0 (`5adbf62`)** since 2026-12-04; the unit must run Enaga 0.5.0 firmware. `tools/enaga_check.sh` passes |
 | branches | work lands on `main` through PRs; merges need Roland's go-ahead in the thread |
 
 ## What to do next, in order
@@ -267,16 +267,21 @@ file-scope, never locals), `fresh()`, `pump()`, `pump_until_idle()`, `settle()`,
 ### 8. Upstream, and moving the Enaga pin
 
 [seawaffle/enaga#1](https://github.com/seawaffle/enaga/pull/1) is open: it keeps libgcc's unwinder
-out of an app's link. It is not in v0.4.0 either. **Never modify `third_party/enaga`**; Enaga bugs go
+out of an app's link. It is not in v0.5.0 either. **Never modify `third_party/enaga`**; Enaga bugs go
 upstream with a failing case.
 
-The pin is **release v0.4.0 (`7487bbf`)** (moved from v0.3.0 on 2026-11-27, Roland's call for the
-v0.5 release candidate; v0.3.0 had come from v0.2.0 on 2026-11-25 and added a `battery` entry to the
+The pin is **release v0.5.0 (`5adbf62`)** (moved from v0.4.0 on 2026-12-04, Roland's call; the
+emulator moved with it to smpltrek-re `4768bf3`, the commit Enaga 0.5.0's own CI uses, as 0.5.0's
+hang backstop needs its exception combiner). v0.5.0 keeps ABI 0, appends `usb_send`/`usb_outputs` to
+the host table (so a STRATA built at v0.5.0 refuses 0.4.0 firmware), and its GCC build script
+patches two C6x back-end bugs (float-to-double next to a branch; compare-and-swap), so
+`tools/build_toolchain.sh` has to run again after the move. Enaga's `tools/check_dp2_slots.py`
+scans an ELF for the first. v0.4.0 had come from v0.3.0 on 2026-11-27 (the v0.5 release candidate; v0.3.0 had come from v0.2.0 on 2026-11-25 and added a `battery` entry to the
 host table). v0.4.0 keeps the host table and ABI 0, and brings firmware fixes STRATA gains from:
 MIDI clock over USB MIDI and no wrong tempo after a long pause, Enaga's own share of an audio block
 down from about 7,000 to 2,600 cycles, FAT32's FSInfo written correctly, multi-sector SD reads and
 writes, the watchdog fed while a large package loads, and a USB debug port with remote key input
-(`tools/usb_debug.py`), a candidate for scripting unit checks. The unit needs 0.4.0 firmware. The rule is to pin release
+(`tools/usb_debug.py`), a candidate for scripting unit checks. The unit needs the pinned version's firmware. The rule is to pin release
 tags only, and the one that matches the firmware on the unit: Enaga's loader checks nothing but `ENAGA_ABI_VERSION` (still 0),
 so headers and firmware can drift apart with nothing failing. On the unit, v0.2.0 logged one
 unreproduced crash on CHECK's MIDI page; the fix for a stalled USB host holding up DIN is in

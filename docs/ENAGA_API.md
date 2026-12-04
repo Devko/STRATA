@@ -1,8 +1,8 @@
 # Enaga API cheat sheet
 
 **Every signature here was read out of the headers at the pinned commit `1b41111` and compiled,
-and re-checked against release `v0.2.0` (`3da7f89`), release `v0.3.0` (`4878b7c`) and release
-`v0.4.0` (`7487bbf`), the current pin.** Between them, nothing STRATA uses changed: `midi.hpp` gained comments, `abi.h` an optional
+and re-checked against release `v0.2.0` (`3da7f89`), release `v0.3.0` (`4878b7c`), release
+`v0.4.0` (`7487bbf`) and release `v0.5.0` (`5adbf62`), the current pin.** Between them, nothing STRATA uses changed: `midi.hpp` gained comments, `abi.h` an optional
 package icon flag (v0.2.0), `ENAGA_INPUT_USB` and a `battery` entry appended to `enaga_host_t`
 (v0.3.0, `enaga::system::battery()`), and `<enaga/string.h>` is new. `<enaga/ui.hpp>` (much larger
 in v0.3.0) and `<enaga/bytes.hpp>` are not used by STRATA. `ENAGA_ABI_VERSION` is still 0, but the
@@ -13,7 +13,12 @@ more, `DcBlocker`, `dynamics.hpp`, `sample.hpp`, `voices.hpp`, `sequencer.hpp`, 
 `queue.hpp`, `wav::Writer`, `testing.hpp`). Behaviour that moved: `Settings::save()` returns
 `load()`'s error after a load that failed, instead of overwriting the file; `midi_send` refuses
 data that does not start with a status byte; `Envelope::render` fills a held sustain without
-stepping (same values, faster). The pin still has to match the unit's firmware.
+stepping (same values, faster). v0.5.0 changes no signature here either: `enaga_host_t` gains
+`usb_send` and `usb_outputs` at its end (`enaga::usb::send()`/`outputs()`, `ENAGA_USB_OUTPUTS`),
+`ENAGA_ABI_VERSION` is still 0, and from v0.5.0 the table only grows at its end. An app built at
+v0.5.0 refuses older firmware (its runtime checks the table's size); apps built at v0.4.0 run on
+v0.5.0. `update(ms)` gets the time at the call, not at the start of the main-loop pass. 8- and
+16-bit atomic read-modify-write links from v0.5.0. The pin still has to match the unit's firmware.
 Nothing is from memory. If something you need is missing, read the header — do not guess a name,
 because the plausible guesses are mostly wrong (`Oscillator::set`, `SvfCoefficients::set`,
 `Envelope::gate`, `--version` on cl6x: all invented, all wrong).
