@@ -8,7 +8,7 @@ on single features (LFO, MOD slots, LOCK, choke, arps and the rest) are in
 [DESIGN_NOTES.md](DESIGN_NOTES.md). When a fact here becomes stale, fix it here or delete it; do
 not append a history. Measurements go to `docs/BUDGET.md`, releases to `CHANGELOG.md`.
 
-**STRATA runs on the unit and has nine releases**, v0.1.0 to v0.7.1 (`docs/PLAN.md` has the
+**STRATA runs on the unit and has ten releases**, v0.1.0 to v0.8.0 (`docs/PLAN.md` has the
 table). v0.5.0 (2026-11-27, Enaga 0.4.0) was planned as the release candidate for 1.0; Roland lifted
 the feature freeze on 2026-11-28, and **v0.6.0** (Enaga 0.4.0, PRs #211-#262) carries what came
 after it: the CPU guard fix, triplets, stereo width and the chorus send, JAM REC, ENERGY, Track
@@ -16,7 +16,7 @@ Launch with CAPTURE, VariSpeed, song sections, ARR REC, TRANSPOSE, the line inpu
 sounds, WAVE scan and PERFORM's FUNC layer. **v0.7.0** (Enaga 0.4.0, PRs #265-#283) is the
 techno sound work: KICK's PNCH, TAIL and TAPS, CLAP and CYM, the master push, clipper and drum
 bus, SLAP, WID on every track, LFO SLOW, GENERATE's types and 71 re-voiced presets. Their combined CPU cost is `scenario_stack` (`docs/BUDGET.md`, "Everything turned up").
-**v0.7.1** (PRs #325-#329) fixes HALL's cache thrashing on the unit, not yet measured there (W131), and the MIDI importer. On the unit, v0.3.1 and builds from `main` boot and
+**v0.7.1** (PRs #325-#329) fixes HALL's cache thrashing on the unit, not yet measured there (W131), and the MIDI importer. **v0.8.0** (PRs #332-#337) moves to Enaga 0.5.0 and adds USB OUT 1-8, ADD STARTERS and the Apps page files (W132, W133 not yet walked). On the unit, v0.3.1 and builds from `main` boot and
 play; A01 reads 15-28% on the top line and dense generated parts 40-60% (Roland, 2026-11-27).
 Most of what came after v0.2.0 has not been walked through on the unit yet: the walkthrough at
 the top of `docs/UNIT_CHECKLIST.md` is the next pass.

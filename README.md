@@ -11,7 +11,7 @@ trig conditions, and a performance layer built for long live sets. An
 [![CI](https://github.com/Devko/STRATA/actions/workflows/ci.yml/badge.svg)](https://github.com/Devko/STRATA/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Devko/STRATA?include_prereleases&label=release)](https://github.com/Devko/STRATA/releases)
 ![Platform](https://img.shields.io/badge/platform-SmplTrek-informational)
-![Runs on](https://img.shields.io/badge/runs%20on-Enaga%20v0.4.0-blueviolet)
+![Runs on](https://img.shields.io/badge/runs%20on-Enaga%20v0.5.0-blueviolet)
 ![Licence](https://img.shields.io/badge/licence-MIT-green)
 
 [Try it](#try-it) · [Highlights](#highlights) · [Documentation](#documentation) ·
@@ -52,20 +52,24 @@ same Enaga version, tick "STRATA only". The starter content, ticked by default, 
 projects to jam on (techno, deep house, dub, ambient, electro, synthwave, breakbeat), a sample
 pack rendered by STRATA's own machines, and a one-page quick start.
 
-**By hand:** STRATA needs two downloads: **Enaga 0.4.0**, the firmware, from Enaga's own release, and the
+**From the browser:** with Enaga 0.5.0 on the unit, [Enaga's Apps page](https://seawaffle.github.io/enaga/apps/)
+tries or installs STRATA over USB from Chrome or Edge. It carries the app alone; ADD STARTERS on
+the PROJECTS page writes the ten starter projects to the card.
+
+**By hand:** STRATA needs two downloads: **Enaga 0.5.0**, the firmware, from Enaga's own release, and the
 **STRATA zip**, which holds only the app.
 
-1. **Install Enaga 0.4.0** (once). Download `enaga-v0.4.0-smpltrek.zip` from
-   [Enaga's v0.4.0 release](https://github.com/seawaffle/enaga/releases/tag/v0.4.0), copy the
+1. **Install Enaga 0.5.0** (once). Download `enaga-v0.5.0-smpltrek.zip` from
+   [Enaga's v0.5.0 release](https://github.com/seawaffle/enaga/releases/tag/v0.5.0), copy the
    `SmplTrek.bin` inside it to the root of the SD card, hold **HOME** while switching on, and
    choose **SYSTEM UPDATE**.
-2. **Download STRATA**: `STRATA-v0.7.0-smpltrek.zip` from
+2. **Download STRATA**: `STRATA-v0.7.1-smpltrek.zip` from
    [Releases](https://github.com/Devko/STRATA/releases).
 3. **Copy the app** `SD-CARD/ENAGA/APPS/STRATA/APP.ENA` to `/ENAGA/APPS/STRATA/APP.ENA` on the
    card, and switch on. The factory project plays on PLAY.
 
 Do the [quick checks](docs/INSTALL.md#before-you-install) before step 1. Updating from
-STRATA 0.4.0 or earlier needs step 1 too (they ran on older Enaga versions); after that, an update is
+STRATA 0.7.1 or earlier needs step 1 too (they ran on older Enaga versions); after that, an update is
 step 3 only while the Enaga version stays the same, and your projects stay on the card. An
 official SmplTrek update restores the unit completely, because neither Enaga nor STRATA writes
 the SPI flash or touches the bootloader. Enaga's developer reports that flashing back and forth
@@ -144,7 +148,7 @@ The full tour, with the factory kit and every effect, is in
 ## Status
 
 <!-- release-status: tools/publish_release.sh rewrites the next line -->
-**[v0.7.0](https://github.com/Devko/STRATA/releases/tag/v0.7.0)**, released 2026-12-01, is the current release, for **Enaga 0.4.0**.
+**[v0.7.1](https://github.com/Devko/STRATA/releases/tag/v0.7.1)**, released 2026-12-02, is the current release, for **Enaga 0.4.0**.
 Development continues on `main` before a stable 1.0 ([CHANGELOG.md](CHANGELOG.md), "Unreleased",
 has what is new since the release), and [docs/PLAN.md](docs/PLAN.md) has the way to 1.0.
 Releases have run on the unit: the default beat loads the CPU under 30%, and long, heavy play on
