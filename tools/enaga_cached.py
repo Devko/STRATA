@@ -164,8 +164,10 @@ def wrap_compile(build_app, paths):
         h.update(_headers_digest(ENAGA / "include").encode())
         return h.hexdigest()
 
-    def compile_source(src, out, name=None):
+    def compile_source(src, out, name=None, checks=False):
         root = cache_root()
+        if checks:                                  # build_app --checks (Enaga 0.5.0): not cached
+            return real(src, out, name, checks=True)
         if root is None:
             return real(src, out, name)
         src, out = Path(src), Path(out)
@@ -205,11 +207,14 @@ def wrap_build_app(build_app, paths):
     real = build_app.build
     precompile = wrap_compile(build_app, paths) if os.environ.get("STRATA_OBJ_CACHE", "on") != "off" else None
 
-    def build(app_dir, out, name=None, app_version=1):
+    def build(app_dir, out, name=None, app_version=1, checks=False):
+        # checks: build_app --checks (Enaga 0.5.0), passed on only when set, so a build_app
+        # without it still works; part of the key, and its objects are never cached.
+        extra = {"checks": True} if checks else {}
         if cache_root() is None:
-            return real(app_dir, out, name, app_version)
+            return real(app_dir, out, name, app_version, **extra)
         h = hashlib.sha256(b"strata build_app cache v1\n")
-        h.update(f"args {name} {app_version}\n".encode())
+        h.update(f"args {name} {app_version}{' checks' if checks else ''}\n".encode())
         _hash_tree(h, app_dir, "app")
         _hash_tree(h, ENAGA / "include", "include")
         _hash_tree(h, ENAGA / "runtime", "runtime")
@@ -225,9 +230,9 @@ def wrap_build_app(build_app, paths):
             shutil.copyfile(entry / "app.elf", out / "app.elf")
             _say(f"app build cached ({key[:12]})")
             return {**meta, "package": (entry / "package.bin").read_bytes(), "elf": out / "app.elf"}
-        if precompile is not None:
+        if precompile is not None and not checks:
             precompile(app_dir, out)
-        result = real(app_dir, out, name, app_version)
+        result = real(app_dir, out, name, app_version, **extra)
 
         def write(folder):
             (folder / "package.bin").write_bytes(result["package"])
