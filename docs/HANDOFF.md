@@ -355,6 +355,15 @@ crash's reason and PC show there and in `usb_debug.py status`). It wraps Enaga's
   and a build at one Enaga version refuses another's firmware, so the script reads the unit's
   `VERSION` first and stops when it is not the pinned one (`firmware/build.py`'s `VERSION`).
 
+**Windows MIDI Services.** On Roland's PC (Windows 11 with the new MIDI stack) the debug port
+once answered `usb_debug.py`'s first process and then stayed silent, even to a hello, while
+Enaga's Connect page (https://seawaffle.github.io/enaga/connect/, Chrome or Edge, Web MIDI) sent
+the same build and ran it (2026-12-04). So `tools/send_app.py` does the version check, the send
+and the log over one connection and closes the ports when done, and when the port does not answer
+it prints that fallback with the package's Windows path. A replug may clear it. If it keeps
+happening, the next step is a trace on that PC: several `status` calls in one process against one
+per process, to tell the WinMM layer from the unit.
+
 `run` is the default because a card holding a known-good install stays as it was: switch off
 and the installed STRATA comes back. A card for a release check or a long session is still built
 the usual way, or sent with `--install`.
