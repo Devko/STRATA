@@ -28,9 +28,9 @@
 #
 #   tools/ti_ab.sh --variants "head speed5 spec relaxed flags" --scenarios "factory genload ..."
 #
-# Each variant is a detached git worktree under $STRATA_AB_DIR (default ~/strata-ab, off /mnt/d
+# Each variant is an export of its commit (git archive) under $STRATA_AB_DIR (default ~/strata-ab, off /mnt/d
 # for speed) with its own ENAGA_BUILD, so nothing here touches this checkout's build/ or stage.
-# Enaga and the emulator are shared by symlink, read-only. The worktrees are removed at the end.
+# Enaga and the emulator are shared by symlink, read-only. The trees are removed at the end.
 #
 # The audio check renders the same seconds of the default beat from each variant at 32 bits and
 # compares them with `head`. Every change in the pass is meant to be bit-exact, so anything but
@@ -73,11 +73,12 @@ fi
 strata_require_toolchain || exit 1
 
 if [ -z "$BASE" ]; then
-    git fetch -q origin main 2>/dev/null || true
-    BASE=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main)
+    "$STRATA_GIT" fetch -q origin main 2>/dev/null || true
+    BASE=$("$STRATA_GIT" merge-base HEAD origin/main 2>/dev/null || "$STRATA_GIT" merge-base HEAD main)
 fi
-HEAD_REF=$(git rev-parse HEAD)
-if ! git diff --quiet HEAD -- core dsp app; then
+HEAD_REF=$("$STRATA_GIT" rev-parse HEAD | tr -d '\r')
+BASE=$(printf '%s' "$BASE" | tr -d '\r')
+if ! "$STRATA_GIT" diff --quiet HEAD -- core dsp app; then
     echo "note: core/, dsp/ or app/ has uncommitted changes; the variants build HEAD ($HEAD_REF)," >&2
     echo "      not the working tree." >&2
 fi
@@ -102,11 +103,14 @@ set_flag() {    # set_flag <tree> <NAME> <0|1>
     grep -q "^#define $2 $3\$" "$1/dsp/tihints.h" || { echo "error: could not set $2 in $1" >&2; return 1; }
 }
 
-make_tree() {   # make_tree <variant> -> prints the worktree path
+make_tree() {   # make_tree <variant> -> prints the tree path
     local v="$1" tree="$AB/tree-$1" ref="$HEAD_REF"
     [ "$v" = "base" ] && ref="$BASE"
-    git worktree remove --force "$tree" > /dev/null 2>&1 || rm -rf "$tree"
-    git worktree add -q --detach "$tree" "$ref" || return 1
+    # A plain export of <ref>, not a git worktree: in a worktree made by Windows git (Roland's PC,
+    # $STRATA_GIT is git.exe) WSL's git cannot add one, and git.exe cannot write to $HOME.
+    rm -rf "$tree"
+    mkdir -p "$tree"
+    "$STRATA_GIT" archive "$ref" | tar -x -C "$tree" || return 1
     rm -rf "$tree/third_party/enaga"
     ln -s "$ROOT/third_party/enaga" "$tree/third_party/enaga"
     if [ -d "$ROOT/third_party/smpltrek-re" ]; then
@@ -167,7 +171,7 @@ echo "emulator = $EMULATOR_DIR ($(git -C "$EMULATOR_DIR" rev-parse --short HEAD 
 echo
 
 for v in $VARIANTS; do
-    make_tree "$v" > /dev/null || { echo "error: no worktree for $v" >&2; exit 1; }
+    make_tree "$v" > /dev/null || { echo "error: no tree for $v" >&2; exit 1; }
 done
 
 COMPILERS="cl6x"
@@ -235,7 +239,6 @@ for v in variants:
 PY
 
 for v in $VARIANTS; do
-    git worktree remove --force "$AB/tree-$v" > /dev/null 2>&1 || true
+    rm -rf "$AB/tree-$v"
 done
-git worktree prune
 echo "raw results: $RESULTS"
