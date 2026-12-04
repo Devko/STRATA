@@ -610,6 +610,17 @@
             }
         }
 
+        // USB's Out 1-8 (Engine::send_usb): a computer has started or stopped recording the
+        // Multitrack device. Said on the screen, and as `usb <0|8>` for the emulator scenario.
+        {
+            const uint8_t usb = engine_.status().usb_stems.load(std::memory_order_relaxed);
+            if (usb != usb_stems_seen_) {
+                usb_stems_seen_ = usb;
+                enaga::log(usb != 0 ? "usb 8" : "usb 0");
+                notice(usb != 0 ? "USB OUT 1-8 ON" : "USB OUT 1-8 OFF");
+            }
+        }
+
         // A streamed file the card could not keep up with (app/storage.hpp, "streaming"): the
         // audio side played silence where frames were missing. Said once, then not again for a
         // couple of seconds, so a slow card is visible without the screen saying nothing else.

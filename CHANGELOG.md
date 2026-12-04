@@ -8,6 +8,12 @@ the project file format or the controls.
 
 ### Added
 
+- **Every track over USB.** While a computer records the unit's Multitrack device (18 channels,
+  Enaga 0.5.0 at USB SPEED HIGH), each track also goes to its own output, track 1 to Out 1 and so
+  on: what it adds to the mix after its inserts, fader, pan and mute, before the drum bus and the
+  master. The delay, reverb and chorus stay on Main with the full mix. The screen says
+  `USB OUT 1-8 ON` and `USB OUT 1-8 OFF` as the recording starts and stops; with nothing
+  recording, nothing is sent.
 - **Ready for Enaga's Apps page.** The repository describes STRATA for the page that lists Enaga
   apps (`enaga-app.json`), and each release carries `STRATA.ENA`, the same app as in the zip,
   which the page installs or runs straight from the browser. The page lists a full release, not

@@ -1032,6 +1032,7 @@ private:
     int len_repeat_key_ = -1;      // the octave key held with FUNC, or -1
     uint32_t len_repeat_due_ms_ = 0;
     uint8_t frozen_seen_ = 0;                   // Status::frozen as update() last saw it
+    uint8_t usb_stems_seen_ = 0;                // Status::usb_stems as update() last saw it
     const char *freeze_error_seen_ = nullptr;   // and Storage::freeze_error
     uint16_t rolling_pads_ = 0;                 // per track: its pad is rolling (Cmd::note_repeat)
     uint8_t roll_velocity_[kTracks] = {};       // the last velocity sent for each roll
