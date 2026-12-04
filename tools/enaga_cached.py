@@ -50,11 +50,25 @@ ENAGA = Path(os.environ.get("ENAGA_ROOT", STRATA / "third_party" / "enaga")).res
 # stays identical. --opt_for_speed=5: 1,058 cycles a block less (0.21 points; 0.66 on `stack`),
 # the same audio to the sample (2026-12-04).
 TI_FLAGS = ["--opt_for_speed=5"]
+# STRATA sources that keep Enaga's flags alone (file names). STRATA_TI_FLAGS_EXCEPT replaces it.
+TI_FLAGS_EXCEPT = []
 
 
-def ti_flags():
+def ti_flags(src=None):
+    """The extra cl6x flags for `src` (a STRATA *.ti.c), or the list in force when src is None."""
     value = os.environ.get("STRATA_TI_FLAGS")
-    return list(TI_FLAGS) if value is None else value.split()
+    flags = list(TI_FLAGS) if value is None else value.split()
+    if src is not None:
+        skip = os.environ.get("STRATA_TI_FLAGS_EXCEPT")
+        skip = TI_FLAGS_EXCEPT if skip is None else skip.split()
+        if Path(src).name in skip:
+            return []
+    return flags
+
+
+def ti_flags_except():
+    skip = os.environ.get("STRATA_TI_FLAGS_EXCEPT")
+    return list(TI_FLAGS_EXCEPT) if skip is None else skip.split()
 
 
 def is_strata_source(src):
@@ -112,7 +126,7 @@ def _toolchain(h, paths):
     h.update(f"ti {paths.TI_CGT} {ti}\n".encode())
     if ti:
         _hash_tool(h, Path(paths.TI_CGT) / "bin" / "cl6x")
-        h.update(f"strata ti flags {ti_flags()!r}\n".encode())
+        h.update(f"strata ti flags {ti_flags()!r} except {ti_flags_except()!r}\n".encode())
 
 
 def _store(kind, key, write):
@@ -176,7 +190,7 @@ def wrap_compile(build_app, paths):
         h = hashlib.sha256(b"strata object cache v1\n")
         if ti:
             h.update(repr(build_app.TIFLAGS).encode())
-            h.update(repr(ti_flags() if is_strata_source(src) else []).encode())
+            h.update(repr(ti_flags(src) if is_strata_source(src) else []).encode())
             _hash_tool(h, Path(paths.TI_CGT) / "bin" / "cl6x")
             h.update(_headers_digest(Path(paths.TI_CGT) / "include").encode())
         else:
@@ -237,7 +251,7 @@ def wrap_ti_flags(build_app, paths):
     real = build_app.compile_ti
 
     def compile_ti(src, obj, cwd):
-        extra = ti_flags()
+        extra = ti_flags(src)
         if not extra or not is_strata_source(src):
             return real(src, obj, cwd)
         cl6x = Path(paths.TI_CGT) / "bin" / "cl6x"

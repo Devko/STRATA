@@ -120,6 +120,9 @@ def test_ti_flags(check, enaga):
         os.environ["STRATA_TI_FLAGS"] = "--opt_for_speed=5 -mh64"
         build_app.compile_ti("/stage/valoops.ti.c", "/o/v.o", "/o")
         build_app.compile_ti(str(enaga / "runtime" / "dsp" / "svf.c"), "/o/s.o", "/o")
+        os.environ["STRATA_TI_FLAGS_EXCEPT"] = "sampleloops.ti.c"
+        build_app.compile_ti("/stage/sampleloops.ti.c", "/o/s.o", "/o")
+        del os.environ["STRATA_TI_FLAGS_EXCEPT"]
         os.environ["STRATA_TI_FLAGS"] = ""
         build_app.compile_ti("/stage/valoops.ti.c", "/o/v.o", "/o")
     finally:
@@ -127,7 +130,8 @@ def test_ti_flags(check, enaga):
     check(calls[0][:4] == ["/ti/bin/cl6x", "-O3", "--opt_for_speed=5", "-mh64"],
           "STRATA_TI_FLAGS follow Enaga's TIFLAGS on STRATA's loops")
     check("--opt_for_speed=5" not in calls[1], "Enaga's DSP library keeps Enaga's flags")
-    check(calls[2] == ["cl6x", "-O3", "/stage/valoops.ti.c"], "an empty STRATA_TI_FLAGS adds nothing")
+    check(calls[2] == ["cl6x", "-O3", "/stage/sampleloops.ti.c"], "a file in STRATA_TI_FLAGS_EXCEPT keeps Enaga's flags")
+    check(calls[3] == ["cl6x", "-O3", "/stage/valoops.ti.c"], "an empty STRATA_TI_FLAGS adds nothing")
 
 
 def main():
