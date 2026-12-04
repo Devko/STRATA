@@ -16,7 +16,7 @@ Launch with CAPTURE, VariSpeed, song sections, ARR REC, TRANSPOSE, the line inpu
 sounds, WAVE scan and PERFORM's FUNC layer. **v0.7.0** (Enaga 0.4.0, PRs #265-#283) is the
 techno sound work: KICK's PNCH, TAIL and TAPS, CLAP and CYM, the master push, clipper and drum
 bus, SLAP, WID on every track, LFO SLOW, GENERATE's types and 71 re-voiced presets. Their combined CPU cost is `scenario_stack` (`docs/BUDGET.md`, "Everything turned up").
-**v0.7.1** (PRs #325-#329) fixes HALL's cache thrashing on the unit, not yet measured there (W131), and the MIDI importer. **v0.8.0** (PRs #332-#337) moves to Enaga 0.5.0 and adds USB OUT 1-8, ADD STARTERS and the Apps page files (W132, W133 not yet walked). On the unit, v0.3.1 and builds from `main` boot and
+**v0.7.1** (PRs #325-#329) fixes HALL's cache thrashing on the unit, not yet measured there (W131), and the MIDI importer. **v0.8.0** (PRs #332-#337) moves to Enaga 0.5.0 and adds USB OUT 1-8, ADD STARTERS and the Apps page files; it is the first full release (GitHub's Latest, so Enaga's Apps page lists it), published before W131-W133 were walked (Roland, 2026-12-04). On the unit, v0.3.1 and builds from `main` boot and
 play; A01 reads 15-28% on the top line and dense generated parts 40-60% (Roland, 2026-11-27).
 Most of what came after v0.2.0 has not been walked through on the unit yet: the walkthrough at
 the top of `docs/UNIT_CHECKLIST.md` is the next pass.
@@ -43,8 +43,10 @@ the top of `docs/UNIT_CHECKLIST.md` is the next pass.
 0. **There is no feature freeze** (Roland, 2026-11-28: development comes before a stable
    release). Features keep landing on `main`; 1.0 comes when Roland says so. No thread tags or
    releases on its own: a release runs from its own thread (`docs/release/RELEASING.md`).
-1. **On the unit: the walkthrough** at the top of `docs/UNIT_CHECKLIST.md`: N1-N7 (Enaga 0.4),
-   the smoke test S1-S20, then the W items, on a cl6x build from `main` with Enaga 0.4.0 firmware.
+1. **On the unit: W131-W133 first** (HALL's cost, USB OUT 1-8, ADD STARTERS: 0.8.0 is listed on
+   the Apps page without them), then the walkthrough at the top of `docs/UNIT_CHECKLIST.md`:
+   N1-N7, the smoke test S1-S20 and the W items, on a cl6x build from `main` with Enaga 0.5.0
+   firmware.
 2. **Write the readings down where they belong**: unit rows in `docs/BUDGET.md` (MAX from SETUP
    on A01 and on GENERATE, to pin both ratios), ticks in the reference half of
    `docs/UNIT_CHECKLIST.md`, the Unit column of `docs/FEATURES.md`, and anything odd as an issue
