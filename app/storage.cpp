@@ -2,6 +2,7 @@
 #include "storage.hpp"
 
 #include "factory.hpp"
+#include "starterpack.hpp"
 #include "zones.hpp"
 #include "masterloops.h"   // strata_stem_pack16
 
@@ -568,6 +569,122 @@ bool Storage::request_delete(const char *name) {
     copy_name(op_from_, name, kNameBytes);
     op_pending_ = Op::remove;
     return true;
+}
+
+// --- the built-in starter projects ---------------------------------------------
+//
+// core/starterpack.hpp has them; this writes them. step_ is the index of the next file across
+// every project. A project's first file checks whether the card has that project already (its
+// PROJECT.BIN, or the .TMP an interrupted save leaves, which reads fall back to): if so the whole
+// project is passed over, so a starter the user has changed and saved keeps its changes. A
+// folder without one -- a pulled card's half-written starter -- is written over.
+
+bool Storage::request_starters() {
+    if (!card_usable_ || starters_pending_ || job_ == Job::starters) return false;
+    starters_pending_ = true;
+    return true;
+}
+
+void Storage::end_starters(const char *error) {
+    char *out = starters_text_;
+    const char *end = starters_text_ + sizeof starters_text_ - 1;
+    char line[48];
+    char *log = line;
+    const char *log_end = line + sizeof line - 1;
+    if (error != nullptr) {
+        append_text(out, "STARTERS FAILED ", end);
+        append_text(out, error, end);
+        append_text(log, "starters failed ", log_end);
+        append_text(log, error, log_end);
+    } else {
+        if (starters_added_ == 0) {
+            append_text(out, "STARTERS ALL THERE", end);
+        } else {
+            append_text(out, "ADDED ", end);
+            append_number(out, uint32_t(starters_added_), end);
+            if (starters_there_ == 0) {
+                append_text(out, " STARTERS", end);
+            } else {
+                append_text(out, " ", end);
+                append_number(out, uint32_t(starters_there_), end);
+                append_text(out, " THERE", end);
+            }
+        }
+        append_text(log, "starters added ", log_end);
+        append_number(log, uint32_t(starters_added_), log_end);
+        append_text(log, " there ", log_end);
+        append_number(log, uint32_t(starters_there_), log_end);
+    }
+    *out = '\0';
+    *log = '\0';
+    enaga::log(line);
+    starters_message_ = starters_text_;
+    finish_job(error);
+}
+
+void Storage::step_starters() {
+    const int index = step_;
+    if (index >= starter_file_count()) {
+        end_starters(nullptr);
+        return;
+    }
+    int p = 0;
+    while (p + 1 < starter_project_count() && starter_project(p + 1).first_file <= index) p++;
+    const StarterProject &project = starter_project(p);
+    const StarterFile &file = starter_file(index);
+    char path[ENAGA_FILE_PATH_MAX + 1];
+
+    if (index == project.first_file) {
+        enaga::files::Info info;
+        bool there = false;
+        const char *const leaves[] = {kProjectFile, kProjectTmpFile};
+        for (const char *leaf : leaves) {
+            if (!named_path(path, sizeof path, project.name, leaf)) {
+                end_starters("BAD PATH");
+                return;
+            }
+            const int32_t got = enaga::files::info(path, info);
+            if (got == ENAGA_FILE_OK) {
+                there = true;
+            } else if (got != ENAGA_FILE_NOT_FOUND) {
+                end_starters(enaga::files::error_name(got));
+                return;
+            }
+        }
+        if (there) {
+            starters_there_++;
+            step_ = project.first_file + project.file_count;
+            return;
+        }
+        if (!named_path(path, sizeof path, project.name, nullptr)) {
+            end_starters("BAD PATH");
+            return;
+        }
+        const int32_t made = enaga::files::make_folder(path);
+        if (made < 0) {
+            end_starters(enaga::files::error_name(made));
+            return;
+        }
+    }
+
+    // One file this pass: unpacked into file_ (the largest is a bank, which file_ is sized for)
+    // and saved. A save is blocking, about 100 KB at a time.
+    const int32_t bytes = starter_unpack(file, file_, kFileBytes);
+    if (bytes < 0) {
+        end_starters("DAMAGED");
+        return;
+    }
+    if (!named_path(path, sizeof path, project.name, file.leaf)) {
+        end_starters("BAD PATH");
+        return;
+    }
+    const int32_t wrote = enaga::files::save(path, file_, uint32_t(bytes));
+    if (wrote < 0) {
+        end_starters(enaga::files::error_name(wrote));
+        return;
+    }
+    if (index + 1 == project.first_file + project.file_count) starters_added_++;
+    step_ = index + 1;
 }
 
 void Storage::start_op() {
@@ -1846,6 +1963,21 @@ const char *Storage::busy_text() const {
         case Job::kit_load: return "LOADING KIT";
         case Job::project_rename: return "RENAMING";
         case Job::project_delete: return del_for_rename_ ? "RENAMING" : "DELETING";
+        case Job::starters: {
+            // STARTERS 3/10
+            char *out = busy_line_;
+            const char *end = busy_line_ + sizeof busy_line_ - 1;
+            append_text(out, "STARTERS ", end);
+            int p = 0;
+            while (p + 1 < starter_project_count() && starter_project(p + 1).first_file <= step_) {
+                p++;
+            }
+            append_number(out, uint32_t(p + 1), end);
+            append_text(out, "/", end);
+            append_number(out, uint32_t(starter_project_count()), end);
+            *out = '\0';
+            return busy_line_;
+        }
         case Job::collect: {
             // COLLECT 3/11
             char *out = busy_line_;
@@ -1892,6 +2024,8 @@ int Storage::progress() const {
             return step_ * 100 / (kFileCount + int(kSongKits) + 1);
         case Job::collect:
             return collect_plan_.count == 0 ? 0 : collect_index_ * 100 / collect_plan_.count;
+        case Job::starters:
+            return step_ * 100 / starter_file_count();
         default:
             return 0;
     }
@@ -1974,6 +2108,7 @@ void Storage::service() {
         case Job::project_delete: step_delete(); return;
         case Job::collect: step_collect(); return;
         case Job::prep_write: step_prep_write(); return;
+        case Job::starters: step_starters(); return;
         // Both run start to finish in the pass that begins them, so neither is ever found here.
         case Job::kit_save:
         case Job::kit_load:
@@ -2049,6 +2184,13 @@ void Storage::service() {
     // A rename or a delete: after a save, which belongs to the project as it was asked for.
     if (op_pending_ != Op::none) {
         start_op();
+        return;
+    }
+    // The starter projects likewise: they touch only the card.
+    if (starters_pending_) {
+        starters_pending_ = false;
+        starters_added_ = starters_there_ = 0;
+        begin_job(Job::starters);
         return;
     }
     // The kit library. After a project save or load -- which may be about to replace the kit a

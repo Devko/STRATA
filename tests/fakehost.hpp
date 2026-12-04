@@ -228,6 +228,21 @@ public:
     // controller) when `a` >= 0.
     int midi_messages(uint8_t kind, int channel, int a = -1) const;
 
+    // --- USB's Out 1-8 (enaga::usb) ----------------------------------------
+    //
+    // `set_usb_outputs(8)` is a computer recording the Multitrack device (ENAGA_USB_OUTPUTS), 0
+    // none. Each `usb_send` adds into its Out's block as the firmware does, and the block is
+    // kept until `clear_usb()`: frames past the first block's worth are refused, as a wrong Out
+    // or a call while nobody records is ignored. `usb_sends(out)` counts the calls taken.
+    static constexpr int kUsbFrames = 64;
+    void set_usb_outputs(int outputs) { usb_outputs_ = outputs; }
+    void clear_usb();
+    int usb_sends(int out) const { return out >= 1 && out <= 8 ? usb_sends_[out - 1] : 0; }
+    // Out `out`'s (1-8) frame `frame`, side 0 left or 1 right, as the sends added it up.
+    float usb_sample(int out, int frame, int side) const {
+        return usb_[out - 1][2 * frame + side];
+    }
+
     // The struct the app sees. `enaga::host()` returns this.
     const enaga_host_t &abi() const { return abi_; }
 
@@ -244,7 +259,9 @@ private:
     // handle count gets a signed name rather than a cast at each of its six comparisons.
     static constexpr int kHandles = int(ENAGA_FILES_OPEN);
 
-    static constexpr int kMaxFiles = 96;
+    // 192: the ten built-in starter projects are 120 entries with their folders
+    // (tests/test_starterpack.cpp), with room for the project a test has open.
+    static constexpr int kMaxFiles = 192;
     // 48 MiB: a project or two, and the long WAVs the chunked loader is tested with (a file
     // bigger than the loader's 16.5 MiB staging buffer, and one past Cmd::set_sample's 24 bits).
     static constexpr uint32_t kArenaBytes = 48u << 20;
@@ -347,6 +364,8 @@ private:
     static int32_t t_clock_control(uint32_t command, int32_t value);
     static void t_clock_state(enaga_clock_state_t *state);
     static uint32_t t_clock_ticks(enaga_clock_tick_t *ticks, uint32_t max);
+    static void t_usb_send(uint32_t out, const float *stereo, uint32_t frames);
+    static int32_t t_usb_outputs();
 
     enaga_host_t abi_{};
 
@@ -384,6 +403,11 @@ private:
     int loads_ = 0;
     int read_alls_ = 0;
     int folders_made_ = 0;
+
+    // --- USB ---
+    int usb_outputs_ = 0;
+    int usb_sends_[8]{};
+    float usb_[8][2 * kUsbFrames]{};
 
     // --- MIDI ---
     MidiSent midi_[kMidiLog]{};

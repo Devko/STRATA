@@ -1,0 +1,13 @@
+{
+  "enaga": "0.5.0",
+  "apps": [
+    {
+      "folder": "STRATA",
+      "name": "STRATA",
+      "kind": "instrument",
+      "summary": "An 8-track techno groovebox: synthesized drums, basses and chords next to samples, built for long live sets.",
+      "description": "STRATA puts synthesized drums, basses, chords and FM voices next to samples on eight tracks. Every step can change the sound with parameter locks and trig conditions, and mutes, scenes, macros, a performance mixer and a looper keep a set evolving without stopping. It plays from the pads, keys and knobs, and from MIDI. It starts with a factory beat and needs no files: press PLAY. Starter projects, a sample pack and a one-page quick start come from the card builder at https://strata.einblick.dev, which also makes a ready-to-copy card zip. STRATA keeps its projects in its own folder, reads samples from /SAMPLES, and writes recordings and resamples to /RECORD. Under Try it, Enaga gives it /ENAGA/DATA/APP instead, so projects saved by an installed STRATA do not show there. Manual: https://github.com/Devko/STRATA/blob/main/docs/MANUAL.md",
+      "thumbnail": "docs/screens/grid.png"
+    }
+  ]
+}

@@ -87,8 +87,11 @@ HOME "system", PLAY "◀◀", STOP "▶▶", MIXER "fx", EDIT "rec src".
      On PROJECTS, where only A turns, push A queues the project under the cursor as the NEXT
      song, which opens when the transport stops and starts by itself under the internal clock
      (push A on the queued or open one takes the queue off; unsaved edits ask for a second push).
-     RENAME, DELETE (then OK twice) and COLLECT OPEN PROJECT (the open project's samples into its
-     folder, then a save: `COLLECTING`) are a menu on OK held for kSlotMenuHoldMs on the list,
+     RENAME, DELETE (then OK twice), COLLECT OPEN PROJECT (the open project's samples into its
+     folder, then a save: `COLLECTING`) and ADD STARTERS (the starter projects built into the app
+     onto the card, any already there passed over: `ADDING STARTERS`, then `ADDED 10 STARTERS`)
+     are a menu on OK held for kSlotMenuHoldMs on the list, also on an empty one (which says
+     `HOLD OK: ADD STARTERS`; RENAME and DELETE there say `NO PROJECTS YET`),
      UP/DOWN to pick, OK to run, CLR to close; a tap of OK opens, on its release. Pushes B, C and
      D say `HOLD OK: MENU` (review 2026-11-30, proposal 8: DELETE sat one knob from NEXT, the live
      action). On SOUNDS, push B renames and push C deletes your own saved sounds
@@ -1127,7 +1130,7 @@ The screens and their pages, from `core/help.cpp`:
 | PROJECT, CHAIN, PATTERN, SETUP | one page each |
 | SECTION (push A on CHAIN) | one page |
 | LAUNCH | one page |
-| PROJECTS | open, rename, delete, save as; typing a name |
+| PROJECTS | open, next, save as; the file menu (rename, delete, collect, add starters); typing a name |
 | MACHINE, KIT, SAMPLES, SOUNDS, RESAMPLE, FUNC menu | one page each |
 
 ## Checked by

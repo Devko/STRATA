@@ -2879,13 +2879,13 @@ bool Engine::apply_samples(const Command &command, int track, int) {
 
         case Cmd::stems_start:
             stems_on_ = true;
-            mixer_.set_stems(true);
+            sync_stems();
             break;
 
         case Cmd::stems_stop:
             // As jam_stop: stop writing, then say so.
             stems_on_ = false;
-            mixer_.set_stems(false);
+            sync_stems();   // the planes stay on while USB's Out 1-8 take them
             stems_epoch_ = uint8_t(stems_epoch_ + 1u);
             status_.stems_epoch.store(stems_epoch_, std::memory_order_release);
             break;
@@ -5028,6 +5028,26 @@ void Engine::run_mod_slots(int t, const LfoSettings &lfo, float lfo_value, float
 
 // --- the block ------------------------------------------------------------
 
+void Engine::sync_stems() {
+    const bool want = stems_on_ || usb_stems_;
+    mixer_.set_stem_returns(stems_on_);   // the returns' plane is the card's alone
+    mixer_.set_stem_frames(usb_stems_);   // and the interleaved blocks USB's
+    if (want != mixer_.stems_on()) mixer_.set_stems(want);
+}
+
+// USB's Out 1-8: track t's stem, after its insert chain, fader, pan and mute and before the drum
+// bus and the master, to Out t + 1 (enaga::usb::send, interleaved like `out`). The sends' returns
+// and the master stay on Main. A track that added nothing this block sends nothing, and an Out
+// nobody adds to is silent, so an idle or muted track costs nothing. The mixer interleaves each
+// track's block in the pass that adds it to its bus (Mixer::set_stem_frames).
+void Engine::send_usb(int frames) {
+    const uint8_t sounding = mixer_.stems_sounding();
+    for (int t = 0; t < kTracks; t++) {
+        if ((sounding >> t & 1u) == 0) continue;
+        enaga::usb::send(t + 1, mixer_.stem_frames(t), uint32_t(frames));
+    }
+}
+
 void Engine::process(const float *in, float *out, uint32_t frames) {
 
     if (!ready_) {
@@ -5183,6 +5203,15 @@ void Engine::process(const float *in, float *out, uint32_t frames) {
         freeze_applied_ = perf_plan_.delay_freeze;
     }
     tape_stop_.hold(perf_plan_.tape_stop);
+    // USB's Out 1-8 (send_usb): a computer recording the Multitrack device turns the mixer's
+    // stem planes on, and its stopping turns them off unless the card's STEMS still want them.
+    // One call through the host table a block; nothing else costs while nobody records.
+    const bool usb = enaga::usb::outputs() >= kTracks;
+    if (usb != usb_stems_) {
+        usb_stems_ = usb;
+        sync_stems();
+        status_.usb_stems.store(usb ? 1u : 0u, std::memory_order_relaxed);
+    }
     mixer_.begin_block(int(frames));
 
     // A bounce's tap, only while its take is running: the track's own block, from the mixer.
@@ -5291,6 +5320,7 @@ void Engine::process(const float *in, float *out, uint32_t frames) {
     run_input(in, frames);
 
     mixer_.finish_block(out, int(frames));
+    if (usb_stems_) send_usb(int(frames));
 
     for (int t = 0; t < kTracks; t++) {
         const float fallen = track_meter_[t] * kMeterFall;

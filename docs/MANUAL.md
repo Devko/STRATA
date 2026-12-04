@@ -1621,6 +1621,15 @@ On a computer, `python3 tools/split_stems.py STEMS_3.WAV` writes `STEMS_3_T1.WAV
 1.7 MB a second; a card too slow for that says `STEMS: CARD TOO SLOW`, and the files then have
 gaps.
 
+**Every track over USB.** With Enaga 0.5.0 at USB SPEED HIGH, a computer sees two recording
+devices: **Main** (stereo) and **Multitrack** (18 channels: Main and Out 1-8). While it records the
+Multitrack device, each track also goes to its own output, track 1 to Out 1 through track 8 to
+Out 8, as the STEMS file holds it: after its inserts, fader, pan and mute, before the drum bus and
+the master. The delay, reverb and chorus are on Main only, with the full mix. The screen says
+`USB OUT 1-8 ON` when the recording starts and `USB OUT 1-8 OFF` when it stops. There is nothing to
+switch on; recording Main alone, as Windows' shared mode does, sends nothing more. It costs a few
+points of CPU while it runs.
+
 <p><img src="screens/menu_click.png" width="256" alt="The FUNC menu on CLICK, the first row of its SET part, with COUNT-IN below"></p>
 
 **CLICK and COUNT-IN** (FUNC menu, the first two rows of its SET part). CLICK `ON` clicks every beat while the transport runs, a
@@ -2587,9 +2596,15 @@ of eight at a time.
   file menu (below) collects the open project without a new name (`COLLECTING`, then the count, or `NOTHING TO COLLECT`): for a project saved
   before it had a SAMPLES folder. The copies are under `PROJECT/` at the top of the sample
   browser.
-- **File menu:** hold OK on a project for its menu: RENAME, DELETE and COLLECT OPEN PROJECT.
-  UP/DOWN pick, OK runs, CLR closes it (`PROJECTS`). A tap of OK still opens, as above, and
-  pushes B, C and D say `HOLD OK: MENU`.
+- **File menu:** hold OK on a project for its menu: RENAME, DELETE, COLLECT OPEN PROJECT and
+  ADD STARTERS. UP/DOWN pick, OK runs, CLR closes it (`PROJECTS`). A tap of OK still opens, as
+  above, and pushes B, C and D say `HOLD OK: MENU`. The menu opens on an empty list too, which
+  says `HOLD OK: ADD STARTERS`.
+- **Add starters:** ADD STARTERS in the file menu writes the ten starter projects (below), which
+  STRATA carries inside the app, to the card (`ADDING STARTERS`, `STARTERS 3/10`, then `ADDED 10
+  STARTERS`). A starter already on the card is left as it is, your changes included (`ADDED 8 2
+  THERE`, or `STARTERS ALL THERE`); delete one and ADD STARTERS brings it back as it came. They take
+  about 8 MB of the card and a few seconds; the music plays on meanwhile.
 - **Rename:** RENAME in the file menu opens the same name entry, titled RENAME and starting from
   that project's name. OK renames it (`RENAMING`), CLR leaves it (`NAME KEPT`); a name another
   project has is refused (`NAME TAKEN`). The open project can be renamed too: it carries on under
@@ -2621,8 +2636,9 @@ everything else and says `FOLDER NOT EMPTY`.
 
 ### Starter projects and the sample pack
 
-The card builder can add ten starter projects, each a short arrangement in its own style, built
-from the factory sounds and opening with the chain on:
+Ten starter projects, each a short arrangement in its own style, built from the factory sounds
+and opening with the chain on. STRATA carries them: ADD STARTERS in the PROJECTS file menu writes
+them to the card (above), and the card builder can add them too.
 
 | Project | Style | Tempo, key |
 | --- | --- | --- |

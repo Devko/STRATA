@@ -27,6 +27,10 @@ fi
 mkdir -p "$TC"
 cp "$SRC/build_tic6x_binutils.sh" "$SRC/build_tic6x_gcc.sh" "$TC/"
 cp -r "$SRC/patches" "$TC/"
+# A worktree made by Windows git (tools/wt.sh) checks Enaga out with CRLF endings (autocrlf, and
+# Enaga has no .gitattributes): bash then fails on "bash\r" and patch on every hunk. The copies
+# are the ones that run, so they get LF; the submodule itself is never touched.
+sed -i 's/\r$//' "$TC"/build_tic6x_*.sh "$TC"/patches/*
 chmod +x "$TC"/build_tic6x_*.sh
 
 echo "building tic6x toolchain into $TC/tic6x"

@@ -82,6 +82,19 @@ void strata_interleave(float *restrict out, const float *restrict left,
     }
 }
 
+void strata_stem_join(float *restrict bus_l, float *restrict bus_r, const float *restrict stem_l,
+                      const float *restrict stem_r, float *restrict frames, int n) {
+    int i;
+    for (i = 0; i < n; i++) {
+        const float l = stem_l[i];
+        const float r = stem_r[i];
+        bus_l[i] += l;
+        bus_r[i] += r;
+        frames[2 * i] = l;
+        frames[2 * i + 1] = r;
+    }
+}
+
 /* One trapezoidal SVF step, enaga_svf_step's arithmetic with the state in two locals the
  * compiler can keep in registers. `low` and `band` out; the high-pass is x - k band - low. */
 #define STRATA_SVF(x, a1, a2, a3, s1, s2, low, band)          \

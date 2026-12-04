@@ -1248,6 +1248,47 @@ TEST(mixer_chorus_runs_only_while_fed_and_comes_back_wide) {
     for (int i = 0; i < 2 * kFrames; i++) CHECK_EQ(out[i], 0.0f);
 }
 
+// STEMS and USB's Out 1-8 (Mixer::set_stems): with the stem planes on, the mix is what it is with
+// them off, a track that added to its stem is in stems_sounding(), its plane holds its sound, and
+// with set_stem_frames the same block interleaved (strata_stem_join).
+TEST(mixer_stems_leave_the_mix_as_it_is) {
+    SendSettings sends = silent_sends();
+    sends.chorus_depth = 1.0f;
+    sends.chorus_rate_hz = 2.0f;
+    sends.chorus_level = 1.0f;
+    const MasterSettings master = transparent_master();
+    TrackParams p = neutral_params();
+    ChainMix mix;
+    mix.chorus = 0.3f;
+    static Mixer plain;
+    static Mixer stems;
+    plain.init(kRate);
+    stems.init(kRate);
+    stems.set_stems(true);
+    stems.set_stem_returns(false);
+    stems.set_stem_frames(true);
+    CHECK_EQ(int(stems.stems_sounding()), 0);
+    float a[2 * kFrames], b[2 * kFrames], mono[kFrames];
+    float worst = 0.0f, stem_peak = 0.0f;
+    for (int n = 0; n < 60; n++) {
+        fill_signal(Signal::sine, mono, kFrames, n, 0.5f);
+        mixer_block(plain, sends, master, p, mix, mono, a);
+        mixer_block(stems, sends, master, p, mix, mono, b);
+        CHECK_EQ(int(stems.stems_sounding()), 1);
+        for (int i = 0; i < 2 * kFrames; i++) worst = absolute(a[i] - b[i]) > worst ? absolute(a[i] - b[i]) : worst;
+        for (int i = 0; i < kFrames; i++) {
+            stem_peak = absolute(stems.stem(0, 0)[i]) > stem_peak ? absolute(stems.stem(0, 0)[i]) : stem_peak;
+            CHECK_EQ(stems.stem_frames(0)[2 * i], stems.stem(0, 0)[i]);
+            CHECK_EQ(stems.stem_frames(0)[2 * i + 1], stems.stem(0, 1)[i]);
+        }
+    }
+    CHECK(worst < 1e-6f);
+    CHECK(stem_peak > 0.1f);
+    CHECK_EQ(int(plain.stems_sounding()), 0);
+    stems.set_stems(false);
+    CHECK_EQ(int(stems.stems_sounding()), 0);
+}
+
 // C>R: the chorus feeds the reverb, which then runs on a track that sends to neither A nor B.
 TEST(mixer_chorus_can_feed_the_reverb) {
     SendSettings sends = silent_sends();

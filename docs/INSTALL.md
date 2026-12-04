@@ -80,12 +80,13 @@ Lofi-12 XT is untried. On a CyDrums, the firmware is Enaga's `cydrums` zip inste
 ## Which Enaga goes with which STRATA
 
 Each STRATA release is built against one Enaga release, and the firmware on the unit must match
-it **exactly**. Enaga's loader checks only an ABI number, which 0.2.0, 0.3.0 and 0.4.0 share, so a
+it **exactly**. Enaga's loader checks only an ABI number, which 0.2.0 to 0.5.0 share, so a
 mismatch starts and then misbehaves.
 
 | STRATA | Enaga firmware |
 | --- | --- |
-| v0.7.1 (the current release), v0.7.0, v0.6.0, v0.5.0 (the release candidate for 1.0), and a build from `main` | [v0.4.0](https://github.com/seawaffle/enaga/releases/tag/v0.4.0) |
+| a build from `main` | [v0.5.0](https://github.com/seawaffle/enaga/releases/tag/v0.5.0) |
+| v0.7.1 (the current release), v0.7.0, v0.6.0, v0.5.0 (the release candidate for 1.0) | [v0.4.0](https://github.com/seawaffle/enaga/releases/tag/v0.4.0) |
 | v0.4.0 | [v0.3.0](https://github.com/seawaffle/enaga/releases/tag/v0.3.0) |
 | v0.1.0 to v0.3.1 | [v0.2.0](https://github.com/seawaffle/enaga/releases/tag/v0.2.0) |
 

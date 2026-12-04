@@ -6,6 +6,32 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Added
+
+- **Every track over USB.** While a computer records the unit's Multitrack device (18 channels,
+  Enaga 0.5.0 at USB SPEED HIGH), each track also goes to its own output, track 1 to Out 1 and so
+  on: what it adds to the mix after its inserts, fader, pan and mute, before the drum bus and the
+  master. The delay, reverb and chorus stay on Main with the full mix. The screen says
+  `USB OUT 1-8 ON` and `USB OUT 1-8 OFF` as the recording starts and stops; with nothing
+  recording, nothing is sent.
+- **Ready for Enaga's Apps page.** The repository describes STRATA for the page that lists Enaga
+  apps (`enaga-app.json`), and each release carries `STRATA.ENA`, the same app as in the zip,
+  which the page installs or runs straight from the browser. The page lists a full release, not
+  a pre-release.
+- **The starter projects come with the app.** The Apps page installs the app alone, so the card
+  builder's ten starter projects never reached a unit set up that way. STRATA carries them
+  (about 33 KB in the app): hold OK on the PROJECTS page and pick ADD STARTERS to write them to
+  the card. A starter already there is left as it is, edits and all. The sample pack stays on the
+  card builder.
+
+### Changed
+
+- **Needs Enaga 0.5.0.** STRATA builds against Enaga 0.5.0, and a build from `main` refuses older
+  firmware: install `enaga-v0.5.0-smpltrek.zip` first. 0.5.0 brings a faster USB drive, catches an
+  app that hangs with interrupts off, and its compiler fixes a float-to-double conversion that
+  could go wrong next to a branch. Recording or playing audio over high-speed USB costs Enaga about
+  3 to 7% of the CPU while it runs; USB SPEED FULL avoids it.
+
 ## [0.7.1] - {{RELEASE_DATE}}
 
 A bug fix release on 0.7.0 (#325 to #329): the HALL reverb's cost on the unit, the docs

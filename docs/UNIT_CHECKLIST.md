@@ -13,7 +13,8 @@ readings, and the table the numbers go into. Last, "Reference", the full per-mil
 the background for each check. Where two parts differ, the walkthrough at the top is current.
 
 Keys are named as printed on the SmplTrek (see the legend in `docs/CHEATSHEET.md`), and so are
-the on-screen hints. `FUNC+X` = hold FUNC, press X. Lower pads 1-8 select tracks 1-8 (and play
+the on-screen hints. To try a build without moving the card, connect the unit by USB and
+run `tools/send_app.sh` (docs/HANDOFF.md, "Sending a build to the unit over USB"). `FUNC+X` = hold FUNC, press X. Lower pads 1-8 select tracks 1-8 (and play
 them); the upper pads are FILL REPEAT MUTE SCENE A SCENE B THROW MUTATE.
 
 The 2026-11-22 controls tour and the v0.1.0 release steps are in
@@ -3839,3 +3840,25 @@ well up. MIXER, REV+, push A: `REV HALL`.
   **MAX `________ %`**. HALL should cost a few points over ROOM, not tens (before the fix,
   switching to HALL added about 40). `____`
 - Repeat W5's LONG + HALL reading and write it beside the old one. `____`
+
+**W132. Every track over USB (5 min, needs a computer with a DAW).** Enaga 0.5.0 firmware, USB
+SPEED HIGH (the default). USB cable to the computer, which shows two recording devices: pick
+**Multitrack** (18 channels; on Windows an ASIO or WASAPI exclusive driver, as shared mode records
+Main alone). A01 playing.
+- Arm 9 stereo tracks in the DAW on Main and Out 1-8 and record: the unit says `USB OUT 1-8 ON`.
+  Each Out is its track alone, after its inserts, fader and pan (Out 1 the kick, and so on); a
+  muted track's Out is silent; the delay, reverb and chorus are on Main only. `____`
+- Stop recording in the DAW: `USB OUT 1-8 OFF`. Recording Main alone (the stereo device) says
+  nothing and sends nothing. `____`
+- The MAX CPU readout over 30 s with the Multitrack device recording, against the same without:
+  **`________ %` / `________ %`**. `____`
+
+**W133. ADD STARTERS (3 min).** A card without the starter projects (or move them off first).
+PLAY the demo.
+- PROJECTS (FUNC + HOME, OPEN PROJECT). An empty list reads `NO PROJECTS YET` and `HOLD OK: ADD
+  STARTERS`. Hold OK, UP (round to the last row), OK: `ADDING STARTERS`, the top line counts
+  `STARTERS 1/10` to `10/10`, then `ADDED 10 STARTERS` and the list shows all ten. The music
+  never stutters on the way. Time it: `____ s`. `____`
+- OK twice on TECHNO: it opens and plays at 132. Change something, save, then ADD STARTERS again:
+  `STARTERS ALL THERE`, and TECHNO keeps the change. Delete DUB, ADD STARTERS: `ADDED 1 9
+  THERE`. `____`
