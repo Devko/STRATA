@@ -304,7 +304,8 @@ pins. Moving the pin is Roland's decision; once made, one commit, in this order:
    `tools/build.sh` with GCC **and** with cl6x, then `tools/scenarios.sh`. Record any load change
    in `docs/BUDGET.md`.
 4. Update the pin in `CLAUDE.md`, `docs/ENAGA_API.md`, `THIRD_PARTY_NOTICES.md` (the check fails
-   until those three name the new tag and hash), and this section.
+   until those three name the new tag and hash), `"enaga"` in `enaga-app.json` (Enaga's Apps
+   page; the check fails until it names the new release), and this section.
 5. `tools/enaga_check.sh` passes.
 
 The emulator moves the same way, by `STRATA_EMULATOR_COMMIT` in `tools/env.sh`, then
@@ -333,3 +334,27 @@ merged, `tools/wt.sh rm <name>` removes its worktree, local branch and build fol
 (changing nothing) while anything there is uncommitted, unpushed, or ignored but not build output;
 `tools/wt.sh list` shows which are which. Anything wider (`build\card-*`, other threads'
 worktrees) only from a script with absolute paths, and only with Roland's yes.
+
+## Sending a build to the unit over USB
+
+Enaga 0.5.0's debug port takes an app over USB, so a unit check needs no card swap.
+`tools/send_app.sh` (from WSL, in the worktree) sends `build/APP.ENA` and starts it from the
+unit's RAM, gone after a switch-off; `--install` writes it to `/ENAGA/APPS/STRATA/APP.ENA` on the
+card and starts it; `--build` runs `tools/build.sh` first; `--log` then follows Enaga's log (a
+crash's reason and PC show there and in `usb_debug.py status`). It wraps Enaga's
+`tools/usb_debug.py` (`third_party/enaga/docs/usb-debug.md` has its other commands: `screen`,
+`press`, `turn`, `pad`, `status`). Three things it depends on:
+
+- **Windows' Python, not WSL's.** WSL sees no MIDI ports, so the script runs `usb_debug.py` with
+  `py.exe` (or `python.exe`), which needs `py -m pip install python-rtmidi` once, from a Windows
+  shell. `STRATA_USB_PYTHON` names another interpreter.
+- **One program on the debug port.** On Windows only one program can open the unit's second
+  MIDI port (`MIDIIN2 / MIDIOUT2 (Enaga SmplTrek)`); close Enaga's Connect page in the browser or
+  a MIDI monitor holding it. A DAW on the first port is fine.
+- **The firmware must match the pin.** `usb_debug.py` speaks only to the firmware it came with,
+  and a build at one Enaga version refuses another's firmware, so the script reads the unit's
+  `VERSION` first and stops when it is not the pinned one (`firmware/build.py`'s `VERSION`).
+
+`run` is the default because a card holding a known-good install stays as it was: switch off
+and the installed STRATA comes back. A card for a release check or a long session is still built
+the usual way, or sent with `--install`.

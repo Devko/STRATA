@@ -14,6 +14,10 @@ the project file format or the controls.
   master. The delay, reverb and chorus stay on Main with the full mix. The screen says
   `USB OUT 1-8 ON` and `USB OUT 1-8 OFF` as the recording starts and stops; with nothing
   recording, nothing is sent.
+- **Ready for Enaga's Apps page.** The repository describes STRATA for the page that lists Enaga
+  apps (`enaga-app.json`), and each release carries `STRATA.ENA`, the same app as in the zip,
+  which the page installs or runs straight from the browser. The page lists a full release, not
+  a pre-release.
 
 ### Changed
 
