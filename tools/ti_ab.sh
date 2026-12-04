@@ -18,9 +18,22 @@
 #   packed   head + STRATA_TI_PACKED 1   (DOTP2 stereo pairs in SAMPLE and GRAIN)
 #   all      head + both flags
 #
-# Each variant is a detached git worktree under $STRATA_AB_DIR (default ~/strata-ab, off /mnt/d
+# And cl6x flags on STRATA's own *.ti.c loops (STRATA_TI_FLAGS replacing enaga_cached.py's
+# TI_FLAGS, which `head` builds with; Enaga's DSP library keeps Enaga's flags). Not in the default
+# list: name them with --variants. docs/BUDGET.md, "cl6x flags on STRATA's loops", has the results.
+#
+#   plain    head with no flags of STRATA's: Enaga's TIFLAGS alone
+#   speed5   head with --opt_for_speed=5 only
+#   relaxed  head with --opt_for_speed=5 --fp_mode=relaxed
+#
+#   tools/ti_ab.sh --variants "plain head relaxed" --scenarios "factory genload ..."
+#
+# --speculate_loads cannot be tried: cl6x then marks the object with a TI build attribute that
+# tic6x-elf-ld refuses to merge ("vendor-specific contents"), and the app does not link.
+#
+# Each variant is an export of its commit (git archive) under $STRATA_AB_DIR (default ~/strata-ab, off /mnt/d
 # for speed) with its own ENAGA_BUILD, so nothing here touches this checkout's build/ or stage.
-# Enaga and the emulator are shared by symlink, read-only. The worktrees are removed at the end.
+# Enaga and the emulator are shared by symlink, read-only. The trees are removed at the end.
 #
 # The audio check renders the same seconds of the default beat from each variant at 32 bits and
 # compares them with `head`. Every change in the pass is meant to be bit-exact, so anything but
@@ -63,11 +76,12 @@ fi
 strata_require_toolchain || exit 1
 
 if [ -z "$BASE" ]; then
-    git fetch -q origin main 2>/dev/null || true
-    BASE=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main)
+    "$STRATA_GIT" fetch -q origin main 2>/dev/null || true
+    BASE=$("$STRATA_GIT" merge-base HEAD origin/main 2>/dev/null || "$STRATA_GIT" merge-base HEAD main)
 fi
-HEAD_REF=$(git rev-parse HEAD)
-if ! git diff --quiet HEAD -- core dsp app; then
+HEAD_REF=$("$STRATA_GIT" rev-parse HEAD | tr -d '\r')
+BASE=$(printf '%s' "$BASE" | tr -d '\r')
+if ! "$STRATA_GIT" diff --quiet HEAD -- core dsp app; then
     echo "note: core/, dsp/ or app/ has uncommitted changes; the variants build HEAD ($HEAD_REF)," >&2
     echo "      not the working tree." >&2
 fi
@@ -78,16 +92,27 @@ RESULTS="$AB/results.txt"
 : > "$RESULTS"
 EMULATOR_DIR="$(cd "$ENAGA_EMULATOR/.." 2>/dev/null && pwd)"   # the smpltrek-re clone
 
+variant_ti_flags() {   # the STRATA_TI_FLAGS a variant builds with ("none": empty); nothing for the others
+    case "$1" in
+        plain)   echo "none" ;;
+        speed5)  echo "--opt_for_speed=5" ;;
+        relaxed) echo "--opt_for_speed=5 --fp_mode=relaxed" ;;
+    esac
+}
+
 set_flag() {    # set_flag <tree> <NAME> <0|1>
     sed -i "s/^#define $2 [01]\$/#define $2 $3/" "$1/dsp/tihints.h"
     grep -q "^#define $2 $3\$" "$1/dsp/tihints.h" || { echo "error: could not set $2 in $1" >&2; return 1; }
 }
 
-make_tree() {   # make_tree <variant> -> prints the worktree path
+make_tree() {   # make_tree <variant> -> prints the tree path
     local v="$1" tree="$AB/tree-$1" ref="$HEAD_REF"
     [ "$v" = "base" ] && ref="$BASE"
-    git worktree remove --force "$tree" > /dev/null 2>&1 || rm -rf "$tree"
-    git worktree add -q --detach "$tree" "$ref" || return 1
+    # A plain export of <ref>, not a git worktree: in a worktree made by Windows git (Roland's PC,
+    # $STRATA_GIT is git.exe) WSL's git cannot add one, and git.exe cannot write to $HOME.
+    rm -rf "$tree"
+    mkdir -p "$tree"
+    "$STRATA_GIT" archive "$ref" | tar -x -C "$tree" || return 1
     rm -rf "$tree/third_party/enaga"
     ln -s "$ROOT/third_party/enaga" "$tree/third_party/enaga"
     if [ -d "$ROOT/third_party/smpltrek-re" ]; then
@@ -112,6 +137,9 @@ run_variant() {   # run_variant <variant> <cl6x|gcc>
         export ENAGA_BUILD="$build"
         export ENAGA_EMULATOR
         [ "$cc" = "gcc" ] && export ENAGA_TI_CGT=none
+        flags=$(variant_ti_flags "$v")
+        if [ "$flags" = "none" ]; then export STRATA_TI_FLAGS=""
+        elif [ -n "$flags" ]; then export STRATA_TI_FLAGS="$flags"; fi
         if ! tools/build.sh > "$build/build.log" 2>&1; then
             echo "$v $cc build FAIL"
             tail -5 "$build/build.log" | sed 's/^/    /' >&2
@@ -146,7 +174,7 @@ echo "emulator = $EMULATOR_DIR ($(git -C "$EMULATOR_DIR" rev-parse --short HEAD 
 echo
 
 for v in $VARIANTS; do
-    make_tree "$v" > /dev/null || { echo "error: no worktree for $v" >&2; exit 1; }
+    make_tree "$v" > /dev/null || { echo "error: no tree for $v" >&2; exit 1; }
 done
 
 COMPILERS="cl6x"
@@ -214,7 +242,6 @@ for v in variants:
 PY
 
 for v in $VARIANTS; do
-    git worktree remove --force "$AB/tree-$v" > /dev/null 2>&1 || true
+    rm -rf "$AB/tree-$v"
 done
-git worktree prune
 echo "raw results: $RESULTS"

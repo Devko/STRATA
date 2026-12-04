@@ -16,6 +16,7 @@ extern "C" {
 /* Every second frame of interleaved stereo `in` (L R L R), `n` frames OUT, so 2n frames in: frame
  * 2i's left to left[i] and its right to right[i], scaled to int16 (full scale 32767) and clamped.
  * No anti-alias filter: this is for a picture, not for listening. */
+/* The three buffers must not overlap (the definition's pointers are restrict). */
 void strata_scope_decimate(const float *in, int n, int16_t *left, int16_t *right);
 
 #ifdef __cplusplus

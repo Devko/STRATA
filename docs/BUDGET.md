@@ -2381,6 +2381,48 @@ Roland's PC, both compilers, no overruns:
 | --- | --- | --- |
 | `scenario_varispeed.sh`, default beat at +12.0 | 31.76% | 56.39% |
 
+### cl6x flags on STRATA's loops (2026-12-04, emulator, cl6x)
+
+STRATA's own `*.ti.c` loops can take cl6x flags on top of Enaga's `TIFLAGS` (`-O3`, far data):
+`TI_FLAGS` in `tools/enaga_cached.py`, or `STRATA_TI_FLAGS` for one build. Enaga's DSP library
+keeps Enaga's flags. `tools/ti_ab.sh` tried three on Roland's PC (at `8a246d4`, Enaga 0.4.0, one
+emulator at a time), each against the build without them:
+
+| Scenario | no flags | `--opt_for_speed=5` | `--fp_mode=relaxed` |
+| --- | --- | --- | --- |
+| `factory` | 27.71% | 27.50% | 27.71% |
+| `genload` | 32.31% | 32.10% | 32.31% |
+| `genall` | 43.59% | 43.38% | 43.59% |
+| `stack` | 42.80% | **42.14%** | 42.80% |
+| `energy` | 35.59% | 35.38% | 35.59% |
+| `ambient` | 29.33% | 29.12% | 29.33% |
+| `fm` | 29.85% | 29.63% | 29.85% |
+| `grain` | 28.80% | 28.59% | 28.80% |
+| `wave` | 31.91% | 31.69% | 31.91% |
+
+- `--opt_for_speed=5` saves exactly 1,058 cycles a block in eight scenarios and 3,261 in `stack`,
+  and the render of the default beat is identical to the sample. On Enaga 0.5.0 (every scenario,
+  emulator `4768bf3`), `prep_slice` rose 1.91 points with it (28.38% to 30.29%, the same on a
+  rerun) and `tests/load_baselines.txt` failed the run. Both the gain and the rise came from one
+  file: with `STRATA_TI_FLAGS_EXCEPT=scopeloops.ti.c` every scenario read its baseline to the
+  hundredth. At Enaga's flags cl6x did not inline `scopeloops.ti.c`'s static helper, so the loop
+  kept two calls a frame and was not pipelined; the flag inlined it. The helper is written into
+  the loop instead, with `restrict` pointers, and `TI_FLAGS` stays empty.
+- With the loop fixed (pipelined at ii 4, no calls), 92 of 93 scenarios fell by up to 0.30 points
+  and `prep_slice` rose 1.83 again, to 30.21%. That rise is phase, not cost: shifting the
+  scenario's keys 1 M cycles after PLAY gives 28.08% with the new loop and 28.38% with the old one.
+  Opening PREP on a zone does a one-off piece of work that either fits in one block or straddles
+  two, depending on where the block boundary falls; a block 900 cycles shorter moved it into one.
+  So PREP's open can read about 30.2% in one block under either loop, well under the worst case.
+  The baselines take this run's figures, `prep_slice` at 30.21%.
+- `--fp_mode=relaxed` changes nothing, to the cycle: these loops have no reassociation cl6x was
+  holding back. Not used.
+- `--speculate_loads=auto` does not link: cl6x marks the object with a TI build attribute that
+  `tic6x-elf-ld` will not merge ("object has vendor-specific contents"). Not usable with Enaga's
+  GNU link.
+
+The app image is 2,300,928 bytes with and without the flags.
+
 ### Later milestones
 
 | Milestone | Target | Measured (cl6x) | Measured (GCC) | Date |
