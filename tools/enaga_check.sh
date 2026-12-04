@@ -12,6 +12,7 @@
 #     and Enaga's loader only checks ENAGA_ABI_VERSION, so headers and firmware can drift apart
 #     with nothing failing. Releases are what get installed, so releases are what we pin;
 #   - CLAUDE.md, docs/ENAGA_API.md and THIRD_PARTY_NOTICES.md name that tag and its short hash;
+#   - enaga-app.json (Enaga's Apps page) names that release;
 #   - the emulator clone, if present, is at STRATA_EMULATOR_COMMIT (tools/env.sh).
 #
 # --upstream adds a report: newer Enaga release tags, and the commits since the pin that touch
@@ -91,6 +92,14 @@ for doc in "${DOCS[@]}"; do
         fail "$doc does not name the pin $tag ($short)"
     fi
 done
+
+# enaga-app.json, which Enaga's Apps page reads, names the release whose SDK builds the app.
+manifest=$(python3 -B -c 'import json, sys; print(json.load(open(sys.argv[1]))["enaga"])' enaga-app.json 2>/dev/null)
+if [ "v$manifest" = "$tag" ]; then
+    ok "enaga-app.json names $tag"
+else
+    fail "enaga-app.json names enaga ${manifest:-nothing}, the pin is $tag"
+fi
 
 # --- emulator --------------------------------------------------------------
 if [ -d "$EMU/.git" ]; then

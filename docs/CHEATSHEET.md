@@ -249,7 +249,9 @@ FUNC+DOWN (or the menu's SAVE AS) is SAVE AS: A or LEFT/RIGHT move, B, VALUE or 
 under that name (NAME TAKEN if another project has it), CLR cancels. FUNC+UP reads the card again.
 Hold OK for the file menu: RENAME (the same entry, titled RENAME; the open project too), DELETE
 (OK TWICE: DELETE, then OK twice within 2 s; CLR or any other key keeps it; the open project
-cannot be deleted: PROJECT IS OPEN) and COLLECT OPEN PROJECT. UP/DOWN pick, OK runs, CLR closes.
+cannot be deleted: PROJECT IS OPEN), COLLECT OPEN PROJECT and ADD STARTERS (the ten starter
+projects onto the card; ones already there are left as they are). UP/DOWN pick, OK runs, CLR
+closes. The menu opens on an empty list too.
 Push A queues the project under the cursor as the NEXT song (`NEXT FIRST` on every screen): it
 opens when the transport stops (SONG END or STOP) while the tails ring, and starts by itself under
 the internal clock (`NEXT PLAYS`); under an outside clock it opens on the outside STOP. Push A on

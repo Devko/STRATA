@@ -258,24 +258,24 @@ test("enagaFromBody reads the release body's marker, and only a version", () => 
 test("a new release appears from GitHub with its digest and its marked Enaga", withFetch(async () => {
   api = {
     "/repos/Devko/STRATA/releases?per_page=100": [
-      release("9.0.0", { body: '<!-- strata-card: {"enaga":"0.5.0"} -->', digest: sha("b") }),
+      release("9.0.0", { body: '<!-- strata-card: {"enaga":"9.5.0"} -->', digest: sha("b") }),
       release("0.4.0", { digest: pinnedSha("0.4.0") }),
       release("0.3.9", { body: "no marker, not pinned" }),
       release("0.3.8", { body: '<!-- strata-card: {"enaga":"0.3.0"} -->', draft: true }),
       release("0.3.7", { body: '<!-- strata-card: {"enaga":"0.3.0"} -->', digest: null }),
     ],
-    "/repos/seawaffle/enaga/releases/tags/v0.5.0": { draft: false, assets: [{ name: "enaga-v0.5.0-smpltrek.zip", digest: `sha256:${sha("c")}` }] },
+    "/repos/seawaffle/enaga/releases/tags/v9.5.0": { draft: false, assets: [{ name: "enaga-v9.5.0-smpltrek.zip", digest: `sha256:${sha("c")}` }] },
   };
   mockGitHub();
   const m = await liveManifest();
   assert.equal(m.source, "github");
   assert.deepEqual(m.strata.map((s) => s.version), ["9.0.0", "0.4.0"]);
-  assert.deepEqual(m.strata[0], { version: "9.0.0", tag: "v9.0.0", date: "2027-01-02", asset: "STRATA-v9.0.0-smpltrek.zip", sha256: sha("b"), enaga: "0.5.0" });
+  assert.deepEqual(m.strata[0], { version: "9.0.0", tag: "v9.0.0", date: "2027-01-02", asset: "STRATA-v9.0.0-smpltrek.zip", sha256: sha("b"), enaga: "9.5.0" });
   assert.equal(m.strata[1].enaga, "0.3.0", "pinned releases keep their pinned Enaga");
-  assert.deepEqual(m.enaga["0.5.0"], { tag: "v0.5.0", asset: "enaga-v0.5.0-smpltrek.zip", sha256: sha("c") });
+  assert.deepEqual(m.enaga["9.5.0"], { tag: "v9.5.0", asset: "enaga-v9.5.0-smpltrek.zip", sha256: sha("c") });
   assert.deepEqual(m.enaga["0.3.0"], manifestFile.enaga["0.3.0"]);
   const ids = Object.keys(allowedAssets(m));
-  assert.ok(ids.includes("strata-9.0.0") && ids.includes("enaga-0.5.0") && ids.includes("enaga-0.5.0-license"));
+  assert.ok(ids.includes("strata-9.0.0") && ids.includes("enaga-9.5.0") && ids.includes("enaga-9.5.0-license"));
 }));
 
 test("a pinned release whose GitHub digest changed is not offered", withFetch(async () => {

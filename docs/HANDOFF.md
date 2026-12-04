@@ -8,7 +8,7 @@ on single features (LFO, MOD slots, LOCK, choke, arps and the rest) are in
 [DESIGN_NOTES.md](DESIGN_NOTES.md). When a fact here becomes stale, fix it here or delete it; do
 not append a history. Measurements go to `docs/BUDGET.md`, releases to `CHANGELOG.md`.
 
-**STRATA runs on the unit and has nine releases**, v0.1.0 to v0.7.1 (`docs/PLAN.md` has the
+**STRATA runs on the unit and has ten releases**, v0.1.0 to v0.8.0 (`docs/PLAN.md` has the
 table). v0.5.0 (2026-11-27, Enaga 0.4.0) was planned as the release candidate for 1.0; Roland lifted
 the feature freeze on 2026-11-28, and **v0.6.0** (Enaga 0.4.0, PRs #211-#262) carries what came
 after it: the CPU guard fix, triplets, stereo width and the chorus send, JAM REC, ENERGY, Track
@@ -16,7 +16,7 @@ Launch with CAPTURE, VariSpeed, song sections, ARR REC, TRANSPOSE, the line inpu
 sounds, WAVE scan and PERFORM's FUNC layer. **v0.7.0** (Enaga 0.4.0, PRs #265-#283) is the
 techno sound work: KICK's PNCH, TAIL and TAPS, CLAP and CYM, the master push, clipper and drum
 bus, SLAP, WID on every track, LFO SLOW, GENERATE's types and 71 re-voiced presets. Their combined CPU cost is `scenario_stack` (`docs/BUDGET.md`, "Everything turned up").
-**v0.7.1** (PRs #325-#329) fixes HALL's cache thrashing on the unit, not yet measured there (W131), and the MIDI importer. On the unit, v0.3.1 and builds from `main` boot and
+**v0.7.1** (PRs #325-#329) fixes HALL's cache thrashing on the unit, not yet measured there (W131), and the MIDI importer. **v0.8.0** (PRs #332-#337) moves to Enaga 0.5.0 and adds USB OUT 1-8, ADD STARTERS and the Apps page files; it is the first full release (GitHub's Latest, so Enaga's Apps page lists it), published before W131-W133 were walked (Roland, 2026-12-04). On the unit, v0.3.1 and builds from `main` boot and
 play; A01 reads 15-28% on the top line and dense generated parts 40-60% (Roland, 2026-11-27).
 Most of what came after v0.2.0 has not been walked through on the unit yet: the walkthrough at
 the top of `docs/UNIT_CHECKLIST.md` is the next pass.
@@ -35,7 +35,7 @@ the top of `docs/UNIT_CHECKLIST.md` is the next pass.
 | memory | init takes **103.92 MiB of a 120 MiB heap**: 16.08 MiB spare against an 8 MiB headroom rule. `tests/test_memory.cpp` itemises it. Never checked on the unit |
 | milestones | M0–M7 code-complete; every load and feel exit criterion waits for the unit (`docs/PLAN.md`) |
 | VA POLY | 2.16 points per voice with cl6x, 3.82 GCC-only (emulator). **A shared budget of 12 voices across all tracks** (`Engine::kPolyVoiceBudget`), WAVE POLY and FM4 included, unison counting two a note; provisional until the unit's readings |
-| Enaga | pinned at release **v0.4.0 (`7487bbf`)** since 2026-11-27; the unit must run Enaga 0.4.0 firmware. `tools/enaga_check.sh` passes |
+| Enaga | pinned at release **v0.5.0 (`5adbf62`)** since 2026-12-04; the unit must run Enaga 0.5.0 firmware. `tools/enaga_check.sh` passes |
 | branches | work lands on `main` through PRs; merges need Roland's go-ahead in the thread |
 
 ## What to do next, in order
@@ -43,8 +43,10 @@ the top of `docs/UNIT_CHECKLIST.md` is the next pass.
 0. **There is no feature freeze** (Roland, 2026-11-28: development comes before a stable
    release). Features keep landing on `main`; 1.0 comes when Roland says so. No thread tags or
    releases on its own: a release runs from its own thread (`docs/release/RELEASING.md`).
-1. **On the unit: the walkthrough** at the top of `docs/UNIT_CHECKLIST.md`: N1-N7 (Enaga 0.4),
-   the smoke test S1-S20, then the W items, on a cl6x build from `main` with Enaga 0.4.0 firmware.
+1. **On the unit: W131-W133 first** (HALL's cost, USB OUT 1-8, ADD STARTERS: 0.8.0 is listed on
+   the Apps page without them), then the walkthrough at the top of `docs/UNIT_CHECKLIST.md`:
+   N1-N7, the smoke test S1-S20 and the W items, on a cl6x build from `main` with Enaga 0.5.0
+   firmware.
 2. **Write the readings down where they belong**: unit rows in `docs/BUDGET.md` (MAX from SETUP
    on A01 and on GENERATE, to pin both ratios), ticks in the reference half of
    `docs/UNIT_CHECKLIST.md`, the Unit column of `docs/FEATURES.md`, and anything odd as an issue
@@ -267,16 +269,21 @@ file-scope, never locals), `fresh()`, `pump()`, `pump_until_idle()`, `settle()`,
 ### 8. Upstream, and moving the Enaga pin
 
 [seawaffle/enaga#1](https://github.com/seawaffle/enaga/pull/1) is open: it keeps libgcc's unwinder
-out of an app's link. It is not in v0.4.0 either. **Never modify `third_party/enaga`**; Enaga bugs go
+out of an app's link. It is not in v0.5.0 either. **Never modify `third_party/enaga`**; Enaga bugs go
 upstream with a failing case.
 
-The pin is **release v0.4.0 (`7487bbf`)** (moved from v0.3.0 on 2026-11-27, Roland's call for the
-v0.5 release candidate; v0.3.0 had come from v0.2.0 on 2026-11-25 and added a `battery` entry to the
+The pin is **release v0.5.0 (`5adbf62`)** (moved from v0.4.0 on 2026-12-04, Roland's call; the
+emulator moved with it to smpltrek-re `4768bf3`, the commit Enaga 0.5.0's own CI uses, as 0.5.0's
+hang backstop needs its exception combiner). v0.5.0 keeps ABI 0, appends `usb_send`/`usb_outputs` to
+the host table (so a STRATA built at v0.5.0 refuses 0.4.0 firmware), and its GCC build script
+patches two C6x back-end bugs (float-to-double next to a branch; compare-and-swap), so
+`tools/build_toolchain.sh` has to run again after the move. Enaga's `tools/check_dp2_slots.py`
+scans an ELF for the first. v0.4.0 had come from v0.3.0 on 2026-11-27 (the v0.5 release candidate; v0.3.0 had come from v0.2.0 on 2026-11-25 and added a `battery` entry to the
 host table). v0.4.0 keeps the host table and ABI 0, and brings firmware fixes STRATA gains from:
 MIDI clock over USB MIDI and no wrong tempo after a long pause, Enaga's own share of an audio block
 down from about 7,000 to 2,600 cycles, FAT32's FSInfo written correctly, multi-sector SD reads and
 writes, the watchdog fed while a large package loads, and a USB debug port with remote key input
-(`tools/usb_debug.py`), a candidate for scripting unit checks. The unit needs 0.4.0 firmware. The rule is to pin release
+(`tools/usb_debug.py`), a candidate for scripting unit checks. The unit needs the pinned version's firmware. The rule is to pin release
 tags only, and the one that matches the firmware on the unit: Enaga's loader checks nothing but `ENAGA_ABI_VERSION` (still 0),
 so headers and firmware can drift apart with nothing failing. On the unit, v0.2.0 logged one
 unreproduced crash on CHECK's MIDI page; the fix for a stalled USB host holding up DIN is in
@@ -299,7 +306,8 @@ pins. Moving the pin is Roland's decision; once made, one commit, in this order:
    `tools/build.sh` with GCC **and** with cl6x, then `tools/scenarios.sh`. Record any load change
    in `docs/BUDGET.md`.
 4. Update the pin in `CLAUDE.md`, `docs/ENAGA_API.md`, `THIRD_PARTY_NOTICES.md` (the check fails
-   until those three name the new tag and hash), and this section.
+   until those three name the new tag and hash), `"enaga"` in `enaga-app.json` (Enaga's Apps
+   page; the check fails until it names the new release), and this section.
 5. `tools/enaga_check.sh` passes.
 
 The emulator moves the same way, by `STRATA_EMULATOR_COMMIT` in `tools/env.sh`, then
@@ -328,3 +336,36 @@ merged, `tools/wt.sh rm <name>` removes its worktree, local branch and build fol
 (changing nothing) while anything there is uncommitted, unpushed, or ignored but not build output;
 `tools/wt.sh list` shows which are which. Anything wider (`build\card-*`, other threads'
 worktrees) only from a script with absolute paths, and only with Roland's yes.
+
+## Sending a build to the unit over USB
+
+Enaga 0.5.0's debug port takes an app over USB, so a unit check needs no card swap.
+`tools/send_app.sh` (from WSL, in the worktree) sends `build/APP.ENA` and starts it from the
+unit's RAM, gone after a switch-off; `--install` writes it to `/ENAGA/APPS/STRATA/APP.ENA` on the
+card and starts it; `--build` runs `tools/build.sh` first; `--log` then follows Enaga's log (a
+crash's reason and PC show there and in `usb_debug.py status`). It wraps Enaga's
+`tools/usb_debug.py` (`third_party/enaga/docs/usb-debug.md` has its other commands: `screen`,
+`press`, `turn`, `pad`, `status`). Three things it depends on:
+
+- **Windows' Python, not WSL's.** WSL sees no MIDI ports, so the script runs `usb_debug.py` with
+  `py.exe` (or `python.exe`), which needs `py -m pip install python-rtmidi` once, from a Windows
+  shell. `STRATA_USB_PYTHON` names another interpreter.
+- **One program on the debug port.** On Windows only one program can open the unit's second
+  MIDI port (`MIDIIN2 / MIDIOUT2 (Enaga SmplTrek)`); close Enaga's Connect page in the browser or
+  a MIDI monitor holding it. A DAW on the first port is fine.
+- **The firmware must match the pin.** `usb_debug.py` speaks only to the firmware it came with,
+  and a build at one Enaga version refuses another's firmware, so the script reads the unit's
+  `VERSION` first and stops when it is not the pinned one (`firmware/build.py`'s `VERSION`).
+
+**Windows MIDI Services.** On Roland's PC (Windows 11 with the new MIDI stack) the debug port
+once answered `usb_debug.py`'s first process and then stayed silent, even to a hello, while
+Enaga's Connect page (https://seawaffle.github.io/enaga/connect/, Chrome or Edge, Web MIDI) sent
+the same build and ran it (2026-12-04). So `tools/send_app.py` does the version check, the send
+and the log over one connection and closes the ports when done, and when the port does not answer
+it prints that fallback with the package's Windows path. A replug may clear it. If it keeps
+happening, the next step is a trace on that PC: several `status` calls in one process against one
+per process, to tell the WinMM layer from the unit.
+
+`run` is the default because a card holding a known-good install stays as it was: switch off
+and the installed STRATA comes back. A card for a release check or a long session is still built
+the usual way, or sent with `--install`.

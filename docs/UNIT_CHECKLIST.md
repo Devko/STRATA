@@ -1,7 +1,11 @@
 # Unit checklist
 
-On a unit that still runs Enaga 0.3.0, update it to 0.4.0 first and do **the Enaga 0.4 checks**
-(N1-N7, 20 minutes) below. Then start with **the smoke test** (S1-S20, one hour): boot, the screen, load, and the four things
+The unit runs **Enaga 0.5.0** for everything here: STRATA 0.8.0 and builds from `main` do not
+run on older firmware. Install `SmplTrek.bin` from
+[Enaga's v0.5.0 release](https://github.com/seawaffle/enaga/releases/tag/v0.5.0)
+(`enaga-v0.5.0-smpltrek.zip`; HOME held at power-on, SYSTEM UPDATE). **The Enaga 0.4 checks**
+(N1-N7, 20 minutes) below were written for the move to 0.4.0 and hold on 0.5.0 too (N1 then shows
+0.5.0). Then start with **the smoke test** (S1-S20, one hour): boot, the screen, load, and the four things
 most likely to break only on the hardware. If it passes, the walkthrough is worth its two hours;
 if an item fails, report that first.
 
@@ -13,7 +17,8 @@ readings, and the table the numbers go into. Last, "Reference", the full per-mil
 the background for each check. Where two parts differ, the walkthrough at the top is current.
 
 Keys are named as printed on the SmplTrek (see the legend in `docs/CHEATSHEET.md`), and so are
-the on-screen hints. `FUNC+X` = hold FUNC, press X. Lower pads 1-8 select tracks 1-8 (and play
+the on-screen hints. To try a build without moving the card, connect the unit by USB and
+run `tools/send_app.sh` (docs/HANDOFF.md, "Sending a build to the unit over USB"). `FUNC+X` = hold FUNC, press X. Lower pads 1-8 select tracks 1-8 (and play
 them); the upper pads are FILL REPEAT MUTE SCENE A SCENE B THROW MUTATE.
 
 The 2026-11-22 controls tour and the v0.1.0 release steps are in
@@ -23,12 +28,12 @@ The 2026-11-22 controls tour and the v0.1.0 release steps are in
 
 # The Enaga 0.4 checks (20 min, 2026-11-27)
 
-`main` is built against Enaga v0.4.0. Install `SmplTrek.bin` from
-[Enaga's v0.4.0 release](https://github.com/seawaffle/enaga/releases/tag/v0.4.0)
-(`enaga-v0.4.0-smpltrek.zip`; HOME held at power-on, SYSTEM UPDATE), then copy a cl6x build from
+Written for the move to Enaga v0.4.0; `main` is built against v0.5.0 since 2026-12-04, so install
+`SmplTrek.bin` from [Enaga's v0.5.0 release](https://github.com/seawaffle/enaga/releases/tag/v0.5.0)
+(`enaga-v0.5.0-smpltrek.zip`; HOME held at power-on, SYSTEM UPDATE), then copy a cl6x build from
 `main`. Report as `N3: MAX 27.4` or `N5 fail: 65 BPM`.
 
-- [ ] **N1.** F1 + POWER: the Enaga menu's header shows 0.4.0.
+- [ ] **N1.** F1 + POWER: the Enaga menu's header shows 0.5.0.
 - [ ] **N2.** Start STRATA from the app list: GRID comes up with no APP NOT RESPONDING, and
       again after a power cycle (0.4 feeds the watchdog while a large package loads).
 - [ ] **N3.** A01 GROOVE, PLAY for two minutes: no clicks; note the top line's MAX. Enaga's own
@@ -47,7 +52,7 @@ The 2026-11-22 controls tour and the v0.1.0 release steps are in
 
 # The smoke test (one hour, 2026-11-26)
 
-Build from `main` with cl6x, on Enaga 0.4.0 firmware (as for the walkthrough below). Have a phone
+Build from `main` with cl6x, on Enaga 0.5.0 firmware (as for the walkthrough below). Have a phone
 camera and headphones ready, and a WAV in `/SAMPLES` (`unit-test/STRATA_1.WAV` will do). Report by
 number, for example `S8: MAX 41.2` or `S4 fail: tabs unreadable`. Each item names the walkthrough
 item with the deeper checks.
@@ -127,9 +132,9 @@ This is the first take written through Enaga's file layer on the unit: every tak
 
 # The walkthrough (2026-11-25)
 
-Build from `main` at PR #176 or later, with cl6x. **The unit needs Enaga 0.4.0 firmware**
-(`SmplTrek.bin` from Enaga's v0.4.0 release, installed with HOME held at power-on, SYSTEM UPDATE):
-a build from `main` is pinned to Enaga 0.4.0 since 2026-11-27. Build: `________`
+Build from `main` with cl6x, or use the release (0.8.0 or later). **The unit needs Enaga 0.5.0
+firmware** (`SmplTrek.bin` from Enaga's v0.5.0 release, installed with HOME held at power-on,
+SYSTEM UPDATE): a build from `main` is pinned to Enaga 0.5.0 since 2026-12-04. Build: `________`
 
 Everything starts on A01 GROOVE, the demo beat a first start plays. Items W1-W16 save nothing
 (W12's NEW PROJECT and LOAD DEMO come back to the demo); W17 saves a copy, so the DEFAULT project
@@ -3839,3 +3844,25 @@ well up. MIXER, REV+, push A: `REV HALL`.
   **MAX `________ %`**. HALL should cost a few points over ROOM, not tens (before the fix,
   switching to HALL added about 40). `____`
 - Repeat W5's LONG + HALL reading and write it beside the old one. `____`
+
+**W132. Every track over USB (5 min, needs a computer with a DAW).** Enaga 0.5.0 firmware, USB
+SPEED HIGH (the default). USB cable to the computer, which shows two recording devices: pick
+**Multitrack** (18 channels; on Windows an ASIO or WASAPI exclusive driver, as shared mode records
+Main alone). A01 playing.
+- Arm 9 stereo tracks in the DAW on Main and Out 1-8 and record: the unit says `USB OUT 1-8 ON`.
+  Each Out is its track alone, after its inserts, fader and pan (Out 1 the kick, and so on); a
+  muted track's Out is silent; the delay, reverb and chorus are on Main only. `____`
+- Stop recording in the DAW: `USB OUT 1-8 OFF`. Recording Main alone (the stereo device) says
+  nothing and sends nothing. `____`
+- The MAX CPU readout over 30 s with the Multitrack device recording, against the same without:
+  **`________ %` / `________ %`**. `____`
+
+**W133. ADD STARTERS (3 min).** A card without the starter projects (or move them off first).
+PLAY the demo.
+- PROJECTS (FUNC + HOME, OPEN PROJECT). An empty list reads `NO PROJECTS YET` and `HOLD OK: ADD
+  STARTERS`. Hold OK, UP (round to the last row), OK: `ADDING STARTERS`, the top line counts
+  `STARTERS 1/10` to `10/10`, then `ADDED 10 STARTERS` and the list shows all ten. The music
+  never stutters on the way. Time it: `____ s`. `____`
+- OK twice on TECHNO: it opens and plays at 132. Change something, save, then ADD STARTERS again:
+  `STARTERS ALL THERE`, and TECHNO keeps the change. Delete DUB, ADD STARTERS: `ADDED 1 9
+  THERE`. `____`

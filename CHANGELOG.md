@@ -6,7 +6,56 @@ the project file format or the controls.
 
 ## [Unreleased]
 
-## [0.7.1] - {{RELEASE_DATE}}
+## [0.8.0] - 2026-12-04
+
+STRATA on **Enaga 0.5.0** (#332 to #337): every track to its own USB output while a computer
+records, the starter projects inside the app, and the files for Enaga's Apps page. **Every update
+to 0.8.0 installs Enaga 0.5.0 first**: 0.8.0 does not run on 0.4.0.
+Release notes: [docs/release/v0.8.0.md](docs/release/v0.8.0.md).
+
+### Upgrading from 0.7.1
+
+- **New firmware: Enaga 0.5.0.** Install `enaga-v0.5.0-smpltrek.zip` from Enaga's release first
+  (docs/INSTALL.md, step 1), then replace `/ENAGA/APPS/STRATA/APP.ENA`. To go back to 0.7.1,
+  install Enaga 0.4.0 again with it.
+- **Nothing in the files changed.** Projects and kits open and sound as they did, in 0.8.0 and
+  back in 0.7.1.
+
+### Known limits
+
+- Tested on one SmplTrek, with the cl6x build. The unit read 15-28% on A01 with a build from after 0.5.0; 0.8.0 itself has not been read on the unit yet. USB OUT 1-8 (W132), ADD
+  STARTERS (W133) and 0.7.1's HALL fix (W131) have not been checked on the unit yet; the emulator
+  models neither caches nor USB.
+- **Enaga 0.5.0 exactly.** 0.8.0 checks the firmware's host table and does not run on 0.4.0 or
+  older.
+
+### Added
+
+- **Every track over USB.** While a computer records the unit's Multitrack device (18 channels,
+  Enaga 0.5.0 at USB SPEED HIGH), each track also goes to its own output, track 1 to Out 1 and so
+  on: what it adds to the mix after its inserts, fader, pan and mute, before the drum bus and the
+  master. The delay, reverb and chorus stay on Main with the full mix. The screen says
+  `USB OUT 1-8 ON` and `USB OUT 1-8 OFF` as the recording starts and stops; with nothing
+  recording, nothing is sent.
+- **Ready for Enaga's Apps page.** The repository describes STRATA for the page that lists Enaga
+  apps (`enaga-app.json`), and each release carries `STRATA.ENA`, the same app as in the zip,
+  which the page installs or runs straight from the browser. The page lists a full release, not
+  a pre-release.
+- **The starter projects come with the app.** The Apps page installs the app alone, so the card
+  builder's ten starter projects never reached a unit set up that way. STRATA carries them
+  (about 33 KB in the app): hold OK on the PROJECTS page and pick ADD STARTERS to write them to
+  the card. A starter already there is left as it is, edits and all. The sample pack stays on the
+  card builder.
+
+### Changed
+
+- **Needs Enaga 0.5.0.** STRATA builds against Enaga 0.5.0, and a build from `main` refuses older
+  firmware: install `enaga-v0.5.0-smpltrek.zip` first. 0.5.0 brings a faster USB drive, catches an
+  app that hangs with interrupts off, and its compiler fixes a float-to-double conversion that
+  could go wrong next to a branch. Recording or playing audio over high-speed USB costs Enaga about
+  3 to 7% of the CPU while it runs; USB SPEED FULL avoids it.
+
+## [0.7.1] - 2026-12-02
 
 A bug fix release on 0.7.0 (#325 to #329): the HALL reverb's cost on the unit, the docs
 brought up to 0.7.0, and the MIDI importer's check on songs with a duck. It runs on **Enaga 0.4.0**, as 0.7.0 does, so an update is the app alone.
@@ -20,7 +69,7 @@ Release notes: [docs/release/v0.7.1.md](docs/release/v0.7.1.md).
 
 ### Known limits
 
-- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} The HALL fix is worked out
+- Tested on one SmplTrek, with the cl6x build. The unit read 15-28% on A01 with a build from after 0.5.0; 0.7.1 itself has not been read on the unit yet. The HALL fix is worked out
   from a model of the unit's caches; it has not been measured on the unit yet (walkthrough W131),
   and the emulator models no caches, so its load figures do not show it.
 

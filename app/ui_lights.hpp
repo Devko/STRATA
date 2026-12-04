@@ -552,6 +552,8 @@
         }
         // What a SAVE AS (or a save of a collected project) did with the samples, once saved.
         if (const char *collected = storage_.take_collect_message()) notice(collected);
+        // ADD STARTERS: how many it wrote, or why it stopped (Storage logs it).
+        if (const char *starters = storage_.take_starters_message()) notice(starters);
         // PREP's WRITE: WROTE KICK-E1.WAV, or why not.
         if (const char *wrote = storage_.take_prep_write_message()) notice_logged(wrote);
         // Frames the card was too slow for, said once a second while they keep coming.
@@ -607,6 +609,17 @@
             if (why != freeze_error_seen_) {
                 freeze_error_seen_ = why;
                 if (why != nullptr) notice(why);
+            }
+        }
+
+        // USB's Out 1-8 (Engine::send_usb): a computer has started or stopped recording the
+        // Multitrack device. Said on the screen, and as `usb <0|8>` for the emulator scenario.
+        {
+            const uint8_t usb = engine_.status().usb_stems.load(std::memory_order_relaxed);
+            if (usb != usb_stems_seen_) {
+                usb_stems_seen_ = usb;
+                enaga::log(usb != 0 ? "usb 8" : "usb 0");
+                notice(usb != 0 ? "USB OUT 1-8 ON" : "USB OUT 1-8 OFF");
             }
         }
 

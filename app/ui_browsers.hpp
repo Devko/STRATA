@@ -1025,9 +1025,13 @@
     // proposal 8): delete was one knob from rename and from NEXT, the live action. Push A stays
     // NEXT. A tap of OK opens the project (twice, as ever): the list waits for a hold of
     // kSlotMenuHoldMs, as the pattern menu does, and a tap acts on its release.
-    static constexpr int kFileMenuRows = 3;
+    //
+    // ADD STARTERS writes the starter projects built into the app (core/starterpack.hpp) to the
+    // card, passing over any already there. The menu opens on an empty list too, for that row.
+    static constexpr int kFileMenuRows = 4;
     static const char *file_menu_name(int row) {
-        return row == 0 ? "RENAME" : row == 1 ? "DELETE" : "COLLECT OPEN PROJECT";
+        return row == 0 ? "RENAME" : row == 1 ? "DELETE" : row == 2 ? "COLLECT OPEN PROJECT"
+                                                                     : "ADD STARTERS";
     }
 
     bool file_ok_target() const {
@@ -1051,7 +1055,8 @@
                 return true;
             }
             file_menu_ = false;
-            if (file_menu_cursor_ == 2) project_collect();
+            if (file_menu_cursor_ == 3) add_starters();
+            else if (file_menu_cursor_ == 2) project_collect();
             else project_rename_or_delete(file_menu_cursor_ == 0);
             return true;
         }
@@ -1078,8 +1083,7 @@
         }
         if (uint32_t(last_ms_ - file_ok_down_ms_) < kSlotMenuHoldMs) return;
         file_ok_held_ = false;
-        const SampleList &list = storage_.browse_list();
-        if (storage_.browsing() || list.count() == 0) return;
+        if (storage_.browsing()) return;
         file_menu_ = true;
         file_menu_cursor_ = 0;
         open_armed_ = -1;
@@ -1105,6 +1109,17 @@
         paint::small_text(canvas.data(), 0, 105, "OK: RUN   CLR: BACK", 10);
     }
 
+    void add_starters() {
+        if (!storage_.card_usable()) {
+            notice("NO CARD");
+        } else if (!storage_.request_starters()) {
+            notice("CARD BUSY");
+        } else {
+            projects_op_reread_ = true;
+            notice("ADDING STARTERS");
+        }
+    }
+
     void project_collect() {
         if (!storage_.card_usable()) {
             notice("NO CARD");
@@ -1118,7 +1133,11 @@
     // RENAME or DELETE on the project under the cursor; DELETE asks OK twice (on_projects_key).
     void project_rename_or_delete(bool rename) {
         const SampleList &list = storage_.browse_list();
-        if (storage_.browsing() || list.count() == 0) return;
+        if (storage_.browsing()) return;
+        if (list.count() == 0) {
+            notice("NO PROJECTS YET");
+            return;
+        }
         const char *name = list.name(project_cursor_);
         if (!storage_.card_usable()) {
             notice("NO CARD");
@@ -1500,7 +1519,10 @@
         }
 
         const int first = (project_cursor_ / kSampleRows) * kSampleRows;
-        if (count == 0 && !storage_.browsing()) canvas.text(0, 26, "NO PROJECTS YET", 9);
+        if (count == 0 && !storage_.browsing()) {
+            canvas.text(0, 26, "NO PROJECTS YET", 9);
+            paint::small_text(px, 0, 38, "HOLD OK: ADD STARTERS", 12);
+        }
         for (int i = 0; i < kSampleRows && first + i < count; i++) {
             const int at = first + i;
             out = line;

@@ -20,6 +20,12 @@ refuses if any firmware file (*.bin) is in it.
 It also refuses while CHANGELOG.md still has a TODO(release), an unfilled {{FIELD}}, or no date,
 unless --draft is given; a draft zip is named ...-draft.zip so it cannot be mistaken for the real one.
 
+It also writes STRATA.ENA beside the zip: the same APP.ENA, under the name Enaga's Apps page looks
+for on a release (third_party/enaga/website/docs/developers/publishing.md). Before that, it checks
+enaga-app.json at the top of the repository with Enaga's own checker (its tools/enaga_app.py): the
+manifest is valid, lists one app, STRATA, whose name is the package's, its thumbnail passes, and its
+"enaga" is the pinned release. The package itself goes through the same check the page runs.
+
 The zip is reproducible: fixed timestamps and order, so the same inputs give the same bytes.
 Python 3.8+, standard library only, runs on Windows or Linux.
 """
@@ -38,6 +44,7 @@ APP_NAME = "STRATA"
 APP_PATH = ("ENAGA", "APPS", APP_NAME, "APP.ENA")
 ENAGA_RELEASES = "https://github.com/seawaffle/enaga/releases/tag/v{e}"
 ZIP_DATE = (2026, 1, 1, 0, 0, 0)
+LISTING = f"{APP_NAME}.ENA"          # the asset Enaga's Apps page reads: <folder>.ENA
 
 PACKAGE_MAGIC = 0x41474E45          # "ENGA", ENAGA_PACKAGE_MAGIC in <enaga/abi.h>
 
@@ -85,6 +92,45 @@ def check_app(data, abi_version):
     if zlib.crc32(payload) != crc:
         raise Refused("APP.ENA's payload CRC is wrong: the file is damaged")
     return app_version, name
+
+
+def enaga_app_module():
+    """Enaga's own checker for enaga-app.json and packages, as the Apps page runs it."""
+    tools = str(ENAGA / "tools")
+    if not (ENAGA / "tools" / "enaga_app.py").is_file():
+        raise Refused("no third_party/enaga/tools/enaga_app.py (submodule not checked out?)")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import enaga_app
+    return enaga_app
+
+
+def check_listing(app, enaga_version, root=ROOT):
+    """Check enaga-app.json and the package as Enaga's Apps page would; return the manifest's app."""
+    ea = enaga_app_module()
+    manifest_file = root / ea.MANIFEST
+    if not manifest_file.is_file():
+        raise Refused(f"no {ea.MANIFEST} at the top of the repository")
+    try:
+        manifest = ea.parse_manifest(manifest_file.read_bytes())
+        apps = manifest["apps"]
+        if [a["folder"] for a in apps] != [APP_NAME]:
+            raise Refused(f"{ea.MANIFEST} should list one app, folder {APP_NAME}")
+        entry = apps[0]
+        if "thumbnail" in entry:
+            thumb = root / entry["thumbnail"]
+            if not thumb.is_file():
+                raise Refused(f"{ea.MANIFEST}: no thumbnail {entry['thumbnail']}")
+            ea.check_png(thumb.read_bytes())
+        info = ea.check_package(app)
+    except ea.Invalid as e:
+        raise Refused(f"Enaga's Apps page would refuse it: {e}")
+    want = ".".join(map(str, manifest["enaga"]))
+    if want != enaga_version:
+        raise Refused(f"{ea.MANIFEST} says enaga {want}, the pin is {enaga_version}: move it with the pin")
+    if info["name"] != entry["name"]:
+        raise Refused(f"APP.ENA is named {info['name']!r}, {ea.MANIFEST} says {entry['name']!r}")
+    return entry
 
 
 # --- the zip -------------------------------------------------------------------------------
@@ -154,6 +200,7 @@ def package(release, card, out_dir, draft=False, log=print):
     app = app_file.read_bytes()
     app_version, _ = check_app(app, abi)
     log(f"APP.ENA        {len(app):>9} bytes  app version {app_version}, ENAGA_ABI_VERSION {abi}, CRC ok")
+    entry = check_listing(app, enaga_version)
 
     for path in sorted(p for p in card.rglob("*") if p.is_file() and p.resolve() != app_file.resolve()):
         log(f"left out      {path.relative_to(card).as_posix()}")
@@ -176,6 +223,9 @@ def package(release, card, out_dir, draft=False, log=print):
     digest = hashlib.sha256(out_zip.read_bytes()).hexdigest()
     (out_zip.parent / (out_zip.name + ".sha256")).write_text(f"{digest}  {out_zip.name}\n")
     log(sums.rstrip())
+    listing = out_zip.parent / LISTING
+    listing.write_bytes(app)
+    log(f"{LISTING}     {len(app):>9} bytes  for Enaga's Apps page, as {entry['name']!r}")
     log(f"Enaga          not in the zip: README.txt links {ENAGA_RELEASES.format(e=enaga_version)}")
     log(f"RELEASE OK  {out_zip}  {out_zip.stat().st_size} bytes  sha256 {digest}")
     return out_zip

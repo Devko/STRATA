@@ -68,7 +68,7 @@ export ENAGA_EMULATOR
 # its own, so this is it: tools/fetch_emulator.sh checks it out and tools/enaga_check.sh fails
 # when the clone is elsewhere. Move it in the same commit as anything that depends on it.
 STRATA_EMULATOR_URL="https://github.com/seawaffle/smpltrek-re"
-STRATA_EMULATOR_COMMIT="11ac9a0ae1fb5126728950792504c9e304257101"
+STRATA_EMULATOR_COMMIT="4768bf3c8e3cf6c7557b519f0a53b831f3fdeb23"
 
 # Build output, also off /mnt/d. A thread's worktree <...>/STRATA-wt/<name> (tools/wt.sh) gets
 # $HOME/strata-build-<name>, so two threads never build into one folder.

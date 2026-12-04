@@ -540,6 +540,27 @@ Peaks, so the difference carries about half a point of the run-to-run spread. No
 (that is `scenario_energy`, below). The card's write speed beside four sample streams is a unit question
 (UNIT_CHECKLIST W63). Image with cl6x: payload 1,655,768 bytes, bss 1,670,384.
 
+### USB OUT 1-8 (2026-12-04, emulator, Enaga v0.5.0, GCC-only)
+
+USB's Out 1-8 (docs/DESIGN_NOTES.md, "USB OUT 1-8"). `scenario_usbstems` plays the factory beat
+for two bars with the emulator's USB host attached but not recording, then two bars with it
+recording the Multitrack device, the peak reset before each window. Builds that leave out
+STRATA's part split the rise:
+
+| two bars of the factory beat | cl6x | GCC-only |
+| --- | --- | --- |
+| nobody recording | owed | 57.57% |
+| Multitrack recorded, STRATA sending nothing (Enaga's ring and USB interrupt alone) | owed | 58.84% (+1.25) |
+| Multitrack recorded, stem planes on, nothing sent | owed | 60.37% (+2.84) |
+| Multitrack recorded, Out 1-8 sent (`usbstems`, as shipped) | owed | **61.34%** (+3.78) |
+
+So STRATA's own share is about 2.5 points GCC-only: the stem planes (two passes a track) and
+Enaga's copy of each track's block, the interleave folded into the bus add. Enaga's block into its
+USB ring peaks at 0.64% and its USB interrupt runs about 16,000 times a second (1 us each), some
+of which lands inside audio blocks. The "nobody recording" figure moves about 0.4 between builds
+of the same source, and the middle two rows come from the first version, which also kept the
+returns' plane and interleaved in a pass of its own (61.82% as a whole). The cl6x figures come from Roland's PC; the unit's from W132.
+
 ### STEMS (2026-11-30, emulator, Enaga v0.4.0, GCC-only)
 
 STEMS records every track's stem and the send returns (docs/DESIGN_NOTES.md, "STEMS"). In

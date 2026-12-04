@@ -1,6 +1,6 @@
 # STRATA features and their status
 
-Every feature STRATA has, grouped by area, with where it stands (`main`, 2026-11-28). How to play each one is in [MANUAL.md](MANUAL.md); this file only says what exists
+Every feature STRATA has, grouped by area, with where it stands (`main`, 2026-12-04). How to play each one is in [MANUAL.md](MANUAL.md); this file only says what exists
 and how sure we are of it. Update a row when its status changes.
 
 **Columns**
@@ -15,6 +15,7 @@ and how sure we are of it. Update a row when its status changes.
   `#210` ... `#262` = released in [v0.6.0](https://github.com/Devko/STRATA/releases/tag/v0.6.0);
   `#263` ... `#322` and `v0.7.0` = released in [v0.7.0](https://github.com/Devko/STRATA/releases/tag/v0.7.0);
   `#323` ... `#329` and `v0.7.1` = released in [v0.7.1](https://github.com/Devko/STRATA/releases/tag/v0.7.1);
+  `#330` ... `#337` and `v0.8.0` = released in [v0.8.0](https://github.com/Devko/STRATA/releases/tag/v0.8.0);
   later numbers, and `Unreleased`, = on `main`, not released yet; `WIP` = being built, not on `main`.
 - **Unit:** what the SmplTrek itself has confirmed.
   - **✔** confirmed on the unit (recorded in BUDGET.md or ticked in UNIT_CHECKLIST.md).
@@ -36,7 +37,7 @@ UNIT_CHECKLIST.md's ~650 boxes, 6 are ticked.
 
 | Feature | Since | Unit | Known limits / notes |
 | --- | --- | --- | --- |
-| Runs as an Enaga app on the SmplTrek (Enaga 0.4.0 on `main` since 2026-11-27; 0.3.0 since #139 and for v0.4.0; 0.2.0 for v0.1.0-v0.3.1; ABI 0, BOOT 1.0.17) | v0.1.0 | ✔ booted 2026-11-22; v0.3.1 runs on the unit (2026-11-24); a #139 build boots on 0.3.0 (2026-11-25) | Loader checks only the ABI number: a build for one Enaga release may load on another and misbehave. CyDrums: runs, per a community report (Reddit, 2026-11); Lofi-12 XT untried |
+| Runs as an Enaga app on the SmplTrek (Enaga 0.5.0 on `main` since 2026-12-04 and for v0.8.0, which refuses older firmware; 0.4.0 for v0.5.0-v0.7.1; 0.3.0 since #139 and for v0.4.0; 0.2.0 for v0.1.0-v0.3.1; ABI 0, BOOT 1.0.17) | v0.1.0 | ✔ booted 2026-11-22; v0.3.1 runs on the unit (2026-11-24); a #139 build boots on 0.3.0 (2026-11-25) | Loader checks only the ABI number: a build for one Enaga release may load on another and misbehave. CyDrums: runs, per a community report (Reddit, 2026-11); Lofi-12 XT untried |
 | Everything on the SD card under `/ENAGA/DATA/STRATA/`; never writes the SPI flash | v0.1.0 | ○ (13) | |
 | Audio load on the top line | v0.1.0 | ✔ about 0–26% on the default beat | Flickers every block |
 | Held MAX readout (since PLAY), on SETUP since #171 (the bottom line before) | v0.1.0 | ✔ top line under 30% default beat; MAX 84.3% in heavy play | Clean A01 and A04 MAX figures (60 s each) still to record |
@@ -204,6 +205,7 @@ FM4 and GRAIN machines.
 | **GEN as a band** (GEN ALL and GENERATE): the bass (the MONO track with the most SUB) from C2 on the off-beats, off the kick's steps; every other MONO track answers in its gaps an octave up; PERC spreads hits over slices or zones; a clap gets two ghosts at most | #301 | ○ (W112), E (scenario_genall.sh) | GEN ALL writes kicks, bass, answers, then the rest; GENERATE reads the other tracks as they stand. Muted tracks count for nothing (host: test_generate, test_engine_evolve) |
 | **CLR is back on every sample screen** (review 2026-11-30, proposal 5): ZONES' A/B open PREP (START/END's one home), a zone is removed by OK held twice, a SLICE point by push B twice | this PR | ○ (W118), E (scenario_zoneedit.sh, scenario_prep.sh) | CONTROLS rules 6 and 7 (host: test_ui, test_help) |
 | **A shorter road to PREP** (review 2026-11-30, proposal 6): push STA/LEN on SRC opens PREP; a take put on a SAMPLE track opens PREP; RESAMPLE FREE takes (OK to OK, stopped or running) | this PR | ○ (W119) | A FREE take is as long as the take buffer; with AUTO REC it waits for the input (host: test_ui, test_engine_gaps) |
+| **ADD STARTERS** (PROJECTS' file menu): the ten starter projects, built into the app (about 33 KB, `core/starterpack.hpp`), written to the card a file a pass; one already there is left as it is | #336 | ○ (W133), E (scenario_starters.sh) | For the Apps page, which installs APP.ENA alone. The sample pack stays on the card builder. host: test_starterpack (the packed files match content/starter), test_ui |
 | **Menus by group** (review 2026-11-30, proposal 8): the FUNC menu's DO and SET parts (screen keys jump; GEN ALL one DOWN), the track menu's groups on the screen keys, PROJECTS' RENAME/DELETE/COLLECT on a held OK | this PR | ○ (W123), E (scenario_genall.sh, scenario_clear.sh) | Push A on PROJECTS stays NEXT; pushes B-D point to the menu (host: test_ui, test_help) |
 | Note repeat on the pads, pressure as velocity | v0.1.0 | ○ (13f) | Recorded with REC as a roll over LEN (P3, #187; not at 1/4T) |
 | Step stutter: hold REPEAT + STEP loops that step on every track (FUNC: one track) | #151 | ○ (W11) | Sequencer, not audio: sounds stay live. Host-tested; the emulator cannot press pads |
@@ -260,6 +262,7 @@ FM4 and GRAIN machines.
 | --- | --- | --- | --- |
 | Follows the unit's clock: internal, MIDI clock, SYNC IN; refuses tempo/transport under external clock | v0.1.0 | ○ (M7) | STRATA cannot set CLOCK SRC (Enaga has no setter). SYNC polarity not selectable (Enaga) |
 | Tap tempo on VALUE, nudge on FUNC + push VALUE + turn | v0.6.0 | ○ (W72, W80) | Internal clock only; nothing set until three taps agree within 25%; the nudge is 4% for 250 ms a detent |
+| USB OUT 1-8: each track to its own USB output while a computer records the Multitrack device | #334 | ○ (W132), E (scenario_usbstems.sh) | Needs Enaga 0.5.0 and USB SPEED HIGH. Automatic: on while a computer records all 18 channels, nothing sent otherwise. A track's Out is after its inserts, fader, pan and mute, before the drum bus and the master; the returns stay on Main. Costs a few points of CPU while it runs (docs/BUDGET.md) |
 | STEMS (FUNC menu): every track and the send returns to the card in one pass | v0.7.0 | ○ (W130), E (scenario_stems.sh) | One 16-channel 16-bit file for the tracks (Enaga's stream limit; tools/split_stems.py splits it) and a stereo 16-bit one for the returns; 1.7 MB/s to the card, frames the card misses are counted and said. Tracks on the drum bus are recorded before it |
 | CATCH (FUNC menu): what was played with REC off over the last two passes, written as a take | v0.7.0 | ○ (W129), E (scenario_catch.sh) | Live only, emptied at PLAY and once caught; 256 notes kept a track, 96 written a press (the command ring); notes from before a pattern change are not caught |
 | LOUD (MIXER CLIP, knob C): PSH, CLP, MNO and GLU on one tuned curve | v0.7.0 | ○ (W128), E (scenario_loud.sh) | Stores nothing: read back from the four bytes, `OWN` when one was turned by hand. Curve measured on A01 only (host render) |
@@ -294,6 +297,7 @@ FM4 and GRAIN machines.
 | Factory (demo) project: 130 BPM C minor kit, A01-A05, chain, 3 scenes, 3 macros, 8 mute states; a first start and LOAD DEMO | v0.1.0 | ✔ A01 plays; ◐ the rest (3b) | Track 8 plays a placeholder until given a sample |
 | **Showcase projects** (`tools/showcases/`): nine generators for DEEP (deep house), DUB (dub techno), DRIFT (ambient), ELECTRO, BREAKS, CHAOS, SMASH, NIGHT (breakbeat x synthwave) and STEEL; factory sounds only, chain on; `build.sh --starter` copies them to `content/starter/projects/` | #220, #225 | ○ | Generators link against the host build; not part of the device build. Emulator peaks 24.5-41.2% (cl6x, `runtest.sh`) |
 | **Starter content in the card builder** (web/, `content/starter/`): ten starter projects (0.5.0 and newer), a 105-file sample pack rendered by STRATA (`host/starter.cpp`) in `/SAMPLES/STRATA`, and `STRATA-QUICKSTART.txt`, behind one tick box (#230) | #223 | ○ W61 | `tests/test_starter.cpp` opens every project through Storage; web tests check the pack and the manifest. No emulator scenario: nothing in the app changed |
+| **On Enaga's Apps page** (`enaga-app.json`, the `enaga-app` topic): each release carries `STRATA.ENA`, which the page runs (Try it) or installs from Chrome or Edge over USB; it lists the Latest full release | #333, v0.8.0 | ◐ Try it ran on the unit through Enaga's Connect page (2026-12-04) | Try it gives STRATA `/ENAGA/DATA/APP` as its folder, so an installed STRATA's projects do not show there. The page carries the app alone: ADD STARTERS (W133) brings the starter projects |
 | Factory pattern A05 PAD: held VA POLY chords from the ENV page, in the pattern's locks | #100 | ○ (13k) | The kit's chord stays A01's SUS 0 stab |
 | Factory sounds: SOUNDS (OK in EDIT or MACHINE) loads one of 129 ready-made sounds (KCK 15, SNR 13, HAT 11, PRC 12, MNO 14, PLY 13, WMN 14, WPL 14, FM4 12, GRN 11) into one track, AS WAS puts it back. The techno kicks, TCLAP, CLHAT, OPHAT, TSTAB, RUMBLE, CLAP4, DARK and ACID were voiced against techno sample libraries (techno benchmark) | #102, #118, #122, #126, #134, #184, #246, WIP | ○ (15e, W84) | Leaves FX, LFO, ARP, fader and HAT's choke group; not undoable except by AS WAS |
 | **KICK's PNCH page** (EDIT, seventh page): KNK knock (a second, fast pitch sweep up to 15 x f0), KND its time 1-16 ms, TCK a band-passed 3 kHz tick, DRP a fall of up to an octave on the amplitude's time constant; all 0 = the old kick bit for bit | WIP | ○ (W84) | Measured against techno sample libraries (the techno benchmark). Costs only while a kick with it up sounds (host: two multiplies a sample per voice, the tick for its first ~10 ms) |

@@ -7,6 +7,8 @@ Builds fake card folders in a temporary directory: an APP.ENA with a real packag
 CRC, and, as the unit-test card has one, an Enaga SmplTrek.bin that must never reach the zip.
 """
 import hashlib
+import json
+import shutil
 import struct
 import sys
 import tempfile
@@ -25,7 +27,7 @@ ABI = pr.pinned_abi_version()
 
 
 def make_app(name="STRATA", abi=ABI, payload=b"\x01\x02\x03\x04" * 64, app_version=1, crc=None):
-    header = struct.pack("<10I", pr.PACKAGE_MAGIC, 64, abi, 0xC1000000, len(payload), 128, 0,
+    header = struct.pack("<10I", pr.PACKAGE_MAGIC, 64, abi, 0xC0400000, len(payload), 128, 0,
                          zlib.crc32(payload) if crc is None else crc, app_version, 0)
     return header + name.encode().ljust(24, b"\0") + payload
 
@@ -158,6 +160,56 @@ class PackageRelease(unittest.TestCase):
         self.good_card()
         with self.assertRaises(pr.Refused):
             pr.package("0.1", self.card, self.out, draft=True, log=silent)
+
+    # --- Enaga's Apps page ------------------------------------------------------------------
+
+    def test_the_apps_page_asset_is_the_app(self):
+        self.good_card()
+        self.package()
+        self.assertEqual((self.out / "STRATA.ENA").read_bytes(), make_app())
+
+    def listing_root(self, **changes):
+        """A copy of the repository's enaga-app.json (and its thumbnail) with `changes` in its app."""
+        root = self.dir / "repo"
+        manifest = json.loads((ROOT / "enaga-app.json").read_text(encoding="utf-8"))
+        thumb = manifest["apps"][0].get("thumbnail")
+        if thumb:
+            (root / thumb).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / thumb, root / thumb)
+        manifest["enaga"] = changes.pop("enaga", manifest["enaga"])
+        manifest["apps"][0].update(changes)
+        root.mkdir(parents=True, exist_ok=True)
+        (root / "enaga-app.json").write_text(json.dumps(manifest), encoding="utf-8")
+        return root
+
+    def listing(self, app=None, **changes):
+        return pr.check_listing(make_app() if app is None else app, ".".join(map(str, VERSION)),
+                                root=self.listing_root(**changes))
+
+    def listing_refused(self, text, app=None, **changes):
+        with self.assertRaises(pr.Refused) as cm:
+            self.listing(app, **changes)
+        self.assertIn(text, str(cm.exception))
+
+    def test_the_repositorys_manifest_passes_enagas_checks(self):
+        entry = pr.check_listing(make_app(), ".".join(map(str, VERSION)))
+        self.assertEqual((entry["folder"], entry["name"]), ("STRATA", "STRATA"))
+        self.assertIn("https://strata.einblick.dev", entry["description"])
+
+    def test_a_manifest_for_another_enaga_is_refused(self):
+        self.listing_refused("the pin is", enaga="0.0.1")
+
+    def test_a_manifest_named_otherwise_than_the_app_is_refused(self):
+        self.listing_refused("says 'Strata'", name="Strata")
+
+    def test_a_manifest_for_another_folder_is_refused(self):
+        self.listing_refused("folder STRATA", folder="STRATA6")
+
+    def test_a_missing_thumbnail_is_refused(self):
+        self.listing_refused("no thumbnail", thumbnail="docs/screens/none.png")
+
+    def test_a_package_enaga_would_not_load_is_refused(self):
+        self.listing_refused("Apps page would refuse", app=make_app(crc=1))
 
     # --- the notes gate ---------------------------------------------------------------------
 

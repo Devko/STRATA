@@ -89,9 +89,30 @@ void FakeHost::install() {
     abi_.clock_control = t_clock_control;
     abi_.clock_state = t_clock_state;
     abi_.clock_ticks = t_clock_ticks;
+    abi_.usb_send = t_usb_send;
+    abi_.usb_outputs = t_usb_outputs;
 }
 
+void FakeHost::clear_usb() {
+    for (int o = 0; o < 8; o++) {
+        usb_sends_[o] = 0;
+        for (int i = 0; i < 2 * kUsbFrames; i++) usb_[o][i] = 0.0f;
+    }
+}
+
+void FakeHost::t_usb_send(uint32_t out, const float *stereo, uint32_t frames) {
+    FakeHost &h = the();
+    if (out < 1u || out > 8u || stereo == nullptr || h.usb_outputs_ == 0) return;
+    if (frames > uint32_t(kUsbFrames)) frames = uint32_t(kUsbFrames);
+    for (uint32_t i = 0; i < 2u * frames; i++) h.usb_[out - 1u][i] += stereo[i];
+    h.usb_sends_[out - 1u]++;
+}
+
+int32_t FakeHost::t_usb_outputs() { return int32_t(the().usb_outputs_); }
+
 void FakeHost::reset() {
+    usb_outputs_ = 0;
+    clear_usb();
     input_source_ = input_level_ = -1;
     input_calls_ = 0;
     input_result_ = 0;
