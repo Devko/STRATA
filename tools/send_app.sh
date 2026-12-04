@@ -16,7 +16,9 @@
 # first: on Windows one program at a time can open it.
 #
 # usb_debug.py talks only to the firmware it came with, and a STRATA built at one Enaga version
-# refuses another's firmware, so the unit's Enaga version is checked against the pin first.
+# refuses another's firmware, so the unit's Enaga version is checked against the pin first. The
+# check, the send and the log share one connection (tools/send_app.py). When the port does not
+# answer it prints the fallback: Enaga's Connect page in Chrome or Edge, with the package's path.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -35,7 +37,7 @@ while [ $# -gt 0 ]; do
         --log)     LOG=1; shift ;;
         --package) PACKAGE="$2"; shift 2 ;;
         --port)    PORT=(--port "$2"); shift 2 ;;
-        -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *)         echo "error: unknown argument: $1 (tools/send_app.sh --help)" >&2; exit 2 ;;
     esac
 done
@@ -83,10 +85,9 @@ host_path() {
         *)     realpath "$1" ;;
     esac
 }
-TOOL_HOST=$(host_path "$TOOL")
+TOOLS_HOST=$(host_path "$ENAGA_ROOT/tools")
 PACKAGE_HOST=$(host_path "$PACKAGE")
-
-usb() { "${PY[@]}" -B "$TOOL_HOST" "${PORT[@]}" "$@"; }
+SENDER_HOST=$(host_path tools/send_app.py)
 
 if ! "${PY[@]}" -c 'import rtmidi' >/dev/null 2>&1; then
     case "${PY[0]}" in
@@ -96,27 +97,16 @@ if ! "${PY[@]}" -c 'import rtmidi' >/dev/null 2>&1; then
     exit 1
 fi
 
-# The unit's firmware against the pin. usb_debug.py exits non-zero when no port answers.
-if ! STATUS=$(usb status | tr -d '\r'); then
-    echo "error: the unit did not answer: is it on, connected by USB, and running Enaga $PINNED?" >&2
-    exit 1
-fi
-HAVE=$(sed -n 's/^VERSION //p' <<<"$STATUS")
-if [ "$HAVE" != "$PINNED" ]; then
-    echo "error: the unit runs Enaga ${HAVE:-unknown}, STRATA is built for $PINNED: update the unit's firmware" >&2
-    exit 1
-fi
-
 SIZE=$(stat -c %s "$PACKAGE")
 WHEN=$(date -r "$PACKAGE" '+%Y-%m-%d %H:%M')
+ARGS=("$TOOLS_HOST" "$PACKAGE_HOST" "$PINNED")
 if [ "$MODE" = install ]; then
     echo "installing $NAME ($PACKAGE, $SIZE bytes, built $WHEN) to /ENAGA/APPS/$NAME/APP.ENA ..."
-    usb install "$PACKAGE_HOST" "$NAME" --run
+    ARGS+=(install "$NAME")
 else
     echo "running $NAME ($PACKAGE, $SIZE bytes, built $WHEN) from the unit's RAM ..."
-    usb run "$PACKAGE_HOST"
+    ARGS+=(run)
 fi
-
-if [ "$LOG" -eq 1 ]; then
-    usb log
-fi
+[ "$LOG" -eq 1 ] && ARGS+=(--log)
+# One process, one connection: the version check, the send and the log (tools/send_app.py says why).
+exec "${PY[@]}" -B "$SENDER_HOST" "${ARGS[@]}" "${PORT[@]}" --package-shown "$PACKAGE_HOST"
