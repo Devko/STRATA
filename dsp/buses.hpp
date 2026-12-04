@@ -377,8 +377,27 @@ public:
         stems_on_ = on;
         stems_added_ = 0;
         stems_to_bus_ = 0;
+        stems_sounding_ = 0;
     }
     bool stems_on() const { return stems_on_; }
+    // Whether the returns' plane (kStemReturns) is made too: the card's STEMS want it, USB's
+    // Out 1-8 alone do not, and it costs six passes a block. Cleared on the way on like the rest.
+    void set_stem_returns(bool on) {
+        if (on && !stem_returns_)
+            for (int side = 0; side < 2; side++)
+                for (int i = 0; i < kMaxFrames; i++) stems_[kStemReturns][side][i] = 0.0f;
+        stem_returns_ = on;
+    }
+    // The tracks that added to their stem in the block finish_block made, one bit a track: a
+    // track with its bit clear has a silent stem (muted, idle or not rendered), which USB's
+    // Out 1-8 (Engine::send_usb) skip.
+    uint8_t stems_sounding() const { return stems_sounding_; }
+    // USB's Out 1-8: while on, finish_block also lays each sounding track's stem out as
+    // interleaved L R L R (stem_frames), in the pass that adds it to its bus.
+    void set_stem_frames(bool on) { stem_frames_on_ = on; }
+    // Track `track`'s stem for the block finish_block made, interleaved: valid while
+    // set_stem_frames is on and the track's bit is in stems_sounding().
+    const float *stem_frames(int track) const { return stem_frames_[track]; }
     // Stem `stem`'s left (side 0) or right (side 1) plane for the block finish_block made.
     const float *stem(int stem, int side) const { return stems_[stem][side]; }
 
@@ -490,6 +509,10 @@ private:
     float stems_[kStems][2][kMaxFrames] = {};
     uint8_t stems_added_ = 0;            // the tracks that added to their stems this block
     uint8_t stems_to_bus_ = 0;           // ... and of those, the ones going to the drum bus
+    uint8_t stems_sounding_ = 0;         // stems_added_ as the last finish_block left it
+    bool stem_returns_ = true;           // set_stem_returns
+    bool stem_frames_on_ = false;        // set_stem_frames
+    float stem_frames_[kTracks][2 * kMaxFrames] = {};
     float send_a_[kMaxFrames] = {};
     float send_a_right_[kMaxFrames] = {};
     float send_b_[kMaxFrames] = {};

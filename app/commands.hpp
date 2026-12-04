@@ -813,6 +813,9 @@ struct Status {
     std::atomic<uint8_t> jam_epoch{0};
     // STEMS, the same as jam_epoch for Cmd::stems_stop.
     std::atomic<uint8_t> stems_epoch{0};
+    // USB's Out 1-8: 1 while a computer records the Multitrack device and each track goes to its
+    // Out (Engine::send_usb), else 0. The screen says when it changes.
+    std::atomic<uint8_t> usb_stems{0};
 
     // Where a SAMPLE or GRAIN track is in its sample, for EDIT's waveform (core/overview.hpp,
     // WaveView): the window or the grain bracket, the slice starts, and up to eight playheads or

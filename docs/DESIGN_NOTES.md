@@ -969,6 +969,24 @@ send returns to the card, for mixing elsewhere.
   refused, the stems wait for it, and its STOP ends them. The protocol is JAM REC's: create both,
   post the start, write in audio(), post the stop, and close once Status::stems_epoch has moved.
 
+## USB OUT 1-8
+
+Enaga 0.5.0's `enaga::usb::send`/`outputs()` (Roland, 2026-12-04): at high speed a computer
+records Main and Out 1-8 from the Multitrack device.
+
+- **Automatic, no setting.** `outputs()` is polled once a block in Engine::process; 8 turns the
+  mixer's stem planes on (Engine::sync_stems, shared with the card's STEMS), 0 turns them off
+  unless the card's STEMS still run. Status::usb_stems carries the change to the screen
+  (`USB OUT 1-8 ON/OFF`, logged `usb 8`/`usb 0`). With nobody recording the cost is that one call.
+- **Where a track is taken.** The card's STEMS tap (Mixer::add_any): after the inserts, fader, pan
+  and mute, before the drum bus and the master. The sends' returns and the master stay on Main;
+  the returns' stem plane is the card's alone (Mixer::set_stem_returns), so USB skips its six
+  passes.
+- **Cost.** finish_block adds each stem to its bus and lays it out interleaved in one pass
+  (strata_stem_join, dsp/masterloops.ti.c); send_usb hands each sounding track's block to Enaga,
+  which copies it. A track that added nothing this block sends nothing (Mixer::stems_sounding),
+  and its Out is silent. Figures in docs/BUDGET.md, "USB OUT 1-8".
+
 ## Starter projects in the app
 
 Enaga's Apps page installs `APP.ENA` and nothing else, so the starter projects the card builder

@@ -855,7 +855,8 @@ void Mixer::begin_block(int frames) {
         enaga_clear(drum_r_, frames_);
     }
     if (stems_on_) {
-        for (int s = 0; s < kStems; s++) {
+        // The tracks' planes; the returns' is made whole in finish_block.
+        for (int s = 0; s < kTracks; s++) {
             enaga_clear(stems_[s][0], frames_);
             enaga_clear(stems_[s][1], frames_);
         }
@@ -948,17 +949,24 @@ void Mixer::finish_block(float *out, int frames) {
         for (int t = 0; t < kTracks; t++) {
             if ((stems_added_ >> t & 1u) == 0) continue;
             const bool bus = (stems_to_bus_ >> t & 1u) != 0;
+            if (stem_frames_on_) {
+                strata_stem_join(bus ? drum_l_ : mix_l_, bus ? drum_r_ : mix_r_, stems_[t][0],
+                                 stems_[t][1], stem_frames_[t], n);
+                continue;
+            }
             enaga_add(bus ? drum_l_ : mix_l_, stems_[t][0], n);
             enaga_add(bus ? drum_r_ : mix_r_, stems_[t][1], n);
         }
     }
+    stems_sounding_ = stems_added_;
     stems_added_ = 0;
     stems_to_bus_ = 0;
 
     if (drum_on_ && n > 0) drum_bus(n);
 
     // STEMS: the returns' stem starts as the mix before them, negated; it becomes their sum below.
-    if (stems_on_ && n > 0) {
+    // Only the card's STEMS keep it: USB's Out 1-8 take the tracks alone.
+    if (stems_on_ && stem_returns_ && n > 0) {
         enaga_clear(stems_[kStemReturns][0], n);
         enaga_clear(stems_[kStemReturns][1], n);
         enaga_mix(stems_[kStemReturns][0], mix_l_, n, -1.0f);
@@ -1099,7 +1107,7 @@ void Mixer::finish_block(float *out, int frames) {
         strata_duck_mix(mix_r_, wet_r_, duck_curve_, reverb_duck_, n);
     }
 
-    if (stems_on_ && n > 0) {
+    if (stems_on_ && stem_returns_ && n > 0) {
         enaga_mix(stems_[kStemReturns][0], mix_l_, n, 1.0f);
         enaga_mix(stems_[kStemReturns][1], mix_r_, n, 1.0f);
     }
