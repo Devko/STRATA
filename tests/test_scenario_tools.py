@@ -243,6 +243,53 @@ def test_compile():
         del os.environ["STRATA_ENAGA_CACHE"]
 
 
+def test_build_checks():
+    """build_app.main (Enaga 0.5.0) calls build() with a fifth argument, checks; the wrapper takes
+    it, keys the cache by it and never caches a checked build's objects."""
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        os.environ["STRATA_ENAGA_CACHE"] = str(d / "cache")
+        app = d / "app"
+        app.mkdir()
+        (app / "a.cpp").write_text("a1")
+        runtime = d / "runtime"
+        runtime.mkdir()
+        (runtime / "runtime.cpp").write_text("rt")
+        tool = d / "g++"
+        tool.write_text("compiler")
+        calls = []
+
+        def compile_source(src, out, name=None, checks=False):
+            calls.append((Path(src).name, checks))
+            obj = Path(out) / f"{name or Path(src).name}.o"
+            obj.write_bytes(b"OBJ")
+            return obj
+
+        def build(app_dir, out, name=None, app_version=1, checks=False):
+            Path(out).mkdir(parents=True, exist_ok=True)
+            for src in sorted(Path(app_dir).glob("*.cpp")):
+                ba.compile_source(src, out, checks=checks)
+            Path(out, "app.elf").write_bytes(b"ELF checks" if checks else b"ELF")
+            return {"package": b"PKG", "elf": Path(out) / "app.elf", "checks": checks}
+
+        ba = types.SimpleNamespace(compile_source=compile_source, build=build, RUNTIME=runtime, CFLAGS=["-c"],
+                                   CXXFLAGS=["-x"], TIFLAGS=["-O3"], GCC=tool, GXX=tool)
+        paths = types.SimpleNamespace(ti_present=lambda: False, TI_CGT=None, TOOLCHAIN=d,
+                                      tool=lambda name: d / name)
+        enaga_cached._header_digests.clear()
+        enaga_cached.wrap_build_app(ba, paths)
+        plain = ba.build(app, d / "out", "STRATA", 1, False)
+        checked = ba.build(app, d / "out2", "STRATA", 1, True)
+        check(plain["checks"] is False and checked["checks"] is True,
+              "five positional arguments reach build(), checks included", str((plain, checked)))
+        check(("a.cpp", True) in calls, "a checked build compiles with checks", str(calls))
+        calls.clear()
+        again = ba.build(app, d / "out3", "STRATA", 1, True)
+        check(again.get("checks") is True and (d / "out3" / "app.elf").read_bytes() == b"ELF checks",
+              "a checked build is cached apart from the plain one", str(again))
+        del os.environ["STRATA_ENAGA_CACHE"]
+
+
 def test_pick():
     every = len(scenario_pick.scenarios())
     check(scenario_pick.pick(["docs/MANUAL.md", "README.md", "web/index.html"]) == {},
@@ -293,7 +340,7 @@ def test_load_baseline():
     check(all(len(row) >= 1 for row in load_baseline.read().values()), "tests/load_baselines.txt parses")
 
 
-for test in (test_full_log, test_turn, test_compile, test_pick, test_menu_rows, test_load_baseline):
+for test in (test_full_log, test_turn, test_compile, test_build_checks, test_pick, test_menu_rows, test_load_baseline):
     print(test.__name__)
     test()
 print("all pass" if not failures else f"FAILED: {failures}")
