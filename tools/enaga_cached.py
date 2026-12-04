@@ -47,8 +47,9 @@ ENAGA = Path(os.environ.get("ENAGA_ROOT", STRATA / "third_party" / "enaga")).res
 # library keeps Enaga's flags alone. STRATA_TI_FLAGS replaces this list for one build (an empty
 # value: none), which is how tools/ti_ab.sh tries a flag. docs/BUDGET.md, "cl6x flags", has what
 # each flag was measured to do; one goes in here only when the A/B shows it wins and the render
-# stays identical.
-TI_FLAGS = []
+# stays identical. --opt_for_speed=5: 1,058 cycles a block less (0.21 points; 0.66 on `stack`),
+# the same audio to the sample (2026-12-04).
+TI_FLAGS = ["--opt_for_speed=5"]
 
 
 def ti_flags():

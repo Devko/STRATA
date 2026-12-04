@@ -2360,6 +2360,37 @@ Roland's PC, both compilers, no overruns:
 | --- | --- | --- |
 | `scenario_varispeed.sh`, default beat at +12.0 | 31.76% | 56.39% |
 
+### cl6x flags on STRATA's loops (2026-12-04, emulator, cl6x)
+
+STRATA's own `*.ti.c` loops can take cl6x flags on top of Enaga's `TIFLAGS` (`-O3`, far data):
+`TI_FLAGS` in `tools/enaga_cached.py`, or `STRATA_TI_FLAGS` for one build. Enaga's DSP library
+keeps Enaga's flags. `tools/ti_ab.sh` tried three on Roland's PC (at `8a246d4`, Enaga 0.4.0, one
+emulator at a time), each against the build without them:
+
+| Scenario | no flags | `--opt_for_speed=5` | `--fp_mode=relaxed` |
+| --- | --- | --- | --- |
+| `factory` | 27.71% | 27.50% | 27.71% |
+| `genload` | 32.31% | 32.10% | 32.31% |
+| `genall` | 43.59% | 43.38% | 43.59% |
+| `stack` | 42.80% | **42.14%** | 42.80% |
+| `energy` | 35.59% | 35.38% | 35.59% |
+| `ambient` | 29.33% | 29.12% | 29.33% |
+| `fm` | 29.85% | 29.63% | 29.85% |
+| `grain` | 28.80% | 28.59% | 28.80% |
+| `wave` | 31.91% | 31.69% | 31.91% |
+
+- `--opt_for_speed=5` saves exactly 1,058 cycles a block in eight scenarios and 3,261 in `stack`:
+  a fixed cost a block, not one that grows with voices. The render of the default beat is
+  identical to the sample. It is in `TI_FLAGS`.
+- `--fp_mode=relaxed` changes nothing, to the cycle: these loops have no reassociation cl6x was
+  holding back. Not used.
+- `--speculate_loads=auto` does not link: cl6x marks the object with a TI build attribute that
+  `tic6x-elf-ld` will not merge ("object has vendor-specific contents"). Not usable with Enaga's
+  GNU link.
+
+The app image is 2,300,928 bytes with and without the flags. A gain this size moves no scenario
+past the 1-point line of `tests/load_baselines.txt`.
+
 ### Later milestones
 
 | Milestone | Target | Measured (cl6x) | Measured (GCC) | Date |

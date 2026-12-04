@@ -18,15 +18,18 @@
 #   packed   head + STRATA_TI_PACKED 1   (DOTP2 stereo pairs in SAMPLE and GRAIN)
 #   all      head + both flags
 #
-# And cl6x flags on STRATA's own *.ti.c loops (STRATA_TI_FLAGS, tools/enaga_cached.py; Enaga's
-# DSP library keeps Enaga's flags). Not in the default list: name them with --variants.
+# And cl6x flags on STRATA's own *.ti.c loops (STRATA_TI_FLAGS replacing enaga_cached.py's
+# TI_FLAGS, which `head` builds with; Enaga's DSP library keeps Enaga's flags). Not in the default
+# list: name them with --variants. docs/BUDGET.md, "cl6x flags on STRATA's loops", has the results.
 #
-#   speed5   head + --opt_for_speed=5        (speed over size, everywhere)
-#   spec     head + --speculate_loads=auto   (loads past an array's end, for shorter loop prologs)
-#   relaxed  head + --fp_mode=relaxed        (float reassociation: expect a render difference)
-#   flags    head + all three
+#   plain    head with no flags of STRATA's: Enaga's TIFLAGS alone
+#   speed5   head with --opt_for_speed=5 only
+#   relaxed  head with --opt_for_speed=5 --fp_mode=relaxed
 #
-#   tools/ti_ab.sh --variants "head speed5 spec relaxed flags" --scenarios "factory genload ..."
+#   tools/ti_ab.sh --variants "plain head relaxed" --scenarios "factory genload ..."
+#
+# --speculate_loads cannot be tried: cl6x then marks the object with a TI build attribute that
+# tic6x-elf-ld refuses to merge ("vendor-specific contents"), and the app does not link.
 #
 # Each variant is an export of its commit (git archive) under $STRATA_AB_DIR (default ~/strata-ab, off /mnt/d
 # for speed) with its own ENAGA_BUILD, so nothing here touches this checkout's build/ or stage.
@@ -89,12 +92,11 @@ RESULTS="$AB/results.txt"
 : > "$RESULTS"
 EMULATOR_DIR="$(cd "$ENAGA_EMULATOR/.." 2>/dev/null && pwd)"   # the smpltrek-re clone
 
-variant_ti_flags() {   # the STRATA_TI_FLAGS a variant builds with; nothing for the others
+variant_ti_flags() {   # the STRATA_TI_FLAGS a variant builds with ("none": empty); nothing for the others
     case "$1" in
+        plain)   echo "none" ;;
         speed5)  echo "--opt_for_speed=5" ;;
-        spec)    echo "--speculate_loads=auto" ;;
-        relaxed) echo "--fp_mode=relaxed" ;;
-        flags)   echo "--opt_for_speed=5 --speculate_loads=auto --fp_mode=relaxed" ;;
+        relaxed) echo "--opt_for_speed=5 --fp_mode=relaxed" ;;
     esac
 }
 
@@ -136,7 +138,8 @@ run_variant() {   # run_variant <variant> <cl6x|gcc>
         export ENAGA_EMULATOR
         [ "$cc" = "gcc" ] && export ENAGA_TI_CGT=none
         flags=$(variant_ti_flags "$v")
-        [ -n "$flags" ] && export STRATA_TI_FLAGS="$flags"
+        if [ "$flags" = "none" ]; then export STRATA_TI_FLAGS=""
+        elif [ -n "$flags" ]; then export STRATA_TI_FLAGS="$flags"; fi
         if ! tools/build.sh > "$build/build.log" 2>&1; then
             echo "$v $cc build FAIL"
             tail -5 "$build/build.log" | sed 's/^/    /' >&2

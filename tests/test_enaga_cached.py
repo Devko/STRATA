@@ -209,9 +209,9 @@ def main():
         run("build_app", str(stage), "-o", str(out), "--name", "STRATA", ENAGA_TI_CGT=str(ti))
         check(builds() == 7, "cl6x with the default flags builds once")
         run("build_app", str(stage), "-o", str(out), "--name", "STRATA", ENAGA_TI_CGT=str(ti),
-            STRATA_TI_FLAGS="--opt_for_speed=5")
+            STRATA_TI_FLAGS="--fp_mode=relaxed")
         check(builds() == 8, "other STRATA_TI_FLAGS miss")
-        run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_TI_FLAGS="--opt_for_speed=5")
+        run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_TI_FLAGS="--fp_mode=relaxed")
         check(builds() == 8, "STRATA_TI_FLAGS do not split a GCC-only build's key")
 
         run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_ENAGA_CACHE="off")
