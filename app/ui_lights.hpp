@@ -552,6 +552,8 @@
         }
         // What a SAVE AS (or a save of a collected project) did with the samples, once saved.
         if (const char *collected = storage_.take_collect_message()) notice(collected);
+        // ADD STARTERS: how many it wrote, or why it stopped (Storage logs it).
+        if (const char *starters = storage_.take_starters_message()) notice(starters);
         // PREP's WRITE: WROTE KICK-E1.WAV, or why not.
         if (const char *wrote = storage_.take_prep_write_message()) notice_logged(wrote);
         // Frames the card was too slow for, said once a second while they keep coming.

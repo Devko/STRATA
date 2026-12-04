@@ -3852,3 +3852,13 @@ Main alone). A01 playing.
   nothing and sends nothing. `____`
 - The MAX CPU readout over 30 s with the Multitrack device recording, against the same without:
   **`________ %` / `________ %`**. `____`
+
+**W133. ADD STARTERS (3 min).** A card without the starter projects (or move them off first).
+PLAY the demo.
+- PROJECTS (FUNC + HOME, OPEN PROJECT). An empty list reads `NO PROJECTS YET` and `HOLD OK: ADD
+  STARTERS`. Hold OK, UP (round to the last row), OK: `ADDING STARTERS`, the top line counts
+  `STARTERS 1/10` to `10/10`, then `ADDED 10 STARTERS` and the list shows all ten. The music
+  never stutters on the way. Time it: `____ s`. `____`
+- OK twice on TECHNO: it opens and plays at 132. Change something, save, then ADD STARTERS again:
+  `STARTERS ALL THERE`, and TECHNO keeps the change. Delete DUB, ADD STARTERS: `ADDED 1 9
+  THERE`. `____`

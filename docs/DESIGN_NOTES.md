@@ -986,3 +986,31 @@ records Main and Out 1-8 from the Multitrack device.
   (strata_stem_join, dsp/masterloops.ti.c); send_usb hands each sounding track's block to Enaga,
   which copies it. A track that added nothing this block sends nothing (Mixer::stems_sounding),
   and its Out is silent. Figures in docs/BUDGET.md, "USB OUT 1-8".
+
+## Starter projects in the app
+
+Enaga's Apps page installs `APP.ENA` and nothing else, so the starter projects the card builder
+adds (`content/starter/projects`, web/README.md "Starter content") never reach a unit set up from
+it. Roland chose (2026-12-04) to build the projects into the app; the sample pack
+stays on the card builder. None of the ten projects uses a sample.
+
+- **Packed, not raw.** The ten projects are 8.1 MB on the card, almost all of it the banks' empty
+  slots. `tools/starter_pack.py` packs each file on its own with a small LZ77
+  (`core/lzunpack.hpp`: varint literal runs and matches, overlapping matches for the padding) into
+  `core/starterdata.cpp`, 32.6 KB. gzip took the same files to about 55 KB and xz to 12 KB, but
+  either decoder is far bigger than this one's forty lines, and a per-file stream lets the app
+  unpack straight into `Storage::file_`, the buffer a bank already uses: no new heap.
+- **Generated, and held to its source.** `tests/test_starterpack.cpp` unpacks every file and
+  compares it with `content/starter`, both ways, so a starter regenerated without
+  `tools/starter_pack.py` fails the suite. `tools/starter_pack.py --check` says the same without a
+  build.
+- **Written on demand, never at boot.** ADD STARTERS (the PROJECTS file menu) queues
+  `Job::starters` behind any save, like a rename. One file a `service()` pass: unpack (about a
+  millisecond) and a blocking `files::save` of at most 100 KB, well inside the 1 s watchdog, with
+  the UI and the audio running between. PROJECT.BIN goes last in each project, so a pulled card
+  leaves a folder that opens as NOT FOUND, and the next ADD STARTERS writes it over.
+- **Never over the user's work.** A project whose PROJECT.BIN (or the .TMP an interrupted save
+  leaves) is on the card is passed over whole: a starter changed and saved keeps its changes, and
+  deleting it is how to get the original back. The RAM project is not touched.
+- **Under Try it** Enaga's data folder is `/ENAGA/DATA/APP`; the projects go to its `PROJECTS/`
+  like any other, through `files::data_folder()`.

@@ -361,12 +361,24 @@ constexpr Text kProjects = {"PROJECTS:", {
     "LEFT/RIGHT PAGE",
     "OK TWICE   OPEN",
     "HOLD OK    FILE MENU",
-    "MENU RENAME DELETE",
     "PUSH A     NEXT SONG",
     "FUNC+DOWN  SAVE AS",
     "FUNC+UP    READ AGAIN",
     "CLR        BACK",
-    "MENU COLLECT OPEN",
+    nullptr, nullptr,
+}};
+
+// The file menu on a held OK (app/ui_browsers.hpp, kFileMenuRows).
+constexpr Text kProjectMenu = {"FILE MENU:", {
+    "RENAME",
+    "DELETE     OK TWICE",
+    "COLLECT OPEN PROJECT",
+    "ADD STARTERS",
+    "  THE TEN STARTER",
+    "  PROJECTS IN THE APP",
+    "  ONTO THE CARD",
+    "UP/DOWN PICK  OK RUN",
+    nullptr, nullptr,
 }};
 
 constexpr Text kNaming = {"NAMING:", {
@@ -1002,7 +1014,11 @@ bool own_page(const HelpPlace &place, int page, char title[kHelpChars + 1],
         case HelpScreen::section:   list[listed++] = &kSection; break;
         case HelpScreen::pattern:   list[listed++] = &kPattern; break;
         case HelpScreen::setup:     list[listed++] = &kSetup; break;
-        case HelpScreen::projects:  list[listed++] = &kProjects; list[listed++] = &kNaming; break;
+        case HelpScreen::projects:
+            list[listed++] = &kProjects;
+            list[listed++] = &kProjectMenu;
+            list[listed++] = &kNaming;
+            break;
         case HelpScreen::machine:   list[listed++] = &kMachine; break;
         case HelpScreen::kit:       list[listed++] = &kKit; break;
         case HelpScreen::samples:

@@ -210,10 +210,25 @@ public:
     // would quietly bring it back.
     bool request_delete(const char *name);
 
-    // A rename or delete asked for and not finished.
+    // The starter projects built into the app (core/starterpack.hpp) onto the card: each one
+    // whose folder holds no project yet is written into PROJECTS/, one file per pass, PROJECT.BIN
+    // last; one that is there already is left as it is, edits and all. The project in RAM is not
+    // touched, so neither the transport nor the ring matters. Queued behind a save, like a
+    // rename. False with no card or one already queued. take_starters_message says how it went.
+    bool request_starters();
+
+    // A rename, a delete or ADD STARTERS asked for and not finished.
     bool project_op_pending() const {
         return op_pending_ != Op::none || job_ == Job::project_rename ||
-               job_ == Job::project_delete;
+               job_ == Job::project_delete || starters_pending_ || job_ == Job::starters;
+    }
+
+    // What ADD STARTERS did, once it is done: ADDED 10 STARTERS, ADDED 3 7 THERE, STARTERS ALL
+    // THERE, or STARTERS FAILED <why>. Handed out once; nullptr when there is nothing new.
+    const char *take_starters_message() {
+        const char *m = starters_message_;
+        starters_message_ = nullptr;
+        return m;
     }
 
     // A name a project folder can have: 1 to kNameBytes-1 characters of the panel's text entry
@@ -694,6 +709,7 @@ private:
         project_delete,    // removing a project folder's files, one per pass, then the folder
         collect,           // copying the kit's samples into the project folder, a chunk per pass
         prep_write,        // PREP's WRITE: a zone's window rendered into a new file, a chunk a pass
+        starters,          // the built-in starter projects onto the card, one file per pass
     };
 
     // --- paths ---
@@ -973,6 +989,15 @@ private:
     char collect_text_[24] = {};
     const char *collect_message_ = nullptr;
     mutable char busy_line_[24] = {};
+
+    // --- the built-in starter projects (request_starters) ---
+    void step_starters();
+    void end_starters(const char *error);
+    bool starters_pending_ = false;
+    int starters_added_ = 0;
+    int starters_there_ = 0;
+    char starters_text_[28] = {};
+    const char *starters_message_ = nullptr;
 
     // --- renaming and deleting projects (request_rename, request_delete) ---
     enum class Op : uint8_t { none, rename, remove };

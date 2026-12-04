@@ -34,6 +34,7 @@
 
 #include "apprig.hpp"
 #include "check.hpp"
+#include "starterpack.hpp"
 #include "zones.hpp"
 #include "fakehost.hpp"
 #include "stepnotes.hpp"
@@ -7755,7 +7756,7 @@ void wait_for_list(Strata &app, const char *name, bool there) {
 }
 
 // PROJECTS' file menu (review 2026-11-30, proposal 8): hold OK, walk DOWN to the row (0 RENAME,
-// 1 DELETE, 2 COLLECT OPEN PROJECT) and run it with OK.
+// 1 DELETE, 2 COLLECT OPEN PROJECT, 3 ADD STARTERS) and run it with OK.
 void project_menu(Strata &app, int row) {
     app.on_key(ENAGA_KEY_OK, true);
     g_ms += 600;
@@ -7918,7 +7919,7 @@ TEST(ui_projects_a_held_ok_opens_the_file_menu_and_the_pushes_point_to_it) {
     app.on_key(ENAGA_KEY_OK, false);                 // the hold's release does nothing
     CHECK(UiProbe::file_menu(app));
     check_layout(app, "PROJECTS file menu");
-    key(ENAGA_KEY_UP);                               // wraps to COLLECT
+    key(ENAGA_KEY_UP);                               // wraps to ADD STARTERS
     key(ENAGA_KEY_DOWN);
     key(ENAGA_KEY_CLR);
     CHECK(!UiProbe::file_menu(app));
@@ -7928,6 +7929,32 @@ TEST(ui_projects_a_held_ok_opens_the_file_menu_and_the_pushes_point_to_it) {
     CHECK(std::strcmp(UiProbe::notice(app), "OK AGAIN: OPEN") == 0);
     key(ENAGA_KEY_CLR);
     key(ENAGA_KEY_CLR);
+    key(ENAGA_KEY_F4);
+}
+
+// ADD STARTERS: the starter projects built into the app (core/starterpack.hpp), from the file
+// menu, which opens on an empty list for it; the empty page points to it.
+TEST(ui_projects_add_starters_from_an_empty_card) {
+    Strata &app = fresh();
+    to_projects_page(app);
+    CHECK_EQ(app_storage().browse_list().count(), 0);
+    CHECK(screen_has(app, "HOLD OK: ADD STARTERS"));
+    check_layout(app, "PROJECTS, none yet");
+    project_menu(app, 0);                            // RENAME with nothing to rename
+    CHECK(std::strcmp(UiProbe::notice(app), "NO PROJECTS YET") == 0);
+    project_menu(app, 3);
+    CHECK(std::strcmp(UiProbe::notice(app), "ADDING STARTERS") == 0);
+    CHECK(app_storage().project_op_pending());
+    CHECK(pump_until_idle(4000));
+    wait_for_list(app, "TECHNO", true);
+    for (int p = 0; p < starter_project_count(); p++) {
+        CHECK(app_storage().browse_list().find(starter_project(p).name) >= 0);
+    }
+    // Asked again, every one is there already.
+    project_menu(app, 3);
+    CHECK(pump_until_idle(4000));
+    pump(2);
+    CHECK(std::strcmp(UiProbe::notice(app), "STARTERS ALL THERE") == 0);
     key(ENAGA_KEY_F4);
 }
 
