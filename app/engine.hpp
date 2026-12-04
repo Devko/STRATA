@@ -684,6 +684,12 @@ private:
     enaga::wav::Writer stems_;
     enaga::wav::Writer stems_returns_;
     bool stems_on_ = false;
+    // USB's Out 1-8 (send_usb): a computer is recording the Multitrack device, so the mixer's
+    // stem planes are on and each track's goes to its Out.
+    bool usb_stems_ = false;
+    // The mixer's stem planes on while the card's STEMS or USB's Out 1-8 want them.
+    void sync_stems();
+    void send_usb(int frames);
     uint8_t stems_epoch_ = 0;
     StemRing stems_ring_;   // audio() to the main context, which writes the files
 
