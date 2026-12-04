@@ -6,6 +6,29 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+## [0.8.0] - {{RELEASE_DATE}}
+
+STRATA on **Enaga 0.5.0** (#332 to #337): every track to its own USB output while a computer
+records, the starter projects inside the app, and the files for Enaga's Apps page. **Every update
+to 0.8.0 installs Enaga 0.5.0 first**: 0.8.0 does not run on 0.4.0.
+Release notes: [docs/release/v0.8.0.md](docs/release/v0.8.0.md).
+
+### Upgrading from 0.7.1
+
+- **New firmware: Enaga 0.5.0.** Install `enaga-v0.5.0-smpltrek.zip` from Enaga's release first
+  (docs/INSTALL.md, step 1), then replace `/ENAGA/APPS/STRATA/APP.ENA`. To go back to 0.7.1,
+  install Enaga 0.4.0 again with it.
+- **Nothing in the files changed.** Projects and kits open and sound as they did, in 0.8.0 and
+  back in 0.7.1.
+
+### Known limits
+
+- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} USB OUT 1-8 (W132), ADD
+  STARTERS (W133) and 0.7.1's HALL fix (W131) have not been checked on the unit yet; the emulator
+  models neither caches nor USB.
+- **Enaga 0.5.0 exactly.** 0.8.0 checks the firmware's host table and does not run on 0.4.0 or
+  older.
+
 ### Added
 
 - **Every track over USB.** While a computer records the unit's Multitrack device (18 channels,
@@ -32,7 +55,6 @@ the project file format or the controls.
   could go wrong next to a branch. Recording or playing audio over high-speed USB costs Enaga about
   3 to 7% of the CPU while it runs; USB SPEED FULL avoids it.
 
-## [0.7.1] - {{RELEASE_DATE}}
 ## [0.7.1] - 2026-12-02
 
 A bug fix release on 0.7.0 (#325 to #329): the HALL reverb's cost on the unit, the docs
