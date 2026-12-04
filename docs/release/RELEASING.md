@@ -128,6 +128,11 @@ apps: every six hours the page reads each repository with the topic `enaga-app`
 - Each release carries `STRATA.ENA`, the card's `APP.ENA` under the name the page looks for:
   STRATA's own build, cl6x or GCC-only as `--build` says. Enaga's template workflow, which builds a
   GCC-only app on GitHub, is not used. `STRATA.ENA` is the app alone, never firmware.
+- **Try it** was checked in the emulator on 2026-12-04 (Enaga 0.5.0, GCC build, sent over the
+  debug port as the page sends it): STRATA starts from RAM with an empty card and with no card,
+  draws GRID and plays the factory beat on PLAY with no overrun. An app run from RAM has no
+  folder, so Enaga gives it `/ENAGA/DATA/APP` as its data folder: STRATA autosaves there, and an
+  installed STRATA's projects in `/ENAGA/DATA/STRATA` do not show. The description says so.
 - **The topic is Roland's to set, once:** on <https://github.com/Devko/STRATA>, the gear beside
   **About**, then add `enaga-app` under **Topics**.
 - An app that doesn't pass the page's checks isn't listed; the reason is under `skipped` in
