@@ -52,6 +52,11 @@ void strata_kill_eq(float *left, float *right, int n, float *state_l, float *sta
 /* The planes into audio()'s interleaved L R L R buffer, and silence in any frames past n. */
 void strata_interleave(float *out, const float *left, const float *right, int n, int frames);
 
+/* USB's Out 1-8 (Engine::send_usb): a track's stem planes into its bus (bus += stem, as
+ * enaga_add) and, in the same pass, into `frames` as interleaved L R L R for enaga::usb::send. */
+void strata_stem_join(float *bus_l, float *bus_r, const float *stem_l, const float *stem_r,
+                      float *frames, int n);
+
 /* STEMS (app/storage.hpp, "stems"): one track's planes into the 16-channel file's frames as
  * 16-bit PCM, little-endian as both the C674x and the host store an int16: out[i * stride] is
  * left[i], out[i * stride + 1] right[i]. Rounded to nearest (ties to even), clamped to
