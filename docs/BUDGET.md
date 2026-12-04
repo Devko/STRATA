@@ -2400,17 +2400,21 @@ emulator at a time), each against the build without them:
 | `grain` | 28.80% | 28.59% | 28.80% |
 | `wave` | 31.91% | 31.69% | 31.91% |
 
-- `--opt_for_speed=5` saves exactly 1,058 cycles a block in eight scenarios and 3,261 in `stack`:
-  a fixed cost a block, not one that grows with voices. The render of the default beat is
-  identical to the sample. It is in `TI_FLAGS`.
+- `--opt_for_speed=5` saves exactly 1,058 cycles a block in eight scenarios and 3,261 in `stack`,
+  and the render of the default beat is identical to the sample. On Enaga 0.5.0 (every scenario,
+  emulator `4768bf3`), `prep_slice` rose 1.91 points with it (28.38% to 30.29%, the same on a
+  rerun) and `tests/load_baselines.txt` failed the run. Both the gain and the rise came from one
+  file: with `STRATA_TI_FLAGS_EXCEPT=scopeloops.ti.c` every scenario read its baseline to the
+  hundredth. At Enaga's flags cl6x did not inline `scopeloops.ti.c`'s static helper, so the loop
+  kept two calls a frame and was not pipelined; the flag inlined it. The helper is written into
+  the loop instead, with `restrict` pointers, and `TI_FLAGS` stays empty.
 - `--fp_mode=relaxed` changes nothing, to the cycle: these loops have no reassociation cl6x was
   holding back. Not used.
 - `--speculate_loads=auto` does not link: cl6x marks the object with a TI build attribute that
   `tic6x-elf-ld` will not merge ("object has vendor-specific contents"). Not usable with Enaga's
   GNU link.
 
-The app image is 2,300,928 bytes with and without the flags. A gain this size moves no scenario
-past the 1-point line of `tests/load_baselines.txt`.
+The app image is 2,300,928 bytes with and without the flags.
 
 ### Later milestones
 
