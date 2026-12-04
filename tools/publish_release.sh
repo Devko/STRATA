@@ -29,13 +29,16 @@
 # The zip never carries firmware: tools/package_release.py takes only APP.ENA from the card.
 #
 # Then (5) it commits the filled notes and those files on a branch release/<tag>, tags that commit,
-# pushes both, creates the GitHub release (a pre-release, the zip and its .sha256 attached, the
-# notes as its body) and opens a PR that brings them into main. The card builder offers the
+# pushes both, creates the GitHub release (a pre-release, the zip, its .sha256 and STRATA.ENA
+# attached, the notes as its body) and opens a PR that brings them into main. The card builder offers the
 # release from GitHub at once; deploying web/ after that PR merges pins it there too (Roland).
 #
 # --dry-run does 0-4 and stops: it shows the release body and the changes to compat.json, README.md
 # and docs/INSTALL.md, and leaves the tree as it was.
 # --draft creates the GitHub release as a draft instead, to look at before pressing Publish.
+# --latest makes it a full release, which GitHub marks Latest, instead of a pre-release. Enaga's
+# Apps page lists only that one: it reads enaga-app.json at the Latest release's tag and installs
+# the STRATA.ENA attached to it (the same APP.ENA as in the zip, under the name the page wants).
 #
 # Needs: git, python3, gh (logged in, `gh auth status`), and the device toolchain for check 2.
 #
@@ -58,13 +61,13 @@ die() { echo "publish_release: $*" >&2; exit 1; }
 say() { echo "== $*"; }
 
 TAG="${1:-}"
-[ -n "$TAG" ] && [ "${TAG#-}" = "$TAG" ] || die "usage: tools/publish_release.sh vX.Y.Z --build cl6x|gcc (--max-a01 N --max-a04 N | --unit-load TEXT) [--ti-licence-read] [--card DIR] [--date YYYY-MM-DD] [--draft] [--dry-run]"
+[ -n "$TAG" ] && [ "${TAG#-}" = "$TAG" ] || die "usage: tools/publish_release.sh vX.Y.Z --build cl6x|gcc (--max-a01 N --max-a04 N | --unit-load TEXT) [--ti-licence-read] [--card DIR] [--date YYYY-MM-DD] [--draft] [--latest] [--dry-run]"
 shift
 [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "the tag should look like v0.1.0, not $TAG"
 VERSION="${TAG#v}"
 
 BUILD="" MAX_A01="" MAX_A04="" UNIT_LOAD="" TI_READ=0 CARD="$ROOT/build/card" DATE=$(date +%F) DRAFT=0 DRY=0
-SKIP_BUILD=0 SKIP_ENAGA=0
+LATEST=0 SKIP_BUILD=0 SKIP_ENAGA=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --build)             BUILD="$2"; shift 2 ;;
@@ -75,6 +78,7 @@ while [ $# -gt 0 ]; do
         --card)              CARD="$2"; shift 2 ;;
         --date)              DATE="$2"; shift 2 ;;
         --draft)             DRAFT=1; shift ;;
+        --latest)            LATEST=1; shift ;;
         --dry-run)           DRY=1; shift ;;
         --skip-build-check)  SKIP_BUILD=1; shift ;;   # only when the card was built elsewhere on purpose
         --skip-enaga-check)  SKIP_ENAGA=1; shift ;;   # only when gh cannot reach GitHub; check by hand
@@ -202,6 +206,9 @@ python3 -B tests/test_release_docs.py >/dev/null 2>&1 || die "tests/test_release
 python3 -B tools/package_release.py "$TAG" --card "$CARD" --out build/release
 ZIP="build/release/STRATA-$TAG-smpltrek.zip"
 ZIP_SHA=$(cut -d' ' -f1 "$ZIP.sha256")
+# Written and checked by package_release.py: the card's APP.ENA, for Enaga's Apps page.
+LISTING="build/release/STRATA.ENA"
+cmp -s "$LISTING" "$CARD/ENAGA/APPS/STRATA/APP.ENA" || die "$LISTING is not the card's APP.ENA"
 BODY="build/release/$TAG-notes.md"
 sed '1,/^---$/d' "$NOTES" | sed "s/{{ZIP_SHA256}}/$ZIP_SHA/g" > "$BODY"
 # The card builder (web/, strata.einblick.dev) reads which Enaga this release needs from here.
@@ -240,6 +247,7 @@ if [ "$DRY" -eq 1 ]; then
     say "and these changes, committed with the notes:"
     "$GIT" --no-pager diff -- README.md docs/INSTALL.md web/public/compat.json
     echo "zip: $ZIP  sha256 $ZIP_SHA"
+    echo "Apps page: $LISTING, attached too; $([ "$LATEST" -eq 1 ] && echo "a full release, listed" || echo "a pre-release, not listed (--latest lists it)")"
     exit 0
 fi
 
@@ -259,9 +267,9 @@ trap 'rm -rf "$WORK"' EXIT          # the filled notes are committed now
 "$GIT" tag -a "$TAG" -m "STRATA $VERSION"
 "$GIT" push -q origin "$BRANCH" "$TAG"
 
-FLAGS=(--prerelease)
+if [ "$LATEST" -eq 1 ]; then FLAGS=(--latest); else FLAGS=(--prerelease); fi
 [ "$DRAFT" -eq 1 ] && FLAGS+=(--draft)
-"$GH" release create "$TAG" "$ZIP" "$ZIP.sha256" --verify-tag --title "STRATA $VERSION" \
+"$GH" release create "$TAG" "$ZIP" "$ZIP.sha256" "$LISTING" --verify-tag --title "STRATA $VERSION" \
     --notes-file "$BODY" "${FLAGS[@]}"
 "$GH" pr create --base main --head "$BRANCH" --title "release: $TAG, the dated changelog" \
     --body "The release commit that $TAG points at: CHANGELOG.md dated and the release notes filled from the unit test, the release pinned in the card builder's web/public/compat.json, and README.md's status and the zip names in README.md and docs/INSTALL.md moved to $TAG. Merge it so main has them, deploy the card builder (\`cd web && npx wrangler pages deploy --branch main\`), then follow docs/release/RELEASING.md, \"After\"." || true

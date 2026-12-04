@@ -55,12 +55,17 @@ tools/publish_release.sh v0.1.0 --build gcc --max-a01 30.1 --max-a04 41.7 --dry-
 tools/publish_release.sh v0.1.0 --build gcc --max-a01 30.1 --max-a04 41.7             # publish
 ```
 
+To list the release on [Enaga's Apps page](https://seawaffle.github.io/enaga/apps/), add
+`--latest` (below, "Enaga's Apps page").
+
 Without the clean A01 and A04 readings, `--unit-load "One sentence."` puts your own sentence about the
 unit's load in their place.
 
 `--build` says which compiler built the card (`gcc`, or `cl6x` together with
 `--ti-licence-read`), and the two figures are the MAX readings on A01 and A04 from the
 walkthrough. `--draft` creates the GitHub release as a draft to look at before pressing Publish.
+`--latest` makes it a full release that GitHub marks
+Latest instead of a pre-release, which is what lists it on Enaga's Apps page.
 `--card DIR` takes a card folder other than `build/card`, and `--date` overrides today's date.
 
 What it does, refusing at the first thing that is wrong:
@@ -75,7 +80,8 @@ What it does, refusing at the first thing that is wrong:
    compare SHA-256 by hand then.)
 4. It fills the `{{FIELDS}}` in `CHANGELOG.md` and `docs/release/v0.1.0.md` (date, build, MAX
    readings, the zip's SHA-256), runs `tests/test_package_release.py`, and builds the zip with
-   `tools/package_release.py`. Then `tools/release_docs.py` pins the release in the card
+   `tools/package_release.py`, which also writes `STRATA.ENA` for Enaga's Apps page after checking
+   `enaga-app.json` and the app with Enaga's own checker. Then `tools/release_docs.py` pins the release in the card
    builder's `web/public/compat.json` (its zip's SHA-256, date and Enaga; a new Enaga version
    with its zip's and LICENSE's SHA-256, fetched with `gh`), writes it into the README's status
    line (under the `release-status` marker), and moves the zip's name in the README and
@@ -83,8 +89,8 @@ What it does, refusing at the first thing that is wrong:
    `--dry-run` prints the release text and those changes here and stops, leaving the tree as it
    was.
 5. It commits the filled notes and those files on `release/v0.1.0`, tags that commit `v0.1.0`,
-   pushes both, creates the GitHub pre-release "STRATA 0.1.0" with the zip and its `.sha256`, and
-   opens a PR that brings them into `main`.
+   pushes both, creates the GitHub pre-release "STRATA 0.1.0" (a full release with `--latest`)
+   with the zip, its `.sha256` and `STRATA.ENA`, and opens a PR that brings them into `main`.
 
 ## After
 
@@ -103,6 +109,30 @@ What it does, refusing at the first thing that is wrong:
       that is why 0.5.0 was missing on its release day.
 - [ ] Optional, and worth it: download the zip from the release page, unzip it onto a freshly
       formatted card, install, and play A01.
+
+## Enaga's Apps page
+
+[Enaga's Apps page](https://seawaffle.github.io/enaga/apps/) lists apps from public GitHub
+repositories and lets users **Try it** (the app runs from the unit's memory, nothing written to
+the card) or **Install** it, from Chrome or Edge over USB. Nobody at Enaga reviews or builds the
+apps: every six hours the page reads each repository with the topic `enaga-app`
+(third_party/enaga/website/docs/developers/publishing.md). For STRATA:
+
+- `enaga-app.json` at the top of the repository describes the app: folder and name `STRATA`, kind
+  `instrument`, a summary, a description that sends users to the card builder for the starter
+  content, and `docs/screens/grid.png` as the thumbnail. Its `"enaga"` is the pinned release
+  (`tools/enaga_check.sh` fails otherwise) and moves with the pin.
+- **The page reads only the release GitHub marks Latest: never a pre-release or a draft.** A
+  pre-release, the default, stays off the page; `--latest` lists the release. The page reads
+  `enaga-app.json` as it is at that release's tag, so a change to it shows from the next release.
+- Each release carries `STRATA.ENA`, the card's `APP.ENA` under the name the page looks for:
+  STRATA's own build, cl6x or GCC-only as `--build` says. Enaga's template workflow, which builds a
+  GCC-only app on GitHub, is not used. `STRATA.ENA` is the app alone, never firmware.
+- **The topic is Roland's to set, once:** on <https://github.com/Devko/STRATA>, the gear beside
+  **About**, then add `enaga-app` under **Topics**.
+- An app that doesn't pass the page's checks isn't listed; the reason is under `skipped` in
+  <https://seawaffle.github.io/enaga/apps/builds/index.json>. Check there after the first listed
+  release.
 
 ## The pieces, for doing a step by hand
 
