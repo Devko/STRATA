@@ -87,6 +87,9 @@ they are saved in file format C, and 0.4.0 reads their LFOs wrong. The pack is p
   saved again through the app's real Storage by `build/host/strata-starter resave SRC NAME OUT`
   (`make -C host starter`, `host/starter.cpp`), which brings an older project file up to what
   this build writes and is still the way to bring in a project made on the unit.
+  The app carries the same projects packed (`core/starterdata.cpp`, ADD STARTERS on the PROJECTS
+  page), for a unit set up from the Apps page: after any change here run `python3
+  tools/starter_pack.py`, or `tests/test_starterpack.cpp` fails.
 - The sample pack is rendered by `build/host/strata-starter samples DIR`: every factory sound of
   KICK, SNARE, HAT, PERC, VA MONO, WAVE MONO, VA POLY, WAVE POLY and FM4 through the real engine,
   dry, 48 kHz 16-bit mono, normalised to -1 dBFS, at most 3 s. Melodic files carry their note in

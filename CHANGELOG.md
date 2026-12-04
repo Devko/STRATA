@@ -12,6 +12,11 @@ the project file format or the controls.
   apps (`enaga-app.json`), and each release carries `STRATA.ENA`, the same app as in the zip,
   which the page installs or runs straight from the browser. The page lists a full release, not
   a pre-release.
+- **The starter projects come with the app.** The Apps page installs the app alone, so the card
+  builder's ten starter projects never reached a unit set up that way. STRATA carries them
+  (about 33 KB in the app): hold OK on the PROJECTS page and pick ADD STARTERS to write them to
+  the card. A starter already there is left as it is, edits and all. The sample pack stays on the
+  card builder.
 
 ### Changed
 

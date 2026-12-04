@@ -3840,3 +3840,13 @@ well up. MIXER, REV+, push A: `REV HALL`.
   **MAX `________ %`**. HALL should cost a few points over ROOM, not tens (before the fix,
   switching to HALL added about 40). `____`
 - Repeat W5's LONG + HALL reading and write it beside the old one. `____`
+
+**W132. ADD STARTERS (3 min).** A card without the starter projects (or move them off first).
+PLAY the demo.
+- PROJECTS (FUNC + HOME, OPEN PROJECT). An empty list reads `NO PROJECTS YET` and `HOLD OK: ADD
+  STARTERS`. Hold OK, UP (round to the last row), OK: `ADDING STARTERS`, the top line counts
+  `STARTERS 1/10` to `10/10`, then `ADDED 10 STARTERS` and the list shows all ten. The music
+  never stutters on the way. Time it: `____ s`. `____`
+- OK twice on TECHNO: it opens and plays at 132. Change something, save, then ADD STARTERS again:
+  `STARTERS ALL THERE`, and TECHNO keeps the change. Delete DUB, ADD STARTERS: `ADDED 1 9
+  THERE`. `____`
