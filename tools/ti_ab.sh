@@ -18,6 +18,16 @@
 #   packed   head + STRATA_TI_PACKED 1   (DOTP2 stereo pairs in SAMPLE and GRAIN)
 #   all      head + both flags
 #
+# And cl6x flags on STRATA's own *.ti.c loops (STRATA_TI_FLAGS, tools/enaga_cached.py; Enaga's
+# DSP library keeps Enaga's flags). Not in the default list: name them with --variants.
+#
+#   speed5   head + --opt_for_speed=5        (speed over size, everywhere)
+#   spec     head + --speculate_loads=auto   (loads past an array's end, for shorter loop prologs)
+#   relaxed  head + --fp_mode=relaxed        (float reassociation: expect a render difference)
+#   flags    head + all three
+#
+#   tools/ti_ab.sh --variants "head speed5 spec relaxed flags" --scenarios "factory genload ..."
+#
 # Each variant is a detached git worktree under $STRATA_AB_DIR (default ~/strata-ab, off /mnt/d
 # for speed) with its own ENAGA_BUILD, so nothing here touches this checkout's build/ or stage.
 # Enaga and the emulator are shared by symlink, read-only. The worktrees are removed at the end.
@@ -78,6 +88,15 @@ RESULTS="$AB/results.txt"
 : > "$RESULTS"
 EMULATOR_DIR="$(cd "$ENAGA_EMULATOR/.." 2>/dev/null && pwd)"   # the smpltrek-re clone
 
+variant_ti_flags() {   # the STRATA_TI_FLAGS a variant builds with; nothing for the others
+    case "$1" in
+        speed5)  echo "--opt_for_speed=5" ;;
+        spec)    echo "--speculate_loads=auto" ;;
+        relaxed) echo "--fp_mode=relaxed" ;;
+        flags)   echo "--opt_for_speed=5 --speculate_loads=auto --fp_mode=relaxed" ;;
+    esac
+}
+
 set_flag() {    # set_flag <tree> <NAME> <0|1>
     sed -i "s/^#define $2 [01]\$/#define $2 $3/" "$1/dsp/tihints.h"
     grep -q "^#define $2 $3\$" "$1/dsp/tihints.h" || { echo "error: could not set $2 in $1" >&2; return 1; }
@@ -112,6 +131,8 @@ run_variant() {   # run_variant <variant> <cl6x|gcc>
         export ENAGA_BUILD="$build"
         export ENAGA_EMULATOR
         [ "$cc" = "gcc" ] && export ENAGA_TI_CGT=none
+        flags=$(variant_ti_flags "$v")
+        [ -n "$flags" ] && export STRATA_TI_FLAGS="$flags"
         if ! tools/build.sh > "$build/build.log" 2>&1; then
             echo "$v $cc build FAIL"
             tail -5 "$build/build.log" | sed 's/^/    /' >&2

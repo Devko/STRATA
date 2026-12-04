@@ -43,6 +43,28 @@ HERE = Path(__file__).resolve().parent
 STRATA = HERE.parent
 ENAGA = Path(os.environ.get("ENAGA_ROOT", STRATA / "third_party" / "enaga")).resolve()
 
+# cl6x flags for STRATA's own *.ti.c loops, after Enaga's TIFLAGS (build_app.py); Enaga's DSP
+# library keeps Enaga's flags alone. STRATA_TI_FLAGS replaces this list for one build (an empty
+# value: none), which is how tools/ti_ab.sh tries a flag. docs/BUDGET.md, "cl6x flags", has what
+# each flag was measured to do; one goes in here only when the A/B shows it wins and the render
+# stays identical.
+TI_FLAGS = []
+
+
+def ti_flags():
+    value = os.environ.get("STRATA_TI_FLAGS")
+    return list(TI_FLAGS) if value is None else value.split()
+
+
+def is_strata_source(src):
+    """An app source (the staged flat folder), not one of Enaga's (its runtime/dsp library)."""
+    try:
+        Path(src).resolve().relative_to(ENAGA)
+        return False
+    except ValueError:
+        return True
+
+
 _SOURCE_SUFFIXES = {".c", ".cpp", ".h", ".hpp", ".s", ".S", ".ld", ".txt", ".py", ".inc"}
 
 
@@ -89,6 +111,7 @@ def _toolchain(h, paths):
     h.update(f"ti {paths.TI_CGT} {ti}\n".encode())
     if ti:
         _hash_tool(h, Path(paths.TI_CGT) / "bin" / "cl6x")
+        h.update(f"strata ti flags {ti_flags()!r}\n".encode())
 
 
 def _store(kind, key, write):
@@ -152,6 +175,7 @@ def wrap_compile(build_app, paths):
         h = hashlib.sha256(b"strata object cache v1\n")
         if ti:
             h.update(repr(build_app.TIFLAGS).encode())
+            h.update(repr(ti_flags() if is_strata_source(src) else []).encode())
             _hash_tool(h, Path(paths.TI_CGT) / "bin" / "cl6x")
             h.update(_headers_digest(Path(paths.TI_CGT) / "include").encode())
         else:
@@ -201,7 +225,28 @@ def wrap_compile(build_app, paths):
     return precompile
 
 
+def wrap_ti_flags(build_app, paths):
+    """build_app.compile_ti with ti_flags() added for STRATA's sources. Enaga's compile_source and
+    its DSP library both call compile_ti through the module, so this one place covers every cl6x
+    compile; the library's sources (under Enaga) are left as Enaga builds them."""
+    if not all(hasattr(build_app, n) for n in ("compile_ti", "run", "TIFLAGS")):
+        return
+    real = build_app.compile_ti
+
+    def compile_ti(src, obj, cwd):
+        extra = ti_flags()
+        if not extra or not is_strata_source(src):
+            return real(src, obj, cwd)
+        cl6x = Path(paths.TI_CGT) / "bin" / "cl6x"
+        build_app.run([cl6x, *build_app.TIFLAGS, *extra, f"-I{Path(paths.TI_CGT) / 'include'}",
+                       f"--output_file={obj}", "-c", src], cwd)
+        return obj
+
+    build_app.compile_ti = compile_ti
+
+
 def wrap_build_app(build_app, paths):
+    wrap_ti_flags(build_app, paths)
     real = build_app.build
     precompile = wrap_compile(build_app, paths) if os.environ.get("STRATA_OBJ_CACHE", "on") != "off" else None
 

@@ -104,6 +104,32 @@ def main(argv=None):
 """
 
 
+def test_ti_flags(check, enaga):
+    """wrap_ti_flags adds STRATA_TI_FLAGS to STRATA's *.ti.c and leaves Enaga's sources alone."""
+    import types
+    os.environ["ENAGA_ROOT"] = str(enaga)
+    sys.path.insert(0, str(STRATA / "tools"))
+    import enaga_cached
+    calls = []
+    build_app = types.SimpleNamespace(TIFLAGS=["-O3"], run=lambda args, cwd: calls.append(list(map(str, args))))
+    build_app.compile_ti = lambda src, obj, cwd: build_app.run(["cl6x", *build_app.TIFLAGS, src], cwd)
+    paths = types.SimpleNamespace(TI_CGT="/ti")
+    enaga_cached.wrap_ti_flags(build_app, paths)
+    saved = os.environ.get("STRATA_TI_FLAGS")
+    try:
+        os.environ["STRATA_TI_FLAGS"] = "--opt_for_speed=5 -mh64"
+        build_app.compile_ti("/stage/valoops.ti.c", "/o/v.o", "/o")
+        build_app.compile_ti(str(enaga / "runtime" / "dsp" / "svf.c"), "/o/s.o", "/o")
+        os.environ["STRATA_TI_FLAGS"] = ""
+        build_app.compile_ti("/stage/valoops.ti.c", "/o/v.o", "/o")
+    finally:
+        os.environ.pop("STRATA_TI_FLAGS") if saved is None else os.environ.update(STRATA_TI_FLAGS=saved)
+    check(calls[0][:4] == ["/ti/bin/cl6x", "-O3", "--opt_for_speed=5", "-mh64"],
+          "STRATA_TI_FLAGS follow Enaga's TIFLAGS on STRATA's loops")
+    check("--opt_for_speed=5" not in calls[1], "Enaga's DSP library keeps Enaga's flags")
+    check(calls[2] == ["cl6x", "-O3", "/stage/valoops.ti.c"], "an empty STRATA_TI_FLAGS adds nothing")
+
+
 def main():
     failures = []
 
@@ -180,15 +206,23 @@ def main():
         run("build_app", str(stage), "-o", str(out), "--name", "OTHER")
         check(builds() == 6, "another name misses")
 
+        run("build_app", str(stage), "-o", str(out), "--name", "STRATA", ENAGA_TI_CGT=str(ti))
+        check(builds() == 7, "cl6x with the default flags builds once")
+        run("build_app", str(stage), "-o", str(out), "--name", "STRATA", ENAGA_TI_CGT=str(ti),
+            STRATA_TI_FLAGS="--opt_for_speed=5")
+        check(builds() == 8, "other STRATA_TI_FLAGS miss")
+        run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_TI_FLAGS="--opt_for_speed=5")
+        check(builds() == 8, "STRATA_TI_FLAGS do not split a GCC-only build's key")
+
         run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_ENAGA_CACHE="off")
-        check(builds() == 7, "STRATA_ENAGA_CACHE=off always builds")
+        check(builds() == 9, "STRATA_ENAGA_CACHE=off always builds")
 
         # emulate: the app hits the cache tools/build.sh filled, the firmware is built once, and a
         # second $ENAGA_BUILD (a parallel scenario) reuses both.
         r1 = run("emulate", str(stage))
         r2 = run("emulate", str(stage), ENAGA_BUILD=str(t / "build2"))
         fw = int((t / "fwcount").read_text())
-        check(builds() == 7, "emulate reuses the app tools/build.sh built")
+        check(builds() == 9, "emulate reuses the app tools/build.sh built")
         check(fw == 1, "the firmware is built once for two build folders")
         check(r1.stdout == r2.stdout and '"fw_elf": "FW"' in r2.stdout and
               '"elf_exists": true' in r2.stdout, "a cached firmware result points at real files")
@@ -203,6 +237,8 @@ def main():
         off = json.loads(run("emulate", "--blocks", STRATA_EMU_BLOCKS="off").stdout)
         check(not off["on"] and off["calls"] == 1 and off["installs"] == [],
               "STRATA_EMU_BLOCKS=off leaves the emulator alone")
+
+        test_ti_flags(check, enaga)
 
     print(f"{'all pass' if not failures else str(len(failures)) + ' failed'}")
     return 1 if failures else 0
