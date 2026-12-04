@@ -13,7 +13,8 @@ readings, and the table the numbers go into. Last, "Reference", the full per-mil
 the background for each check. Where two parts differ, the walkthrough at the top is current.
 
 Keys are named as printed on the SmplTrek (see the legend in `docs/CHEATSHEET.md`), and so are
-the on-screen hints. `FUNC+X` = hold FUNC, press X. Lower pads 1-8 select tracks 1-8 (and play
+the on-screen hints. To try a build without moving the card, connect the unit by USB and
+run `tools/send_app.sh` (docs/HANDOFF.md, "Sending a build to the unit over USB"). `FUNC+X` = hold FUNC, press X. Lower pads 1-8 select tracks 1-8 (and play
 them); the upper pads are FILL REPEAT MUTE SCENE A SCENE B THROW MUTATE.
 
 The 2026-11-22 controls tour and the v0.1.0 release steps are in
