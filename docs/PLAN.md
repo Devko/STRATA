@@ -10,7 +10,7 @@ on the unit.
 
 | | Spec | This plan |
 | --- | --- | --- |
-| Enaga pin | `269c015` | **release `v0.4.0` (`7487bbf`)** since 2026-11-27 (`v0.3.0` from 2026-11-25, `v0.2.0` before), the firmware on the unit; only release tags are pinned (`docs/HANDOFF.md`, "Moving the Enaga pin") |
+| Enaga pin | `269c015` | **release `v0.5.0` (`5adbf62`)** since 2026-12-04 (`v0.4.0` from 2026-11-27, `v0.3.0` from 2026-11-25, `v0.2.0` before), the firmware on the unit; only release tags are pinned (`docs/HANDOFF.md`, "Moving the Enaga pin") |
 | Master clock | `core/clock`, 96 PPQN, 32.32 fixed point, drift tests | **Deleted.** Enaga owns it; `core/scheduler` sits on `clock::ticks()` |
 | MIDI / SYNC | M7: implement in an Enaga fork, upstream as PRs | **Already in Enaga.** M7 shrinks to verifying it on the unit |
 | External sync | deferred to M7 | **M1.** It changes transport and tempo behaviour that M1 builds |
@@ -51,7 +51,7 @@ otherwise.
 | v0.7 | **released** | [v0.7.0](https://github.com/Devko/STRATA/releases/tag/v0.7.0), for Enaga 0.4.0, PRs #265-#283, the techno sound work: KICK's PNCH, TAIL and TAPS and new kicks, CLAP and CYM, the master push, soft clipper and mono lows, the drum bus with OTT, the reverb duck and rumble stage, SLAP, WID on every track, LFO SLOW, GENERATE's six types, 71 re-voiced presets, reworked demo and starter projects, the offline kick pack and the MIDI/Ableton importer. W84-W95 walked on the unit (Roland, 2026-11-29: "seems to work") |
 | v0.7.1 | **released** | [v0.7.1](https://github.com/Devko/STRATA/releases/tag/v0.7.1), for Enaga 0.4.0, PRs #325-#329: HALL's delay lines spaced across the cache (not yet measured on the unit, W131), the docs up to 0.7.0 and the MIDI importer fix |
 | v0.8 | **released** | [v0.8.0](https://github.com/Devko/STRATA/releases/tag/v0.8.0), for Enaga 0.5.0, PRs #332-#337: USB OUT 1-8 (every track to its own USB output), ADD STARTERS (the starter projects inside the app), the Enaga Apps page files and `STRATA.ENA`, `tools/send_app.sh`. The first full release, GitHub's Latest, so Enaga's Apps page lists it. Not yet checked on the unit (W131-W133) |
-| after v0.7.1 | on `main` | `CHANGELOG.md` "Unreleased" lists what has landed since |
+| after v0.8.0 | on `main` | `CHANGELOG.md` "Unreleased" lists what has landed since |
 
 ## Release candidate: v0.5.0 (planned 2026-11-27)
 
