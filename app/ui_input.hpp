@@ -8,6 +8,8 @@
     // --- input ------------------------------------------------------------
 
     void on_key(int key, bool down) override {
+        // BENCH runs (app/ui_bench.hpp): CLR stops it, every other key says so.
+        if (bench_takes_key(key, down)) return;
         // FUNC held on its own for a moment shows what FUNC does (draw_func_help). Any other
         // key, knob or pad while it is down means the hand knew, and the help stays away.
         // A held LEN key repeats until it, or FUNC, comes up (update).

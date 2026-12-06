@@ -428,6 +428,7 @@
     void update(uint32_t ms) override {
         last_ms_ = ms;
 
+        service_bench();         // app/ui_bench.hpp: one step of a BENCH run, if one is on
         service_slot_menu();
         service_file_menu();
         service_track_menu();

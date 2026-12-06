@@ -46,6 +46,8 @@
 #include "catchring.hpp"    // CATCH: notes played with REC off, kept for one press
 #include "sounds.hpp"       // SOUNDS: the factory sounds for one track
 #include "usersounds.hpp"   // and your own, saved on the card
+#include "bench.hpp"        // BENCH: SETUP's load cases and BENCH.TXT
+#include "benchid.h"        // which compiler built the loops, for BENCH.TXT
 #include "arppresets.hpp"   // ARPS: the factory arps for one track
 #include "stepnotes.hpp"    // a chord step's extra notes: counted on the step page, not as locks
 #include "storage.hpp"      // projects, autosave and the sample loader: the card side
@@ -712,6 +714,7 @@ public:
 #include "ui_prep.hpp"
 #include "ui_pickview.hpp"
 #include "ui_listview.hpp"
+#include "ui_bench.hpp"
 
 private:
     void post(Cmd cmd, uint8_t track = 0, uint8_t step = 0, uint8_t a = 0, uint8_t b = 0,
@@ -1279,6 +1282,17 @@ private:
     int chain_remove_armed_ = -1;                 // CHAIN's F1 + LEFT, armed on this entry
     uint32_t chain_remove_armed_at_ms_ = 0;
     CardAction card_armed_ = CardAction::none;   // the FUNC menu's OK-twice rows, armed once
+    // BENCH (app/ui_bench.hpp). GEN's knobs for its GEN case: the track menu's starting values.
+    static constexpr int kBenchGenDensity = 50;
+    static constexpr int kBenchGenRange = 1;
+    static constexpr int kBenchGenLeap = 30;
+    BenchStep bench_step_ = BenchStep::off;
+    int bench_case_ = 0;
+    int bench_bars_ = kBenchBarsDefault;
+    BenchResult bench_results_[kBenchCases] = {};
+    uint32_t bench_saves_ = 0;
+    uint32_t bench_tempo_tenths_ = 0;
+    const char *bench_message_ = "BENCH DONE";
     uint32_t card_armed_at_ms_ = 0;
     int kit_cursor_ = 0;                        // KIT: the slot under the cursor, 0-15
     int sample_cursor_ = 0;                     // SAMPLES: the entry under the cursor

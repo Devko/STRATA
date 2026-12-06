@@ -127,6 +127,10 @@ struct UiProbe {
     static int macro_learn(const Strata &app) { return app.macro_learn_; }
 
     static const char *notice(const Strata &app) { return app.notice_; }
+    // BENCH (app/ui_bench.hpp).
+    static bool bench_running(const Strata &app) { return app.bench_running(); }
+    static int bench_bars(const Strata &app) { return app.bench_bars_; }
+    static int bench_case(const Strata &app) { return app.bench_case_; }
     static bool tune_notes(const Strata &app) { return app.tune_notes_; }
     static void notes_view_on(Strata &app) { app.tune_notes_ = true; }   // as a fresh start
     static bool notice_showing(const Strata &app) { return app.notice_showing(); }
@@ -195,6 +199,7 @@ struct UiProbe {
     // engine's side of the macros, morph, repeat and take by its posts.
     static void view_to_defaults(Strata &app) {
         app.shown_bank_ = 0;
+        app.bench_bars_ = kBenchBarsDefault;   // SETUP's D
         app.sel_left_down_ = false;         // a screen key a test left down (TRANSPOSE's reset)
         app.sel_right_down_ = false;
         app.count_in_armed_ = 0;            // a count-in armed by the last test's PLAY
@@ -9413,13 +9418,12 @@ const char *quiet_reason(int s, const Probe &p, bool func) {
         {s_launch, true, "D+", "ditto"},
         {s_launch, true, "UP", "no copy / paste of a lane: CAPTURE makes the pattern"},
         {s_launch, true, "DOWN", "ditto"},
-        // SETUP shows settings that live in the Enaga menu; only A (quantize) is STRATA's.
+        // SETUP shows settings that live in the Enaga menu; A (quantize) and BENCH are STRATA's.
         {s_setup, false, "UP", "SETUP only shows"}, {s_setup, false, "DOWN", "ditto"},
         {s_setup, false, "LEFT", "ditto"}, {s_setup, false, "RIGHT", "ditto"},
-        {s_setup, false, "OK", "ditto"},
         {s_setup, false, "B+", "ditto"}, {s_setup, false, "C+", "ditto"},
-        {s_setup, false, "D+", "ditto"}, {s_setup, true, "B+", "ditto"},
-        {s_setup, true, "C+", "ditto"}, {s_setup, true, "D+", "ditto"},
+        // SETUP's D is BENCH's bars, with FUNC or without; OK twice runs BENCH (app/ui_bench.hpp).
+        {s_setup, true, "B+", "ditto"}, {s_setup, true, "C+", "ditto"},
     };
     for (const auto &q : kQuiet) {
         if (q.screen == s && q.func == func && std::strcmp(q.name, p.name) == 0) return q.why;
@@ -17026,4 +17030,185 @@ TEST(ui_prep_says_sample_only_and_no_sample) {
     CHECK(!UiProbe::prep_view(app));
     CHECK(notice_is(app, "PREP: NO SAMPLE"));
     key(ENAGA_KEY_CLR);
+}
+
+// --- BENCH (core/bench.hpp, app/ui_bench.hpp) --------------------------------------------------
+
+namespace {
+
+constexpr const char *kBenchPath = "/ENAGA/DATA/STRATA/BENCH.TXT";
+
+// Run a BENCH to its end the way the unit does, a block at a time: the fake clock does not move
+// by itself, so each block moves it a sixteenth on, and the load the engine reads each block is
+// set from the case being played, so every case's figures are known. Returns the blocks it took;
+// `stop_in_case` >= 0 presses CLR once that case has been measuring for a while.
+int run_bench(Strata &app, int stop_in_case = -1) {
+    FakeHost &host = FakeHost::the();
+    int blocks = 0;
+    int measuring = 0;
+    for (; blocks < 200000 && UiProbe::bench_running(app); blocks++) {
+        const int c = UiProbe::bench_case(app);
+        host.set_audio_load(uint32_t(200 + 10 * c + (blocks % 2)));   // x.0 and x.1, alternating
+        if (host.running()) host.set_position(host.position() + kTicksPerSixteenth);
+        if (stop_in_case >= 0 && c == stop_in_case && host.running() &&
+            host.position() > 2 * kTicksPerBar && ++measuring == 3) {
+            key(ENAGA_KEY_CLR);
+        }
+        pump();
+    }
+    return blocks;
+}
+
+bool bench_file(char *text, uint32_t max) {
+    const int32_t n = FakeHost::the().read_file(kBenchPath, text, max - 1);
+    if (n < 0) return false;
+    text[n] = '\0';
+    return true;
+}
+
+}  // namespace
+
+TEST_WEIGHTED(ui_bench_plays_every_case_writes_the_file_and_gives_the_project_back, 20) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    host.remove_file(kBenchPath);
+
+    // The user's project, with an edit not yet saved: a trig on track 1's third step.
+    step_down(2);
+    step_up(2);
+    pump(2);
+    CHECK(trig_at(0, 2));
+    CHECK(app_storage().dirty());
+
+    setup_page(app, true);
+    app.on_encoder(3, -6);                       // D: two bars a case
+    CHECK_EQ(UiProbe::bench_bars(app), 2);
+    CHECK(notice_is(app, "BENCH 2 BARS"));
+    key(ENAGA_KEY_OK);
+    CHECK(notice_is(app, "OK AGAIN: BENCH"));
+    CHECK(!UiProbe::bench_running(app));
+    key(ENAGA_KEY_OK);
+    CHECK(UiProbe::bench_running(app));
+
+    // While it runs: a save asked for writes nothing (the factory project must not land on the
+    // card), and every key but CLR says so and does nothing.
+    pump(50);
+    const uint32_t saves = app_storage().saves_done();
+    app_storage().request_save();
+    key(ENAGA_KEY_F4);
+    CHECK(notice_is(app, "BENCH: CLR STOPS"));
+    CHECK(UiProbe::project_setup(app));
+    app.on_encoder(0, 3);
+    CHECK(notice_is(app, "BENCH: CLR STOPS"));
+
+    run_bench(app);
+    CHECK(!UiProbe::bench_running(app));
+    CHECK(!host.running());
+    CHECK_EQ(app_storage().saves_done(), saves);
+
+    // The file: every case, at the loads it was fed (200 + 10 per case, and .1 every other block).
+    char text[1024];
+    CHECK(bench_file(text, sizeof text));
+    CHECK(std::strstr(text, "STRATA BENCH\nBUILD GCC  DEVICE ") == text);
+    CHECK(std::strstr(text, "BARS 2 EACH\n") != nullptr);
+    CHECK(std::strstr(text, "A01   20.1  20.1  20.1  ") != nullptr);
+    CHECK(std::strstr(text, "A04   21.1  21.1  21.1  ") != nullptr);
+    CHECK(std::strstr(text, "GEN   24.1  24.1  24.1  ") != nullptr);
+    CHECK(std::strstr(text, "SKIPPED") == nullptr);
+
+    // And the project as it was, the unsaved edit still unsaved.
+    CHECK(trig_at(0, 2));
+    CHECK(app_storage().dirty());
+    CHECK(notice_is(app, "BENCH DONE"));
+    setup_page(app, false);
+}
+
+TEST_WEIGHTED(ui_bench_stopped_by_clr_keeps_what_it_measured, 10) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    host.remove_file(kBenchPath);
+    step_down(4);
+    step_up(4);
+    pump(2);
+    setup_page(app, true);
+    app.on_encoder(3, -6);
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_OK);
+    run_bench(app, 1);                             // CLR during A04
+    CHECK(!UiProbe::bench_running(app));
+    CHECK(!host.running());
+    char text[1024];
+    CHECK(bench_file(text, sizeof text));
+    CHECK(std::strstr(text, "A01   20.1") != nullptr);
+    CHECK(std::strstr(text, "A04   SKIPPED\n") != nullptr);
+    CHECK(std::strstr(text, "GEN   SKIPPED\n") != nullptr);
+    CHECK(trig_at(0, 4));
+    CHECK(notice_is(app, "BENCH STOPPED"));
+    setup_page(app, false);
+}
+
+TEST(ui_bench_refuses_what_it_cannot_measure) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    setup_page(app, true);
+
+    // A running transport: stop first.
+    host.set_running(true);
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_OK);
+    CHECK(notice_is(app, "BENCH: STOP FIRST"));
+    CHECK(!UiProbe::bench_running(app));
+    host.set_running(false);
+
+    // An outside clock: STRATA could neither start the cases nor time them.
+    host.set_source(ENAGA_CLOCK_MIDI);
+    g_ms += 5000;
+    pump();
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_OK);
+    CHECK(notice_is(app, "BENCH: EXT CLOCK"));
+    CHECK(!UiProbe::bench_running(app));
+    host.set_source(ENAGA_CLOCK_INTERNAL);
+
+    // No card: nowhere for the snapshot or the file.
+    app.on_card(false);
+    g_ms += 5000;
+    pump();
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_OK);
+    CHECK(notice_is(app, "BENCH: NO CARD"));
+    CHECK(!UiProbe::bench_running(app));
+    app.on_card(true);
+
+    // D's bars stop at their ends.
+    app.on_encoder(3, -40);
+    CHECK_EQ(UiProbe::bench_bars(app), kBenchBarsMin);
+    app.on_encoder(3, +40);
+    CHECK_EQ(UiProbe::bench_bars(app), kBenchBarsMax);
+    setup_page(app, false);
+}
+
+TEST(ui_layout_bench_running) {
+    Strata &app = fresh();
+    setup_page(app, true);
+    check_layout(app, "SETUP BENCH IDLE");
+    key(ENAGA_KEY_OK);
+    key(ENAGA_KEY_OK);
+    CHECK(UiProbe::bench_running(app));
+    check_layout(app, "SETUP BENCH SAVING");
+    // Into the second case's measured bars, with the first case's line drawn.
+    FakeHost &host = FakeHost::the();
+    for (int i = 0; i < 100000 && !(UiProbe::bench_case(app) == 1 && host.running() &&
+                                    host.position() > 2 * kTicksPerBar);
+         i++) {
+        if (host.running()) host.set_position(host.position() + kTicksPerSixteenth);
+        host.set_audio_load(300);
+        pump();
+    }
+    CHECK_EQ(UiProbe::bench_case(app), 1);
+    check_layout(app, "SETUP BENCH MEASURING");
+    key(ENAGA_KEY_CLR);
+    run_bench(app);
+    CHECK(!UiProbe::bench_running(app));
+    setup_page(app, false);
 }

@@ -21,6 +21,11 @@
             case ENAGA_KEY_OK:
                 // F1 + OK is redo here as everywhere (docs/SPEC.md); the shared handler has it.
                 if (shift_) return false;
+                // SETUP: OK twice runs BENCH (app/ui_bench.hpp).
+                if (project_setup()) {
+                    arm_card_action(CardAction::bench);
+                    return true;
+                }
                 // On the slots OK is on_slot_menu_key's: a tap queues the slot under the cursor
                 // on its release, as OK picks in every Enaga list; a hold opens the pattern menu.
                 return true;
@@ -67,7 +72,7 @@
 
     // The FUNC menu's OK-twice rows. `clear` is not a card action -- it empties the playing
     // pattern -- but it is armed the same way, so it shares the one arm.
-    enum class CardAction : uint8_t { none, reload, fresh, clear, demo };
+    enum class CardAction : uint8_t { none, reload, fresh, clear, demo, bench };
 
     // True on the second press, when the action has been asked for.
     bool arm_card_action(CardAction action) {
@@ -81,6 +86,8 @@
             } else if (action == CardAction::demo) {
                 storage_.request_new(false);
                 notice("DEMO PROJECT");
+            } else if (action == CardAction::bench) {
+                bench_start();                 // app/ui_bench.hpp
             } else {
                 storage_.request_new(true);
                 notice("NEW PROJECT");
@@ -92,6 +99,7 @@
         notice(action == CardAction::reload  ? "OK AGAIN: RELOAD"
                : action == CardAction::clear ? "OK AGAIN: CLEAR"
                : action == CardAction::demo  ? "OK AGAIN: DEMO"
+               : action == CardAction::bench ? "OK AGAIN: BENCH"
                                              : "OK AGAIN: NEW");
         return false;
     }
@@ -557,6 +565,11 @@
         char line[40];
         char *out = line;
         const enaga::clock::State clock = enaga::clock::state();
+        if (bench_running()) {
+            paint::small_text(canvas.data(), 0, 18, device_name(enaga::system::device()), 13);
+            draw_bench(canvas);       // app/ui_bench.hpp
+            return;
+        }
 
         // The caption: the device at the left (the tab says SETUP), and what a frame costs to
         // draw, averaged (count_draw_time), at the right.
@@ -614,13 +627,17 @@
         *out = 0;
         canvas.text(0, 86, line, 9);
 
-        // And where the three settings above are changed, because they are not changed here.
-        // CLOCK OUT and SYNC OUT are in the same menu and Enaga exposes no way to read them,
-        // so they are named rather than shown with a state this screen would be guessing at.
-        // No commas: the font has none, and each drew as '?'.
-        paint::small_text(canvas.data(), 0, 97, "CLK SRC/OUT SYNC OUT", 10);
-        paint::small_text(canvas.data(), 0, 105, "MIDI CH: SET IN", 10);
-        paint::small_text(canvas.data(), 0, 113, "FUNC+POWER > SETTINGS", 10);
+        // And where the three settings above are changed, because they are not changed here
+        // (CLOCK OUT and SYNC OUT are in the same menu; FUNC's help names them). No commas: the
+        // font has none, and each drew as '?'.
+        paint::small_text(canvas.data(), 0, 97, "SETTINGS: FUNC+POWER", 10);
+        // BENCH (app/ui_bench.hpp): the unit's load figures to the card.
+        paint::small_text(canvas.data(), 0, 105, "OK TWICE: BENCH", 12);
+        out = line;
+        append(out, "D: BENCH BARS ");
+        append_number(out, uint32_t(bench_bars_));
+        *out = 0;
+        paint::small_text(canvas.data(), 0, 113, line, 10);
     }
 
     void draw_project(enaga::Canvas &canvas) {
