@@ -70,6 +70,13 @@ applies it. `STRATA_TWEAK="..."` in the environment is applied after it, to try 
 writing it down. `build_import.sh build/x/out --from DIR` renders an older saved copy of the same
 song (DIR is its `PROJECTS/<P>/` folder) with the same samples, for an old-against-new A/B.
 
+A project meant to be played by hand can carry its performance setup too: a composer script that
+appends `#define STRATA_IMPORT_PERFORM 1` and `void import_perform(Project &, SceneSet &,
+MacroSet &)` to `project.inc` sets scenes, macros, mute states, chain sections and settings such
+as TEMPO GUARD (after the tweaks), and `#define STRATA_IMPORT_CHAIN_OFF 1` saves the project with
+the chain off while the render still plays the chain. The import checks all of it after reading
+the files back.
+
 How a set is fitted into eight tracks is the map's job, by ear: which parts become synths, which
 audio becomes a `blocks` track (whole bars of loops, every distinct block a slice, at most 16),
 which hits a `hits` track (every distinct one-shot a slice). `als_bounce.py --map` shows where
