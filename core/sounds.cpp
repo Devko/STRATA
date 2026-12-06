@@ -29,8 +29,8 @@ namespace {
 // The chain's FLTR page as the factory kit parks it: drive off, the filter OFF but open with a
 // little resonance. Most presets use it; the ones that want drive say so.
 #define FLAT {0, 127, 20, 0}
-// And on the VAs and the WAVE pair, whose slots 4-7 are FDE TON - - (core/project.hpp, D8):
-// the filter decay tied to DEC, as it always was, and TON flat.
+// And on the VAs and the WAVE pair, whose slots 4-7 are FDE TON SAT ACC (core/project.hpp, D8):
+// the filter decay tied to DEC, as it always was, TON flat, no saturation and no accent sweep.
 #define VOICE {0, kToneFlat, 0, 0}
 #define NO_ASR {0, 0, 0, 0}
 #define NO_OSC {0, 0, 0, 0}
@@ -331,7 +331,8 @@ constexpr SoundPreset kMonoPresets[] = {
     // rather than a short blip -- SUS and FSU keep the resonant peak up for the step's LEN, a long
     // filter decay, RES just under self-oscillation and a little drive. Run it into the chain's
     // reverb and delay. 51 -> 15 against three acid one-shots (ACID, the closest older one, 51).
-    {"ACIDLD", {64, 20, 44, 106}, {72, 82, 0, 0}, {89, 90, 0, 79}, {4, 32, 8, 112}, {0, 0, 0, 20}},
+    // ACC 60, the accent sweep: accent a run of steps and each one opens further.
+    {"ACIDLD", {64, 20, 38, 89}, {72, 82, 0, 60}, {89, 100, 0, 79}, {4, 32, 8, 112}, {0, 0, 0, 15}},
     // A ladder bass after Stephan Bodzin's Minimoog lines: two saws a little apart over a strong
     // sub, the 24 dB filter low with moderate resonance, a medium sweep, a touch of glide, driven
     // hard. Held for its LEN. Put a slow LFO on CUT for his moving sequences. 17 -> 14.
@@ -396,19 +397,20 @@ constexpr SoundPreset kPolyPresets[] = {
     //
     // A detuned pluck, as Ben Böhmer, Afterlife and RÜFÜS DU SOL use for arps: two saws at the
     // widest detune, the 24 dB filter bright with resonance, a short fall to a low sustain and a
-    // release that lets the notes overlap. Under a dotted-eighth delay. 32 -> 19.
-    {"SUPRPL", {64, 40, 94, 80}, {77, 82, 0, 0}, {32, 67, 30, 72}, {0, 50, 74, 10}, {0, 63, 0, 0}},
+    // release that lets the notes overlap. Under a dotted-eighth delay. 32 -> 17.
+    {"SUPRPL", {64, 40, 94, 97}, {77, 82, 0, 0}, {32, 10, 30, 72}, {0, 50, 74, 10}, {0, 63, 0, 0}},
     // The big rave stab of peak-time techno (Charlotte de Witte, Afterlife): two saws at the widest
-    // detune, bright, resonant and driven, held for the step's LEN and cut short. Play it as a
-    // fifth or a minor chord (CHORD 5TH, MIN). 30 -> 19.
-    {"BIGSTB", {64, 64, 90, 80}, {60, 78, 0, 0}, {118, 60, 56, 57}, {10, 127, 36, 57}, {0, 63, 0, 80}},
+    // detune, bright, resonant and driven, held for the step's LEN and cut short, then SAT 110
+    // after the filter for the references' bite (the fit pinned it at the top of its range). Play
+    // it as a fifth or a minor chord (CHORD 5TH, MIN). 30 -> 17.
+    {"BIGSTB", {64, 64, 90, 100}, {60, 78, 110, 0}, {118, 53, 56, 50}, {10, 127, 36, 57}, {0, 63, 0, 69}},
     // A soft melodic-house pad (Ben Böhmer, Lane 8): two saws apart, the filter warm with little
     // resonance and a gentle envelope, a slow swell and a long release, the sweep held (FSU).
     // Chorus send and a long reverb. 12 -> 11.
     {"SOFTPD", {64, 70, 77, 15}, VOICE, {98, 33, 101, 60}, {65, 120, 96, 84}, {0, 56, 0, 46}},
     // Deep keys: a soft attack, a long fall, a narrow pulse and a detuned partner, resonant and
-    // driven. Afterlife's sad chords and Böhmer's piano-ish comps. 45 -> 19.
-    {"DEEPKY", {64, 70, 70, 70}, {78, kToneFlat, 0, 0}, {119, 84, 40, 54}, {40, 25, 72, 40}, {90, 59, 40, 88}},
+    // driven. Afterlife's sad chords and Böhmer's piano-ish comps. 45 -> 15.
+    {"DEEPKY", {64, 70, 56, 100}, {78, kToneFlat, 0, 0}, {119, 63, 40, 54}, {40, 25, 72, 40}, {90, 59, 40, 100}},
 };
 
 // --- WAVE MONO: TBL POS CUT RES / DEC ENV MOT LVL, ASR, OSC WRP DET SUB GLD (dsp/va.cpp) ----
