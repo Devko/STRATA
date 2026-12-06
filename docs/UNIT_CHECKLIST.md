@@ -3889,20 +3889,6 @@ them.
 - An older project (made before this build) with VA and WAVE tracks: opens and sounds as it did,
   SAT and ACC at 0. `____`
 
-**W136. BENCH (5 min, hands off).** A cl6x build, a card with room, any project open with an
-edit not saved yet (note which).
-- PROJECT, screen key RIGHT three times (SETUP): the bottom lines read `OK TWICE: BENCH` and `D:
-  BENCH BARS 8`. Turn D: `BENCH 7 BARS`; back to 8. With the transport running, OK twice says
-  `BENCH: STOP FIRST`. `____`
-- Stopped, OK twice: `BENCH STARTED`, `BENCH 1/5 A01`, then each case plays about 17 s and its
-  line (`A01 PK .. AV ..`) appears. Every other key says `BENCH: CLR STOPS`. At the end `BENCH
-  DONE` and your project is back with the edit still there. Time it (about 90 s): `____ s`.
-  `____`
-- Copy `/ENAGA/DATA/STRATA/BENCH.TXT` off the card into the thread. Its first lines read `BUILD
-  CL6X  DEVICE SMPLTREK`. A01's peak against the SETUP MAX of A01 played by hand: `____ %` /
-  `____ %`. `____`
-- Run it again and press CLR during A04: `BENCH STOPPED`, the file has A01 and `SKIPPED` for the
-  rest, and the project is back. `____`
 **W136. An imported song's zones (5 min).** On the PC, a song re-imported by
 `tools/midi_import/als2strata.py` (DEMO1 or OPERATOR from `D:\DEV\STRATA-songs`): copy its
 `card/` folder to the card's root, so `/SAMPLES/<SONG>/<TRACK>/` holds a folder of WAVs a SAMPLE
@@ -3916,3 +3902,18 @@ track. Open the song.
   the bars. `____`
 - KEYS on the hits track (the song is in A# minor): C4 up to the last zone, each key its own hit,
   E4 too (out of the key), none playing its neighbour's. `____`
+
+**W137. BENCH (5 min, hands off).** A cl6x build, a card with room, any project open with an
+edit not saved yet (note which).
+- PROJECT, screen key RIGHT three times (SETUP): the bottom lines read `OK TWICE: BENCH` and `D:
+  BENCH BARS 8`. Turn D: `BENCH 7 BARS`; back to 8. With the transport running, OK twice says
+  `BENCH: STOP FIRST`. `____`
+- Stopped, OK twice: `BENCH STARTED`, `BENCH 1/5 A01`, then each case plays about 17 s and its
+  line (`A01 PK .. AV ..`) appears. Every other key says `BENCH: CLR STOPS`. At the end `BENCH
+  DONE` and your project is back with the edit still there. Time it (about 90 s): `____ s`.
+  `____`
+- Copy `/ENAGA/DATA/STRATA/BENCH.TXT` off the card into the thread. Its first lines read `BUILD
+  CL6X  DEVICE SMPLTREK`. A01's peak against the SETUP MAX of A01 played by hand: `____ %` /
+  `____ %`. `____`
+- Run it again and press CLR during A04: `BENCH STOPPED`, the file has A01 and `SKIPPED` for the
+  rest, and the project is back. `____`
