@@ -409,7 +409,7 @@ def write_zones(zones, outdir, project, name, max_seconds):
         x = z['sound'] if cap is None else z['sound'][:cap]
         x = x.copy()
         fade = min(240, len(x) // 4)
-        if cap is not None and len(z['sound']) > cap and fade:
+        if cap is not None and len(z['sound']) >= cap and fade:     # cut there, or by hit_events
             x[-fade:] *= np.linspace(1, 0, fade, dtype=np.float32)[:, None]
         cut.append(x)
     peak = max((float(np.max(np.abs(x))) for x in cut if len(x)), default=0.0) or 1.0
