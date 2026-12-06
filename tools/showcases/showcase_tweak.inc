@@ -7,6 +7,7 @@
 //   p<track>.<slot>=byte  a kit parameter     d<track>=byte      its duck depth
 //   a<track>=byte    SLAP level             t<track>=index     SLAP time (kSlapDivisions)
 //   f<track>=byte    SLAP feedback          o<track>=byte      SLAP tone
+//   u<track>=index   LFO SLOW (kLfoSlowFactor: 0 x1, 1 x4, 2 x16)
 //
 //   STRATA_TWEAK="m8=40 m9=60 w3=48 l1=90" build/showcase_dub OUT --arrangement
 //
@@ -44,6 +45,7 @@ void tweak_apply(Project &project, const char *spec) {
             case 't': ok = k; if (ok) k->slap_time = byte; break;
             case 'f': ok = k; if (ok) k->slap_feedback = byte; break;
             case 'o': ok = k; if (ok) k->slap_tone = byte; break;
+            case 'u': ok = k; if (ok) k->lfo_slow = byte; break;
             default: ok = false;
         }
         if (!ok) { std::fprintf(stderr, "STRATA_TWEAK: cannot apply %c%d\n", key, a); std::exit(2); }

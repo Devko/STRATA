@@ -161,7 +161,7 @@ void write_and_verify(const char *dir) {
 Engine g_engine;
 constexpr int kBlock = int(ENAGA_BLOCK_FRAMES);
 constexpr float kRate = float(ENAGA_SAMPLE_RATE);
-constexpr int kMaxFrames = 48000 * 600;
+constexpr int kMaxFrames = 48000 * 1800;   // half an hour: a long song renders whole
 static float g_block[2 * kBlock];
 static int16_t g_pcm[2 * kMaxFrames];
 constexpr uint32_t kRegionBytes = 64u << 20;
