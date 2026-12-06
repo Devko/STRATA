@@ -304,6 +304,8 @@ def test_pick():
           str(sorted(got)))
     got = scenario_pick.pick(["tests/scenario_osc.sh"])
     check("osc" in got and len(got) < every, "a changed scenario is picked, and not everything")
+    got = scenario_pick.pick(["tests/scenario_prep_slice.sh"])
+    check("prep_slice" in got, "a changed scenario with _ in its name is picked too", str(sorted(got)))
     check(scenario_pick.stem("dsp/valoops.ti.c") == "va" and scenario_pick.stem("app/ui_trackmenu.hpp") == "trackmenu",
           "stems drop ui_, loops and the suffixes")
 
