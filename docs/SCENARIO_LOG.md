@@ -27,6 +27,7 @@ figures are a regression guard.
 
 | Date | Commit | Scenarios | cl6x | GCC-only | Notes |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-06 | `d75cfe2` (main after #341, #344-#346) | cl6x 94 of 94, GCC-only 72 of 94 | worst **43.27%** (`genall`) | worst **83.89%** (`stack`) | on Roland's PC at `-j 2` in its own worktree (cl6x 1764 s, GCC-only 1289 s); baselines not re-accepted. cl6x: every peak within 1 point of `tests/load_baselines.txt` (`autorec` reads no load); #341's pipelined scope loop shows as 0.2-0.3 points lower nearly everywhere against 2026-12-04 (`genall` 43.57% to 43.27%). GCC-only fails the same 22 as on 2026-12-04, for the same reasons: 18 over 60% (`pad` 60.11% to `stack` 83.89%), `energy` its 70% line (70.85%), `m1` and `m3` their regression check, `controls` and `triplets` a save not logged in time, `stack` also VariSpeed at +11.7. `load_baselines.txt` holds no GCC-only figures yet |
 | 2026-12-04 | `f6aac24` (PR #337: Enaga 0.5.0, emulator `4768bf3`, with #332-#336) | cl6x 94 of 94, GCC-only 72 of 94 | worst **43.57%** (`genall`) | worst **83.64%** (`stack`) | on Roland's PC at `-j 2`, one emulator slot (cl6x 2693 s, GCC-only 2364 s), with the patched toolchain (dp2 scan: 0 hazards, as in the old build). Boot as before (`strata ready` at 360 M cycles). Against v0.7.1 with cl6x, seven peaks moved over 1 point from the firmware and emulator alone (STRATA unchanged): drumbus +2.19, loud +2.48, varispeed +2.41, nois +1.13, taps -2.12, gen -1.13, prep_slice -1.11; new: usbstems 30.57%, starters 28.10%. GCC-only, first run since v0.7.0: A01 57.50%; 17 fail their 60% line (ambient, auditionplay, collect, fm, fmwave, gen, genall, grain, grainwide, pad, pictures, prep_slice, ratchetspan, wave, width, zones, stack), energy its 70% line, m1 and m3 their regression check, `controls` and `triplets` a save not logged in time, `stack` VariSpeed at +11.7 under that load |
 | 2026-12-02 | `c0ad352` (v0.7.1, main `01d7f12` after #325 with the release docs) | 92 of 92 | worst **43.59%** (`genall`) | not run | the v0.7.1 release build, cl6x on Roland's PC at `-j 2` with the slot queue off (1010 s). Every peak as on `31fea55`: the HALL fix (#327) moves only addresses, which the emulator does not model. Baselines not accepted here (`tests/load_baselines.txt` has no cl6x figures yet) |
 | 2026-12-01 | `31fea55` (main `2b13347` after #321, with the scenario fixes) | 92 of 92 | worst **43.59%** (`genall`) | not run | cl6x on Roland's PC at `-j 2` (1026 s). On `2b13347` itself 84 of 92: `arrlaunch`, `click`, `fmwave`, `glide`, `projects`, `recmode`, `taps` and `wavescan` failed on key walks that new FUNC menu rows, EDIT's MIX page and the PROJECTS file menu had moved, none on load |
@@ -51,110 +52,108 @@ Before 2026-11-25 the scenarios were run a few at a time; those figures are in `
 
 ## The latest full pass
 
-2026-12-01, `31fea55`: `main` at `2b13347` (after #321, the second review and the synthesis
-review) with the scenario fixes of that commit, Enaga v0.4.0. cl6x only, on Roland's PC at `-j 2`
-(1026 s); GCC-only was not run. On `2b13347` itself eight scenarios failed, every one on its key
-walk and none on load: `recmode`, `click`, `glide` and `arrlaunch` counted DOWNs past rows the FUNC
-menu gained (GEN ALL, CATCH, STEMS and others), `taps`, `fmwave` and `wavescan` took one
-SELECT_LEFT to a page MIX now follows, and `projects` pushed B and C for RENAME and DELETE, which
-moved into the held-OK file menu. `prep`, `prep_slice`, `prep_write` and `zoneedit` were rerun
-after `tools/emu_drive.py` was corrected in the same branch.
+2026-12-06, `d75cfe2`: `main` after #341 (the pipelined scope loop), #344, #345 and #346, Enaga
+v0.5.0, emulator `4768bf3`. Both compilers on Roland's PC at `-j 2` (cl6x 1764 s, GCC-only 1289 s).
+cl6x passes all 94 and every peak is within a point of its baseline; GCC-only fails the 22 of
+2026-12-04, none new (the row above says why each).
 
-Most scenarios play the factory beat (A01) and read 27.62% to 27.71%: the figure that differs is
-the cost of what the scenario adds. `genall` (GEN on every track) is the worst; `stack` fell from
-46.75% to 42.80% with the reviews' changes.
+Most scenarios play the factory beat (A01) and read 27.50% to 27.81% with cl6x: the figure that
+differs is the cost of what the scenario adds. `genall` (GEN on every track) is the worst with
+cl6x, `stack` (everything turned up) GCC-only. `fail` marks a GCC-only failure.
 
-| Scenario | cl6x | cl6x on 2026-11-29 |
+| Scenario | cl6x | GCC-only |
 | --- | --- | --- |
-| `ambient` | 29.33% | 30.10% |
-| `arp` | 27.62% | 28.32% |
-| `arrlaunch` | 33.02% | 32.71% |
-| `arrrec` | 27.73% | 27.96% |
-| `asr` | 27.62% | 27.71% |
-| `audition` | 8.60% | 8.50% |
-| `auditionplay` | 29.66% | 30.40% |
-| `autorec` | (no load figure) | (new) |
-| `bounce` | 28.61% | 29.99% |
-| `catch` | 27.62% | (new) |
-| `choke` | 27.75% | 28.00% |
-| `chorus` | 27.82% | 28.89% |
-| `clear` | 27.62% | 27.71% |
-| `click` | 26.86% | 27.53% |
-| `collect` | 30.23% | (new) |
-| `controls` | 27.62% | 27.79% |
-| `cym` | 29.03% | 30.99% |
-| `drumbus` | 28.89% | 30.05% |
-| `duck` | 27.62% | 27.71% |
-| `energy` | 35.59% | 38.99% |
-| `factory` | 27.71% | 27.71% |
-| `feel` | 28.18% | 27.63% |
-| `fm` | 29.85% | 29.57% |
-| `fmwave` | 31.08% | (new) |
-| `freeze` | 28.12% | 29.73% |
-| `gen` | 31.86% | 32.04% |
-| `genall` | **43.59%** (the worst) | (new) |
-| `genload` | 32.31% | 34.48% |
-| `glide` | 27.71% | 27.90% |
-| `grain` | 28.80% | 29.07% |
-| `grainwide` | 29.12% | (new) |
-| `jamrec` | 28.21% | 29.80% |
-| `keyslayout` | 27.70% | (new) |
-| `killeq` | 28.96% | 30.01% |
-| `kits` | 27.62% | 27.57% |
-| `launch` | 27.71% | 28.05% |
-| `lfo` | 27.71% | 27.90% |
-| `lfoslow` | 27.71% | 28.32% |
-| `linein` | 27.62% | 28.16% |
-| `liverand` | 26.55% | 29.37% |
-| `locks` | 27.71% | 28.68% |
-| `loud` | 28.61% | (new) |
-| `m0` | 7.24% | 7.15% |
-| `m1` | 27.62% | 27.71% |
-| `m3` | 24.57% | 26.86% |
-| `m4` | 18.21% | 19.10% |
-| `m5` | 27.62% | 27.57% |
-| `m6` | 27.71% | 27.90% |
-| `m7` | 27.62% | 27.71% |
-| `midi` | 27.20% | 26.61% |
-| `mixpage` | 27.62% | (new) |
-| `modslots` | 27.62% | 27.71% |
-| `moveall` | 27.62% | 27.57% |
-| `nextsong` | 27.80% | (new) |
-| `nois` | 29.42% | (new) |
-| `osc` | 27.62% | 27.71% |
-| `pad` | 27.77% | 27.90% |
-| `pictures` | 27.64% | 28.73% |
-| `playmode` | 27.71% | 27.57% |
-| `plock` | 27.71% | 28.73% |
-| `prep` | 28.50% | (new) |
-| `prep_slice` | 29.49% | (new) |
-| `prep_write` | 28.50% | (new) |
-| `projects` | 27.70% | 29.30% |
-| `queuehold` | 27.62% | 27.71% |
-| `ratchetspan` | 30.23% | 32.04% |
-| `recmode` | 27.62% | 28.32% |
-| `samples` | 27.62% | 27.71% |
-| `sectionkit` | 28.61% | (new) |
-| `sections` | 27.71% | 29.99% |
-| `shaping` | 28.75% | 29.75% |
-| `shortcuts` | 28.20% | 29.80% |
-| `slap` | 27.62% | 28.19% |
-| `slots` | 30.12% | 30.31% |
-| `sounds` | 27.90% | 27.90% |
-| `stack` | 42.80% | 46.75% |
-| `stems` | 29.99% | (new) |
-| `stepkeys` | 27.71% | 27.90% |
-| `taps` | 30.22% | 28.42% |
-| `tempo` | 27.95% | 27.71% |
-| `tempoguard` | 28.80% | (new) |
-| `transpose` | 27.78% | 27.82% |
-| `triplets` | 29.64% | 29.66% |
-| `tune` | 27.62% | 27.71% |
-| `usersounds` | 27.97% | 28.22% |
-| `varispeed` | 33.52% | 37.74% |
-| `visuals` | 27.71% | 29.30% |
-| `wave` | 31.91% | 30.78% |
-| `wavescan` | 27.98% | 29.61% |
-| `width` | 30.08% | 30.96% |
-| `zoneedit` | 28.42% | (new) |
-| `zones` | 28.94% | (new) |
+| `ambient` | 29.43% | 67.06% fail |
+| `arp` | 27.50% | 57.43% |
+| `arrlaunch` | 32.74% | 57.74% |
+| `arrrec` | 27.83% | 57.76% |
+| `asr` | 27.50% | 57.43% |
+| `audition` | 8.33% | 12.81% |
+| `auditionplay` | 29.88% | 60.26% fail |
+| `autorec` | — | — |
+| `bounce` | 28.12% | 58.78% |
+| `catch` | 27.50% | 57.43% |
+| `choke` | 27.85% | 57.79% |
+| `chorus` | 27.92% | 59.47% |
+| `clear` | 27.50% | 57.43% |
+| `click` | 26.59% | 57.29% |
+| `collect` | 29.95% | 65.27% fail |
+| `controls` | 27.50% | 57.43% fail |
+| `cym` | 28.57% | 59.02% |
+| `drumbus` | 30.79% | 58.87% |
+| `duck` | 27.50% | 57.43% |
+| `energy` | 34.92% | 70.85% fail |
+| `factory` | 27.81% | 57.74% |
+| `feel` | 28.28% | 57.81% |
+| `fm` | 29.94% | 61.77% fail |
+| `fmwave` | 30.83% | 63.43% fail |
+| `freeze` | 27.50% | 57.43% |
+| `gen` | 30.51% | 65.43% fail |
+| `genall` | 43.27% | 76.13% fail |
+| `genload` | 32.42% | 67.41% |
+| `glide` | 27.81% | 57.74% |
+| `grain` | 28.85% | 64.78% fail |
+| `grainwide` | 28.85% | 64.98% fail |
+| `jamrec` | 28.31% | 59.22% |
+| `keyslayout` | 27.50% | 57.43% |
+| `killeq` | 29.07% | 59.57% |
+| `kits` | 27.35% | 56.57% |
+| `launch` | 27.81% | 57.74% |
+| `lfo` | 27.81% | 57.74% |
+| `lfoslow` | 27.81% | 57.74% |
+| `linein` | 27.56% | 57.43% |
+| `liverand` | 26.72% | 52.92% |
+| `locks` | 27.81% | 57.74% |
+| `loud` | 30.80% | 62.64% |
+| `m0` | 6.98% | 11.64% |
+| `m1` | 27.50% | 57.43% fail |
+| `m3` | 24.31% | 51.38% fail |
+| `m4` | 17.93% | 37.21% |
+| `m5` | 27.35% | 56.57% |
+| `m6` | 27.81% | 57.74% |
+| `m7` | 27.50% | 57.43% |
+| `midi` | 26.93% | 53.31% |
+| `mixpage` | 27.50% | 57.43% |
+| `modslots` | 27.50% | 57.43% |
+| `moveall` | 27.35% | 56.57% |
+| `nextsong` | 27.81% | 57.74% |
+| `nois` | 30.26% | 59.72% |
+| `osc` | 27.50% | 57.43% |
+| `pad` | 27.82% | 60.11% fail |
+| `pictures` | 27.70% | 64.08% fail |
+| `playmode` | 27.81% | 57.74% |
+| `plock` | 27.81% | 57.74% |
+| `prep` | 27.94% | 59.12% |
+| `prep_slice` | 30.21% | 60.99% fail |
+| `prep_write` | 27.94% | 59.07% |
+| `projects` | 27.50% | 57.43% |
+| `queuehold` | 27.50% | 57.43% |
+| `ratchetspan` | 29.56% | 60.60% fail |
+| `recmode` | 27.50% | 57.43% |
+| `samples` | 27.50% | 57.43% |
+| `sectionkit` | 27.94% | 57.49% |
+| `sections` | 27.81% | 57.74% |
+| `shaping` | 28.94% | 58.36% |
+| `shortcuts` | 27.74% | 58.19% |
+| `slap` | 27.54% | 57.54% |
+| `slots` | 30.22% | 59.11% |
+| `sounds` | 28.00% | 58.09% |
+| `stack` | 42.74% | 83.89% fail |
+| `starters` | 27.42% | 57.43% |
+| `stems` | 30.07% | 60.37% |
+| `stepkeys` | 27.81% | 57.74% |
+| `taps` | 27.81% | 57.87% |
+| `tempo` | 27.94% | 57.43% |
+| `tempoguard` | 28.14% | 57.69% |
+| `transpose` | 27.88% | 57.84% |
+| `triplets` | 29.74% | 60.13% fail |
+| `tune` | 27.50% | 57.43% |
+| `usbstems` | 30.28% | 61.36% |
+| `usersounds` | 28.06% | 59.19% |
+| `varispeed` | 35.64% | 67.58% |
+| `visuals` | 27.81% | 57.74% |
+| `wave` | 31.35% | 63.75% fail |
+| `wavescan` | 28.07% | 57.78% |
+| `width` | 30.17% | 63.44% fail |
+| `zoneedit` | 27.90% | 59.13% |
+| `zones` | 28.65% | 60.64% fail |
