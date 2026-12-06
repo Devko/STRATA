@@ -50,7 +50,7 @@ pads and the performance mixer.
 | PROJECT | PROJECT | Banks and patterns, key and scale, the card. On the slots: **hold OK** for the pattern menu (COPY, PASTE, CLEAR, DOUBLE; OK runs, PASTE/CLEAR/DOUBLE twice). Shortcuts: FUNC+UP copies, FUNC+DOWN twice pastes, FUNC+LEFT twice clears. From any screen: hold PROJECT + STEP queues that slot |
 | CHAIN | PROJECT, then screen key RIGHT | The pattern chain as a list |
 | PATTERN | PROJECT, screen key RIGHT twice | Master length (LEN), swing (SWG), FEEL and each track's own swing of the playing pattern |
-| SETUP | PROJECT, screen key RIGHT three times | Record quantize; shows clock and MIDI settings |
+| SETUP | PROJECT, screen key RIGHT three times | Record quantize; shows clock and MIDI settings; OK twice runs BENCH, the unit's load figures to `BENCH.TXT` (D: bars a case) |
 | PROJECTS | PROJECT, screen key RIGHT four times, or the menu's OPEN PROJECT | Open another project from the card, queue the next song, save this one under a new name, rename or delete one |
 | LAUNCH | PROJECT twice quickly | Each track from another pattern: STEP launches that slot on the selected track (or held pads, silent here), CLR back to its own part, push B pins, **hold OK** CAPTUREs what plays into a free slot. A launched track is READ ONLY, but COPY copies the part it plays |
 | RESAMPLE | FUNC+REC ("sampling") | Record the output, or the audio input, to a file or a track: 1-8 bars, or FREE (OK to OK); a take put on a SAMPLE track opens PREP |
@@ -209,7 +209,8 @@ Page 1 NOTE VEL LEN MICR, page 2 PROB COND RTCH RAMP, page 3 ACNT SLID CHRD.
 bank. On the slots a tap on OK queues the one under the cursor and a hold (0.5 s) opens the
 pattern menu: COPY, PASTE, CLEAR, DOUBLE (doubles every track up to 64 steps, copying the steps).
 The screen keys walk the pages PROJECT, CHAIN, PATTERN, SETUP, PROJECTS; CLR on any of
-them goes back to the slots. In SETUP, A sets the record quantize. Chain on/off,
+them goes back to the slots. In SETUP, A sets the record quantize, D the bars BENCH plays a
+case and OK twice runs BENCH (CLR stops it). Chain on/off,
 RELOAD PROJECT, NEW PROJECT and LOAD DEMO are in the FUNC menu (FUNC+HOME), the sample reload in
 the track menu (hold OK in GRID); the last
 three throw away unsaved work, so each needs OK twice within 2 s (OK AGAIN: RELOAD, OK AGAIN:

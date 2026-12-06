@@ -96,6 +96,9 @@ HOME "system", PLAY "◀◀", STOP "▶▶", MIXER "fx", EDIT "rec src".
      D say `HOLD OK: MENU` (review 2026-11-30, proposal 8: DELETE sat one knob from NEXT, the live
      action). On SOUNDS, push B renames and push C deletes your own saved sounds
      (core/usersounds.hpp); on a factory sound or in ARPS they say `YOUR OWN SOUNDS ONLY`.
+     On SETUP, A is the record quantize, D the bars BENCH measures a case (1-16, 8 to start:
+     `BENCH 8 BARS`) and OK twice runs BENCH (`OK AGAIN: BENCH`; app/ui_bench.hpp). While it
+     runs, CLR stops it and every other key, knob and pad says `BENCH: CLR STOPS`.
    - **VALUE is the crossfader.** Push VALUE + STEP picks what it fades: an effect, the morph
      (13) or the looper (16), on every screen (the performance mixer, below). With nothing
      picked it is the tempo (PERFORM: the morph; CHAIN/PATTERN: the field under the cursor).
@@ -959,6 +962,8 @@ The live screens draw with STRATA's own kit (`app/paint.hpp`): anti-aliased line
 arcs, soft dots, an afterglow for scopes, and a 3 x 5 font for labels on graphs
 (`paint::kSmallLabels` puts them back on Enaga's 5 x 7 if the small one is hard to read on the
 OLED). SETUP shows what a frame costs to draw, `DRW 0.85MS`, averaged over 64 frames.
+While BENCH runs, SETUP shows the case (`BENCH 2/5 A04`), the bar it is on and the peak and mean
+of each case done (`A01 PK 28.1 AV 22.0`).
 
 What moves with the music (`app/ui_live.hpp`), only while the transport runs, so a stopped
 screen holds still:

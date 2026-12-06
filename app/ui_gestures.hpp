@@ -97,6 +97,7 @@
     void on_encoder(int encoder, int delta) override {
         shift_alone_ = false;                   // FUNC + a knob: the hand knew; no help
         value_alone_ = false;                   // push VALUE + any turn is a chord, not a reset
+        if (bench_takes_input()) return;        // BENCH runs (app/ui_bench.hpp)
         if (name_entry_.active()) {
             name_entry_.encoder(encoder, delta);      // A moves, B and VALUE pick the character
             return;
@@ -416,6 +417,10 @@
             return;
         }
         if (mode_ == Mode::project && project_setup()) {
+            if (encoder == 3) {
+                bench_bars_delta(delta);      // app/ui_bench.hpp
+                return;
+            }
             if (encoder != 0) return;
             post_delta(Cmd::set_quantize, 0, 0, 0, delta * 5);
             notice("QUANTIZE");
@@ -680,6 +685,7 @@
     void on_pad_press(int pad, int velocity) override {
         shift_alone_ = false;                   // FUNC + a pad: the hand knew; no help
         value_alone_ = false;
+        if (bench_takes_input()) return;        // BENCH runs (app/ui_bench.hpp)
         // KEYS: both rows are a piano. FUNC + a pad keeps its usual job (mute on the bar, the
         // performance moves), so a mute is still a reach away while playing.
         if (mode_ == Mode::keys && !shift_ && pad >= 0 && pad < kPianoPads) {
@@ -832,6 +838,7 @@
     // owns the macro until it is released. Pressure events arrive about 262 times a second per
     // pad (docs/SPEC.md), which would otherwise be two streams fighting over one value.
     void on_pad_pressure(int pad, int pressure) override {
+        if (bench_running()) return;            // BENCH runs: pads play nothing
         // `track_for_pad` is `pad % 2 == 0 ? pad / 2 : -1`, so this one test does three jobs:
         // it rejects the performance row (the odd pads, which are tools and not keys -- leaning
         // on FILL must not change the sound), it rejects anything out of range, and because each

@@ -8,6 +8,11 @@ the project file format or the controls.
 
 ### Added
 
+- **BENCH on SETUP.** OK twice plays five fixed cases from the factory demo (the beat, PEAK, PAD,
+  the beat into LONG and HALL, and GEN ALL), measures every audio block of each and writes peak,
+  mean and p99 per case to `/ENAGA/DATA/STRATA/BENCH.TXT`, then opens your project again. D sets
+  the bars measured per case (8 to start); CLR stops a run. For comparing one card's load with
+  the next, and the unit with the emulator.
 - **The Ableton importer writes zones** (`tools/midi_import/als2strata.py`, on the PC). A `hits`
   track's one-shots and a `blocks` track's loops become one WAV each in
   `/SAMPLES/<PROJECT>/<TRACK>/` and the track's zone list, in the order the trigs' notes already

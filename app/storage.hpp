@@ -243,6 +243,30 @@ public:
     // this is the last chance to keep the user's work.
     void save_for_shutdown();
 
+    // --- BENCH (core/bench.hpp, app/ui_bench.hpp) ---------------------------------------------
+    //
+    // BENCH plays the factory project, case after case, and gives the user's project back at the
+    // end. What it gives back is the last save of either kind, which the run begins by making:
+    // the UI asks for an autosave (the stop it needs makes one anyway), waits for quiet(), and
+    // calls begin_bench with which folder that save went to. RAM then holds the factory project
+    // until end_bench, and while it does no save or autosave runs -- they would write the
+    // factory project over the user's -- and a shutdown saves nothing, since the save the run
+    // began with already holds everything. The dirty flags are put back as they were, so edits
+    // that were only in the autosave are still saved by the next SAVE.
+
+    // Nothing queued or running: no job, no save, load or new project asked for, no sample read.
+    bool quiet() const;
+    // Successful saves of either kind so far, and whether the last one was an autosave.
+    uint32_t saves_done() const { return saves_done_; }
+    bool last_save_auto() const { return last_save_auto_; }
+    void begin_bench(bool from_autosave);
+    // The factory project into RAM for the next case: as LOAD DEMO, without its new name or a
+    // settings change. Queued; quiet() says when it is in.
+    void bench_fresh();
+    // The project the run began with, read back from the save begin_bench named.
+    void end_bench();
+    bool bench_active() const { return bench_; }
+
     // --- dirtiness --------------------------------------------------------
 
     // Every command the UI posts passes through here, so that a save knows which of the ten
@@ -853,6 +877,14 @@ private:
     uint32_t save_seq_ = 0;        // monotonic, so a start can tell which of the two is newer
 
     bool project_dirty_ = false;
+    // BENCH: held while the factory project stands in for the user's (begin_bench).
+    bool bench_ = false;
+    bool bench_from_auto_ = false;
+    bool new_bench_ = false;        // the queued new project is BENCH's: no name, no settings
+    bool bench_restore_ = false;    // the next finished load puts the dirty flags back
+    bool bench_dirty_[3 + kBanks] = {};
+    uint32_t saves_done_ = 0;
+    bool last_save_auto_ = false;
     // Does the PROJECT folder hold a complete set of the ten files?
     //
     // It decides whether an explicit save writes everything or only what is dirty, and it has to

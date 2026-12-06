@@ -27,6 +27,7 @@
 #include "grain.hpp"      // GRAIN, reachable at last: a track can host any machine
 #include "commands.hpp"
 #include "cpuguard.hpp"   // sheds POLY voices and grains when the block nears its budget
+#include "bench.hpp"      // BENCH: every block's load while a case is measured
 #include "editops.hpp"
 #include "fmpoly.hpp"     // FM4: four operators, six voices, in the POLY budget
 #include "extmidi.hpp"    // MID: the machine that plays nothing and sends MIDI
@@ -133,6 +134,24 @@ public:
     // (core/cpuguard.hpp). For tests and the screen.
     int poly_budget() const { return poly_budget_; }
     int cpu_guard_level() const { return cpu_guard_.level(); }
+
+    // BENCH (core/bench.hpp, app/ui_bench.hpp): every block's load into one meter while armed.
+    // The meter has one writer at a time. The main context arms; the audio side, on its next
+    // block, empties the meter and fills it from then on. The main context disarms; the audio
+    // side stops writing and says so, and only then may the main context read it (bench_stopped).
+    // An even generation is disarmed, an odd one armed.
+    void bench_arm() { bench_gen_.store(bench_gen_.load(std::memory_order_relaxed) | 1u,
+                                        std::memory_order_release); }
+    void bench_disarm() {
+        const uint32_t g = bench_gen_.load(std::memory_order_relaxed);
+        if ((g & 1u) != 0) bench_gen_.store(g + 1u, std::memory_order_release);
+    }
+    // True once the audio side has seen the last disarm: the meter is the main context's to read.
+    bool bench_stopped() const {
+        const uint32_t g = bench_gen_.load(std::memory_order_relaxed);
+        return (g & 1u) == 0 && bench_seen_.load(std::memory_order_acquire) == g;
+    }
+    const BenchMeter &bench_meter() const { return bench_meter_; }
 
     // A track's MIDI OUT channel, 0 off or 1-16 (ProjectSettings::midi_out). For the screen.
     uint8_t midi_out(int track) const {
@@ -997,6 +1016,12 @@ private:
     void shed_poly_voices();
     CpuGuard cpu_guard_;
     int guard_applied_ = 0;
+    // BENCH's meter and its hand-over (bench_arm above). `bench_gen_` is the main context's,
+    // `bench_seen_` and the meter the audio side's while armed.
+    void run_bench(uint32_t load);
+    std::atomic<uint32_t> bench_gen_{0};
+    std::atomic<uint32_t> bench_seen_{0};
+    BenchMeter bench_meter_{};
     int poly_budget_ = kPolyVoiceBudget;
 
     void prepare_machine(int track);

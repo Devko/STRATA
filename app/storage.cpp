@@ -366,6 +366,8 @@ bool Storage::project_path(char *out, uint32_t max, bool autosave, const char *f
 // --- requests -------------------------------------------------------------
 
 void Storage::request_save() {
+    // BENCH: RAM is the factory project, and a save would write it over the user's.
+    if (bench_) return;
     // QUEUED, not dropped. This used to return when a job was in flight -- and a background
     // sample load is the normal state for a second or two after every project open, while
     // app/app.cpp says "SAVING" on the screen regardless. So pressing SAVE just after opening a
@@ -386,6 +388,7 @@ void Storage::request_save() {
 }
 
 void Storage::request_autosave() {
+    if (bench_) return;             // BENCH: RAM is the factory project (begin_bench)
     if (save_pending_) return;      // a deliberate save is pending: it supersedes an autosave
     post(Cmd::kit_store);
     autosave_pending_ = true;
@@ -402,6 +405,7 @@ void Storage::request_reload() {
     load_autosave_ = false;
     load_pending_ = true;
     new_pending_ = false;
+    new_bench_ = false;
     open_pending_ = false;         // the latest ask wins: this one reads the current name
 }
 
@@ -462,6 +466,7 @@ bool Storage::request_open(const char *name) {
     load_autosave_ = false;
     load_pending_ = true;
     new_pending_ = false;
+    new_bench_ = false;
     return true;
 }
 
@@ -1566,8 +1571,40 @@ void Storage::request_new(bool blank) {
     // The latest of a new project and a reload is the one the user meant.
     new_pending_ = true;
     new_blank_ = blank;
+    new_bench_ = false;
     load_pending_ = false;
     open_pending_ = false;
+}
+
+bool Storage::quiet() const {
+    return job_ == Job::idle && !save_pending_ && !autosave_pending_ && !load_pending_ &&
+           !open_pending_ && !new_pending_ && sample_queue_ == 0 && !read_in_flight_;
+}
+
+void Storage::begin_bench(bool from_autosave) {
+    bench_dirty_[0] = project_dirty_;
+    bench_dirty_[1] = kit_dirty_;
+    bench_dirty_[2] = perform_dirty_;
+    for (int b = 0; b < kBanks; b++) bench_dirty_[3 + b] = bank_dirty_[b];
+    bench_from_auto_ = from_autosave;
+    bench_ = true;
+}
+
+void Storage::bench_fresh() {
+    request_new(false);
+    new_bench_ = true;
+}
+
+void Storage::end_bench() {
+    if (!bench_) return;
+    bench_ = false;
+    // As request_reload, from the folder the run's save went to; the name never changed.
+    new_pending_ = false;
+    new_bench_ = false;
+    open_pending_ = false;
+    load_autosave_ = bench_from_auto_;
+    load_pending_ = true;
+    bench_restore_ = true;
 }
 
 void Storage::forget_song_kits() {
@@ -1600,6 +1637,12 @@ void Storage::start_new() {
         }
         post(Cmd::project_loaded);
 
+        // BENCH's factory project is not a project of the user's: it keeps the user's name, is
+        // never saved (begin_bench holds saves back) and changes no setting, so the next start
+        // still opens what it would have. Its samples are swapped like any new project's.
+        const bool bench = new_bench_;
+        new_bench_ = false;
+
         // A new project takes a NEW NAME. Keeping the old one would make the next save overwrite
         // a project the user never asked to touch, which is the one unrecoverable mistake this
         // screen could make. The counter lives in the settings so the names stay distinct across
@@ -1610,21 +1653,23 @@ void Storage::start_new() {
         // second, separate fact -- that RAM differs from the card, which the screen shows -- and
         // either one alone would get this save right, which is why deleting one of them is a
         // mutation no test can kill. Both are kept because each answers its own question.
-        project_complete_ = false;
         forget_song_kits();
         song_kits_from_[0] = '\0';
-
-        const int32_t next = settings_.get(kKeyNewSeq, 0) + 1;
-        settings_.set(kKeyNewSeq, next);
-        char *out = name_;
-        const char *end = name_ + kNameBytes - 1;
-        append_text(out, "NEW", end);
-        append_number(out, uint32_t(next), end);
-        *out = '\0';
-        // And it is the name the next start uses, so an autosave of this project is not opened
-        // under the old one -- whose folder the next save would then overwrite with it. Written
-        // to the card with the next save or autosave, which both save the settings.
-        settings_.set(kKeyProject, name_);
+        if (!bench) {
+            project_complete_ = false;
+            const int32_t next = settings_.get(kKeyNewSeq, 0) + 1;
+            settings_.set(kKeyNewSeq, next);
+            char *out = name_;
+            const char *end = name_ + kNameBytes - 1;
+            append_text(out, "NEW", end);
+            append_number(out, uint32_t(next), end);
+            *out = '\0';
+            // And it is the name the next start uses, so an autosave of this project is not
+            // opened under the old one -- whose folder the next save would then overwrite with
+            // it. Written to the card with the next save or autosave, which both save the
+            // settings.
+            settings_.set(kKeyProject, name_);
+        }
 
         // Every track goes through the swap, so the previous project's samples come off their
         // tracks without anything writing over memory a voice is reading. Not pool_.reset(),
@@ -1855,6 +1900,10 @@ void Storage::finish_job(const char *error) {
             enaga::log(line);
         } else {
             enaga::log(saving ? (autosave_ ? "autosaved" : "saved") : "loaded");
+            if (saving) {
+                saves_done_++;
+                last_save_auto_ = autosave_;
+            }
 
             // The PROJECT folder now holds all ten files: a save that got here wrote every one
             // it was asked for, and a load that got here found every one it needed. Only for the
@@ -2479,6 +2528,15 @@ void Storage::step_load() {
     // What is in RAM is what is on the card.
     project_dirty_ = kit_dirty_ = perform_dirty_ = false;
     for (int b = 0; b < kBanks; b++) bank_dirty_[b] = false;
+    // Unless this is BENCH giving the user's project back: the save it was read from may be an
+    // autosave, and what was unsaved before the run is still unsaved (begin_bench).
+    if (bench_restore_) {
+        bench_restore_ = false;
+        project_dirty_ = bench_dirty_[0];
+        kit_dirty_ = bench_dirty_[1];
+        perform_dirty_ = bench_dirty_[2];
+        for (int b = 0; b < kBanks; b++) bank_dirty_[b] = bench_dirty_[3 + b];
+    }
 
     // Every track, not just the ones the new kit names a file for. `pool_.reset()` would be
     // wrong here: it forgets every reservation, and its own contract says the caller must have
@@ -4916,6 +4974,9 @@ void Storage::save_for_shutdown() {
     close_jam_for_shutdown();
     close_stems_for_shutdown();
     if (!card_usable_) return;
+    // BENCH: RAM is the factory project, and the save the run began with holds the user's
+    // (begin_bench), which the next start opens.
+    if (bench_) return;
     // Nor while a project load is half done: RAM is part the project being read and part the one
     // before (on_card says more), and both are whole on the card. An autosave of the mix would
     // count newer than either and be what the next start opens, under the old project's name.

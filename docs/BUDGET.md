@@ -53,6 +53,27 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### BENCH: the unit's own figures (2026-12-06)
+
+SETUP's BENCH (`core/bench.hpp`, `app/ui_bench.hpp`) plays five cases built from the factory
+project and writes each one's peak, mean and p99 block load to `BENCH.TXT`, read from
+`enaga::audio_load()` on the audio side every block, so nothing between blocks is missed. The same
+run in the emulator (`tests/scenario_bench.sh --bars 8`, the unit's default length) gives the
+other column, and the quotient is the emulator-to-unit ratio for that music: the cost of the
+caches and DDR that the emulator does not model. The spread of the ratio across the cases says
+where the cache costs most (AMB's HALL and LONG rings against A01's dry beat).
+
+| case | what | emulator cl6x peak / mean | unit cl6x peak / mean | ratio (mean) |
+| --- | --- | --- | --- | --- |
+| A01 | the factory beat | | | |
+| A04 | PEAK | | | |
+| A05 | PAD, held VA POLY chords | | | |
+| AMB | A01 into LONG and HALL | | | |
+| GEN | A01, GEN ALL on every track | | | |
+
+Waiting for the first unit run (W137). The per-PR scenario plays one bar a case to stay near
+`scenario_stack`'s length; its figures are a check that BENCH works, not the emulator column.
+
 ### HALL's lines and the cache (2026-12-01, unit report and a cache model)
 
 On the unit, switching send B to HALL with VA POLY pads playing added **about 40 points** to the

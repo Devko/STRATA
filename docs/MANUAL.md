@@ -2819,6 +2819,18 @@ The top line's last figure, `23%`, is how much of each audio block the DSP used:
 It changes every block, so it flickers. PROJECT's SETUP page holds **MAX** (`MAX 27.0%`): the
 highest block since PLAY was last pressed, so press PLAY to start a fresh reading.
 
+**BENCH** measures the same thing on a fixed set of music, for a figure that compares with the
+next card's. On SETUP, OK twice (`OK AGAIN: BENCH`) with the transport stopped: STRATA saves your
+project to AUTOSAVE, then plays five cases from the factory demo, each one bar to settle and then
+the bars D sets (8 to start, about 17 s a case at 130 BPM): `A01`, `A04` (PEAK), `A05` (PAD), `AMB`
+(A01 into the LONG delay and HALL reverb) and `GEN` (A01 with GEN ALL on every track). The screen
+shows each case's peak and mean as it finishes. At the end it writes
+`/ENAGA/DATA/STRATA/BENCH.TXT` and opens your project again, unsaved edits included: peak, mean
+and p99 (the load 99 blocks in 100 stay under) per case, the highest CPU guard level, which build
+it was (CL6X or GCC) and the device. CLR stops a run; the cases done are written and the rest read
+`SKIPPED`. BENCH needs a card and the internal clock (`BENCH: NO CARD`, `BENCH: EXT CLOCK`, `BENCH:
+STOP FIRST`).
+
 STRATA is designed to stay under 60% in its worst case. On the unit the default beat reads
 under 30%, and long, heavy play has peaked at 84% without a dropout. If the load climbs or the
 sound crackles:
@@ -2865,7 +2877,7 @@ Shown on the PROJECT screen under the project name, and the track shows `X` on t
 
 The clock source is a unit setting, not STRATA's: **FUNC+POWER** opens the Enaga menu with CLOCK
 SRC (INTERNAL, MIDI, SYNC), CLOCK/SYNC OUT and MIDI CH. PROJECT's SETUP page (PROJECT, screen
-key RIGHT three times) shows them.
+key RIGHT three times) shows them, and runs BENCH ("The audio load", above).
 
 Under MIDI or SYNC, the top line shows `MIDI` or `SYNC` where the tempo was, and STRATA **follows**: PLAY, STOP,
 FUNC+PLAY, FUNC+STOP and the tempo knob are refused with `EXT CLOCK` while the outside clock
