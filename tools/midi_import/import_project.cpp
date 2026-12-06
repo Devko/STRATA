@@ -13,6 +13,11 @@
 // SLAP, faders. The STRATA_TWEAK environment variable is applied after it, to try changes.
 // --from DIR renders the project saved in DIR (an older copy of the same song) in place of the
 // import, with the import's samples, and writes no files but audio.
+//
+// A project.inc may also set up the performance (a live set's): defining STRATA_IMPORT_PERFORM
+// and `import_perform(Project &, SceneSet &, MacroSet &)` there sets scenes, macros, mute
+// states, chain sections and set settings after the tweaks, and STRATA_IMPORT_CHAIN_OFF saves
+// the project with the chain off while the render still plays it.
 #include "showcase_head.inc"
 #include "showcase_tweak.inc"
 #include "imported.inc"
@@ -124,7 +129,14 @@ void write_and_verify(const char *dir) {
     CHECK(project_read(g_check, g_buf, n) == SerializeResult::ok, "project_read");
     CHECK(g_check.settings.chain_length == g_project.settings.chain_length, "chain");
     for (int i = 0; i < kChainLength; i++)
-        CHECK(std::memcmp(&g_check.chain[i], &g_project.chain[i], sizeof(ChainEntry)) == 0, "chain entry");
+        CHECK(std::memcmp(&g_check.chain[i], &g_project.chain[i], sizeof(ChainEntry)) == 0 &&
+              std::memcmp(&g_check.chain_extra[i], &g_project.chain_extra[i], sizeof(SectionExtra)) == 0,
+              "chain entry");
+    CHECK(g_check.settings.chain_enabled == g_project.settings.chain_enabled &&
+          std::memcmp(g_check.settings.mute_states, g_project.settings.mute_states,
+                      sizeof g_project.settings.mute_states) == 0 &&
+          g_check.settings.tempo_guard == g_project.settings.tempo_guard &&
+          g_check.settings.keys_scale == g_project.settings.keys_scale, "set settings");
     CHECK(kit_write(g_project.kit, g_buf, sizeof g_buf, &n) == SerializeResult::ok, "kit_write");
     save(dir, "KIT.BIN", n);
     CHECK(kit_read(g_check.kit, g_buf, n) == SerializeResult::ok, "kit_read");
@@ -136,6 +148,18 @@ void write_and_verify(const char *dir) {
     CHECK(perform_write(g_scenes, g_macros, g_buf, sizeof g_buf, &n) == SerializeResult::ok, "perform_write");
     save(dir, "PERFORM.BIN", n);
     CHECK(perform_read(g_scenes_check, g_macros_check, g_buf, n) == SerializeResult::ok, "perform_read");
+    for (int m = 0; m < kMacros; m++)
+        for (int i = 0; i < kMacroTargets; i++) {
+            const MacroTarget &x = g_macros.macros[m].targets[i], &y = g_macros_check.macros[m].targets[i];
+            CHECK(x.enabled == y.enabled && x.track == y.track && x.param == y.param && x.high == y.high,
+                  "macro");
+        }
+    for (int s = 0; s < kScenes; s++)
+        for (int t = 0; t < kTracks; t++)
+            for (int k = 0; k < kKitParams; k++)
+                CHECK(scene_has(g_scenes.scenes[s], t, k) == scene_has(g_scenes_check.scenes[s], t, k) &&
+                      (!scene_has(g_scenes.scenes[s], t, k) ||
+                       g_scenes.scenes[s].values[t][k] == g_scenes_check.scenes[s].values[t][k]), "scene");
     for (int b = 0; b < kBanks; b++) {
         char leaf[16];
         CHECK(bank_file_name(b, leaf, sizeof leaf), "bank name");
@@ -358,13 +382,26 @@ int main(int argc, char **argv) {
         tweak_from_file(out);
     }
     tweak_from_env(g_project);
+#ifdef STRATA_IMPORT_PERFORM
+    // project.inc's own performance setup (a live set's): scenes, macros, mute states, chain
+    // sections and set settings such as TEMPO GUARD, applied after the tweaks.
+    if (from == nullptr) import_perform(g_project, g_scenes, g_macros);
+#endif
     // The fields (fader-side WID, duck ...) are what the import and the tweaks set; the MIX page's
     // parameter bytes mirror them, as a load would make them.
     for (int t = 0; t < kTracks; t++) kit_mix_to_params(g_project.kit.tracks[t]);
     if (from == nullptr) {
         char dir[512];
         std::snprintf(dir, sizeof dir, "%s/card/ENAGA/DATA/STRATA/PROJECTS/%s", out, kName);
+#ifdef STRATA_IMPORT_CHAIN_OFF
+        // A set played by hand: the files open with the chain off (CHAIN ON plays it), while
+        // the render below still plays the chain.
+        g_project.settings.chain_enabled = false;
         write_and_verify(dir);
+        g_project.settings.chain_enabled = true;
+#else
+        write_and_verify(dir);
+#endif
         std::printf("%s: %d patterns, chain of %d, %d bars; files verified\n", kName, kPatterns, kChainLength,
                     kArrangementBars);
     }
