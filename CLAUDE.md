@@ -63,8 +63,8 @@
 
 ## The check loop: per PR, and the full pass
 
-Scenarios are where the time goes (a full pass is 66 emulator runs, a quarter of an hour of
-every core; docs/BUDGET.md, "Build and check times"), so a PR runs only what its change needs:
+Scenarios are where the time goes (a full pass is 94 emulator runs, 17 to 45 minutes a compiler on
+Roland's PC; docs/BUDGET.md, "Build and check times"), so a PR runs only what its change needs:
 
 1. `make -C host build -j8 && make -C host test` (shards on every core by default; `JOBS=1` runs
    one process), and `make -C host warn -j8` before pushing C++.
