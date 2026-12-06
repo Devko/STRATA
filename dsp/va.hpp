@@ -193,6 +193,12 @@ struct VaSettings {
     float accent_osc2 = 0.0f;          // what an accent adds to those two
     float accent_noise = 0.0f;
     float drive = 1.0f;                // the post-filter soft clip's drive
+    // ACC, the 303's accent sweep (va.cpp, "ACC"): semitones of cutoff at a full charge, 0 for
+    // none, and the charge's one-pole coefficients up and down per control step. VA MONO and WAVE
+    // MONO set them from slot 7; the POLY pair keep 0, which runs none of it.
+    float sweep_semis = 0.0f;
+    float sweep_up = 1.0f;
+    float sweep_down = 1.0f;
     float out_gain = 0.25f;            // LVL
 
     // The wavetable, on the WAVE pair: `table` -1 is the two VA oscillators instead. OSC 2's
@@ -352,6 +358,7 @@ public:
     }
 
     float amp_level() const { return amp_.level(); }
+    float sweep_charge() const { return sweep_charge_; }   // ACC's charge, 0-1, for the tests
     uint8_t amp_stage() const { return uint8_t(amp_.stage()); }
 
     // Fade out over kChokeFrames and stop: how the shared voice budget takes a voice from
@@ -388,6 +395,10 @@ private:
     float velocity_ = 1.0f;             // this note's velocity, 0-1
     bool accent_ = false;               // this note's accent flag
     bool slide_ = false;                // this note arrived on a slid step
+    // ACC's charge, 0-1: rises toward the filter envelope on accented notes, falls back on the
+    // rest, and carries from note to note, so a run of accents climbs (va.cpp, "ACC").
+    float sweep_charge_ = 0.0f;
+    float sweep_factor_ = 1.0f;         // semitones(sweep_semis x charge) as last worked out
 
     // The oscillators' increments and their reciprocals, as of the last control step, and the
     // pitch and rate they came from. A held note does not glide -- VA POLY never does, VA MONO
@@ -473,6 +484,7 @@ public:
     float target_pitch() const { return voice_.target_pitch(); }
     // The amplitude envelope's level: what a slide must not reset.
     float amp_level() const { return voice_.amp_level(); }
+    float sweep_charge() const { return voice_.sweep_charge(); }
     // SCN's travel, 0-1, as of the last control step (tests).
     float scan_travel() const { return voice_.scan_travel(); }
     // The voice's envelope, for EDIT's dot (Machine::envelope_now).

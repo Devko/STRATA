@@ -382,14 +382,14 @@ void VaPoly::render_add_stereo(float *left, float *right, int frames) {
 const char *VaPoly::param_name(int index) const {
     static const char *const wave[kParams] = {
         "TBL", "POS", "CUT", "RES",      // SRC: the wavetable and the filter (LP24)
-        "FDE", "TON", "---", "---",      // filter decay, and the chain's TON (D8)
+        "FDE", "TON", "SAT", "---",      // filter decay, and the chain's TON and SAT (D8)
         "DEC", "ENV", "MOT", "LVL",      // AMP: MOT, the filter envelope moving POS
         "---", "---", "---", "---",
     };
     if (wave_) return index >= 0 && index < kParams ? wave[index] : "---";
     static const char *const names[kParams] = {
         "TUN", "MOD", "CUT", "RES",      // SRC: the voice and its filter
-        "FDE", "TON", "---", "---",      // filter decay, and the chain's TON (D8)
+        "FDE", "TON", "SAT", "---",      // filter decay, and the chain's TON and SAT (D8)
         "DEC", "ENV", "DET", "LVL",      // AMP: the envelopes, the detune and the output
         "---", "---", "---", "---",      // FX: the insert chain's
     };

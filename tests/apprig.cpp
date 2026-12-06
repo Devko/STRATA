@@ -203,6 +203,12 @@ Engine &fresh() {
         // At 64 they would be a sine at 0.25 Hz moving parameter 8 on every track.
         for (int i = 0; i < kKitSoundParams; i++) incoming.kit.tracks[t].params[i] = 64;
         incoming.kit.tracks[t].params[11] = 127;     // LVL on every machine (dsp/track.hpp)
+        // A VA's or WAVE's slots 6 and 7 are SAT and ACC (D8), 0 in every real kit: at 64 they
+        // would drive and sweep every synth test's sound.
+        if (machine_has_voice_filter(incoming.kit.tracks[t].machine)) {
+            incoming.kit.tracks[t].params[kSlotSat] = 0;
+            incoming.kit.tracks[t].params[kSlotSweep] = 0;
+        }
     }
 
     // Zeroing parameters 12-15 to get a DRY kit was tried and reverted: that page is the insert

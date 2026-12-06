@@ -3880,3 +3880,24 @@ track. Open the song.
   the bars. `____`
 - KEYS on the hits track (the song is in A# minor): C4 up to the last zone, each key its own hit,
   E4 too (out of the key), none playing its neighbour's. `____`
+**W134. Signature sounds (5 min).** A01 playing, the reverb and delay sends where the factory has
+them.
+- Track 5, SOUNDS ACIDLD: a squelching acid line that stays open over each step and does not
+  click or clip; ACID beside it is shorter and duller. Track 6, LADDER then DRKRSE: a driven rolling
+  bass, then a darker beating one, neither booming under the kick. `____`
+- Track 7, SUPRPL, BIGSTB, DEEPKY in turn: a wide pluck, a big bright stab, soft keys, all about as
+  loud as STAB. A05: track 7 to SOFTPD, a soft pad as loud as PAD. `____`
+- A track switched to WAVE POLY, GLASPL then AIRPAD; one to FM4, AIRKEY: nothing harsh above the
+  tone on a chord at C5, no level jump. The SOUNDS list scrolls to all 18 VA MONO entries. `____`
+
+
+**W135. SAT and ACC on the synth tracks (5 min).** A01 playing.
+- Track 5 (VA MONO), ACIDLD: accents on steps 1-4 in a row, then plain steps. With ACC at 0 the
+  accents sound alike; turn ACC (AMP, knob B) up to 100: each accent in the run opens further than
+  the last, the plain steps after it fall back, nothing clicks. RES down takes most of it away.
+  `____`
+- Track 7 (VA POLY), BIGSTB: SAT (SRC, knob D) from 0 up: the chord gets brighter and dirtier and
+  louder, never silent or crackling. At 0 it is exactly the sound before. FUNC help on SAT and ACC
+  names them. `____`
+- An older project (made before this build) with VA and WAVE tracks: opens and sounds as it did,
+  SAT and ACC at 0. `____`

@@ -340,16 +340,21 @@ constexpr bool machine_plays_width(uint8_t id) {
 //     slot 5  TON  one tone knob in the insert chain: 64 flat (the filter is skipped), below it
 //                  a 12 dB low-pass closing from 18 kHz to 250 Hz, above it a 12 dB high-pass
 //                  rising from 20 Hz to 1.5 kHz
-//     slot 6, 7    unused: the insert's RES and MOD have nothing to do here
+//     slot 6  SAT  the insert chain's drive, moved here from slot 4: after the voice's filter,
+//                  0 off (and what every kit from before 2026-12-06 holds, since this slot was
+//                  zeroed). The OSC page's DRV is the voice's own, before its filter.
+//     slot 7  ACC  VA MONO and WAVE MONO: the accent sweep (dsp/va.cpp), 0 off. Unused on the
+//                  POLY pair.
 //
-// The insert's DRV is off on these machines too (the OSC page has the voice's own DRV). FM4 has
-// no filter of its own, so it keeps the insert filter.
+// FM4 has no filter of its own, so it keeps the insert filter.
 constexpr bool machine_has_voice_filter(uint8_t id) {
     return id == uint8_t(MachineId::va_mono) || id == uint8_t(MachineId::va_poly) ||
            id == uint8_t(MachineId::wave_mono) || id == uint8_t(MachineId::wave_poly);
 }
 constexpr int kSlotFdec = 4;
 constexpr int kSlotTone = 5;
+constexpr int kSlotSat = 6;
+constexpr int kSlotSweep = 7;
 constexpr uint8_t kToneFlat = 64;
 // TON's two curves, which dsp/chain.cpp maps and kit_tone_from_insert inverts. 6.1699 octaves is
 // 18 kHz down to 250 Hz; 6.2288 is 20 Hz up to 1.5 kHz.

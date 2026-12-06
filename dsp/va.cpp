@@ -182,6 +182,21 @@ constexpr float kAccentEnvScale = 1.5f;        // and the sweep above it reaches
 // review, 2026-11-27). Capped, the same patch peaks near 6.5 kHz. Where the plain sweep is under
 // 16 semitones, x1.5 + 10 stays inside the cap and the accent is what it always was.
 constexpr float kAccentMaxSemis = 18.0f;
+// ACC, the accent sweep (slot 7, VA MONO and WAVE MONO). The 303 sends an accented note's filter
+// envelope through a capacitor before it reaches the cutoff: the cap smooths the envelope's
+// spike into a swell that peaks a few tens of milliseconds into the note -- the "wow" -- and
+// holds some charge into the next note, so a run of accented notes climbs higher each time. Its
+// depth rides on the RES knob (a dual pot on the 303), so a resonant line is what it moves most.
+// Here the charge is a one-pole at the control rate, rising toward the filter envelope on an
+// accented note and falling toward 0 otherwise; ACC x (a floor + RES) sets how many semitones a
+// full charge opens. Measured on ACID's line (tests/test_va.cpp, DEC 44, 16ths at 126 BPM): one
+// accent alone peaks at 0.30 of a charge, the fourth in a row at 0.47, so at ACC 100 and RES 100
+// the first opens about 7 semitones and the fourth about 11 -- the climb a run of accents has.
+constexpr float kSweepSemis = 36.0f;           // three octaves of charge at ACC 127 and RES 127
+constexpr float kSweepResFloor = 0.3f;         // RES 0 still leaves 30% of it
+constexpr float kSweepUpS = 0.15f;             // the swell, to within 1% of the envelope
+constexpr float kSweepDownS = 1.2f;            // and what is left of it, to 1% of nothing
+constexpr float kSweepSilent = 1e-4f;          // a charge under this is none: the step is free
 constexpr float kVelocityFloor = 0.25f;        // velocity 1 is a quarter the level, not silence
 // Velocity to cutoff (D15), per machine: semitones per unit of velocity (0-1) away from 100.
 // VA MONO the most, because velocity is how a line breathes; at 24, velocity 127 opens a bass
@@ -234,6 +249,12 @@ constexpr uint32_t kGateMax = 14400000u;
 //           clip's drive by up to 30%, which is how the squelch gets dirty rather than just loud.
 //           LP24's first stage stays at Butterworth damping, so the resonance is the second
 //           stage's alone and LP24 squelches as hard as LP12 (it peaked at +4.6 dB before).
+// FLTR -- slots 4-7 (D8, core/project.hpp): FDE, the filter envelope's own decay, then the insert
+// chain's TON and SAT, which this file does not read, and ACC:
+//   7  ACC  the accent sweep, 0 off: an accented note's filter envelope, smoothed through a
+//           charge that swells and carries into the next accented note, lifts the cutoff by up
+//           to 36 x (0.3 + 0.7 RES) semitones at a full charge -- the 303's accent "wow", deepest on a resonant
+//           line. Plain notes drain it. VA MONO and WAVE MONO only.
 // AMP -- the envelopes and the output. Slot 0 is the decay and slot 3 the level on every STRATA
 // machine, which this one keeps.
 //   8  DEC  decay, 15 ms to 2.4 s exponential (about 190 ms at 64). ONE knob for both
@@ -602,6 +623,12 @@ void VaVoice::set_note(float velocity, bool accent, bool slide) {
 
 void VaVoice::gate_on() {
     choke_left_ = 0;       // a choked voice taken for a new note is a new note, not a fade
+    // A note from silence starts ACC's charge from nothing; one under a sounding note keeps it,
+    // which is how a run of accents climbs.
+    if (!sounding()) {
+        sweep_charge_ = 0.0f;
+        sweep_factor_ = 1.0f;
+    }
     amp_.gate_on();        // from the level it is at: resetting it under a note is a click
     fenv_.gate_on(true);   // the sweep always starts from closed, however loud the old note was
     // SCN starts again from POS, unless the note slid: then it is the old note carrying on.
@@ -785,6 +812,25 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
     }
     if (track_ != 1.0f) {
         g *= track_;
+        if (g > kMaxG) g = kMaxG;
+    }
+
+    // ACC, the accent sweep (the constants above): the charge follows the filter envelope while
+    // the note is accented and drains otherwise, and lifts the cutoff by its own factor on g, as
+    // key tracking does, so it never touches the cache. At ACC 0, and once the charge has
+    // drained, nothing here runs but two compares, and the filter is the number it was.
+    if (s.sweep_semis > 0.0f) {
+        const float aim = accent_ ? fenv : 0.0f;
+        const float rate = aim > sweep_charge_ ? s.sweep_up : s.sweep_down;
+        sweep_charge_ += rate * (aim - sweep_charge_);
+        if (sweep_charge_ < kSweepSilent) sweep_charge_ = 0.0f;
+        sweep_factor_ = sweep_charge_ > 0.0f ? semitones(s.sweep_semis * sweep_charge_) : 1.0f;
+    } else {
+        sweep_charge_ = 0.0f;
+        sweep_factor_ = 1.0f;
+    }
+    if (sweep_factor_ != 1.0f) {
+        g *= sweep_factor_;
         if (g > kMaxG) g = kMaxG;
     }
 
@@ -1014,6 +1060,11 @@ void VaMono::prepare(const TrackParams &params) {
     settings_.filter_sat = !wave_;
     settings_.vel_cut_semis = wave_ ? kVelCutWaveMono : kVelCutVaMono;
     settings_.pitch_mod = pitch_mod_;
+    // ACC (slot 7, the accent sweep): MONO only, as the 303 it comes from. Its depth rides on RES.
+    const float acc = params.unit(kSlotSweep);   // core/project.hpp: the FLTR page's last byte (D8)
+    settings_.sweep_semis = acc * kSweepSemis * (kSweepResFloor + (1.0f - kSweepResFloor) * params.unit(3));
+    settings_.sweep_up = to_target(kSweepUpS, control_rate_);
+    settings_.sweep_down = to_target(kSweepDownS, control_rate_);
 
     // GLD is this machine's own: VaSettings::make leaves slot 10 alone because VA POLY spends
     // it on DET. A slid note never jumps, so its coefficient has a floor of its own. WAVE MONO
@@ -1115,14 +1166,14 @@ void VaMono::render_add(float *out, int frames) {
 const char *VaMono::param_name(int index) const {
     static const char *const wave[kParams] = {
         "TBL", "POS", "CUT", "RES",      // SRC: the wavetable and the filter (LP24)
-        "FDE", "TON", "---", "---",      // filter decay, and the chain's TON (D8)
+        "FDE", "TON", "SAT", "ACC",      // filter decay, the chain's TON and SAT (D8), accent sweep
         "DEC", "ENV", "MOT", "LVL",      // AMP: MOT, the filter envelope moving POS
         "---", "---", "---", "---",
     };
     if (wave_) return index >= 0 && index < kParams ? wave[index] : "---";
     static const char *const names[kParams] = {
         "TUN", "MOD", "CUT", "RES",      // SRC: the voice and its filter
-        "FDE", "TON", "---", "---",      // filter decay, and the chain's TON (D8)
+        "FDE", "TON", "SAT", "ACC",      // filter decay, the chain's TON and SAT (D8), accent sweep
         "DEC", "ENV", "GLD", "LVL",      // AMP: the envelopes and the output
         "---", "---", "---", "---",      // FX: the insert chain's
     };

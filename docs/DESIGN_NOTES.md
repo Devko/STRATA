@@ -1042,3 +1042,30 @@ stays on the card builder. None of the ten projects uses a sample.
   deleting it is how to get the original back. The RAM project is not touched.
 - **Under Try it** Enaga's data folder is `/ENAGA/DATA/APP`; the projects go to its `PROJECTS/`
   like any other, through `files::data_folder()`.
+
+## SAT and ACC on the synth tracks
+
+From the signature-sounds research (2026-12-06): the references' stabs and leads are about three
+times brighter than any VA preset after their filter, and acid lines lack the climb a run of
+accents has on the original box. Roland picked both fixes. They take the two bytes D8 left empty
+on a VA or WAVE track, so no byte moves and no section is added.
+
+- **SAT, slot 6: the insert chain's drive, after the voice's filter.** D8 switched the chain's
+  drive off on these tracks because the voice has DRV of its own, but DRV clips before the filter,
+  which only thickens what the filter then darkens. SAT is `strata_chain_drive` unchanged, read
+  from slot 6 where the track has a voice filter (`InsertChain::prepare`, `tone`). D8 zeroed slot
+  6 on every kit it converted and every preset writes 0 there, so a saved project loads with SAT
+  off and sounds as it did. Unlike DRV elsewhere it gives its gain back: a synth reaches the
+  chain about 25 dB under full scale, so SAT was mostly gain (+20 dB on a stab at the top). The
+  fader's gain, the sends' and a bounce's tap are multiplied by `2^(-0.85 x octaves)`
+  (`kSatMakeup`), which held six presets within about a dB of SAT 0 from 64 up.
+- **ACC, slot 7: the accent sweep, VA MONO and WAVE MONO.** A charge per voice at the control rate
+  rises toward the filter envelope on an accented note (0.15 s to 1%) and drains otherwise (1.2 s),
+  and lifts the cutoff by `36 x ACC x (0.3 + 0.7 RES)` semitones at a full charge. It multiplies
+  `g` after `VaFilterCache`, as key tracking does, so the cache key is unchanged; at ACC 0, or
+  once the charge has drained, it costs two compares. A note from silence starts with no charge.
+  On ACID's line one accent peaks at 0.30 of a charge and the fourth in a row at 0.47
+  (tests/test_va.cpp). The POLY pair keep slot 7 unused: their voices share the cache and a
+  chord's accent sweep was never part of the original.
+- **Goldens.** The machine goldens render patches with every byte set, slot 7 included; they set
+  it to 0, the value every kit holds, so they still check the sound as it was.

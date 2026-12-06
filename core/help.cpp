@@ -650,7 +650,8 @@ constexpr const char *kMachineWords[int(MachineId::count)][8] = {
 // The rest are the same on every machine: the insert chain's FLTR and FX (dsp/chain.cpp), the
 // LFO (dsp/lfo.cpp), the arpeggiator (core/arp.cpp) and the VAs' ASR and OSC (app/app.hpp).
 constexpr const char *kFltrWords[4] = {"DRIVE", "CUTOFF", "RESONANCE", "FILTER MODE"};
-constexpr const char *kVoiceFilterWords[4] = {"FILTER DECAY", "TONE LP-HP", "", ""};
+constexpr const char *kVoiceFilterWords[4] = {"FILTER DECAY", "TONE LP-HP", "SATURATION",
+                                              "ACCENT SWEEP"};
 constexpr const char *kFxWords[4] = {"LO-FI", "PAN", "SEND A DELAY", "SEND B REVERB"};
 constexpr const char *kLfoWords[4] = {"SHAPE", "RATE", "DEPTH", "DESTINATION"};
 constexpr const char *kArpWords[4] = {"MODE", "RATE", "OCTAVES", "GATE"};
@@ -1119,9 +1120,14 @@ const char *help_param_words(uint8_t machine, int index) {
             if (machine >= uint8_t(MachineId::count)) return "";
             return kMachineWords[machine][(page == 0 ? 0 : 4) + slot];
         case 1:
-            // A VA's or WAVE's slots 4-7 are FDE and TON (D8); its FLTR page shows them with
-            // CUT RES ENV (edit_slot), and the words follow the slot, not the page.
-            if (machine_has_voice_filter(machine)) return kVoiceFilterWords[slot];
+            // A VA's or WAVE's slots 4-7 are FDE TON SAT ACC (D8); its FLTR page shows FDE with
+            // CUT RES ENV (edit_slot), and the words follow the slot, not the page. ACC is the
+            // monos' alone.
+            if (machine_has_voice_filter(machine)) {
+                const bool mono = machine == uint8_t(MachineId::va_mono) ||
+                                  machine == uint8_t(MachineId::wave_mono);
+                return slot == 3 && !mono ? "" : kVoiceFilterWords[slot];
+            }
             return kFltrWords[slot];
         case 3: return kFxWords[slot];
         case 4: return kLfoWords[slot];

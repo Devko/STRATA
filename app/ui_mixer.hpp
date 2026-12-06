@@ -492,7 +492,7 @@
         if (index >= kArpFirst) return arp_param_name(index - kArpFirst);
         if (index >= kParams) return lfo_param_name(index);
         const int page = index / kParamsPerPage;
-        // A VA's or WAVE's slots 4-7 are FDE and TON, its own names (D8); the FX page is the
+        // A VA's or WAVE's slots 4-7 are FDE TON SAT ACC, its own names (D8); the FX page is the
         // chain's everywhere.
         const bool voice_filter = machine_has_voice_filter(engine_.machine_id(track));
         if (page == int(Page::fx) || (page == int(Page::fltr) && !voice_filter)) {
