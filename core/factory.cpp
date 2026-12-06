@@ -196,7 +196,7 @@ void factory_kit(Kit &kit) {
     kit.tracks[kLoop].params[kSna] = 48;
     kit.tracks[kLoop].params[kSnb] = 32;
 
-    // The two synth tracks have one filter (D8): their slots 4-7 are FDE and TON (core/project.hpp).
+    // The two synth tracks have one filter (D8): their slots 4-7 are FDE TON SAT ACC (core/project.hpp).
     for (int t = 0; t < kTracks; t++) {
         if (machine_has_voice_filter(kit.tracks[t].machine)) {
             uint8_t *p = kit.tracks[t].params;

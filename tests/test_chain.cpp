@@ -2418,13 +2418,49 @@ TEST(chain_a_one_frame_block_is_processed) {
 
 // --- TON: the one knob a VA or WAVE track's chain has (D8) ----------------------------------
 
-TEST(chain_ton_is_flat_at_64_a_low_pass_below_and_a_high_pass_above) {
-    // On a synth track the chain reads slot 5 alone. The insert's own bytes are set to things
-    // that would be loud if read -- drive up, a closed band-pass -- to show they are not.
+TEST(chain_sat_drives_a_synth_track) {
+    // SAT (slot 6) is the chain's drive on a track with a voice filter (D8): 0 is a true bypass,
+    // and up it bends a sine into harmonics, as DRV does on every other track, but gives most of
+    // the gain back (kSatMakeup), so the track keeps about its level. Slot 4, which is DRV
+    // elsewhere, is FDE there and never drives.
     TrackParams p = neutral_params();
-    p.set(4, 127);              // DRV, ignored
-    p.set(6, 127);              // RES, ignored
-    p.set(7, kModBp24);         // MOD, ignored
+    p.set(4, 127);
+    p.set(5, kToneFlat);
+    p.set(6, 0);
+    ChainMix mix;
+    Buses off, sat, plain;
+    run_chain(p, mix, Signal::sine, 0.2f, 4, off, nullptr, true);
+    run_chain(neutral_params(), mix, Signal::sine, 0.2f, 4, plain);
+    CHECK_NEAR(peak_of(off.l, kFrames), peak_of(plain.l, kFrames), 1e-6f);
+    p.set(6, 100);
+    run_chain(p, mix, Signal::sine, 0.2f, 4, sat, nullptr, true);
+    // What is not the sine: the residual after the best-fitting copy of the clean signal. The
+    // first block is left out, where the DC blocker settles.
+    const int from = kFrames / 4;
+    float cross = 0.0f, clean = 0.0f, total = 0.0f;
+    for (int i = from; i < kFrames; i++) {
+        cross += sat.l[i] * off.l[i];
+        clean += off.l[i] * off.l[i];
+        total += sat.l[i] * sat.l[i];
+    }
+    const float fit = cross / clean;
+    float residual = 0.0f;
+    for (int i = from; i < kFrames; i++) {
+        const float r = sat.l[i] - fit * off.l[i];
+        residual += r * r;
+    }
+    CHECK(residual > 0.01f * total);                 // harmonics: more than -20 dB of them
+    CHECK(total > 0.5f * clean && total < 2.5f * clean);   // and within about 3-4 dB of the level
+}
+
+TEST(chain_ton_is_flat_at_64_a_low_pass_below_and_a_high_pass_above) {
+    // On a synth track the chain's filter is slot 5 alone. The insert's own bytes are set to
+    // things that would be loud if read -- drive up, a closed band-pass -- to show they are not.
+    // Slot 6 is SAT there, the chain's drive, and 0 is off (chain_sat_drives_a_synth_track).
+    TrackParams p = neutral_params();
+    p.set(4, 127);              // DRV, ignored: FDE, the machine's
+    p.set(6, 0);                // SAT off
+    p.set(7, kModBp24);         // MOD, ignored: ACC on the monos, the machine's
     p.set(5, kToneFlat);
 
     InsertChain chain;

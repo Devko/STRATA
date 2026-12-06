@@ -63,6 +63,9 @@ TrackParams patch() {
     // The OSC page as an older kit loads it: a saw over the triangle sub an octave down. The
     // pitch tests below measure the SUB's period, which is the note's an octave down.
     p.set(kOscFirst + 2, 102);
+    // SAT and ACC (slots 6 and 7, D8) off, as every kit holds them unless turned.
+    p.set(kSlotSat, 0);
+    p.set(kSlotSweep, 0);
     return p;
 }
 
@@ -703,6 +706,100 @@ TEST(va_accent_does_not_chirp_on_an_acid_patch) {
     CHECK(hf < 0.07f * peak(g_a, blocks * kBlk));    // it was 0.094 uncapped, now 0.047
 }
 
+// --- ACC, the accent sweep -------------------------------------------------------------------
+
+namespace {
+
+// ACID's line: closed, resonant, the envelope wide, a raw saw with its drive.
+TrackParams acid_line(uint8_t acc) {
+    TrackParams p = patch();
+    p.set(kMod, kLp24);
+    p.set(kCut, 26);
+    p.set(kRes, 100);
+    p.set(kEnv, 100);
+    p.set(kDec, 44);
+    p.set(kOscFirst + 2, 0);
+    p.set(kOscFirst + 3, 48);
+    p.set(kSlotSweep, acc);
+    return p;
+}
+
+// Energy above about 1.5 kHz (two one-pole high-passes) over n samples.
+float bright(const float *x, int n) {
+    const float a = 0.18f;
+    float lp1 = 0.0f, lp2 = 0.0f, sum = 0.0f;
+    for (int i = 0; i < n; i++) {
+        lp1 += a * (x[i] - lp1);
+        const float h1 = x[i] - lp1;
+        lp2 += a * (h1 - lp2);
+        const float h2 = h1 - lp2;
+        sum += h2 * h2;
+    }
+    return sum;
+}
+
+// Four 16ths at 126 BPM (89 blocks, 5,696 frames each) into g_a; `accents` marks which are
+// accented, and `peaks` gets ACC's highest charge in each.
+constexpr int kSixteenthBlocks = 89;
+void play_four(VaMono &va, const TrackParams &p, const bool *accents, float *peaks) {
+    va.init(kRate);
+    clear(g_a, 4 * kSixteenthBlocks * kBlk);
+    for (int k = 0; k < 4; k++) {
+        va.prepare(p);
+        va.trigger(hit(36, 100, accents[k]));
+        peaks[k] = 0.0f;
+        for (int b = 0; b < kSixteenthBlocks; b++) {
+            render(va, p, g_a + (k * kSixteenthBlocks + b) * kBlk, 1);
+            if (va.sweep_charge() > peaks[k]) peaks[k] = va.sweep_charge();
+        }
+    }
+}
+
+}  // namespace
+
+TEST(va_acc_0_and_plain_notes_leave_the_filter_as_it_was) {
+    // ACC moves nothing until an accent charges it: plain notes at ACC 100 are the plain notes at
+    // ACC 0 sample for sample, and ACC 0 never charges at all.
+    static VaMono a, b;
+    const bool plain[4] = {false, false, false, false};
+    const bool accented[4] = {true, true, true, true};
+    float pa[4], pb[4];
+    play_four(a, acid_line(0), plain, pa);
+    for (int i = 0; i < 4 * kSixteenthBlocks * kBlk; i++) g_b[i] = g_a[i];
+    play_four(b, acid_line(100), plain, pb);
+    int differ = 0;
+    for (int i = 0; i < 4 * kSixteenthBlocks * kBlk; i++) differ += g_a[i] != g_b[i];
+    CHECK_EQ(differ, 0);
+    for (int k = 0; k < 4; k++) CHECK_EQ(pb[k], 0.0f);
+    play_four(a, acid_line(0), accented, pa);
+    for (int k = 0; k < 4; k++) CHECK_EQ(pa[k], 0.0f);
+}
+
+TEST(va_acc_swells_an_accent_and_a_run_of_accents_climbs) {
+    // The 303's accent sweep: an accented note is brighter with ACC up, and each accent in a run
+    // starts from what the last one left, so the fourth climbs past the first. Plain notes drain
+    // it again.
+    static VaMono a, b;
+    const bool run[4] = {true, true, true, true};
+    float p0[4], p1[4];
+    play_four(a, acid_line(0), run, p0);
+    const int n = kSixteenthBlocks * kBlk;
+    float off[4];
+    for (int k = 0; k < 4; k++) off[k] = bright(g_a + k * n, n);
+    play_four(b, acid_line(100), run, p1);
+    float on[4];
+    for (int k = 0; k < 4; k++) on[k] = bright(g_a + k * n, n);
+    CHECK(on[0] > 1.2f * off[0]);              // the swell
+    CHECK(p1[3] > 1.4f * p1[0]);               // the climb, in the charge
+    CHECK(on[3] / off[3] > on[0] / off[0]);    // and in the sound
+    CHECK(p1[0] > 0.2f && p1[3] < 1.0f);
+
+    const bool then_plain[4] = {true, true, false, false};
+    float q[4];
+    play_four(b, acid_line(100), then_plain, q);
+    CHECK(q[3] < 0.5f * q[1]);                 // drains
+}
+
 // --- FDE and velocity to cutoff (D8, D15) ----------------------------------------------------
 
 TEST(va_fde_0_keeps_the_old_tie_and_above_it_the_sweep_has_its_own_time) {
@@ -962,7 +1059,7 @@ TEST(va_parameter_names_are_three_upper_case_letters) {
     CHECK_EQ(va.used_params(), 8);
 
     const char *const expected[kParams] = {
-        "TUN", "MOD", "CUT", "RES", "FDE", "TON", "---", "---",
+        "TUN", "MOD", "CUT", "RES", "FDE", "TON", "SAT", "ACC",
         "DEC", "ENV", "GLD", "LVL", "---", "---", "---", "---",
     };
     for (int i = 0; i < kParams; i++) {

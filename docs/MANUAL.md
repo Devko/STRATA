@@ -116,8 +116,9 @@ SAMPLE track seven.
 - **The synth machines (MNO, PLY, WMN, WPL) have one filter, their own.** On them FLTR shows the
   voice's filter: CUT, RES, ENV and FDE (its decay). The insert filter shrinks to one knob,
   **TON** on SRC: 64 is flat, lower darkens (a low-pass down to 250 Hz), higher thins (a
-  high-pass up to 1.5 kHz). An older project's insert filter on these tracks loads as the
-  nearest TON.
+  high-pass up to 1.5 kHz). The insert's drive moves to **SAT** on SRC, after the voice's
+  filter: 0 is off. An older project's insert filter on these tracks loads as the nearest TON,
+  with SAT off.
 
 Parameters run 0-127. Every change is smoothed over one audio block, so turning a knob or
 playing a locked step never clicks.
@@ -1017,9 +1018,9 @@ RES up squelches instead of ringing at one level. VA POLY and the WAVE machines 
 
 | Page | A | B | C | D |
 | --- | --- | --- | --- | --- |
-| SRC | **TUN** ±24 semitones | **MOD** voice filter: 0-63 LP24, 64-95 LP12, 96-111 BP12, 112-127 HP12 | **TON** tone: 64 flat, lower darker, higher thinner | |
+| SRC | **TUN** ±24 semitones | **MOD** voice filter: 0-63 LP24, 64-95 LP12, 96-111 BP12, 112-127 HP12 | **TON** tone: 64 flat, lower darker, higher thinner | **SAT** saturation after the filter: 0 off, up to +24 dB into an asymmetric clip |
 | FLTR | **CUT** cutoff, 35 Hz-12 kHz | **RES** resonance | **ENV** filter envelope amount, up to +66 semitones | **FDE** filter decay: 0 follows DEC (0.55 x DEC), 1-127 its own, 15 ms-2.4 s |
-| AMP | **DEC** decay, 15 ms-2.4 s | | **GLD** glide, 0-0.5 s | **LVL** |
+| AMP | **DEC** decay, 15 ms-2.4 s | **ACC** accent sweep: 0 off | **GLD** glide, 0-0.5 s | **LVL** |
 | ENV | **ATK** attack | **SUS** sustain: 0 = one-shot | **REL** release | **FSU** filter sustain |
 | OSC | **WAV** saw, square, pulse | **OS2** off, 1-63 detune, 64-127 sync | **SUB** sub level | **DRV** drive |
 
@@ -1032,7 +1033,14 @@ self-oscillates. FDE at 0 keeps the classic tie, the sweep 0.55 x DEC long; turn
 short squelch on a long note or a slow bloom on a pluck. **Velocity** opens the filter: around
 the default 100, harder is brighter and softer darker. **Accent** (ACNT on the step page) makes
 the note louder, opens the filter further and brings the noise (and, with OS2 in sync, the synced pulse) forward; **slide** (SLID)
-glides into the next note. The OSC page is described in
+glides into the next note.
+
+**ACC** is the accent sweep of the classic acid box. With it up, each accented note's filter
+envelope charges a store that swells the cutoff a little after the note starts and carries into
+the next accented note, so a run of accents climbs higher each time; plain notes let it drain.
+RES sets how far it reaches, as on the original: a resonant line moves most. **SAT** drives the
+filtered sound into a clip, the bite of a stab or a lead that DRV, before the filter, does not
+give. Most of SAT's gain is taken back after the clip, so the track stays near its level. The OSC page is described in
 [The oscillators and drive](#the-oscillators-and-drive-the-osc-page).
 
 FLTR draws the filter: its response at CUT and RES (`LP24`, `LP12` at the right) over the
@@ -1050,7 +1058,7 @@ each with inversions `/n`).
 
 | Page | A | B | C | D |
 | --- | --- | --- | --- | --- |
-| SRC | **TUN** | **MOD** as MNO | **TON** as MNO | |
+| SRC | **TUN** | **MOD** as MNO | **TON** as MNO | **SAT** as MNO: on a chord, the notes distort together |
 | FLTR | **CUT** | **RES** | **ENV** | **FDE** as MNO |
 | AMP | **DEC** with SUS at 0, the chord's length: short stab or long ring | | **DET** voice detune, up to a quarter semitone | **LVL** |
 | ENV | **ATK** attack | **SUS** sustain: 0 = one-shot | **REL** release | **FSU** filter sustain |
@@ -1078,9 +1086,9 @@ slide and glide on WMN, chords and the shared 12-voice budget on WPL.
 
 | Page | A | B | C | D |
 | --- | --- | --- | --- | --- |
-| SRC | **TBL** the table, eight counts each (shown by name) | **POS** position, frame 0-15 | **TON** as MNO | |
+| SRC | **TBL** the table, eight counts each (shown by name) | **POS** position, frame 0-15 | **TON** as MNO | **SAT** as MNO |
 | FLTR | **CUT** cutoff, LP24 | **RES** resonance | **ENV** filter envelope amount | **FDE** as MNO |
-| AMP | **DEC** as MNO | | **MOT** envelope to position: 64 off, up to +15 or -15 frames | **LVL** |
+| AMP | **DEC** as MNO | WMN: **ACC** as MNO | **MOT** envelope to position: 64 off, up to +15 or -15 frames | **LVL** |
 | ENV | **ATK** | **SUS** | **REL** | **FSU** as MNO |
 | OSC | **WRP** bends the cycle (0 = none; high notes bend less, to stay clean) | **DET** a second, detuned copy: OFF, up to 60 cents | **SUB** sub level | WMN: **GLD** glide; WPL: **DRV** drive |
 | SCAN | **MOD** scan mode (OFF and nine more, below) | **SPD** speed: 0-63 free (0.06-32 Hz, 28 = 1 Hz), 64-127 synced to the tempo, as the LFO's RAT | **END** where the scan heads, frame 0-15 as POS | **CRV** the curve: 64 LIN, above it slow to start, below it fast |

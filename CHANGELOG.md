@@ -14,6 +14,10 @@ the project file format or the controls.
   melodic-house pad), DEEPKY (detuned keys). WAVE POLY: GLASPL (a glassy pluck), AIRPAD (an airy
   PWM pad). FM4: AIRKEY (airy chord keys). Each is fitted to Afterlife-style reference one-shots
   and plays about as loud as the rest of its list. Existing sounds and projects are unchanged.
+- **SAT and ACC on the synth tracks.** SAT (SRC, knob D, on VA MONO, VA POLY, WAVE MONO and WAVE
+  POLY) drives the sound after the voice's filter, for the bite of a stab or a lead. ACC (AMP,
+  knob B, on VA MONO and WAVE MONO) is the acid box's accent sweep: accented notes swell the
+  filter, and a run of accents climbs higher each time. Both are 0 in every existing project.
 
 ### Fixed
 

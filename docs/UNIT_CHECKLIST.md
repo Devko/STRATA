@@ -3877,3 +3877,14 @@ them.
 - A track switched to WAVE POLY, GLASPL then AIRPAD; one to FM4, AIRKEY: nothing harsh above the
   tone on a chord at C5, no level jump. The SOUNDS list scrolls to all 18 VA MONO entries. `____`
 
+
+**W135. SAT and ACC on the synth tracks (5 min).** A01 playing.
+- Track 5 (VA MONO), ACIDLD: accents on steps 1-4 in a row, then plain steps. With ACC at 0 the
+  accents sound alike; turn ACC (AMP, knob B) up to 100: each accent in the run opens further than
+  the last, the plain steps after it fall back, nothing clicks. RES down takes most of it away.
+  `____`
+- Track 7 (VA POLY), BIGSTB: SAT (SRC, knob D) from 0 up: the chord gets brighter and dirtier and
+  louder, never silent or crackling. At 0 it is exactly the sound before. FUNC help on SAT and ACC
+  names them. `____`
+- An older project (made before this build) with VA and WAVE tracks: opens and sounds as it did,
+  SAT and ACC at 0. `____`
