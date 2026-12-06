@@ -3878,3 +3878,5 @@ track. Open the song.
 - Track menu, ZONES on a blocks track: the zones read BAR4 (or the song's block length), CHK 1,
   the last `...STOP.WAV` ONE. Halve the tempo at a loop's start: the loop slows with it and stays on
   the bars. `____`
+- KEYS on the hits track (the song is in A# minor): C4 up to the last zone, each key its own hit,
+  E4 too (out of the key), none playing its neighbour's. `____`

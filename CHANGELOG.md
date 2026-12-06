@@ -18,6 +18,10 @@ the project file format or the controls.
 
 ### Fixed
 
+- **A zone track played the wrong zone for a note outside the key.** The project's key folded
+  the trig's note into the scale (and TRANSPOSE moved it) as on a melodic track, so in A# minor
+  E4 played zone 4 instead of zone 5. A zone track's note picks the zone, as a sliced track's
+  picks the slice, and is left as written.
 - **RESAMPLE's take picture while a take is armed or recording.** Turning the length knob during
   a take, onto FREE in particular, made the screen read a length past the end of the four bar
   choices. The picture keeps the length the take was armed with.
