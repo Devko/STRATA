@@ -31,6 +31,9 @@
     }
     // FREE is the fifth length, for every source (review 2026-11-30, proposal 6).
     bool take_free() const { return take_bars_index_ >= kTakeBarChoices; }
+    // The bars of the take on its way, for the screen. The length knob stays live while a take
+    // runs and may stand on FREE by then, so the picture must not read the length from it.
+    uint8_t take_armed_bars_ = 1;
     void walk_take_bars(int delta) {
         take_bars_index_ = ((take_bars_index_ + delta) % kTakeLengthChoices + kTakeLengthChoices) %
                            kTakeLengthChoices;
@@ -128,7 +131,9 @@
         const bool busy = state != 0u;
         const bool free = busy ? take_free_ : take_free();
         const bool autorec = busy ? take_auto_ : take_auto_on();
-        const int bars = free ? 1 : int(kTakeBars[take_bars_index_]);
+        // While a take runs the length knob may already stand on another choice, FREE included:
+        // the picture is of the take that was armed.
+        const int bars = free ? 1 : busy ? int(take_armed_bars_) : int(kTakeBars[take_bars_index_]);
         // A bar's frames at the tempo: 48000 x 60 / 96 frames a beat's tick over the BPM.
         const float tempo = enaga::clock::state().tempo;
         const float tick_frames = tempo > 1.0f ? 30000.0f / tempo : 230.77f;

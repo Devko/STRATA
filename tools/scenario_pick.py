@@ -36,7 +36,7 @@ LOAD = ["genload", "energy", "ambient", "fm", "grain", "wave"]
 EVERYTHING = ("third_party/", "tools/env.sh", "tools/build.sh", "tools/enaga_cached.py",
               "tools/emu_drive.py", "tools/scenarios.sh", "tools/scenario_pick.py",
               "tools/menu_rows.py")
-LOAD_SOURCES = ("dsp/", "app/engine.cpp", "app/engine.hpp", "app/mixer.hpp")
+LOAD_SOURCES = ("dsp/", "app/engine.cpp", "app/engine.hpp")   # the mixer is dsp/buses.hpp
 
 
 def scenarios():
@@ -80,7 +80,7 @@ def pick(files):
         code = True
         if f.startswith(EVERYTHING):
             return None
-        m = re.fullmatch(r"tests/scenario_([a-z0-9]+)\.sh", f)
+        m = re.fullmatch(r"tests/scenario_([a-z0-9_]+)\.sh", f)
         if m:
             add(m.group(1), "changed")
             continue

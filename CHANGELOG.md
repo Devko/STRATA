@@ -6,6 +6,12 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Fixed
+
+- **RESAMPLE's take picture while a take is armed or recording.** Turning the length knob during
+  a take, onto FREE in particular, made the screen read a length past the end of the four bar
+  choices. The picture keeps the length the take was armed with.
+
 ## [0.8.0] - 2026-12-04
 
 STRATA on **Enaga 0.5.0** (#332 to #337): every track to its own USB output while a computer
