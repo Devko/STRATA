@@ -71,7 +71,7 @@ where the cache costs most (AMB's HALL and LONG rings against A01's dry beat).
 | AMB | A01 into LONG and HALL | | | |
 | GEN | A01, GEN ALL on every track | | | |
 
-Waiting for the first unit run (W134). The per-PR scenario plays one bar a case to stay near
+Waiting for the first unit run (W136). The per-PR scenario plays one bar a case to stay near
 `scenario_stack`'s length; its figures are a check that BENCH works, not the emulator column.
 
 ### HALL's lines and the cache (2026-12-01, unit report and a cache model)
