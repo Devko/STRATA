@@ -4,8 +4,8 @@
     python3 -B tools/scenario_pick.py [--why] FILE...     the scenario names, one a line
     git diff --name-only origin/main... | python3 -B tools/scenario_pick.py --why -
 
-A full pass is 94 scenarios, 17 to 45 minutes a compiler on Roland's PC at -j 2 depending on the
-emulator slots (docs/SCENARIO_LOG.md); with several threads at once it was most of the
+A full pass is 94 scenarios, 6 to 45 minutes a compiler on Roland's PC, from -j 8 down to -j 2
+with one emulator slot (docs/SCENARIO_LOG.md); with several threads at once it was most of the
 working day (2026-11-28). Most changes touch
 one feature, so a PR runs the scenarios that feature can break plus a smoke set, and the full
 pass runs after a batch of merges, before a card and before a release (docs/SCENARIO_LOG.md).
