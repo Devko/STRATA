@@ -580,6 +580,27 @@ multiplies a bar per BAR voice, and a subtraction a block per track.
 4. GRAIN keeps playing zone 1.
 5. 16 zones a track, the SLC cut table's size; the format already reads a longer list.
 
+**Importer (PR 4),** tools/midi_import/als2strata.py (Roland's go, 2026-12-06). A `hits` or
+`blocks` track writes one WAV a distinct sound into `samples/<TRACK>/` (`/SAMPLES/<PROJECT>/
+<TRACK>/<TRACK>NN.WAV` on the card) and `kImportZones` in project.inc, which import_project.cpp
+turns into the kit's zones; zone order is the old slice order, so the patterns are the same.
+`--merged` writes the old one-WAV output.
+
+- **One gain a track.** The zones are normalised together (the loudest peak at -1 dBFS, the
+  fader gives the rest back, as the merged file did), not one by one: the set's balance between
+  the hits stays in the files and LVL stays 0. Each hit keeps its own length (no padding to the
+  longest) and is mono when its channels are equal; a stereo zone widens the mono ones at load.
+- **Blocks are BAR loops in CHK 1** (BAR of `block_bars`; ONE for a length with no BAR mode). A
+  BAR voice plays until something cuts it, where the merged slice stopped at its end, so a
+  silence after a block gets a trig on `<TRACK>STOP.WAV`, 64 frames of silence, ONE, CHK 1 (a
+  zone with END at or under START plays nothing and so cuts nothing). It takes a zone: such a
+  track holds 15 blocks. A block repeated on the next block's step is retriggered as before;
+  the sampler's 0.5 ms cut of the old voice is the only difference from the merged render.
+- **The render** loads a zone track as Storage does (files in one range, mono widened when any
+  zone is stereo, the layout in `Engine::zones_for_load`, one `Cmd::set_sample`). A synthetic set
+  rendered both ways: hits -65 dB apart (the merged file faded the longest hit's end), blocks
+  under -82 dB apart but for the cut and one bar of loop after the chain's end.
+
 ## Collect
 
 Samples step, PR 1 (Roland, 2026-11-30; design doc "STRATA sample collect and on-box sample

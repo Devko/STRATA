@@ -49,19 +49,24 @@ sliced samples on SAMPLE tracks, the song cut into patterns and a chain.
 | --- | --- |
 | `als_notes.py` | front end: an `.als` (gzipped XML) to tempo, tracks, the arrangement's notes with clip loops unrolled (as `grid.as_notes` takes them), audio clip placements with warp markers, Simpler samples, fader and Utility automation. Stdlib only |
 | `als_bounce.py` | a dry bounce of the arrangement from the set's own files and freezes (no effects or plug-ins), its stems, and a map of which track plays in which bar. Also the renderer the two below use |
-| `als2strata.py` | a map (JSON) of which Ableton tracks become each of the 8 STRATA tracks and how (`mono`, `poly`, `hits`, `blocks`; the docstring has every key) to `project.inc` and the samples |
+| `als2strata.py` | a map (JSON) of which Ableton tracks become each of the 8 STRATA tracks and how (`mono`, `poly`, `hits`, `blocks`; the docstring has every key) to `project.inc` and the samples: a hits or blocks track's sounds as zones, one WAV each (`--merged`: one WAV of equal slices) |
 | `import_project.cpp`, `build_import.sh` | the generator: `project.inc` to the project files, read back, and a render of the chain through the host Engine with the samples loaded |
 | `ab.py` | the render against the original's export, per section and band, and an A/B file alternating the two |
 | `test_als_import.py` | tests with an `.als` built in memory (CI runs it; the numpy parts skip without numpy) |
 
     python tools/midi_import/als_notes.py SET.als                       # what is in the set
     python tools/midi_import/als_bounce.py SET.als build/x/ref.wav --map   # who plays where
-    python tools/midi_import/als2strata.py build/x/map.json build/x/out
+    python tools/midi_import/als2strata.py build/x/map.json build/x/out [--merged]
     tools/midi_import/build_import.sh build/x/out [--stems]              # WSL
     python tools/midi_import/ab.py EXPORT.wav build/x/out/audio/<P>_ARRANGEMENT.wav --bpm 135 --ab build/x/ab.wav
 
 The card folder is `build/x/out/card/`: `ENAGA/DATA/STRATA/PROJECTS/<P>/` and
-`SAMPLES/<P>/`, to copy to the card's root.
+`SAMPLES/<P>/`, to copy to the card's root. A `hits` or `blocks` track is a folder there,
+`SAMPLES/<P>/<TRACK>/`, one WAV a zone: each hit at its own length (mono when its source is),
+MODE ONE; each block MODE BAR of its bars in CHK group 1, so on the unit it follows a tempo change;
+where the set falls silent after a block, a trig on `<TRACK>STOP.WAV` (a short silence) ends the
+loop. `--merged` writes the one sliced WAV a track instead (`SAMPLES/<P>/<TRACK>.WAV`), for an
+A/B against a render from before zones.
 
 The mixer (the master's PSH, CLP, MNO and drum bus, WID, SLAP, faders) is not in the set: put it
 in `build/x/out/tweak.txt`, one `KEY=VALUE` a word, `#` for comments (the keys are in
@@ -78,8 +83,8 @@ the chain off while the render still plays the chain. The import checks all of i
 the files back.
 
 How a set is fitted into eight tracks is the map's job, by ear: which parts become synths, which
-audio becomes a `blocks` track (whole bars of loops, every distinct block a slice, at most 16),
-which hits a `hits` track (every distinct one-shot a slice). `als_bounce.py --map` shows where
+audio becomes a `blocks` track (whole bars of loops, every distinct block a zone, at most 16, 15 with a STOP),
+which hits a `hits` track (every distinct one-shot a zone, at most 16). `als_bounce.py --map` shows where
 each track plays; tracks that never play together can share a STRATA track. What the importer
 does on its own: a frozen track's notes are kept only in bars where its freeze is heard (its
 automation filtered or faded the rest out), automated faders and Utility gains scale hits and

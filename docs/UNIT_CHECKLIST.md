@@ -3866,3 +3866,15 @@ PLAY the demo.
 - OK twice on TECHNO: it opens and plays at 132. Change something, save, then ADD STARTERS again:
   `STARTERS ALL THERE`, and TECHNO keeps the change. Delete DUB, ADD STARTERS: `ADDED 1 9
   THERE`. `____`
+
+**W134. An imported song's zones (5 min).** On the PC, a song re-imported by
+`tools/midi_import/als2strata.py` (DEMO1 or OPERATOR from `D:\DEV\STRATA-songs`): copy its
+`card/` folder to the card's root, so `/SAMPLES/<SONG>/<TRACK>/` holds a folder of WAVs a SAMPLE
+track. Open the song.
+- The tracks load without `NO ROOM`; EDIT SRC on a hits or blocks track reads `Z1/<count>` on
+  its file line. `____`
+- PLAY: it sounds as the render (`audio/<SONG>_ARRANGEMENT.wav`) does, hits and loops in time. On
+  a blocks track, a loop stops where the song falls silent and does not run on. `____`
+- Track menu, ZONES on a blocks track: the zones read BAR4 (or the song's block length), CHK 1,
+  the last `...STOP.WAV` ONE. Halve the tempo at a loop's start: the loop slows with it and stays on
+  the bars. `____`

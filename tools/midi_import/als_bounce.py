@@ -211,9 +211,10 @@ def read_wav(path):
 
 
 def write_wav(path, data):
+    """16-bit 48 kHz PCM: stereo from (frames, 2), mono from (frames,) or (frames, 1)."""
     pcm = (np.clip(data, -1, 1) * 32767).astype('<i2')
     with wave.open(path, 'wb') as w:
-        w.setnchannels(2)
+        w.setnchannels(data.shape[1] if data.ndim == 2 else 1)
         w.setsampwidth(2)
         w.setframerate(RATE)
         w.writeframes(pcm.tobytes())

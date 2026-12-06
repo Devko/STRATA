@@ -173,6 +173,108 @@ class SetToProject(unittest.TestCase):
             knob = (n - 1) * 127 // 15 + (1 if (n - 1) * 127 % 15 else 0)
             self.assertEqual(1 + int(knob / 127 * 15 + 0.5), n)
 
+    # --- zones (the default output of hits and blocks tracks) ---
+
+    def bar_mix(self, pattern, bar=4800):
+        """A mix of 1-bar blocks: 'a' and 'b' two different sounds, '.' silence."""
+        import numpy as np
+        out = []
+        for c in pattern:
+            x = np.zeros((bar, 2), dtype=np.float32)
+            if c == 'a':
+                x[:240] = 0.5
+            elif c == 'b':
+                x[:2400] = 0.1
+                x[:, 1] *= 0.5
+            out.append(x)
+        return np.concatenate(out)
+
+    def test_blocks_become_bar_zones_and_a_silence_gets_a_stop(self):
+        steps, zones, _ = self.a2s.cut_blocks(self.bar_mix('aa.b'), 4800, 1, 3.0)
+        self.assertEqual([(s.step, s.note) for s in steps], [(0, 60), (16, 60), (32, 62), (48, 61)])
+        self.assertEqual([z['mode'] for z in zones], ['bar1', 'bar1', 'one'])
+        self.assertEqual([z['choke'] for z in zones], [1, 1, 1])
+        self.assertEqual(zones[-1].get('leaf'), 'STOP')
+        self.assertEqual(len(zones[-1]['sound']), self.a2s.STOP_FRAMES)
+
+    def test_blocks_without_a_silence_have_no_stop(self):
+        steps, zones, _ = self.a2s.cut_blocks(self.bar_mix('.ab'), 4800, 1, 3.0)
+        self.assertEqual([(s.step, s.note) for s in steps], [(16, 60), (32, 61)])
+        self.assertEqual(len(zones), 2)
+
+    def test_merged_blocks_are_slices_without_a_stop(self):
+        steps, slices, _ = self.a2s.cut_blocks(self.bar_mix('a.b'), 4800, 1, 3.0, merged=True)
+        self.assertEqual([(s.step, s.note) for s in steps], [(0, 60), (32, 61)])
+        self.assertEqual(len(slices), 2)
+
+    def test_a_block_length_with_no_bar_mode_plays_once(self):
+        steps, zones, _ = self.a2s.cut_blocks(self.bar_mix('a.a'), 4800 * 3, 3, 3.0)
+        self.assertEqual([z['mode'] for z in zones], ['one'])
+        self.assertEqual(len(steps), 1)
+
+    def test_a_stop_leaves_room_for_it_in_sixteen_zones(self):
+        import numpy as np
+        rng = np.random.default_rng(2)
+        blocks = []
+        for i in range(20):                 # 20 distinct blocks, then a silence
+            x = np.zeros((4800, 2), dtype=np.float32)
+            x[:240 * (i + 1)] = rng.standard_normal((240 * (i + 1), 2)) * 0.3
+            blocks.append(x)
+        blocks.append(np.zeros((4800, 2), dtype=np.float32))
+        _, zones, _ = self.a2s.cut_blocks(np.concatenate(blocks), 4800, 1, 0.5)
+        self.assertEqual(len(zones), 16)
+        self.assertEqual(zones[-1].get('leaf'), 'STOP')
+
+    def test_zone_files_keep_their_length_balance_and_mono(self):
+        import numpy as np
+        import wave
+        loud = np.zeros((1000, 2), dtype=np.float32)
+        loud[:, :] = 0.5                     # mono: both channels alike
+        quiet = np.zeros((3000, 2), dtype=np.float32)
+        quiet[:, 0] = 0.25
+        quiet[:, 1] = -0.25                  # stereo
+        long = np.full((96000 * 3, 2), 0.1, dtype=np.float32)
+        zones = [{'sound': x, 'mode': 'one', 'choke': 0} for x in (loud, quiet, long)]
+        with tempfile.TemporaryDirectory() as d:
+            info = self.a2s.write_zones(zones, d, 'SONG', 'Kick drum', 2.0)
+            self.assertEqual([z['card'] for z in info['zones']],
+                             ['/SAMPLES/SONG/KICK DRU/KICK DRU01.WAV', '/SAMPLES/SONG/KICK DRU/KICK DRU02.WAV',
+                              '/SAMPLES/SONG/KICK DRU/KICK DRU03.WAV'])
+            self.assertEqual(info['card'], info['zones'][0]['card'])
+            self.assertEqual([z['mono'] for z in info['zones']], [True, False, True])
+            peaks = []
+            for z, frames, channels in zip(info['zones'], (1000, 3000, 96000), (1, 2, 1)):
+                with wave.open(z['wav']) as w:
+                    self.assertEqual((w.getnframes(), w.getnchannels(), w.getframerate()), (frames, channels, 48000))
+                    pcm = np.frombuffer(w.readframes(w.getnframes()), '<i2')
+                    peaks.append(int(np.max(np.abs(pcm))))
+            # One gain for the track: the loudest at -1 dBFS, the others in the set's balance.
+            self.assertAlmostEqual(peaks[0] / 32767, 0.89, places=3)
+            self.assertAlmostEqual(peaks[1] / peaks[0], 0.5, places=3)
+            self.assertAlmostEqual(info['gain'], 0.5 / 0.89, places=5)
+
+    def test_zone_modes_match_core(self):
+        import re
+        with open(os.path.join(HERE, '..', '..', 'core', 'project.hpp'), encoding='utf-8') as f:
+            src = f.read()
+        core = {m.group(1).lower(): int(m.group(2))
+                for m in re.finditer(r'constexpr uint8_t kZoneMode(One|Loop|Bar\d)\s*=\s*(\d+);', src)}
+        self.assertEqual(core, self.a2s.ZONE_MODES)
+
+    def test_emit_writes_the_zone_table(self):
+        S = self.grid.StepNote
+        zones = [{'wav': '/x/H01.WAV', 'card': '/SAMPLES/P/H/H01.WAV', 'mode': 0, 'choke': 0, 'mono': True},
+                 {'wav': '/x/H02.WAV', 'card': '/SAMPLES/P/H/H02.WAV', 'mode': 4, 'choke': 1, 'mono': False}]
+        info = {'slices': 2, 'wav': '/x/H01.WAV', 'card': zones[0]['card'], 'gain': 1.0, 'zones': zones, 'locks': []}
+        with tempfile.TemporaryDirectory() as d:
+            self.a2s.emit(d, {'set': 'a.als', 'project': 'P'}, {'tempo': 120.0},
+                          [{'name': 'H', 'mode': 'hits', 'from': ['x']}], [([S(0, 60, 100, 8)], info)], [0], [[0, 1]])
+            inc = open(os.path.join(d, 'project.inc'), encoding='utf-8').read()
+        self.assertIn('#define STRATA_IMPORT_ZONES 1', inc)
+        self.assertIn('{0, "/SAMPLES/P/H/H02.WAV", "/x/H02.WAV", 4, 1},', inc)
+        # The track names zone 1 as its card path and loads no single WAV.
+        self.assertIn('{"H", 4, nullptr, "/SAMPLES/P/H/H01.WAV", nullptr, 2,', inc)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=1)

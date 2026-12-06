@@ -6,6 +6,16 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Added
+
+- **The Ableton importer writes zones** (`tools/midi_import/als2strata.py`, on the PC). A `hits`
+  track's one-shots and a `blocks` track's loops become one WAV each in
+  `/SAMPLES/<PROJECT>/<TRACK>/` and the track's zone list, in the order the trigs' notes already
+  pick: each hit at its own length, mono when its source is, MODE ONE; each block MODE BAR of its
+  bar count in CHK group 1, so it follows a tempo change on the unit. Where the set falls silent
+  after a block, a trig on a short silent zone ends the loop. `--merged` writes the one WAV of
+  equal slices as before, for an A/B against older renders.
+
 ### Fixed
 
 - **RESAMPLE's take picture while a take is armed or recording.** Turning the length knob during

@@ -6,7 +6,8 @@
 # OUTDIR holds project.inc and samples/ (als2strata.py MAP.json OUTDIR). Compiles
 # import_project.cpp against the host build's objects with that project.inc, writes
 # OUTDIR/card/ENAGA/DATA/STRATA/PROJECTS/<PROJECT>/*.BIN, copies the samples to
-# OUTDIR/card/SAMPLES/<PROJECT>/ (the paths the kit names), and renders the chain into
+# OUTDIR/card/SAMPLES/<PROJECT>/ (the paths the kit names, a zone track's in its own folder),
+# and renders the chain into
 # OUTDIR/audio/ unless --no-render.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -34,7 +35,8 @@ g++ -std=c++20 -fno-exceptions -fno-rtti -Wall -Wextra -Werror -O2 \
 
 name=$(sed -n 's/^constexpr const char \*kName = "\(.*\)";/\1/p' "$ENAGA_BUILD/import_project.inc")
 if [ -d "$OUT/samples" ]; then
+    # A merged track's WAV, and each zone track's folder of zones (samples/<TRACK>/).
     mkdir -p "$OUT/card/SAMPLES/$name"
-    cp "$OUT"/samples/*.WAV "$OUT/card/SAMPLES/$name/"
+    cp -r "$OUT"/samples/. "$OUT/card/SAMPLES/$name/"
 fi
 "$ENAGA_BUILD/import_project" "$OUT" "$@"
