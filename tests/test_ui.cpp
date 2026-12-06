@@ -133,6 +133,7 @@ struct UiProbe {
 
     static int pressure_pad(const Strata &app) { return app.pressure_pad_; }
     static int take_bars_index(const Strata &app) { return app.take_bars_index_; }
+    static int take_armed_bars(const Strata &app) { return app.take_armed_bars_; }
     static int take_threshold(const Strata &app) { return app.take_threshold_; }
     static int take_source(const Strata &app) { return app.take_source_; }
     static int resample_track(const Strata &app) { return app.resample_track_; }
@@ -3028,6 +3029,33 @@ TEST(ui_f1_f2_opens_resample_setup_and_ok_arms_a_take) {
     pump();
     CHECK_EQ(int(app_engine().status().resample_state.load(std::memory_order_relaxed)), 0);
     CHECK_EQ(UiProbe::notice(app), "CANCELLED");
+}
+
+// The length knob stays live while a take is armed, and may stand on FREE by then. The screen
+// draws the take that was armed, not the knob: reading the knob indexed the four bar lengths with
+// FREE's index, one past their end (found by a random-input run under UBSan, 2026-12-06).
+TEST(ui_resample_turning_the_length_while_a_take_is_armed_keeps_the_armed_bars) {
+    Strata &app = fresh();
+    shift_key(ENAGA_KEY_F2);
+    CHECK_EQ(UiProbe::mode(app), int(Mode::resample));
+    app.on_encoder(0, +1);                               // 2 bars
+    CHECK_EQ(UiProbe::take_bars_index(app), 1);
+    key(ENAGA_KEY_OK);
+    pump();
+    CHECK_EQ(int(app_engine().status().resample_state.load(std::memory_order_relaxed)), 1);
+    CHECK_EQ(UiProbe::take_armed_bars(app), 2);
+
+    app.on_encoder(0, +3);                               // the knob on FREE while it is armed
+    CHECK_EQ(UiProbe::take_bars_index(app), kTakeBarChoices);
+    pump();                                              // draws the screen
+    CHECK_EQ(UiProbe::take_armed_bars(app), 2);
+    CHECK(screen_has(app, "ARMED"));
+
+    key(ENAGA_KEY_CLR);
+    pump();
+    CHECK_EQ(int(app_engine().status().resample_state.load(std::memory_order_relaxed)), 0);
+    app.on_encoder(0, +1);                               // back to 1 bar for the tests after
+    CHECK_EQ(UiProbe::take_bars_index(app), 0);
 }
 
 // AUTO REC (core/autorec.hpp): D is the threshold of an input source, FREE with it waits for

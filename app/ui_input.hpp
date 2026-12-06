@@ -852,8 +852,9 @@
                         // AUTO REC: the threshold rides in c, and FREE is 0 bars.
                         take_auto_ = take_auto_on();
                         take_free_ = take_free();
+                        take_armed_bars_ = take_free_ ? uint8_t(1) : kTakeBars[take_bars_index_];
                         post(Cmd::resample_arm, uint8_t(source.track >= 0 ? source.track : 0), 0,
-                             take_free_ ? uint8_t(0) : kTakeBars[take_bars_index_],
+                             take_free_ ? uint8_t(0) : take_armed_bars_,
                              uint8_t(source.input >= 0 ? 1 : (source.track >= 0 ? 2 : 0)),
                              uint8_t(take_auto_ ? take_threshold_ : 0));
                     }
