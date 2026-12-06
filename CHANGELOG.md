@@ -8,6 +8,13 @@ the project file format or the controls.
 
 ### Added
 
+- **The Ableton importer writes zones** (`tools/midi_import/als2strata.py`, on the PC). A `hits`
+  track's one-shots and a `blocks` track's loops become one WAV each in
+  `/SAMPLES/<PROJECT>/<TRACK>/` and the track's zone list, in the order the trigs' notes already
+  pick: each hit at its own length, mono when its source is, MODE ONE; each block MODE BAR of its
+  bar count in CHK group 1, so it follows a tempo change on the unit. Where the set falls silent
+  after a block, a trig on a short silent zone ends the loop. `--merged` writes the one WAV of
+  equal slices as before, for an A/B against older renders.
 - **Signature sounds in SOUNDS** (11 presets). VA MONO: ACIDLD (modern acid lead, held open),
   LADDER (a Minimoog-style rolling bass), DRKRSE (a dark reese), DARKLD (the melodic techno lead).
   VA POLY: SUPRPL (a wide detuned pluck), BIGSTB (the peak-time rave stab), SOFTPD (a soft
@@ -21,6 +28,10 @@ the project file format or the controls.
 
 ### Fixed
 
+- **A zone track played the wrong zone for a note outside the key.** The project's key folded
+  the trig's note into the scale (and TRANSPOSE moved it) as on a melodic track, so in A# minor
+  E4 played zone 4 instead of zone 5. A zone track's note picks the zone, as a sliced track's
+  picks the slice, and is left as written.
 - **RESAMPLE's take picture while a take is armed or recording.** Turning the length knob during
   a take, onto FREE in particular, made the screen read a length past the end of the four bar
   choices. The picture keeps the length the take was armed with.

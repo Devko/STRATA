@@ -18,10 +18,16 @@
 // and `import_perform(Project &, SceneSet &, MacroSet &)` there sets scenes, macros, mute
 // states, chain sections and set settings after the tweaks, and STRATA_IMPORT_CHAIN_OFF saves
 // the project with the chain off while the render still plays it.
+//
+// A hits or blocks track comes as zones (STRATA_IMPORT_ZONES and kImportZones: one file a zone,
+// its MODE and CHK) unless als2strata.py ran with --merged, which gives one WAV of equal slices.
+// The render loads a zone track as the unit's loader does: the files one after another in the
+// track's range, mono ones widened when any is stereo, the layout in Engine::zones_for_load.
 #include "showcase_head.inc"
 #include "showcase_tweak.inc"
 #include "imported.inc"
 #include "project.inc"
+#include "zones.hpp"
 
 namespace {
 
@@ -30,6 +36,8 @@ const char *const kTrackNames[kTracks] = {
     kImportTracks[0].name, kImportTracks[1].name, kImportTracks[2].name, kImportTracks[3].name,
     kImportTracks[4].name, kImportTracks[5].name, kImportTracks[6].name, kImportTracks[7].name,
 };
+
+#define CHECK(cond, what) do { if (!(cond)) { std::fprintf(stderr, "CHECK FAILED: %s\n", what); std::exit(1); } } while (0)
 
 // SLC's knob for n equal slices: dsp/sample.cpp reads 1 + round(knob / 127 * 15).
 uint8_t slice_knob(int n) { return uint8_t((n - 1) * 127 / 15 + ((n - 1) * 127 % 15 ? 1 : 0)); }
@@ -64,6 +72,27 @@ void kit(Kit &kit) {
     }
     for (const ImportParam &p : kImportParams)
         if (p.track >= 0) kit.tracks[p.track].params[p.slot] = uint8_t(p.value);
+#ifdef STRATA_IMPORT_ZONES
+    // The zones replace the one file: the list, in the importer's order (its notes), each with
+    // its MODE and CHK. SLC does nothing on a zone track; it is left at one slice.
+    for (int t = 0; t < kTracks; t++) {
+        KitTrack &k = kit.tracks[t];
+        bool first = true;
+        for (const ImportZone &z : kImportZones) {
+            if (z.track != t) continue;
+            if (first) {
+                zones_clear(k);
+                k.sample[0] = '\0';
+                k.params[kSrc3] = 0;
+                first = false;
+            }
+            const int i = zone_add(k, z.card);
+            CHECK(i >= 0, "zone_add");
+            CHECK(zone_set_field(k, i, ZoneField::mode, uint32_t(z.mode)) &&
+                  zone_set_field(k, i, ZoneField::choke, uint32_t(z.choke)), "zone fields");
+        }
+    }
+#endif
     kit.duck.source = 0;
     kit.duck.attack_ms = 2;
     kit.duck.hold = 4;
@@ -118,8 +147,6 @@ void save(const char *dir, const char *leaf, uint32_t n) {
     std::fclose(f);
 }
 
-#define CHECK(cond, what) do { if (!(cond)) { std::fprintf(stderr, "CHECK FAILED: %s\n", what); std::exit(1); } } while (0)
-
 void write_and_verify(const char *dir) {
     mkdirs(dir);
     uint32_t n = 0;
@@ -144,6 +171,11 @@ void write_and_verify(const char *dir) {
         CHECK(g_check.kit.tracks[t].machine == g_project.kit.tracks[t].machine, "machine");
         CHECK(std::memcmp(g_check.kit.tracks[t].params, g_project.kit.tracks[t].params, kKitParams) == 0, "params");
         CHECK(std::strcmp(g_check.kit.tracks[t].sample, g_project.kit.tracks[t].sample) == 0, "sample path");
+        const KitTrack &a = g_project.kit.tracks[t], &c = g_check.kit.tracks[t];
+        CHECK(a.zone_count == c.zone_count, "zone count");
+        for (int z = 0; z < a.zone_count; z++)
+            CHECK(std::strcmp(a.zones[z].path, c.zones[z].path) == 0 && a.zones[z].mode == c.zones[z].mode &&
+                  a.zones[z].choke == c.zones[z].choke, "zone");
     }
     CHECK(perform_write(g_scenes, g_macros, g_buf, sizeof g_buf, &n) == SerializeResult::ok, "perform_write");
     save(dir, "PERFORM.BIN", n);
@@ -213,15 +245,14 @@ void write_wav(const char *path, int frames) {
 
 uint32_t rd32(const uint8_t *p) { return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24; }
 
-// The importer's WAVs are 16-bit PCM at 48 kHz, mono or stereo: copied into the sample region
-// and handed to the track as the loader would.
-void load_sample(int track, const char *path) {
+// The importer's WAVs are 16-bit PCM at 48 kHz, mono or stereo. Opens one at its data chunk.
+FILE *open_wav(const char *path, int *channels, uint32_t *bytes) {
     FILE *f = std::fopen(path, "rb");
     if (!f) { std::fprintf(stderr, "cannot read %s\n", path); std::exit(1); }
     uint8_t head[12];
     CHECK(std::fread(head, 1, 12, f) == 12 && std::memcmp(head, "RIFF", 4) == 0, "RIFF");
-    int channels = 0;
-    uint32_t bytes = 0;
+    *channels = 0;
+    *bytes = 0;
     for (;;) {
         uint8_t ch[8];
         if (std::fread(ch, 1, 8, f) != 8) break;
@@ -229,23 +260,21 @@ void load_sample(int track, const char *path) {
         if (std::memcmp(ch, "fmt ", 4) == 0) {
             uint8_t fmt[16];
             CHECK(size >= 16 && std::fread(fmt, 1, 16, f) == 16, "fmt");
-            channels = fmt[2];
+            *channels = fmt[2];
             CHECK(fmt[0] == 1 && (fmt[14] | fmt[15] << 8) == 16 && rd32(fmt + 4) == 48000, "16-bit 48 kHz PCM");
             std::fseek(f, long(size - 16 + (size & 1)), SEEK_CUR);
         } else if (std::memcmp(ch, "data", 4) == 0) {
-            bytes = size;
+            *bytes = size;
             break;
         } else {
             std::fseek(f, long(size + (size & 1)), SEEK_CUR);
         }
     }
-    CHECK(channels == 1 || channels == 2, "channels");
-    CHECK(g_region_used + bytes <= kRegionBytes, "64 MiB of samples");
-    const uint32_t offset = g_region_used;
-    CHECK(std::fread(reinterpret_cast<uint8_t *>(g_region) + offset, 1, bytes, f) == bytes, "data");
-    std::fclose(f);
-    g_region_used += (bytes + 3u) & ~3u;
-    const uint32_t frames = bytes / uint32_t(2 * channels);
+    CHECK(*channels == 1 || *channels == 2, "channels");
+    return f;
+}
+
+void post_sample(int track, uint32_t offset, uint32_t frames, int channels) {
     Command c;
     c.cmd = Cmd::set_sample;
     c.track = uint8_t(track);
@@ -256,8 +285,69 @@ void load_sample(int track, const char *path) {
     c.e = uint8_t(frames >> 16);
     post(c);
     run_blocks(4);
+}
+
+// Copied into the sample region and handed to the track as the loader would.
+void load_sample(int track, const char *path) {
+    int channels = 0;
+    uint32_t bytes = 0;
+    FILE *f = open_wav(path, &channels, &bytes);
+    CHECK(g_region_used + bytes <= kRegionBytes, "64 MiB of samples");
+    const uint32_t offset = g_region_used;
+    CHECK(std::fread(reinterpret_cast<uint8_t *>(g_region) + offset, 1, bytes, f) == bytes, "data");
+    std::fclose(f);
+    g_region_used += (bytes + 3u) & ~3u;
+    const uint32_t frames = bytes / uint32_t(2 * channels);
+    g_engine.zones_for_load(track).count = 0;
+    post_sample(track, offset, frames, channels);
     std::printf("T%d %-8s %s, %u frames x %d\n", track + 1, kTrackNames[track], path, frames, channels);
 }
+
+#ifdef STRATA_IMPORT_ZONES
+// A zone track: its files one after another in one range, all stereo when any is (a mono file
+// widened, L = R), the layout and each zone's sound in the engine's inbox, then one set_sample:
+// what app/storage.cpp's zone load hands over.
+void load_zones(int track) {
+    const KitTrack &k = g_engine.project_for_load().kit.tracks[track];
+    int channels = 1;
+    for (const ImportZone &z : kImportZones) {
+        if (z.track != track) continue;
+        int ch = 0;
+        uint32_t bytes = 0;
+        std::fclose(open_wav(z.wav, &ch, &bytes));
+        if (ch == 2) channels = 2;
+    }
+    ZoneLayout &layout = g_engine.zones_for_load(track);
+    layout = ZoneLayout{};
+    const uint32_t offset = g_region_used;
+    uint32_t total = 0;
+    int n = 0;
+    for (const ImportZone &z : kImportZones) {
+        if (z.track != track) continue;
+        int ch = 0;
+        uint32_t bytes = 0;
+        FILE *f = open_wav(z.wav, &ch, &bytes);
+        const uint32_t frames = bytes / uint32_t(2 * ch);
+        CHECK(offset + (total + frames) * uint32_t(2 * channels) <= kRegionBytes, "64 MiB of samples");
+        int16_t *dst = g_region + offset / 2 + total * uint32_t(channels);
+        CHECK(std::fread(dst, 1, bytes, f) == bytes, "data");
+        std::fclose(f);
+        if (ch == 1 && channels == 2)
+            for (uint32_t i = frames; i-- > 0;) dst[2 * i] = dst[2 * i + 1] = dst[i];
+        CHECK(n < kZonesMax && std::strcmp(k.zones[n].path, z.card) == 0, "zone order");
+        layout.base[n] = total;
+        layout.frames[n] = frames;
+        layout.sound[n] = zone_sound(k.zones[n]);
+        total += frames;
+        n++;
+    }
+    layout.count = uint8_t(n);
+    g_engine.slices_for_load(track) = SlicePoints{};
+    g_region_used += (total * uint32_t(2 * channels) + 3u) & ~3u;
+    post_sample(track, offset, total, channels);
+    std::printf("T%d %-8s %d zones, %u frames x %d\n", track + 1, kTrackNames[track], n, total, channels);
+}
+#endif
 
 void load_into_engine() {
     post(Cmd::stop, 0, 0, 1);
@@ -269,8 +359,12 @@ void load_into_engine() {
     g_engine.performance_changed();
     post(Cmd::project_loaded);
     run_blocks(20);
-    for (int t = 0; t < kTracks; t++)
+    for (int t = 0; t < kTracks; t++) {
         if (kImportTracks[t].wav) load_sample(t, kImportTracks[t].wav);
+#ifdef STRATA_IMPORT_ZONES
+        else if (g_project.kit.tracks[t].zone_count > 0) load_zones(t);
+#endif
+    }
 }
 
 struct Stats { double peak, rms; };

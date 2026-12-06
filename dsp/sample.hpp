@@ -141,6 +141,10 @@ public:
     // of the zone plays it. Ignored past the zones loaded.
     void set_zone_field(int index, ZoneField field, uint32_t value);
     int zone_count() const { return zone_count_; }
+    // How many sounds a trig's note picks among, as machine_folds_note and TRANSPOSE read it: a
+    // track of two or more zones its zones (the note picks one, so it is never folded into the
+    // key or moved), any other the SLC knob's slices.
+    int note_picks() const { return zone_count_ >= 2 ? zone_count_ : slices_; }
     // The zone the last trigger played, whose window wave_view shows.
     int zone_view() const { return zone_view_; }
     void set_tick_frames(float frames) override;

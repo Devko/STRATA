@@ -4174,10 +4174,10 @@ void Engine::span_tick(uint32_t tick, uint32_t frame) {
 
 // TRANSPOSE (core/transpose.hpp): `note` as `track` plays it now, through the key or by
 // semitones. Unmoved at rest and on every track that does not fold into the scale; SAMPLE asks
-// its slice count as the fold does.
+// its slice or zone count as the fold does.
 uint8_t Engine::transposed(int track, uint8_t note) const {
     if (transpose_ == 0 || machines_[track] == nullptr ||
-        !transpose_moves(machine_id_[track], pool_[track].sampler.slices())) {
+        !transpose_moves(machine_id_[track], pool_[track].sampler.note_picks())) {
         return note;
     }
     return transpose_apply(note, transpose_, transpose_semis_, key_root(), int(key_scale()));
@@ -4648,8 +4648,9 @@ void Engine::fire(const StepEvent &event) {
 
         // The note is folded into the key on a MELODIC track and left alone on every other
         // kind; `machine_folds_note` (core/project.hpp) says which, and why. Both VAs and GRAIN
-        // fold, SAMPLE folds only while unsliced -- its slice count is read after the prepare
-        // above, so a locked or scene-moved SLC counts -- and the drums never do.
+        // fold, SAMPLE folds only while unsliced and without zones -- its slice count is read
+        // after the prepare above, so a locked or scene-moved SLC counts -- and the drums never
+        // do.
         //
         // History: `core/chord`'s `chord_expand` folds the step's note even for a type-`none`
         // chord, so before this the same step data played folded on a POLY track and as written
@@ -4657,7 +4658,7 @@ void Engine::fire(const StepEvent &event) {
         const Pattern &folding = playing;
         const uint8_t key_root_now = key_root();
         const int key_scale_now = int(key_scale());
-        const int slices = pool_[track].sampler.slices();
+        const int slices = pool_[track].sampler.note_picks();
         const uint8_t folded = machine_folds_note(machine_id_[track], slices)
                                    ? scale_fold(event.note, key_root_now, key_scale_now)
                                    : event.note;
