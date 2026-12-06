@@ -320,6 +320,30 @@ constexpr SoundPreset kMonoPresets[] = {
     // A rubber bass: a square, short, resonant, a quick sweep. The offbeat techno bass. More
     // drive and its own filter decay (FDE 40) for bite, TON 76 under the kick.
     {"RUBBER", {64, 40, 46, 80}, {40, 76, 0, 0}, {38, 80, 0, 127}, NO_ASR, {32, 0, 60, 70}},
+    // SIGNATURE (2026-12-06): four sounds after named styles, each fitted to reference one-shots
+    // from RY Elysium's Afterlife-style Serum renders (harmonics 1-16, the envelope's first 1.2 s
+    // and the brightness at 30 and 150 ms, all at the reference's own F) by a search over the
+    // knobs, then rounded by hand to values that play across the keyboard. The numbers after
+    // each name are that distance, the best older preset's first: lower is closer. Where the fit
+    // and the style's published recipe disagreed, the recipe won.
+    //
+    // Modern acid, as Charlotte de Witte and Regal play it: the 303 line held open and squelching
+    // rather than a short blip -- SUS and FSU keep the resonant peak up for the step's LEN, a long
+    // filter decay, RES just under self-oscillation and a little drive. Run it into the chain's
+    // reverb and delay. 51 -> 15 against three acid one-shots (ACID, the closest older one, 51).
+    {"ACIDLD", {64, 20, 44, 106}, {72, 82, 0, 0}, {89, 90, 0, 79}, {4, 32, 8, 112}, {0, 0, 0, 20}},
+    // A ladder bass after Stephan Bodzin's Minimoog lines: two saws a little apart over a strong
+    // sub, the 24 dB filter low with moderate resonance, a medium sweep, a touch of glide, driven
+    // hard. Held for its LEN. Put a slow LFO on CUT for his moving sequences. 17 -> 14.
+    {"LADDER", {64, 20, 40, 30}, {72, 74, 0, 0}, {48, 64, 20, 108}, {0, 86, 24, 30}, {0, 32, 88, 105}},
+    // A dark reese for Moderat-style and broken techno: a pulse and a second oscillator 25 cents
+    // apart beating slowly, the 24 dB filter half open with resonance, held open, driven. No sub:
+    // put SUB or a second track under it. 18 -> 13.
+    {"DRKRSE", {64, 20, 76, 66}, {64, 76, 0, 0}, {56, 76, 0, 83}, {0, 98, 30, 115}, {60, 36, 0, 92}},
+    // The Afterlife lead (Tale Of Us, Anyma): a thin pulse synced over its partner, the 12 dB
+    // filter high with resonance, held, a long filter decay that stays open (FSU), a little glide
+    // and real drive. Wants the reverb send up and the delay. 21 -> 13.
+    {"DARKLD", {64, 70, 88, 74}, {85, kToneFlat, 0, 0}, {84, 66, 30, 71}, {0, 84, 40, 105}, {75, 100, 22, 108}},
 };
 
 // --- VA POLY: TUN MOD CUT RES / DEC ENV DET LVL, ASR, OSC (dsp/vapoly.cpp) ----
@@ -365,6 +389,26 @@ constexpr SoundPreset kPolyPresets[] = {
     // voice, no sub, the filter higher (CUT 76) with a wider, shorter sweep, a little drive and TON
     // 80 (a high-pass near 60 Hz) to keep it off the kick and bass. Scores 5.5 where STAB scores 10.
     {"TSTAB", {64, 70, 76, 40}, {0, 80, 0, 0}, {55, 75, 28, 102}, NO_ASR, {0, 0, 0, 30}},
+    // SIGNATURE (2026-12-06), fitted as VA MONO's are (core/sounds.cpp, VA MONO). Every fit
+    // pushed OS2 to its widest detune: the references are many-saw unisons. MIX's WID unison
+    // (64-127) did not bring them closer (the pluck and the stab measured 4-8 further off at 90),
+    // so these are voiced at WID 0; WID 1-63 changes nothing measurable.
+    //
+    // A detuned pluck, as Ben Böhmer, Afterlife and RÜFÜS DU SOL use for arps: two saws at the
+    // widest detune, the 24 dB filter bright with resonance, a short fall to a low sustain and a
+    // release that lets the notes overlap. Under a dotted-eighth delay. 32 -> 19.
+    {"SUPRPL", {64, 40, 94, 80}, {77, 82, 0, 0}, {32, 67, 30, 72}, {0, 50, 74, 10}, {0, 63, 0, 0}},
+    // The big rave stab of peak-time techno (Charlotte de Witte, Afterlife): two saws at the widest
+    // detune, bright, resonant and driven, held for the step's LEN and cut short. Play it as a
+    // fifth or a minor chord (CHORD 5TH, MIN). 30 -> 19.
+    {"BIGSTB", {64, 64, 90, 80}, {60, 78, 0, 0}, {118, 60, 56, 57}, {10, 127, 36, 57}, {0, 63, 0, 80}},
+    // A soft melodic-house pad (Ben Böhmer, Lane 8): two saws apart, the filter warm with little
+    // resonance and a gentle envelope, a slow swell and a long release, the sweep held (FSU).
+    // Chorus send and a long reverb. 12 -> 11.
+    {"SOFTPD", {64, 70, 77, 15}, VOICE, {98, 33, 101, 60}, {65, 120, 96, 84}, {0, 56, 0, 46}},
+    // Deep keys: a soft attack, a long fall, a narrow pulse and a detuned partner, resonant and
+    // driven. Afterlife's sad chords and Böhmer's piano-ish comps. 45 -> 19.
+    {"DEEPKY", {64, 70, 70, 70}, {78, kToneFlat, 0, 0}, {119, 84, 40, 54}, {40, 25, 72, 40}, {90, 59, 40, 88}},
 };
 
 // --- WAVE MONO: TBL POS CUT RES / DEC ENV MOT LVL, ASR, OSC WRP DET SUB GLD (dsp/va.cpp) ----
@@ -464,6 +508,15 @@ constexpr SoundPreset kWavePolyPresets[] = {
     // SINE), free of the tempo.
     {"SWIRL", {12, 0, 80, 20}, VOICE, {96, 30, 64, 66}, {80, 95, 90, 50}, {0, 40, 0, 0},
      {7, 16, 127, 64}},
+    // SIGNATURE (2026-12-06), fitted as VA MONO's are. A glassy pluck for melodic techno arps: the
+    // VOWELS/GROWL end of the tables, two readers apart, a bright resonant filter, a short fall
+    // to a held body and a long release. 56 -> 14 (WAVE POLY's PLUCK was the furthest of all).
+    {"GLASPL", {99, 70, 120, 60}, VOICE, {36, 72, 60, 72}, {4, 64, 74, 30}, {36, 38, 0, 5}},
+    // An airy pad (Böhmer, RÜFÜS DU SOL, ambient sets): the PWM table's widths, the Juno-style pad
+    // those records lean on, two readers beating, a slow swell, the filter fairly open with some
+    // resonance and an envelope that brightens the swell and holds (FSU), driven a little.
+    // The fit chose PWM over HARMONICS on its own. 17 -> 11.
+    {"AIRPAD", {12, 82, 92, 50}, VOICE, {120, 71, 55, 60}, {63, 103, 91, 114}, {15, 48, 0, 79}},
 };
 
 // --- FM4: ALG RAT IDX FBK / DEC IEN VEL LVL, ASR ATK SUS REL ISU, OSC DET FIN BRT CAR ----------
@@ -526,6 +579,13 @@ constexpr SoundPreset kFmPresets[] = {
      {2, 0, 0, 0}},
     // A tine: two pairs at 1:1 with DBL, glassy from the first turn of IDX, ringing.
     {"TINE", {72, 24, 45, 0}, FLAT, {100, 120, 90, 71}, NO_ASR, {25, 64, 50, 13}, {3, 0, 0, 0}},
+    // SIGNATURE (2026-12-06), fitted as VA MONO's are. Airy keys for melodic techno and house
+    // (Afterlife's and Ben Böhmer's chord keys): the full stack with feedback, which puts a breath
+    // of air over the tone as the references have (4 kHz up within 1 dB of them), a softer strike,
+    // a long ring with the index falling over it, wide detune. 62 -> 11 against two keys one-shots
+    // (EPIANO, built for the classic bark, 62).
+    {"AIRKEY", {5, 24, 95, 56}, FLAT, {116, 96, 120, 57}, {30, 0, 70, 42}, {75, 64, 60, 13},
+     {0, 40, 0, 0}},
 };
 
 // --- GRAIN: POS SIZ DEN SPR / PIT SHP DEC LVL / ATK SUS REL --- / SCN PSP (dsp/grain.cpp) ----

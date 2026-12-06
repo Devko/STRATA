@@ -6,6 +6,15 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Added
+
+- **Signature sounds in SOUNDS** (11 presets). VA MONO: ACIDLD (modern acid lead, held open),
+  LADDER (a Minimoog-style rolling bass), DRKRSE (a dark reese), DARKLD (the melodic techno lead).
+  VA POLY: SUPRPL (a wide detuned pluck), BIGSTB (the peak-time rave stab), SOFTPD (a soft
+  melodic-house pad), DEEPKY (detuned keys). WAVE POLY: GLASPL (a glassy pluck), AIRPAD (an airy
+  PWM pad). FM4: AIRKEY (airy chord keys). Each is fitted to Afterlife-style reference one-shots
+  and plays about as loud as the rest of its list. Existing sounds and projects are unchanged.
+
 ### Fixed
 
 - **RESAMPLE's take picture while a take is armed or recording.** Turning the length knob during

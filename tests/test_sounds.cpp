@@ -17,6 +17,7 @@
 #include "snare.hpp"
 #include "hat.hpp"
 #include "va.hpp"
+#include "vapoly.hpp"
 #include "chain.hpp"
 
 #include <cmath>
@@ -56,8 +57,8 @@ TEST(sounds_every_machine_that_makes_sound_from_knobs_has_a_list_and_the_rest_no
                          id == MachineId::grain;
         CHECK_EQ(sound_preset_count(uint8_t(m)) > 0, has);
         CHECK_EQ(sound_preset_writes(uint8_t(m)) != 0, has);
-        // AS WAS and at most two pages of the SOUNDS list, which scrolls (the VAs have more).
-        CHECK(sound_preset_count(uint8_t(m)) <= 15);
+        // The SOUNDS list scrolls; 18 keeps it to about three screens (the VAs have the most).
+        CHECK(sound_preset_count(uint8_t(m)) <= 18);
         if (has) CHECK(sound_preset_count(uint8_t(m)) >= 5);
     }
     CHECK(sound_preset(uint8_t(MachineId::kick), -1) == nullptr);
@@ -742,4 +743,99 @@ void check_list_level(MachineId machine, float within) {
 TEST(sounds_snare_and_hat_presets_sit_near_the_factory_sound) {
     check_list_level<Snare>(MachineId::snare, 3.5f);
     check_list_level<Hat>(MachineId::hat, 3.5f);
+}
+
+// The signature sounds (2026-12-06) were fitted to reference one-shots that hold their squelch
+// and brightness over the note, where the older ACID falls back to a dull thud within 100 ms (its
+// sweep is 303-short). ACIDLD's held filter (SUS, FSU) keeps the top: more of a held C3's energy
+// above 1 kHz in its second 100 ms than ACID's.
+TEST(sounds_signature_acid_holds_its_squelch_where_acid_falls_away) {
+    static float x[14400];
+    auto late_top = [&](const char *name) {
+        drum_hit<VaMono>(named(MachineId::va_mono, name), x, 14400, 48, 12000);
+        return band_energy(x + 4800, 0, 4800, 1000.0f, true) / band_energy(x + 4800, 0, 4800, 1.0f, true);
+    };
+    const float acid = late_top("ACID"), held = late_top("ACIDLD");
+    if (std::getenv("STRATA_LEVELS")) std::printf("ACID %.3f ACIDLD %.3f\n", double(acid), double(held));
+    CHECK(held > 2.0f * acid);
+}
+
+// And each was level-matched to its list on a phrase (BS.1770, against the median of the older
+// sounds that play the same part). Here the same phrases, through the machine alone (drum_hit's
+// chain reads a VA's FDE byte as drive): a rolling 16th line at F2 on VA MONO, offbeat triads on
+// VA POLY, loudest 400 ms. The new sounds sit within the older ones' spread, a few dB of their middle.
+namespace {
+
+template <class M>
+float phrase_db(const SoundPreset &s, bool chords) {
+    static float x[96000];
+    TrackParams p{};
+    for (int i = 0; i < 4; i++) {
+        p.set(i, s.src[i]);
+        p.set(4 + i, s.fltr[i]);
+        p.set(8 + i, s.amp[i]);
+        p.set(24 + i, s.asr[i]);
+        p.set(28 + i, s.osc[i]);
+    }
+    M m;
+    m.init(48000.0f);
+    constexpr int kStep = 5714;   // a 16th at 126 BPM
+    static const int kLine[16] = {41, 41, 53, 41, 44, 41, 53, 48, 41, 41, 51, 41, 44, 53, 41, 39};
+    for (float &v : x) v = 0.0f;
+    for (int b = 0; b < 96000 / 64; b++) {
+        m.prepare(p);
+        for (int k = 0; k < 16; k++) {
+            const int at = chords ? (4 * (k / 2) + 2) * kStep : k * kStep;
+            if (chords && (k & 1)) continue;
+            if (at < b * 64 || at >= b * 64 + 64) continue;
+            static const int kTriad[3] = {0, 3, 7};
+            for (int v = 0; v < (chords ? 3 : 1); v++) {
+                Trig t;
+                t.note = uint8_t(chords ? 53 + kTriad[v] : kLine[k]);
+                t.velocity = 100;
+                t.frame = uint32_t(at - b * 64);
+                t.gate_frames = uint32_t(chords ? kStep * 3 / 2 : kStep * 4 / 5);
+                m.trigger(t);
+            }
+        }
+        m.render_add(x + b * 64, 64);
+    }
+    double best = 0.0;
+    for (int at = 0; at + 19200 <= 96000; at += 960) {
+        double sum = 0.0;
+        for (int i = at; i < at + 19200; i++) sum += double(x[i]) * double(x[i]);
+        best = sum > best ? sum : best;
+    }
+    return float(10.0 * std::log10(best + 1e-20));
+}
+
+template <class M>
+void check_signature_level(MachineId machine, bool chords, const char *const *older, int n_older,
+                           const char *const *signature, int n_signature) {
+    float lo = 1e9f, hi = -1e9f, mid = 0.0f;
+    for (int i = 0; i < n_older; i++) {
+        const float d = phrase_db<M>(named(machine, older[i]), chords);
+        lo = d < lo ? d : lo;
+        hi = d > hi ? d : hi;
+        mid += d / float(n_older);
+    }
+    for (int i = 0; i < n_signature; i++) {
+        const float d = phrase_db<M>(named(machine, signature[i]), chords);
+        if (std::getenv("STRATA_LEVELS"))
+            std::printf("%-6s %+5.1f dB (older %+5.1f to %+5.1f)\n", signature[i], double(d - mid),
+                        double(lo - mid), double(hi - mid));
+        CHECK(d > lo - 1.5f && d < hi + 1.5f);
+        CHECK(d - mid < 4.0f && d - mid > -4.0f);
+    }
+}
+
+}  // namespace
+
+TEST(sounds_signature_synths_play_about_as_loud_as_their_lists) {
+    static const char *const kMonoOld[] = {"ROLL", "ACID", "ACIDSQ", "FAT", "REESE", "PLUCK", "GLIDE", "RUBBER", "DUBBAS"};
+    static const char *const kMonoNew[] = {"ACIDLD", "LADDER", "DRKRSE"};
+    check_signature_level<VaMono>(MachineId::va_mono, false, kMonoOld, 9, kMonoNew, 3);
+    static const char *const kPolyOld[] = {"STAB", "RAVE", "PLUCK", "DUBCHD", "TSTAB", "KEYS"};
+    static const char *const kPolyNew[] = {"SUPRPL", "BIGSTB", "DEEPKY"};
+    check_signature_level<VaPoly>(MachineId::va_poly, true, kPolyOld, 6, kPolyNew, 3);
 }

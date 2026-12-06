@@ -3866,3 +3866,14 @@ PLAY the demo.
 - OK twice on TECHNO: it opens and plays at 132. Change something, save, then ADD STARTERS again:
   `STARTERS ALL THERE`, and TECHNO keeps the change. Delete DUB, ADD STARTERS: `ADDED 1 9
   THERE`. `____`
+
+**W134. Signature sounds (5 min).** A01 playing, the reverb and delay sends where the factory has
+them.
+- Track 5, SOUNDS ACIDLD: a squelching acid line that stays open over each step and does not
+  click or clip; ACID beside it is shorter and duller. Track 6, LADDER then DRKRSE: a driven rolling
+  bass, then a darker beating one, neither booming under the kick. `____`
+- Track 7, SUPRPL, BIGSTB, DEEPKY in turn: a wide pluck, a big bright stab, soft keys, all about as
+  loud as STAB. A05: track 7 to SOFTPD, a soft pad as loud as PAD. `____`
+- A track switched to WAVE POLY, GLASPL then AIRPAD; one to FM4, AIRKEY: nothing harsh above the
+  tone on a chord at C5, no level jump. The SOUNDS list scrolls to all 18 VA MONO entries. `____`
+
