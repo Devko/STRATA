@@ -47,8 +47,9 @@ the top of `docs/UNIT_CHECKLIST.md` is the next pass.
    the Apps page without them), then the walkthrough at the top of `docs/UNIT_CHECKLIST.md`:
    N1-N7, the smoke test S1-S20 and the W items, on a cl6x build from `main` with Enaga 0.5.0
    firmware.
-2. **Write the readings down where they belong**: unit rows in `docs/BUDGET.md` (MAX from SETUP
-   on A01 and on GENERATE, to pin both ratios), ticks in the reference half of
+2. **Write the readings down where they belong**: unit rows in `docs/BUDGET.md` (BENCH on
+   SETUP, W134, writes A01, GEN ALL and three more cases to `BENCH.TXT`; its table in "BENCH"
+   pins the emulator-to-unit ratios), ticks in the reference half of
    `docs/UNIT_CHECKLIST.md`, the Unit column of `docs/FEATURES.md`, and anything odd as an issue
    or a thread.
 3. **Settle the provisional numbers** from those readings: `kPolyVoiceBudget = 12`, the CPU
