@@ -6,16 +6,24 @@ A map (JSON) says which of the set's tracks become each of STRATA's eight, and h
   mono    the notes of MIDI tracks on a mono synth (VA MONO, WAVE MONO): one note a step
   poly    the notes as chords on VA POLY, WAVE POLY or FM4 (grid.poly)
   hits    one-shots on a SAMPLE track: every distinct hit of the source tracks (a Simpler's
-          notes, an audio clip, or the hits found in a long consolidated clip) becomes a slice
-          of one WAV, and each hit a trig on its slice (note 60 + slice)
+          notes, an audio clip, or the hits found in a long consolidated clip) becomes a zone,
+          its own WAV at its own length (mono when the source is), MODE ONE, and each hit a
+          trig on its zone (note 60 + zone - 1)
   blocks  audio loops on a SAMPLE track: the source tracks mixed and cut into blocks of
-          block_bars; every distinct block becomes a slice, and each block a trig at its start
+          block_bars; every distinct block becomes a zone, MODE BAR of block_bars (1, 2, 4 or
+          8; ONE for other lengths) in CHK group 1, and each block a trig at its start. Where
+          the set falls silent after a block, a trig on a short silent zone (<NAME>STOP.WAV)
+          ends the loop, so such a track holds 15 blocks
 
 Then the song is cut into 64-step patterns, identical ones kept once, and the order becomes the
-chain. Out come the slices' WAVs (for /SAMPLES/<PROJECT>/ on the card) and project.inc, which
-import_project.cpp turns into the project files and renders (build_import.sh does both).
+chain. Out come the zones' WAVs (samples/<NAME>/, for /SAMPLES/<PROJECT>/<NAME>/ on the card)
+and project.inc, which import_project.cpp turns into the project files and renders
+(build_import.sh does both).
 
-    python tools/midi_import/als2strata.py MAP.json OUTDIR
+    python tools/midi_import/als2strata.py MAP.json OUTDIR [--merged]
+
+--merged writes a hits or blocks track as one WAV of equal slices (samples/<NAME>.WAV) instead,
+the importer's output before zones, for an A/B against older renders.
 
 MAP.json (paths may be absolute; "from" names are the set's track names):
 
@@ -52,6 +60,10 @@ RATE = als_bounce.RATE
 STEPS_PER_BAR = 16
 PATTERN_STEPS = 64
 SLICES_MAX = 16
+# core/project.hpp's zone MODE bytes (kZoneModeOne ...), and the BAR mode of each block length.
+ZONE_MODES = {'one': 0, 'loop': 1, 'bar1': 2, 'bar2': 3, 'bar4': 4, 'bar8': 5}
+BAR_MODES = {1: 'bar1', 2: 'bar2', 4: 'bar4', 8: 'bar8'}
+STOP_FRAMES = 64      # the silent zone that ends a BAR loop: more than the sampler's kMinFrames
 SCALES = {'chromatic': 0, 'minor': 1, 'major': 2, 'dorian': 3, 'phrygian': 4}   # core/scale.hpp Scale ids used here
 MACHINES = {'kick': 0, 'snare': 1, 'hat': 2, 'perc': 3, 'sample': 4, 'grain': 5, 'va_mono': 6,
             'va_poly': 7, 'wave_mono': 9, 'wave_poly': 10, 'fm': 11}
@@ -257,10 +269,11 @@ def onsets(stem, max_frames, min_gap):
 
 # --- tracks to steps --------------------------------------------------------
 
-def steps_for(data, spec, t0, t1, frames, outdir, project):
-    """The track's StepNotes on the song's timeline, and, for a SAMPLE track, its WAV."""
+def steps_for(data, spec, t0, t1, frames, outdir, project, merged=False):
+    """The track's StepNotes on the song's timeline, and, for a SAMPLE track, its zones' WAVs (or
+    with `merged`, one WAV of equal slices)."""
     mode = spec['mode']
-    info = {'slices': 0, 'wav': None, 'gain': 1.0}
+    info = {'slices': 0, 'wav': None, 'gain': 1.0, 'zones': None}
     if mode in ('mono', 'poly'):
         notes = grid.as_notes(notes_of(data, spec, t0, t1, frames))
         steps = grid.quantize(notes, offset_beats=t0, max_length_steps=spec.get('max_length_steps'))
@@ -290,7 +303,11 @@ def steps_for(data, spec, t0, t1, frames, outdir, project):
                 best[s.step] = s
         steps = [best[k] for k in sorted(best)]
         steps = [grid.replace(s, length=8) for s in steps]
-        info.update(write_slices(slices, outdir, project, spec['name'], spec.get('max_seconds', 2.0)))
+        if merged:
+            info.update(write_slices(slices, outdir, project, spec['name'], spec.get('max_seconds', 2.0)))
+        else:
+            zones = [{'sound': x, 'mode': 'one', 'choke': 0} for x in slices]
+            info.update(write_zones(zones, outdir, project, spec['name'], spec.get('max_seconds', 2.0)))
         info['tolerance'] = tol
         return steps, info
     if mode == 'blocks':
@@ -302,22 +319,54 @@ def steps_for(data, spec, t0, t1, frames, outdir, project):
             if buf is not None:
                 mix += buf
         block_frames = int(round(bars * 4 * spb * RATE))
-        blocks, at = [], []
-        for b in range(int(math.ceil(frames / block_frames))):
-            x = mix[b * block_frames:(b + 1) * block_frames]
-            if level(x) < 1e-3:
-                continue
-            x = np.pad(x, ((0, block_frames - len(x)), (0, 0)))
-            blocks.append(x)
-            at.append(b * bars * STEPS_PER_BAR)
-        if not blocks:
+        steps, sounds, tol = cut_blocks(mix, block_frames, bars, spec.get('tolerance', 3.0), merged)
+        if not steps:
             return [], info
-        reps, group, tol = cluster(blocks, spec.get('tolerance', 3.0))
-        steps = [grid.StepNote(step=s, note=60 + g, vel=100, length=8) for s, g in zip(at, group)]
-        info.update(write_slices([blocks[r] for r in reps], outdir, project, spec['name'], None))
+        if merged:
+            info.update(write_slices(sounds, outdir, project, spec['name'], None))
+        else:
+            info.update(write_zones(sounds, outdir, project, spec['name'], None))
         info['tolerance'] = tol
         return steps, info
     raise SystemExit(f"unknown mode {mode!r}")
+
+
+def cut_blocks(mix, block_frames, bars, tolerance, merged=False):
+    """The blocks track's steps and sounds from its mix: every distinct block of block_frames, a
+    trig at each block's start (note 60 + its sound). Returns (steps, sounds, tolerance): with
+    `merged` the sounds are the slices' audio, otherwise zone dicts (sound, mode, choke) for
+    write_zones. As zones, a block is a BAR loop in CHK group 1, which plays on until something
+    cuts it: where the mix falls silent after a block, a trig on a short silent zone does."""
+    blocks, at, stops = [], [], []
+    heard = False
+    for b in range(int(math.ceil(len(mix) / block_frames))):
+        x = mix[b * block_frames:(b + 1) * block_frames]
+        if level(x) < 1e-3:
+            if heard:
+                stops.append(b * bars * STEPS_PER_BAR)
+            heard = False
+            continue
+        heard = True
+        x = np.pad(x, ((0, block_frames - len(x)), (0, 0)))
+        blocks.append(x)
+        at.append(b * bars * STEPS_PER_BAR)
+    if not blocks:
+        return [], [], tolerance
+    bar_mode = not merged and bars in BAR_MODES
+    if not bar_mode:
+        stops = []
+    reps, group, tol = cluster(blocks, tolerance, SLICES_MAX - (1 if stops else 0))
+    steps = [grid.StepNote(step=s, note=60 + g, vel=100, length=8) for s, g in zip(at, group)]
+    steps += [grid.StepNote(step=s, note=60 + len(reps), vel=100, length=8) for s in stops]
+    steps.sort(key=lambda s: s.step)
+    if merged:
+        return steps, [blocks[r] for r in reps], tol
+    mode = BAR_MODES[bars] if bar_mode else 'one'
+    zones = [{'sound': blocks[r], 'mode': mode, 'choke': 1} for r in reps]
+    if stops:
+        zones.append({'sound': np.zeros((STOP_FRAMES, 2), dtype=np.float32), 'mode': 'one',
+                      'choke': 1, 'leaf': 'STOP'})
+    return steps, zones, tol
 
 
 def write_slices(slices, outdir, project, name, max_seconds):
@@ -341,6 +390,40 @@ def write_slices(slices, outdir, project, name, max_seconds):
     als_bounce.write_wav(path, data * norm)
     return {'slices': len(slices), 'wav': path, 'card': f"/SAMPLES/{project}/{leaf}",
             'gain': 1.0 / norm, 'slice_seconds': n / RATE}
+
+
+def is_mono(x):
+    """True when both channels carry the same signal (a mono source, panned centre)."""
+    return len(x) == 0 or float(np.max(np.abs(x[:, 0] - x[:, 1]))) < 1e-6
+
+
+def write_zones(zones, outdir, project, name, max_seconds):
+    """One WAV per zone in samples/<NAME>/ (the card's /SAMPLES/<PROJECT>/<NAME>/), each its own
+    length (cut at max_seconds with a short fade), mono when its source is. One gain for the
+    track, so the zones keep the set's balance between them: the loudest peak at -1 dBFS, and the
+    fader gives the rest back, as write_slices does. Returns the zone list for project.inc."""
+    folder = name[:8].upper()
+    cap = int(max_seconds * RATE) if max_seconds else None
+    cut = []
+    for z in zones:
+        x = z['sound'] if cap is None else z['sound'][:cap]
+        x = x.copy()
+        fade = min(240, len(x) // 4)
+        if cap is not None and len(z['sound']) >= cap and fade:     # cut there, or by hit_events
+            x[-fade:] *= np.linspace(1, 0, fade, dtype=np.float32)[:, None]
+        cut.append(x)
+    peak = max((float(np.max(np.abs(x))) for x in cut if len(x)), default=0.0) or 1.0
+    norm = 0.89 / peak
+    out = []
+    for i, (z, x) in enumerate(zip(zones, cut)):
+        leaf = f"{folder}{z.get('leaf', f'{i + 1:02d}')}.WAV"
+        path = os.path.join(outdir, 'samples', folder, leaf)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        als_bounce.write_wav(path, (x[:, 0] if is_mono(x) else x) * norm)
+        out.append({'wav': path, 'card': f"/SAMPLES/{project}/{folder}/{leaf}",
+                    'mode': ZONE_MODES[z['mode']], 'choke': int(z['choke']), 'mono': is_mono(x)})
+    return {'slices': len(zones), 'wav': out[0]['wav'], 'card': out[0]['card'], 'zones': out,
+            'gain': 1.0 / norm, 'slice_seconds': max(len(x) for x in cut) / RATE}
 
 
 # --- patterns and the chain -------------------------------------------------
@@ -410,12 +493,22 @@ def emit(outdir, cfg, data, specs, results, starts, chain):
             lines.append(f"    {{{cpp_str(spec['name'][:8].upper())}, {MACHINES[machine]}, "
                          f"{cpp_str(spec['preset']) if spec.get('preset') else 'nullptr'}, "
                          f"{cpp_str(info['card']) if info['wav'] else 'nullptr'}, "
-                         f"{cpp_str(os.path.abspath(info['wav'])) if info['wav'] else 'nullptr'}, "
+                         f"{cpp_str(os.path.abspath(info['wav'])) if info['wav'] and not info['zones'] else 'nullptr'}, "
                          f"{info['slices']}, {lvl:.4f}f, {int(spec.get('pan', 64))}, "
                          f"{int(spec.get('duck', 0))}, {int(spec.get('sna', 0))}, {int(spec.get('snb', 0))}}},")
         else:
             lines.append('    {"---", 0, nullptr, nullptr, nullptr, 0, 0.0f, 64, 0, 0, 0},')
     lines.append("};")
+    # A hits or blocks track's files as zones (the default; --merged writes one sliced WAV):
+    # the track's card path above is its zone 1.
+    zones = [(i, z) for i, (_, info) in enumerate(results) for z in (info['zones'] or [])]
+    if zones:
+        lines.append("#define STRATA_IMPORT_ZONES 1")
+        lines.append("struct ImportZone { int track; const char *card; const char *wav; int mode, choke; };")
+        lines.append("const ImportZone kImportZones[] = {")
+        lines += [f"    {{{i}, {cpp_str(z['card'])}, {cpp_str(os.path.abspath(z['wav']))}, {z['mode']}, {z['choke']}}},"
+                  for i, z in zones]
+        lines.append("};")
     params = []
     for i, spec in enumerate(specs):
         for slot, value in spec.get('params', {}).items():
@@ -443,6 +536,8 @@ def emit(outdir, cfg, data, specs, results, starts, chain):
 
 
 def main(argv):
+    merged = '--merged' in argv
+    argv = [a for a in argv if a != '--merged']
     if len(argv) < 3:
         sys.stderr.write(__doc__)
         return 2
@@ -460,13 +555,17 @@ def main(argv):
     frames = int(round((t1 - t0) * 60.0 / data['tempo'] * RATE))
     results = []
     for spec in specs:
-        steps, info = steps_for(data, spec, t0, t1, frames, outdir, cfg['project'])
+        steps, info = steps_for(data, spec, t0, t1, frames, outdir, cfg['project'], merged)
         lk = locks_for(spec, first)
         trigs = {s.step for s in steps}
         info['locks'] = sorted((st, slot, v) for (st, slot), v in lk.items() if st in trigs)
         results.append((steps, info))
         extra = ''
-        if info['wav']:
+        if info['zones']:
+            mono = sum(z['mono'] for z in info['zones'])
+            extra = (f", {info['slices']} zones up to {info['slice_seconds']:.2f} s ({mono} mono), tolerance "
+                     f"{info['tolerance']:.1f} dB, gain {20 * math.log10(info['gain']):+.1f} dB")
+        elif info['wav']:
             extra = (f", {info['slices']} slices of {info['slice_seconds']:.2f} s, tolerance "
                      f"{info['tolerance']:.1f} dB, gain {20 * math.log10(info['gain']):+.1f} dB")
         print(f"{spec['name']:8} {spec['mode']:6} {len(steps):5} steps{extra}")
@@ -476,9 +575,10 @@ def main(argv):
     if len(starts) > 128 or len(chain) > 64:
         raise SystemExit("too many patterns or chain entries: STRATA holds 128 patterns and 64 entries")
     emit(outdir, cfg, data, specs, results, starts, chain)
-    samples = [r[1] for r in results if r[1]['wav']]
-    mib = sum(os.path.getsize(s['wav']) for s in samples) / 2 ** 20
-    print(f"wrote {outdir}/project.inc and {len(samples)} samples, {mib:.1f} MiB (64 MiB sample memory)")
+    files = [z['wav'] for r in results for z in (r[1]['zones'] or [])]
+    files += [r[1]['wav'] for r in results if r[1]['wav'] and not r[1]['zones']]
+    mib = sum(os.path.getsize(f) for f in files) / 2 ** 20
+    print(f"wrote {outdir}/project.inc and {len(files)} samples, {mib:.1f} MiB (64 MiB sample memory)")
     return 0
 
 

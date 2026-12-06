@@ -5909,6 +5909,40 @@ TEST(storage_a_zone_track_loads_every_file_into_one_range) {
     CHECK_EQ(loop.sample_frames(), 600);
 }
 
+// A zone track's note picks the zone, so the key never folds it and TRANSPOSE never moves it, as
+// on a sliced track (machine_folds_note): E4 in C minor plays zone 5, not D#4's zone 4. Whatever
+// SLC's knob holds, which a zone track ignores. An imported song in A# minor played the wrong hit.
+TEST(storage_a_zone_tracks_note_is_not_folded_into_the_key) {
+    clean();
+    FakeHost &host = FakeHost::the();
+    const char *names[] = {"/SAMPLES/ZF1.WAV", "/SAMPLES/ZF2.WAV", "/SAMPLES/ZF3.WAV",
+                           "/SAMPLES/ZF4.WAV", "/SAMPLES/ZF5.WAV"};
+    for (const char *n : names) make_wav(n, 48000, 1, 16, 2400);
+    zone_track(names, 5);
+    CHECK(load_sample(kLoopTrack));
+    pump(2);
+    CHECK_EQ(loop_sampler().zone_count(), 5);
+    post(Cmd::set_param, kLoopTrack, 0, 3, 0);        // SLC: one slice, which folds a plain file
+    post(Cmd::set_root, 0, 0, 0);
+    post(Cmd::set_scale, 0, 0, uint8_t(Scale::minor));
+    post(Cmd::toggle_trig, uint8_t(kLoopTrack), 0);
+    post(Cmd::step_field_delta, uint8_t(kLoopTrack), 0, uint8_t(StepField::note), 4);
+    pump(2);
+    CHECK(!scale_contains(64, engine().pattern().root, int(engine().pattern().scale)));
+
+    post(Cmd::set_transpose, 0, 0, uint8_t(int8_t(-5)), 1);    // semitones, which a fold would follow
+    pump(2);
+    host.set_running(true);
+    host.deliver_tick(0, 0);
+    pump(2);
+    CHECK_EQ(int(engine().sent_note(kLoopTrack)), 64);
+    CHECK_EQ(loop_sampler().zone_view(), 4);
+    post(Cmd::set_transpose, 0, 0, 0, 1);
+    host.set_running(false);
+    post(Cmd::stop, 0, 0, 1);
+    CHECK(settle());
+}
+
 TEST(storage_a_stereo_zone_widens_the_mono_ones_in_place) {
     clean();
     g_ramp = true;

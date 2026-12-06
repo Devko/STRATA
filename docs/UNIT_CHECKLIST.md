@@ -3903,3 +3903,16 @@ edit not saved yet (note which).
   `____ %`. `____`
 - Run it again and press CLR during A04: `BENCH STOPPED`, the file has A01 and `SKIPPED` for the
   rest, and the project is back. `____`
+**W136. An imported song's zones (5 min).** On the PC, a song re-imported by
+`tools/midi_import/als2strata.py` (DEMO1 or OPERATOR from `D:\DEV\STRATA-songs`): copy its
+`card/` folder to the card's root, so `/SAMPLES/<SONG>/<TRACK>/` holds a folder of WAVs a SAMPLE
+track. Open the song.
+- The tracks load without `NO ROOM`; EDIT SRC on a hits or blocks track reads `Z1/<count>` on
+  its file line. `____`
+- PLAY: it sounds as the render (`audio/<SONG>_ARRANGEMENT.wav`) does, hits and loops in time. On
+  a blocks track, a loop stops where the song falls silent and does not run on. `____`
+- Track menu, ZONES on a blocks track: the zones read BAR4 (or the song's block length), CHK 1,
+  the last `...STOP.WAV` ONE. Halve the tempo at a loop's start: the loop slows with it and stays on
+  the bars. `____`
+- KEYS on the hits track (the song is in A# minor): C4 up to the last zone, each key its own hit,
+  E4 too (out of the key), none playing its neighbour's. `____`
