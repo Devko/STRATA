@@ -13,6 +13,16 @@ the project file format or the controls.
   mean and p99 per case to `/ENAGA/DATA/STRATA/BENCH.TXT`, then opens your project again. D sets
   the bars measured per case (8 to start); CLR stops a run. For comparing one card's load with
   the next, and the unit with the emulator.
+- **Signature sounds in SOUNDS** (11 presets). VA MONO: ACIDLD (modern acid lead, held open),
+  LADDER (a Minimoog-style rolling bass), DRKRSE (a dark reese), DARKLD (the melodic techno lead).
+  VA POLY: SUPRPL (a wide detuned pluck), BIGSTB (the peak-time rave stab), SOFTPD (a soft
+  melodic-house pad), DEEPKY (detuned keys). WAVE POLY: GLASPL (a glassy pluck), AIRPAD (an airy
+  PWM pad). FM4: AIRKEY (airy chord keys). Each is fitted to Afterlife-style reference one-shots
+  and plays about as loud as the rest of its list. Existing sounds and projects are unchanged.
+- **SAT and ACC on the synth tracks.** SAT (SRC, knob D, on VA MONO, VA POLY, WAVE MONO and WAVE
+  POLY) drives the sound after the voice's filter, for the bite of a stab or a lead. ACC (AMP,
+  knob B, on VA MONO and WAVE MONO) is the acid box's accent sweep: accented notes swell the
+  filter, and a run of accents climbs higher each time. Both are 0 in every existing project.
 
 ### Fixed
 

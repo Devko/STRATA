@@ -402,10 +402,10 @@ MNO VA mono · PLY VA poly · WMN wavetable mono · WPL wavetable poly · FM4 fo
 | PRC | TUN, RAT ratio, IDX FM index, IDD index decay | DEC, SWP pitch sweep, SWT sweep time, LVL; NOIS: NSE noise mix (0 off, 64 noise under the full FM, 127 noise alone), NDC noise decay 3-800 ms (127 HOLD), NCL noise colour 400 Hz-12 kHz |
 | SMP | PIT pitch, STA start, LEN length, SLC slices (1 = one-shot; push D: AUTO cuts at the hits) | ATK attack, DEC, PLY play mode (fwd/loop/rev/rev loop), LVL |
 | GRN | POS position, SIZ grain size, DEN density, SPR spray | DEC (127 HOLD), PIT pitch, SHP grain shape, LVL; ENV: ATK SUS REL; OSC: SCN scan, PSP pitch spray |
-| MNO | TUN, MOD filter mode, TON tone; FLTR: CUT cutoff, RES resonance, ENV filter env amount, FDE filter decay | DEC, -, GLD glide, LVL (ENV page: ATK SUS REL FSU) |
-| PLY | TUN, MOD, TON; FLTR: CUT, RES, ENV, FDE | DEC, -, DET detune, LVL (ENV page: ATK SUS REL FSU) |
-| WMN | TBL table (CLS PWM SYN FMT RSW HRM FLD PHD FM1 TIN DGT VOW GRL EPN PLK MLT), POS position, TON; FLTR: CUT (LP24), RES, ENV, FDE | DEC, -, MOT envelope to position (`OFF` at 64, `+15`/`-15`), LVL (ENV, OSC and SCAN pages) |
-| WPL | TBL, POS, TON; FLTR: CUT, RES, ENV, FDE | DEC, -, MOT, LVL (ENV, OSC and SCAN pages; chords, shares the 12 POLY voices) |
+| MNO | TUN, MOD filter mode, TON tone, SAT saturation; FLTR: CUT cutoff, RES resonance, ENV filter env amount, FDE filter decay | DEC, ACC accent sweep, GLD glide, LVL (ENV page: ATK SUS REL FSU) |
+| PLY | TUN, MOD, TON, SAT; FLTR: CUT, RES, ENV, FDE | DEC, -, DET detune, LVL (ENV page: ATK SUS REL FSU) |
+| WMN | TBL table (CLS PWM SYN FMT RSW HRM FLD PHD FM1 TIN DGT VOW GRL EPN PLK MLT), POS position, TON, SAT; FLTR: CUT (LP24), RES, ENV, FDE | DEC, ACC, MOT envelope to position (`OFF` at 64, `+15`/`-15`), LVL (ENV, OSC and SCAN pages) |
+| WPL | TBL, POS, TON, SAT; FLTR: CUT, RES, ENV, FDE | DEC, -, MOT, LVL (ENV, OSC and SCAN pages; chords, shares the 12 POLY voices) |
 | FM4 | ALG algorithm `A1`-`A8`, RAT modulator ratio, IDX index, FBK feedback | DEC, IEN index envelope, VEL velocity to index, LVL (ENV, OSC and OPS pages; chords, shares the 12 POLY voices) |
 
 **Insert chain (every track):** FLTR = DRV drive, CUT cutoff, RES resonance, MOD filter mode

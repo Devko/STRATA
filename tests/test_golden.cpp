@@ -166,7 +166,12 @@ void golden_machine(const char *name, int which, const Trig *trigs, int count,
                     int frames = 24000) {
     static M machine;     // some machines are large; never on the stack
     machine.init(kRate);
-    const TrackParams p = patch(which);
+    TrackParams p = patch(which);
+    // Slot 7 is the insert chain's (MOD) on most machines, which no machine render reads; on VA
+    // MONO and WAVE MONO it is ACC, the accent sweep, which these renders predate. Every kit
+    // holds 0 there on those machines (D8 zeroed it), so 0 is the real sound; ACC has its own
+    // tests in tests/test_va.cpp.
+    p.set(7, 0);
     render(machine, p, trigs, count, frames);
     check_golden(name, g_out, frames);
 }
@@ -432,6 +437,7 @@ TEST(golden_dense_retriggers) {
         patches[2].set(i, uint8_t((i * 53 + 5) % 128));
         patches[3].set(i, uint8_t((i * 29 + 97) % 128));
     }
+    for (int which = 0; which < 4; which++) patches[which].set(7, 0);   // ACC off (golden_machine)
     for (int which = 0; which < 4; which++) {
         const TrackParams &p = patches[which];
         char name[40];
@@ -587,6 +593,7 @@ TEST(golden_wave_machines) {
     // Every table, each at a position of its own, the filter and warp from the scattered patch.
     for (int table = 0; table < kWaveTables; table++) {
         TrackParams p = patch(1 + table % 3);
+        p.set(7, 0);                                     // ACC off, as golden_machine says
         p.set(0, uint8_t(table * 8 + 4));                // TBL
         p.set(1, uint8_t((table * 41) % 128));           // POS
         char name[32];

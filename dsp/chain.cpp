@@ -58,6 +58,13 @@ namespace {
 // output cannot leave +-1 whatever the input is.
 constexpr float kDriveAsymmetry = 0.7f;
 constexpr float kDriveOctaves = 4.0f;       // +24 dB at DRV = 127
+// SAT, the drive on a synth track (D8, slot 6), gives most of its gain back after the clip: a
+// synth reaches the chain about 25 dB under full scale, so the drive is mostly gain, and SAT
+// without this made a stab 20 dB louder at the top. With the fader's gain at 2^(-0.85 x octaves)
+// it plays within about a dB of SAT 0 from 64 up on six presets (VA MONO, VA POLY, WAVE POLY; the
+// signature-sounds probes, 2026-12-06) and a little louder below, where the clip barely bends.
+// The other machines' DRV keeps its gain, as it always had.
+constexpr float kSatMakeup = 0.85f;
 // The DC blocker after it (chainloops.h): a corner of 8 Hz, 1 - 2 pi 8 / 48,000. Low enough to
 // leave a kick's 40-50 Hz alone (-0.1 dB, a few degrees), high enough that a held note's offset
 // is gone in a few tens of milliseconds. The rate is the platform's, fixed.
@@ -285,7 +292,10 @@ void InsertChain::prepare(const TrackParams &params, const ChainMix &mix, bool t
     const int fx = page_first(Page::fx);
 
     // --- drive: 0 is a true bypass, not unity gain through the clip -------------------------
-    const uint8_t drive = tone ? uint8_t(0) : params.get(fltr + 0);
+    // On a track with a voice filter (D8) it is SAT, slot 6, after the voice's own filter: the
+    // bite a stab or a lead gets from a distortion after its filter, which the voice's DRV,
+    // before the filter, cannot give. Slot 4 there is FDE, the machine's.
+    const uint8_t drive = params.get(fltr + (tone ? 2 : 0));
     const bool was_on = drive_on_;
     drive_on_ = drive != 0;
     // Back on after a bypass (a DRV lock of 0 on one step and not the next): the DC blocker's
@@ -297,9 +307,11 @@ void InsertChain::prepare(const TrackParams &params, const ChainMix &mix, bool t
         dc_r_[0] = 0.0f;
         dc_r_[1] = 0.0f;
     }
+    sat_makeup_ = 1.0f;
     if (drive_on_) {
         drive_pos_ = ed::exp2(float(drive) * (1.0f / 127.0f) * kDriveOctaves);
         drive_neg_ = drive_pos_ * kDriveAsymmetry;
+        if (tone) sat_makeup_ = ed::exp2(-kSatMakeup * float(drive) * (1.0f / 127.0f) * kDriveOctaves);
     }
 
     // --- filter ------------------------------------------------------------------------------
@@ -362,7 +374,8 @@ void InsertChain::prepare(const TrackParams &params, const ChainMix &mix, bool t
         pan_r = ed::sin_turns(turns);
     }
 
-    const float level = ed::clamp(mix.level, 0.0f, 4.0f);
+    // SAT's makeup rides on the fader (kSatMakeup), so the sends, post-fader, follow it too.
+    const float level = ed::clamp(mix.level, 0.0f, 4.0f) * sat_makeup_;
     target_l_ = pan_l * level;                 // pan and level are one multiply, at control rate
     target_r_ = pan_r * level;
     send_a_gain_ = level * params.unit(fx + 2);   // post-fader: the fader is in the send gain
@@ -443,7 +456,8 @@ void InsertChain::process(float *mono, int frames, const ChainOut &out) {
 
     // --- a bounce's tap: one copy, on one track, only while a take records it ------------------
     if (out.tap != nullptr) {
-        for (int i = 0; i < frames; i++) out.tap[i] = mono[i];
+        // SAT's makeup (kSatMakeup), which the fader carries, applies to the bounce too; 1 elsewhere.
+        for (int i = 0; i < frames; i++) out.tap[i] = mono[i] * sat_makeup_;
     }
 
     // --- duck: the mixer's one curve, this track's depth -------------------------------------
@@ -580,7 +594,7 @@ void InsertChain::process_pair(float *left, float *right, int frames, const Chai
     }
     // A bounce's tap: the pair's middle before the duck, as process() takes it.
     if (out.tap != nullptr) {
-        for (int i = 0; i < frames; i++) out.tap[i] = 0.5f * (left[i] + right[i]);
+        for (int i = 0; i < frames; i++) out.tap[i] = 0.5f * (left[i] + right[i]) * sat_makeup_;
     }
     if (duck_depth_ > 0.0f && out.duck != nullptr) {
         strata_chain_duck(left, out.duck, frames, duck_depth_);

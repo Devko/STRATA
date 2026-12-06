@@ -2492,16 +2492,18 @@ Where a PR's wall time goes on Roland's PC (16 threads, WSL, worktree on `D:`), 
 | `tools/build.sh`, cl6x, nothing cached | **138 s** | Enaga's build_app compiles every source one after the other |
 | `tools/build.sh`, GCC-only, nothing cached | 47 s | the same, without cl6x (35 s in a 4-core cloud session) |
 | `tools/build.sh`, whole-app cache hit | 2 s | |
-| one scenario, alone | 12-40 s | most of the 66; `visuals` 120-190 s, `gen`, `genload`, `freeze`, `ambient` 100-175 s |
+| one scenario, alone | 12-40 s | most of them; `visuals` 120-190 s, `gen`, `genload`, `freeze`, `ambient` 100-175 s |
 | one scenario, five runs at once | up to 226 s | `launch` took 49 s alone and 226 s when five threads ran scenarios at -j 4 |
-| full pass, `-j 4`, cl6x | about 15 min | sum of the scenario times about 3,000 s; twice that for both compilers |
+| full pass, `-j 4`, cl6x | about 15 min | 66 scenarios; sum of the scenario times about 3,000 s; twice that for both compilers |
+| full pass, `-j 2`, slot queue off | 1,010 s cl6x | 92 scenarios, 2026-12-02 (`docs/SCENARIO_LOG.md`) |
+| full pass, `-j 2`, one emulator slot | 2,693 s cl6x, 2,364 s GCC-only | 94 scenarios, 2026-12-04 (`docs/SCENARIO_LOG.md`) |
 
 So the scenarios are the cost, then the uncached cl6x build. What the check loop does about it
 (CLAUDE.md, "The check loop"):
 
 - **A PR runs `tools/scenarios.sh --changed`**: the scenarios naming a changed file, the load set
   after a DSP change and four smoke scenarios (`tools/scenario_pick.py`). A one-file core change
-  picks 5 of 66, a DSP file about 11, a change to the harness all of them. The full pass moved to
+  picks 4-6 of 94 (2026-12-06), a DSP file 9-15, a change to the harness all of them. The full pass moved to
   `main` after a batch of merges, before a card and before a release.
 - **Load baselines** (`tests/load_baselines.txt`, `tools/load_baseline.py`): every run checks each
   scenario's peak against its last accepted figure for that compiler and fails on a rise of more
