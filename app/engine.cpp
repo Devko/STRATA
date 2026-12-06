@@ -470,9 +470,24 @@ void Engine::mix_params_from_kit(int track) {
 void Engine::run_cpu_guard() {
     // The PREVIOUS block's cost, per mille. Enaga's own unit check app reads it from audio() the
     // same way; core/cpuguard.hpp says why it averages rather than reacting to one block.
-    const int level = cpu_guard_.update(enaga::audio_load());
+    const uint32_t load = enaga::audio_load();
+    const int level = cpu_guard_.update(load);
     if (level != guard_applied_) apply_cpu_guard(level);
     shed_poly_voices();
+    run_bench(load);
+}
+
+void Engine::run_bench(uint32_t load) {
+    // BENCH (Engine::bench_arm): a new generation empties the meter when it arms and is
+    // acknowledged when it disarms; in between, every block is counted. The meter is written
+    // here only, and the acknowledgement is what lets the main context read it.
+    const uint32_t g = bench_gen_.load(std::memory_order_acquire);
+    if (g != bench_seen_.load(std::memory_order_relaxed)) {
+        if ((g & 1u) != 0) bench_meter_.reset();
+        bench_seen_.store(g, std::memory_order_release);
+        if ((g & 1u) == 0) return;
+    }
+    if ((g & 1u) != 0) bench_meter_.add(load, guard_applied_);
 }
 
 void Engine::apply_cpu_guard(int level) {
