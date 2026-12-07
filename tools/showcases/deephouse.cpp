@@ -563,6 +563,9 @@ void save(const char *dir, const char *leaf, uint32_t n) {
 
 void write_and_verify(const char *dir) {
     mkdirs(dir);
+    // MIX's parameter bytes mirror the kit fields the generator set (WID CHO SLP DCK), as a load
+    // makes them; without this the read-back below differs from what was written there.
+    for (int t = 0; t < kTracks; t++) kit_mix_to_params(g_project.kit.tracks[t]);
     uint32_t n = 0;
     CHECK(project_write(g_project, g_buf, sizeof g_buf, &n) == SerializeResult::ok, "project_write");
     save(dir, "PROJECT.BIN", n);
@@ -655,6 +658,40 @@ void load_into_engine(bool chain_on) {
 struct Event { int bar; Cmd cmd; uint8_t track, a, b; uint16_t morph; };
 struct Stats { double peak, rms, balance_db; };
 
+// The arrangement's performance moves: the render plays them, and so does the unit, from the
+// project's PERF lane (showcase_lane.inc).
+constexpr uint16_t full = kMorphScale;
+const Event kMoves[] = {
+    // bar 7 and 15: FILL into the next part
+    {7, Cmd::set_fill, 0, 1, 0, 0},
+    {8, Cmd::set_fill, 0, 0, 0, 0},
+    {15, Cmd::set_fill, 0, 1, 0, 0},
+    {16, Cmd::set_fill, 0, 0, 0, 0},
+    // KEYS, bars 24-31: morph towards DUB (scene B) and back, the keys into the echoes
+    {24, Cmd::set_morph, 0, 0, 0, uint16_t(full / 3)},
+    {26, Cmd::set_morph, 0, 0, 0, uint16_t(full * 2 / 3)},
+    {29, Cmd::set_morph, 0, 0, 0, uint16_t(full / 3)},
+    {31, Cmd::set_morph, 0, 0, 0, 0},
+    {31, Cmd::set_fill, 0, 1, 0, 0},
+    {32, Cmd::set_fill, 0, 0, 0, 0},
+    // BREAK into PEAK: macro B BRIGHT rises over the last four bars, back down in the drop's
+    // first bars
+    {36, Cmd::set_macro, 0, 1, 30, 0},
+    {37, Cmd::set_macro, 0, 1, 60, 0},
+    {38, Cmd::set_macro, 0, 1, 90, 0},
+    {39, Cmd::set_macro, 0, 1, 110, 0},
+    {39, Cmd::set_fill, 0, 1, 0, 0},
+    {40, Cmd::set_fill, 0, 0, 0, 0},
+    {42, Cmd::set_macro, 0, 1, 70, 0},
+    {44, Cmd::set_macro, 0, 1, 30, 0},
+    {46, Cmd::set_macro, 0, 1, 0, 0},
+    // PEAK's second half: keys and pad alone for two bars, then everything back
+    {52, Cmd::mute_recall, 0, 6, 0, 0},
+    {54, Cmd::mute_recall, 0, 0, 0, 0},
+    {55, Cmd::set_fill, 0, 1, 0, 0},
+    {56, Cmd::set_fill, 0, 0, 0, 0},
+};
+
 Stats play(int slot, int bars, int tail_bars, int *frames_out, const Event *events, int n_events,
            int solo = -1) {
     FakeHost &host = FakeHost::the();
@@ -723,6 +760,8 @@ void check_balance(const char *what, const Stats &s) {
 
 }  // namespace
 
+#include "showcase_lane.inc"
+
 // --from DIR: the project as saved in DIR, in place of what build() makes, so that an older copy
 // plays through the same renders and moves (showcase_tail.inc has the same option).
 static uint32_t load_file(const char *dir, const char *leaf) {
@@ -752,19 +791,25 @@ static void read_project(const char *dir) {
 
 int main(int argc, char **argv) {
     if (argc < 2) {
-        std::fprintf(stderr, "usage: %s OUTDIR [--no-render] [--from DIR] [--arrangement]\n", argv[0]);
+        std::fprintf(stderr, "usage: %s OUTDIR [--no-render] [--no-lane] [--from DIR] [--arrangement]\n", argv[0]);
         return 2;
     }
     const char *out = argv[1];
     const char *from = nullptr;
-    bool render = true, arrangement_only = false;
+    bool render = true, arrangement_only = false, lane = true;
     for (int i = 2; i < argc; i++) {
         if (std::strcmp(argv[i], "--no-render") == 0) render = false;
+        else if (std::strcmp(argv[i], "--no-lane") == 0) lane = false;
         else if (std::strcmp(argv[i], "--arrangement") == 0) arrangement_only = true;
         else if (std::strcmp(argv[i], "--from") == 0 && i + 1 < argc) from = argv[++i];
         else { std::fprintf(stderr, "unknown option %s\n", argv[i]); return 2; }
     }
     build(g_project, g_scenes, g_macros);
+    // The moves the arrangement render plays, into the project: the unit plays them too.
+    if (lane) {
+        const int moves = lane_from_events(g_project, kMoves, int(sizeof kMoves / sizeof kMoves[0]));
+        std::printf("PERF lane: %d moves\n", moves);
+    }
 
     if (from != nullptr) {
         read_project(from);
@@ -809,39 +854,11 @@ int main(int argc, char **argv) {
 
     // The arrangement: the chain on, with performance moves that each come back to rest.
     load_into_engine(true);
-    const uint16_t full = kMorphScale;
-    const Event moves[] = {
-        // bar 7 and 15: FILL into the next part
-        {7, Cmd::set_fill, 0, 1, 0, 0},
-        {8, Cmd::set_fill, 0, 0, 0, 0},
-        {15, Cmd::set_fill, 0, 1, 0, 0},
-        {16, Cmd::set_fill, 0, 0, 0, 0},
-        // KEYS, bars 24-31: morph towards DUB (scene B) and back, the keys into the echoes
-        {24, Cmd::set_morph, 0, 0, 0, uint16_t(full / 3)},
-        {26, Cmd::set_morph, 0, 0, 0, uint16_t(full * 2 / 3)},
-        {29, Cmd::set_morph, 0, 0, 0, uint16_t(full / 3)},
-        {31, Cmd::set_morph, 0, 0, 0, 0},
-        {31, Cmd::set_fill, 0, 1, 0, 0},
-        {32, Cmd::set_fill, 0, 0, 0, 0},
-        // BREAK into PEAK: macro B BRIGHT rises over the last four bars, back down in the drop's
-        // first bars
-        {36, Cmd::set_macro, 0, 1, 30, 0},
-        {37, Cmd::set_macro, 0, 1, 60, 0},
-        {38, Cmd::set_macro, 0, 1, 90, 0},
-        {39, Cmd::set_macro, 0, 1, 110, 0},
-        {39, Cmd::set_fill, 0, 1, 0, 0},
-        {40, Cmd::set_fill, 0, 0, 0, 0},
-        {42, Cmd::set_macro, 0, 1, 70, 0},
-        {44, Cmd::set_macro, 0, 1, 30, 0},
-        {46, Cmd::set_macro, 0, 1, 0, 0},
-        // PEAK's second half: keys and pad alone for two bars, then everything back
-        {52, Cmd::mute_recall, 0, 6, 0, 0},
-        {54, Cmd::mute_recall, 0, 0, 0, 0},
-        {55, Cmd::set_fill, 0, 1, 0, 0},
-        {56, Cmd::set_fill, 0, 0, 0, 0},
-    };
     int frames = 0;
-    const Stats s = play(0, 72, 3, &frames, moves, int(sizeof moves / sizeof moves[0]));
+    // A project with a PERF lane plays its moves itself; one without has them posted.
+    const bool lane_plays = g_project.perf_lane.count > 0;
+    const Stats s = play(0, 72, 3, &frames, lane_plays ? nullptr : kMoves,
+                         lane_plays ? 0 : int(sizeof kMoves / sizeof kMoves[0]));
     std::snprintf(path, sizeof path, "%s/audio/DEEP_ARRANGEMENT.wav", out);
     write_wav(path, frames);
     std::printf("ARRANGEMENT %.1f s peak %6.1f dBFS rms %6.1f dBFS\n", frames / 48000.0, db(s.peak), db(s.rms));

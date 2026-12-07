@@ -720,12 +720,38 @@
                 section_summary(engine_.project().chain_extra[player.entry % kChainEntries], out);
                 enaga::log(line);
             }
-            if (event != section_event_seen_ ||
-                status.morph_riding.load(std::memory_order_relaxed) != 0) {
+            // And once more on the pass after a ride ends: the ride's last tick writes its end
+            // value and clears the flag together, so the flag alone missed that value.
+            const bool morph_riding = status.morph_riding.load(std::memory_order_relaxed) != 0;
+            const bool morph_follow = morph_riding || morph_riding_seen_;
+            morph_riding_seen_ = morph_riding;
+            if (event != section_event_seen_ || morph_follow) {
                 section_event_seen_ = event;
                 morph_ = engine_.morph();
                 energy_ = engine_.energy();
                 transpose_ = engine_.transpose();   // TRN
+            }
+            // The PERF lane (core/perflane.hpp): a move played, or a move's ride is running. The
+            // knobs the UI shadows follow the engine, so a hand takes over from where the lane
+            // got to; a move is said on the screen ("LANE ECHO RISER 127") and in the log.
+            const uint8_t lane = status.lane_event.load(std::memory_order_acquire);
+            const bool lane_riding = status.lane_riding.load(std::memory_order_relaxed) != 0;
+            const bool lane_follow = lane_riding || lane_riding_seen_;   // the end value too
+            lane_riding_seen_ = lane_riding;
+            if (lane != lane_event_seen_ || lane_follow) {
+                if (lane != lane_event_seen_) {
+                    lane_event_seen_ = lane;
+                    lane_notice(status.lane_kind.load(std::memory_order_relaxed),
+                                status.lane_a.load(std::memory_order_relaxed),
+                                status.lane_b.load(std::memory_order_relaxed));
+                }
+                morph_ = engine_.morph();
+                energy_ = engine_.energy();
+                for (int m = 0; m < kMacros; m++) macro_position_[m] = engine_.macro_position(m);
+                if (!perf_riding_) {
+                    perf_fx_ = engine_.perf_fx();
+                    perf_amount_ = engine_.perf_amount();
+                }
             }
             // A section's KIT that missed its boundary, or could not be read: said, since the
             // section then plays late, or with the kit it had.

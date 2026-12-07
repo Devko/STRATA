@@ -166,3 +166,5 @@ void set_chain(Project &project, std::initializer_list<ChainEntry> entries) {
 struct Event { int bar; Cmd cmd; uint8_t track, a, b; uint16_t morph; };
 
 }  // namespace
+
+#include "showcase_lane.inc"

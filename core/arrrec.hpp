@@ -99,6 +99,7 @@ struct ArrCaptured {
 struct ArrBackup {
     ChainEntry chain[kChainEntries];
     SectionExtra extra[kChainEntries];
+    PerfLane perf_lane;              // the PERF lane's moves on those sections
     uint8_t length = 0;
     bool valid = false;
     ArrCaptured captured;

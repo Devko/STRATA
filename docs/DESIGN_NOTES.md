@@ -1069,3 +1069,35 @@ on a VA or WAVE track, so no byte moves and no section is added.
   chord's accent sweep was never part of the original.
 - **Goldens.** The machine goldens render patches with every byte set, slot 7 included; they set
   it to 0, the value every kit holds, so they still check the sound as it was.
+
+## The PERF lane
+
+Roland, 2026-12-07: the YouTube showcases should play the live tools (performance effects,
+ENERGY, fills, repeats, LIVE RND) without hands. Section fields (core/project.hpp, SectionExtra)
+apply only on an entry's boundary; the lane holds moves inside an entry. `core/perflane.hpp` is
+the format and the pure logic, `Engine::perf_lane_*` the playing.
+
+- **Keyed to the chain entry and a step from its start**, not to a song bar: an entry inserted or
+  removed carries its moves (chain_insert / chain_remove), and a move can never land in another
+  section after an edit. `at` counts sixteenths at 1x over the whole entry, repeats included.
+  `perf_lane_add_at_bar` places a song bar for generators.
+- **Due ticks, not divisions.** Each move is due at `moves_base_ + at * 24`, the base being the
+  tick the entry (or a jump into it) started; a ride's rate is worked out once when it starts, as
+  the section morph ride does (this chip has no integer divide). Rides and holds start from the
+  move's own tick, so they end on the grid when ticks arrive late.
+- **Hands win** the same way as with a section's RIDE: the command a hand posts on a control
+  (perf_fx, set_energy, set_morph, set_macro, set_fill, set_repeat, a LOCK jump) stops the lane's
+  ride or hold on that control only. FILL from the lane ORs with the pad's, so letting go of one
+  never cuts the other.
+- **The UI follows** through Status::lane_event (and the move's kind, a and b) and
+  Status::lane_riding, like the morph's ride: the knobs it shadows take the engine's values, one
+  more pass after a ride ends so the end value is not missed (the morph ride had the same miss,
+  fixed with it). An effect move picks its slot, so VALUE turns what the lane brought up.
+- **The file**: PROJECT.BIN section 11, only when there are moves, so every other project is
+  byte for byte the file it was and its sections 1-10 are what an older build reads. The record
+  size is in the header, so a later field goes on the end of a record.
+- **ARR REC** writes new sections, so a take starts with an empty lane; the backup keeps the old
+  lane with the old chain and ARR UNDO swaps both. Recording moves into the lane is a later step.
+- **Found on the way**: a project opened with its chain on, its live pattern the first entry,
+  never started that entry (chain_resume follows at once), so its section fields waited a whole
+  round of the chain. `Engine::entry_start_due_` starts it on the first tick played.

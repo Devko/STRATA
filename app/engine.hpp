@@ -249,6 +249,8 @@ public:
     int throwing() const { return throw_bus_; }
     const BeatRepeat &repeat() const { return repeat_; }
     RepeatLength repeat_length() const { return repeat_length_; }
+    // Beat repeat held, by the pad or by a PERF lane move.
+    bool repeat_held() const { return repeat_held_; }
 
     // The held master moves, for the screen and the tests.
     const TapeStop &tape_stop() const { return tape_stop_; }
@@ -765,12 +767,34 @@ private:
     // stops or starts again (`cross_boundary`).
     bool song_over_ = false;
     void chain_entry_started();
+    // A project opened with its chain on and the live pattern its first entry: that entry's start
+    // (its section fields, its PERF lane moves) waits for the first tick played (resolve_tick).
+    bool entry_start_due_ = false;
     // A section's MRP RIDE / BACK (chain_entry_started): the morph from `ride_from_` to
     // `ride_to_` over `ride_length_` ticks from `ride_start_`, `ride_rate_` a tick in 1/65536.
     void morph_ride_start(uint16_t to, uint32_t length);
     void morph_ride_stop();
     void morph_ride_tick(uint32_t tick);
     bool ride_on_ = false;
+    // The PERF lane (core/perflane.hpp): the playing entry's moves, from `moves_cursor_` in
+    // project_.perf_lane, each due `at` sixteenths after `moves_base_`, the tick the entry (or a
+    // jump into it) started; -1 while the chain does not play. The rides a move started
+    // (kPerfLaneRamp*), the effect the effect's ride ends on, and FILL and REPEAT held by a move
+    // until their tick. A hand on any of them lets the lane's go (apply_perform).
+    void perf_lane_restart(uint32_t tick);
+    void perf_lane_tick(uint32_t tick);
+    void perf_lane_apply(const PerfMove &move, uint32_t tick);
+    void perf_lane_let_go();
+    void perf_lane_set_fx(PerfFx fx, uint8_t amount);
+    int moves_entry_ = -1;
+    int moves_cursor_ = 0;
+    uint32_t moves_base_ = 0;
+    MoveRamp moves_ramp_[kPerfLaneRamps];
+    PerfFx moves_fx_end_ = PerfFx::none;
+    bool moves_fill_ = false;
+    uint32_t moves_fill_until_ = 0;
+    bool moves_repeat_ = false;
+    uint32_t moves_repeat_until_ = 0;
     // ARR REC (core/arrrec.hpp): the take, the chain it replaced, and what resolve_tick watches
     // to see a pass begin (a boundary, a pattern switch, the pattern's start moved).
     ArrRec arr_;

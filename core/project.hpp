@@ -39,6 +39,7 @@
 #include "midiout.hpp"     // kMidiOutOff and kMidiChannels: ProjectSettings::midi_out's domain
 #include "modslot.hpp"     // KitModSlot
 #include "pattern.hpp"
+#include "perflane.hpp"     // PerfLane, the timed moves (section 11)
 #include "serialize.hpp"
 
 #include <cstdint>
@@ -988,6 +989,8 @@ struct Project {
     ChainEntry chain[kChainEntries];
     // Each chain entry's section fields, index for index with `chain`.
     SectionExtra chain_extra[kChainEntries];
+    // The PERF lane (core/perflane.hpp): timed moves on the chain's entries.
+    PerfLane perf_lane;
     Pattern patterns[kBanks][kPatternsPerBank];
 
     // Which pattern is playing. The sequencer plays `live()`, in place.
@@ -1078,6 +1081,10 @@ constexpr uint16_t kSectionProjectInput = 9;
 // reserved. Optional on read like the ones above: an older file has every field `--`, and an
 // older build ignores the section and plays pattern, repeats and mute recall.
 constexpr uint16_t kSectionProjectSections = 10;
+// The PERF lane (core/perflane.hpp, its layout there). Written only when the lane has a move, so
+// a project without one is the same file byte for byte as before it; optional on read like the
+// ones above: an older file has no moves, and an older build ignores the section.
+constexpr uint16_t kSectionProjectLane = 11;
 
 constexpr uint16_t kKitVersion = 1;
 constexpr uint16_t kSectionKitTracks = 1;
@@ -1180,6 +1187,9 @@ constexpr uint16_t kSectionBankPatterns = 1;
 // else -- the patterns come from the bank files, and app/ reads this file first, so a damaged
 // PROJECT.BIN (a few hundred bytes) must not cost 128 patterns that are about to load.
 uint32_t project_bytes();
+// The file `project_write` makes of this project: project_bytes() plus the PERF lane's section
+// when it has moves (at most project_bytes() + kSectionEntryBytes + kPerfLaneMaxBytes).
+uint32_t project_bytes(const Project &project);
 SerializeResult project_write(const Project &project, uint8_t *buffer, uint32_t capacity,
                               uint32_t *written = nullptr);
 SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t size);

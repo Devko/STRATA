@@ -359,6 +359,7 @@ int chain_normalize(Project &project) {
         project.chain[i] = ChainEntry{};
         project.chain_extra[i] = SectionExtra{};
     }
+    perf_lane_trim(project.perf_lane, length);   // and the PERF lane's moves on them
     project.settings.chain_length = uint8_t(length);
     return length;
 }
@@ -404,6 +405,7 @@ bool chain_insert(Project &project, int at, uint8_t bank, uint8_t slot, uint8_t 
     }
     project.chain[at] = ChainEntry{bank, slot, repeats, mutes};
     project.chain_extra[at] = fields;
+    perf_lane_entry_inserted(project.perf_lane, at);   // the moves stay with their sections
     project.settings.chain_length = uint8_t(length + 1);
     return true;
 }
@@ -417,6 +419,7 @@ bool chain_remove(Project &project, int at) {
     }
     project.chain[length - 1] = ChainEntry{};
     project.chain_extra[length - 1] = SectionExtra{};
+    perf_lane_entry_removed(project.perf_lane, at);   // its moves go with it
     project.settings.chain_length = uint8_t(length - 1);
     return true;
 }

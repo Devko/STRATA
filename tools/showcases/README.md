@@ -52,7 +52,9 @@ than the kick.
 All in WSL. `--render` writes every pattern for 8 bars, the stems of the heaviest pattern and
 `<PROJECT>_ARRANGEMENT.wav`: the chain with performance moves (fills, macro sweeps, morphs, mute
 recalls, beat repeats), each of which returns to rest. A render fails if the mix leans more than
-3 dB to one side.
+3 dB to one side. The same moves go into each project's PERF lane (`showcase_lane.inc`,
+core/perflane.hpp), so the unit plays them from the file with no hands, and the arrangement render
+plays the lane rather than posting them; `--no-lane` leaves them out of the project.
 
 A built generator (`$ENAGA_BUILD/showcase_<name>`) also takes, after OUTDIR:
 

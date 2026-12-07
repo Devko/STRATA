@@ -1194,6 +1194,7 @@ bool Engine::apply_perform(const Command &command, int track, int step) {
             // The pad. Auto-fill ORs into this per bar in resolve_tick, so holding FILL during
             // an auto-fill bar is not a contradiction.
             fill_held_ = command.a != 0;
+            moves_fill_ = false;   // the hand takes FILL from a PERF lane move (core/perflane.hpp)
             // Also applied here, because resolve_tick is the only other place that sets it and
             // it does not run with the clock stopped. Without this, holding FILL while stopped
             // would do nothing and the pad would look broken.
@@ -1323,8 +1324,10 @@ bool Engine::apply_perform(const Command &command, int track, int step) {
             break;
 
         case Cmd::set_morph:
-            // The hand takes over from a section's ride, as a knob does from a scene.
+            // The hand takes over from a section's ride, as a knob does from a scene, and from a
+            // PERF lane move's (core/perflane.hpp).
             morph_ride_stop();
+            moves_ramp_[kPerfLaneRampMorph].on = false;
             morph_ = uint16_t(command.u > kMorphScale ? kMorphScale : command.u);
             perform_dirty_ = true;
             break;
@@ -1350,6 +1353,7 @@ bool Engine::apply_perform(const Command &command, int track, int step) {
         case Cmd::set_energy:
             // Read by the scheduler on the next tick: a thinned hit drops, a ghost comes in.
             perform_.energy = energy_turn(int8_t(command.a), 0);    // held to the range
+            moves_ramp_[kPerfLaneRampEnergy].on = false;            // the hand wins
             break;
 
         case Cmd::set_transpose:
@@ -1372,6 +1376,7 @@ bool Engine::apply_perform(const Command &command, int track, int step) {
         case Cmd::set_macro:
             if (command.a < kMacros) {
                 macro_position_[command.a] = command.b > 127 ? uint8_t(127) : command.b;
+                moves_ramp_[kPerfLaneRampMacro + command.a].on = false;   // the hand wins
                 perform_dirty_ = true;
             }
             break;
@@ -1472,6 +1477,7 @@ bool Engine::apply_perform(const Command &command, int track, int step) {
                                                                      : RepeatLength::sixteenth;
             repeat_pitch_ = command.c != 0;
             repeat_held_ = command.b != 0;
+            moves_repeat_ = false;   // the hand takes REPEAT from a PERF lane move
             break;
 
         case Cmd::perf_fx: {
@@ -1482,10 +1488,9 @@ bool Engine::apply_perform(const Command &command, int track, int step) {
                 status_.bump_refused();
                 break;
             }
-            perf_fx_ = PerfFx(command.a);
-            perf_amount_ = command.b > kPerfAmountMax ? kPerfAmountMax : command.b;
-            perf_plan_ = perf_plan(perf_fx_, perf_amount_);
-            perform_dirty_ = true;          // the sends' raise is in apply_performance
+            perf_lane_set_fx(PerfFx(command.a),
+                             command.b > kPerfAmountMax ? kPerfAmountMax : command.b);
+            moves_ramp_[kPerfLaneRampFx].on = false;   // the hand wins over a PERF lane ride
             break;
         }
 
@@ -2064,6 +2069,9 @@ bool Engine::apply_transport(const Command &command, int, int) {
             // hanging note is the one MIDI fault the panel could not otherwise clear.
             midi_out_.release_all(midi_sink_);
             if (command.a) midi_all_notes_off();
+            // A PERF lane's rides and holds stop with the transport; the next PLAY starts the
+            // entry's moves again (resolve_tick).
+            perf_lane_let_go();
             // And the ratchet hits still waiting for their block, on EITHER stop. They are new
             // notes, not tails: a soft stop releases what is sounding, and a hit landing four
             // blocks later would be a note after the transport stopped.
@@ -2427,6 +2435,7 @@ bool Engine::apply_arrangement(const Command &command, int, int) {
         }
 
         case Cmd::set_chain:
+            entry_start_due_ = false;   // starting or stopping the chain decides it now
             // Playing the chain ends a take: the chain cannot be recorded and followed at once.
             if (command.a != 0 && arr_.on) arr_end(tick_, false);
             if (command.a != 0) {
@@ -2448,6 +2457,9 @@ bool Engine::apply_arrangement(const Command &command, int, int) {
                 // 2026-11-30, proposal 9): that memory is the playing samples' until the chain
                 // runs again and asks anew.
                 if (section_kit_entry_ >= 0) section_kit_let_go(0);
+                // And the PERF lane plays only with the chain.
+                perf_lane_let_go();
+                moves_entry_ = -1;
             }
             song_over_ = false;
             // And record it, which nothing did: `ProjectSettings::chain_enabled` round-tripped
@@ -2522,6 +2534,8 @@ bool Engine::apply_project(const Command &command, int, int) {
             break;
 
         case Cmd::lock_tap:
+            // A jump sets the knobs a PERF lane may be riding: the hand's jump wins.
+            for (int i = 0; i < kPerfLaneRamps; i++) moves_ramp_[i].on = false;
             lock_command(1);
             break;
 
@@ -2584,6 +2598,9 @@ bool Engine::apply_project(const Command &command, int, int) {
         case Cmd::project_loaded:
             // A section kit read ahead belongs to the project that was replaced.
             if (section_kit_entry_ >= 0) section_kit_let_go(0);
+            // And so do the PERF lane's place and rides (core/perflane.hpp).
+            perf_lane_let_go();
+            moves_entry_ = -1;
             // Everything derived from the pattern that was just replaced. The kit first, because
             // the machines read `params_` and not `project_.kit`; then the undo history, which
             // belonged to a pattern that no longer exists (restoring it would write another
@@ -2636,6 +2653,10 @@ bool Engine::apply_project(const Command &command, int, int) {
             if (project_.settings.chain_enabled && !chain_resume(project_, chain_)) {
                 project_.settings.chain_enabled = false;
             }
+            // On the first entry already (the live pattern is it): nothing has started that entry,
+            // so its section fields and PERF lane moves were never applied until the chain came
+            // round again. They are due on the next tick the transport plays (resolve_tick).
+            entry_start_due_ = chain_.active && !chain_.orphaned;
             deferred_count_ = 0;                 // hits of a pattern that no longer exists
             span_clear();   // and the rolls of spanning ratchets
             scheduler_.reset(true);
@@ -3626,6 +3647,8 @@ void Engine::evolve_from_settings() {
 // Whatever the last entry rode is let go: a section's morph is its own or the hand's.
 void Engine::chain_entry_started() {
     morph_ride_stop();
+    // The entry's PERF lane moves, from its first tick (core/perflane.hpp).
+    perf_lane_restart(tick_);
     const int state = chain_entry_mutes(project_, chain_);
     if (state >= 0) apply_mutes(project_.settings.mute_states[state]);
     const SectionExtra *section = chain_entry_section(project_, chain_);
@@ -3662,7 +3685,11 @@ void Engine::chain_entry_started() {
         const uint32_t length = repeats * uint32_t(master_loop_ticks(live()));
         morph_ride_start(section->morph == kSectionMorphRide ? kMorphScale : 0, length);
     }
-    if (section->energy != 0) perform_.energy = energy_turn(int8_t(section_energy(section->energy)), 0);
+    if (section->energy != 0) {
+        perform_.energy = energy_turn(int8_t(section_energy(section->energy)), 0);
+        moves_ramp_[kPerfLaneRampEnergy].on = false;   // a lane ride from the entry before ends
+    }
+    if (section->morph != kSectionMorphNone) moves_ramp_[kPerfLaneRampMorph].on = false;
     // TRN: the amount, in the unit the FUNC menu's row has now (a LOCK holds it the same way).
     if (section->transpose != 0) {
         transpose_ = transpose_turn(int8_t(section_transpose(section->transpose)), 0);
@@ -3741,6 +3768,194 @@ void Engine::morph_ride_tick(uint32_t tick) {
     if (next != morph_) {
         morph_ = next;
         perform_dirty_ = true;
+    }
+}
+
+// --- the PERF lane (core/perflane.hpp) --------------------------------------
+
+static_assert(int(RepeatLength::count) == 7, "core/perflane.cpp's kPerfLaneRepeatLengths");
+static_assert(kLiveRndMax == 5, "core/perflane.cpp's kPerfLaneRndUnits");
+static_assert(kSectionEnergyMax == 129, "core/perflane.cpp's kPerfLaneEnergyMax");
+
+// The playing entry's moves from its first, due from `tick`. Nothing while the chain is off.
+void Engine::perf_lane_restart(uint32_t tick) {
+    if (!chain_.active || chain_.orphaned) {
+        moves_entry_ = -1;
+        return;
+    }
+    moves_entry_ = int(chain_.entry);
+    moves_cursor_ = perf_lane_first(project_.perf_lane, moves_entry_);
+    moves_base_ = tick;
+}
+
+// Every ride and hold a move started lets go; what they set stays where it got to.
+void Engine::perf_lane_let_go() {
+    for (int i = 0; i < kPerfLaneRamps; i++) moves_ramp_[i].on = false;
+    moves_fx_end_ = PerfFx::none;
+    // A FILL the lane held ends now, also with the transport stopped (resolve_tick, which
+    // otherwise works FILL out, does not run then): the pad's own stays.
+    if (moves_fill_) perform_.fill = fill_held_;
+    moves_fill_ = false;
+    if (moves_repeat_) repeat_held_ = false;
+    moves_repeat_ = false;
+    status_.lane_riding.store(0, std::memory_order_relaxed);
+}
+
+void Engine::perf_lane_set_fx(PerfFx fx, uint8_t amount) {
+    perf_fx_ = fx;
+    perf_amount_ = amount;
+    perf_plan_ = perf_plan(perf_fx_, perf_amount_);
+    perform_dirty_ = true;          // the sends' raise is in apply_performance
+}
+
+void Engine::perf_lane_apply(const PerfMove &move, uint32_t tick) {
+    const uint32_t length = uint32_t(move.len) * uint32_t(kTicksPerSixteenth);
+    switch (MoveKind(move.kind)) {
+        case MoveKind::fx: {
+            const PerfFx fx = PerfFx(move.a);
+            MoveRamp &ramp = moves_ramp_[kPerfLaneRampFx];
+            if (fx == PerfFx::none) {
+                // The playing effect rides down and lets go at the end.
+                moves_fx_end_ = PerfFx::none;
+                if (length == 0 || perf_amount_ == 0) {
+                    ramp.on = false;
+                    perf_lane_set_fx(PerfFx::none, 0);
+                } else {
+                    move_ramp_start(ramp, perf_amount_, 0, length, tick);
+                }
+                break;
+            }
+            // One effect at a time: a new one comes in from 0 (the engine's smoothing fades
+            // the one it replaces), the same one rides on from where it is.
+            if (fx != perf_fx_) perf_lane_set_fx(fx, 0);
+            moves_fx_end_ = fx;
+            if (length == 0) {
+                ramp.on = false;
+                perf_lane_set_fx(fx, move.b);
+            } else {
+                move_ramp_start(ramp, perf_amount_, move.b, length, tick);
+            }
+            break;
+        }
+        case MoveKind::energy: {
+            const int to = section_energy(move.a);
+            MoveRamp &ramp = moves_ramp_[kPerfLaneRampEnergy];
+            if (length == 0) {
+                ramp.on = false;
+                perform_.energy = energy_turn(int8_t(to), 0);
+            } else {
+                move_ramp_start(ramp, perform_.energy, to, length, tick);
+            }
+            break;
+        }
+        case MoveKind::morph: {
+            // 0-127 onto the morph's 0-1024, rounded; once a move, so the divide is fine.
+            const int to = (int(move.a) * int(kMorphScale) + 63) / 127;
+            MoveRamp &ramp = moves_ramp_[kPerfLaneRampMorph];
+            morph_ride_stop();   // a later move than the section's start: it wins
+            if (length == 0) {
+                ramp.on = false;
+                morph_ = uint16_t(to);
+                perform_dirty_ = true;
+            } else {
+                move_ramp_start(ramp, morph_, to, length, tick);
+            }
+            break;
+        }
+        case MoveKind::macro: {
+            MoveRamp &ramp = moves_ramp_[kPerfLaneRampMacro + move.a];
+            if (length == 0) {
+                ramp.on = false;
+                macro_position_[move.a] = move.b;
+                perform_dirty_ = true;
+            } else {
+                move_ramp_start(ramp, macro_position_[move.a], move.b, length, tick);
+            }
+            break;
+        }
+        case MoveKind::fill:
+            moves_fill_ = true;
+            moves_fill_until_ = tick + length;
+            perform_.fill = true;
+            break;
+        case MoveKind::repeat:
+            repeat_length_ = RepeatLength(move.a);
+            repeat_pitch_ = move.b != 0;
+            repeat_held_ = true;
+            moves_repeat_ = true;
+            moves_repeat_until_ = tick + length;
+            break;
+        case MoveKind::live_rnd:
+            perform_.rnd_unit = move.a;
+            perform_.rnd_armed = move.b;
+            break;
+        case MoveKind::mutes:
+            apply_mutes(move.a == 0 ? project_.settings.mute_states[move.b & 7u] : move.b);
+            break;
+        default:
+            return;   // perf_lane_read let nothing else in
+    }
+    status_.bump_lane_event(move.kind, move.a, move.b);
+}
+
+// One tick: the moves due on it, then the rides and holds.
+void Engine::perf_lane_tick(uint32_t tick) {
+    const PerfLane &lane = project_.perf_lane;
+    if (moves_entry_ >= 0 && !song_over_) {
+        while (moves_cursor_ < int(lane.count) && int(lane.moves[moves_cursor_].entry) == moves_entry_) {
+            const PerfMove &move = lane.moves[moves_cursor_];
+            const uint32_t due = moves_base_ + uint32_t(move.at) * uint32_t(kTicksPerSixteenth);
+            if (tick < due) break;
+            // From its own tick, so a ramp or a hold ends on the grid when ticks come late.
+            perf_lane_apply(move, due);
+            moves_cursor_++;
+        }
+    }
+
+    bool riding = false;
+    MoveRamp &fx = moves_ramp_[kPerfLaneRampFx];
+    if (fx.on) {
+        const int at = move_ramp_at(fx, tick);
+        const uint8_t amount = uint8_t(at < 0 ? 0 : (at > kPerfAmountMax ? kPerfAmountMax : at));
+        if (!fx.on && moves_fx_end_ == PerfFx::none) {
+            perf_lane_set_fx(PerfFx::none, 0);
+        } else if (amount != perf_amount_) {
+            perf_lane_set_fx(perf_fx_, amount);
+        }
+        riding = riding || fx.on;
+    }
+    MoveRamp &energy = moves_ramp_[kPerfLaneRampEnergy];
+    if (energy.on) {
+        perform_.energy = energy_turn(int8_t(move_ramp_at(energy, tick)), 0);
+        riding = riding || energy.on;
+    }
+    MoveRamp &morph = moves_ramp_[kPerfLaneRampMorph];
+    if (morph.on) {
+        const int at = move_ramp_at(morph, tick);
+        const uint16_t next = uint16_t(at < 0 ? 0 : (at > int(kMorphScale) ? int(kMorphScale) : at));
+        if (next != morph_) {
+            morph_ = next;
+            perform_dirty_ = true;
+        }
+        riding = riding || morph.on;
+    }
+    for (int m = 0; m < kMacros; m++) {
+        MoveRamp &macro = moves_ramp_[kPerfLaneRampMacro + m];
+        if (!macro.on) continue;
+        const int at = move_ramp_at(macro, tick);
+        const uint8_t next = uint8_t(at < 0 ? 0 : (at > 127 ? 127 : at));
+        if (next != macro_position_[m]) {
+            macro_position_[m] = next;
+            perform_dirty_ = true;
+        }
+        riding = riding || macro.on;
+    }
+    status_.lane_riding.store(riding ? 1 : 0, std::memory_order_relaxed);
+
+    if (moves_fill_ && tick >= moves_fill_until_) moves_fill_ = false;
+    if (moves_repeat_ && tick >= moves_repeat_until_) {
+        moves_repeat_ = false;
+        repeat_held_ = false;
     }
 }
 
@@ -3962,6 +4177,13 @@ void Engine::resolve_tick(uint32_t tick, uint32_t frame) {
         boundary_known_ = false;
     }
 
+    // A project opened with its chain on, on its first entry: that entry starts here, on the
+    // first tick played, with its section fields and its PERF lane moves.
+    if (entry_start_due_) {
+        entry_start_due_ = false;
+        if (chain_.active && !chain_.orphaned) chain_entry_started();
+    }
+
     if (queue_due(queue_, tick)) {
         const bool restart = queue_.restart;
         const uint32_t start = queue_.start_tick;
@@ -3998,6 +4220,11 @@ void Engine::resolve_tick(uint32_t tick, uint32_t frame) {
     arr_origin_ = origin_;
     // A section's morph ride (MRP RIDE / BACK), after the boundary that may have started it.
     morph_ride_tick(tick);
+    // The PERF lane's moves, after the boundary that may have started an entry and before FILL
+    // is resolved below, so a FILL move on this step fills this step. A jump back starts the
+    // entry's moves again from here, as it starts the section's ride again.
+    if (jumped_back && moves_entry_ >= 0) perf_lane_restart(tick);
+    perf_lane_tick(tick);
     // EVOLVE's turns, in the last ticks before the boundary (evolve_lead says why).
     if (boundary_known_ && next_boundary_ > tick &&
         next_boundary_ - tick <= uint32_t(kEvolveLeadTicks)) {
@@ -4036,7 +4263,7 @@ void Engine::resolve_tick(uint32_t tick, uint32_t frame) {
 
     // FILL is the pad OR the auto-fill bar. Resolved here rather than in the command, so that
     // turning auto-fill on takes effect at the next bar rather than mid-bar.
-    perform_.fill = fill_held_ || auto_fill_active(auto_fill_, bar_);
+    perform_.fill = fill_held_ || moves_fill_ || auto_fill_active(auto_fill_, bar_);
 
     // Track Launch: launches due on this tick land after any pattern change on it, so a launch
     // queued with a pattern change plays over the new pattern rather than being sent home by it.
@@ -5604,6 +5831,7 @@ void Engine::send_program_pending() {
 // waiting on the old position goes, as on a restart (Cmd::restart). With no chain the playing
 // pattern runs from 0, so its steps fall where the outside song's bars do.
 void Engine::locate(uint32_t tick) {
+    entry_start_due_ = false;   // the position decides the entry, and starts it, below
     count_in_end_ = 0;
     deferred_count_ = 0;
     span_clear();
@@ -5633,6 +5861,8 @@ void Engine::locate(uint32_t tick) {
     origin_ = origin;
     for (int t = 0; t < kTracks; t++) lane_origin_[t] = origin;
     tick_ = tick;
+    // The PERF lane: the entry's moves again from here (chain_entry_started ran on the old tick).
+    if (moves_entry_ >= 0) perf_lane_restart(tick);
     // 1ST is true only if the position is in the pattern's first pass.
     const uint32_t into = tick >= origin ? tick - origin : 0u;
     scheduler_.reset(into < uint32_t(master_loop_ticks(live())));

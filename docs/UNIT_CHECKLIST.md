@@ -3917,3 +3917,22 @@ edit not saved yet (note which).
   `____ %`. `____`
 - Run it again and press CLR during A04: `BENCH STOPPED`, the file has A01 and `SKIPPED` for the
   rest, and the project is back. `____`
+
+**W138. The PERF lane (5 min, hands off after PLAY).** On the PC, build the lane project:
+`make -C host build && mkdir -p /tmp/lane && STRATA_PERFLANE_DIR=/tmp/lane build/host/strata-tests
+--only storage_the_perflane_scenario_project_reads_back`, and copy the four files into
+`/ENAGA/DATA/STRATA/PROJECTS/LANE/` on the card. Also `tools/showcases/build.sh techno` and copy
+`build/showcases/techno/card/ENAGA/DATA/STRATA/PROJECTS/TECHNO` as `TECHNO_LANE`.
+- Open LANE (PROJECT, PROJECTS). The chain is on (`CHAIN 1/64 ON`). PLAY, hands off: within two
+  bars, in this order, `LANE ECHO RISER 127` with the echo rising, `LANE FX OFF` as it falls
+  away, `LANE ENERGY +30` with the beat filling out, `LANE FILL`, `LANE REPEAT 1/16` with a
+  short stutter, `LANE LIVE RND RND8`, then ENERGY and LIVE RND back to rest. SETUP MAX: `____ %`.
+  `____`
+- PLAY again from stop: the same moves again from the start. Mid-way, turn VALUE while the echo
+  rides up: it stops where your hand is and the lane leaves it until `LANE FX OFF`. `____`
+- Open TECHNO_LANE, PLAY, hands off to the end (about two minutes): the FILLs into DRIVE and
+  PEAK, the morph to DUB and back in DRIVE, macro B's acid sweep in PEAK and the drums-only mute
+  in the last DRIVE play by themselves, as in `TECHNO_ARRANGEMENT.wav`. `____`
+- Section fields on the first entry: on any project with a chain, set entry 1's NRG to +40 in
+  its SECTION view, make entry 1's pattern the playing one, turn CHAIN on, SAVE, reopen it. PLAY:
+  ENERGY reads +40 from the first bar, not only when the chain comes round again. `____`

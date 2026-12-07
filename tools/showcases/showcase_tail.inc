@@ -5,6 +5,8 @@
 //
 //   <genre> OUTDIR [--no-render]   writes OUTDIR/card/ENAGA/DATA/STRATA/PROJECTS/<kName>/*.BIN,
 //                                  OUTDIR/audio/*.wav
+//   --no-lane                      leaves kMoves out of the project's PERF lane
+//                                  (showcase_lane.inc); the render then posts them by hand
 #include "showcase_tweak.inc"
 
 namespace {
@@ -36,6 +38,9 @@ void save(const char *dir, const char *leaf, uint32_t n) {
 
 void write_and_verify(const char *dir) {
     mkdirs(dir);
+    // MIX's parameter bytes mirror the kit fields the generator set (WID CHO SLP DCK), as a load
+    // makes them; without this the read-back below differs from what was written there.
+    for (int t = 0; t < kTracks; t++) kit_mix_to_params(g_project.kit.tracks[t]);
     uint32_t n = 0;
     CHECK(project_write(g_project, g_buf, sizeof g_buf, &n) == SerializeResult::ok, "project_write");
     save(dir, "PROJECT.BIN", n);
@@ -45,6 +50,7 @@ void write_and_verify(const char *dir) {
     CHECK(g_check.settings.chain_length == g_project.settings.chain_length, "chain");
     for (int i = 0; i < 8; i++) CHECK(g_check.settings.mute_states[i] == g_project.settings.mute_states[i], "mutes");
     for (int i = 0; i < kSendFields; i++) CHECK(g_check.settings.sends[i] == g_project.settings.sends[i], "sends");
+    CHECK(g_check.perf_lane.count == g_project.perf_lane.count, "PERF lane");
 
     CHECK(kit_write(g_project.kit, g_buf, sizeof g_buf, &n) == SerializeResult::ok, "kit_write");
     save(dir, "KIT.BIN", n);
@@ -226,19 +232,25 @@ static void read_project(const char *dir) {
 
 int main(int argc, char **argv) {
     if (argc < 2) {
-        std::fprintf(stderr, "usage: %s OUTDIR [--no-render] [--from DIR] [--arrangement]\n", argv[0]);
+        std::fprintf(stderr, "usage: %s OUTDIR [--no-render] [--no-lane] [--from DIR] [--arrangement]\n", argv[0]);
         return 2;
     }
     const char *out = argv[1];
     const char *from = nullptr;
-    bool render = true, arrangement_only = false;
+    bool render = true, arrangement_only = false, lane = true;
     for (int i = 2; i < argc; i++) {
         if (std::strcmp(argv[i], "--no-render") == 0) render = false;
+        else if (std::strcmp(argv[i], "--no-lane") == 0) lane = false;
         else if (std::strcmp(argv[i], "--arrangement") == 0) arrangement_only = true;
         else if (std::strcmp(argv[i], "--from") == 0 && i + 1 < argc) from = argv[++i];
         else { std::fprintf(stderr, "unknown option %s\n", argv[i]); return 2; }
     }
     build(g_project, g_scenes, g_macros);
+    // The moves the arrangement render plays, into the project: the unit plays them too.
+    if (lane) {
+        const int moves = lane_from_events(g_project, kMoves, int(sizeof kMoves / sizeof kMoves[0]));
+        std::printf("PERF lane: %d moves\n", moves);
+    }
 
     if (from != nullptr) {
         read_project(from);
@@ -277,9 +289,13 @@ int main(int argc, char **argv) {
                     kTrackNames[t], db(s.peak), db(s.rms), s.balance_db);
     }
 
+    // A project with a PERF lane plays its moves itself; one without has them posted, as a hand
+    // would.
     load_into_engine(true);
     int frames = 0;
-    const Stats s = play(0, kArrangementBars, 3, &frames, kMoves, int(sizeof kMoves / sizeof kMoves[0]));
+    const bool lane_plays = g_project.perf_lane.count > 0;
+    const Stats s = play(0, kArrangementBars, 3, &frames, lane_plays ? nullptr : kMoves,
+                         lane_plays ? 0 : int(sizeof kMoves / sizeof kMoves[0]));
     std::snprintf(path, sizeof path, "%s/audio/%s_ARRANGEMENT.wav", out, kName);
     write_wav(path, frames);
     std::printf("ARRANGEMENT %.1f s peak %6.1f dBFS rms %6.1f dBFS\n", frames / 48000.0, db(s.peak), db(s.rms));

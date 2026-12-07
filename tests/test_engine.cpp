@@ -40,6 +40,7 @@
 #include "apprig.hpp"
 #include "check.hpp"
 #include "fakehost.hpp"
+#include "liverand.hpp"   // the PERF lane tests put LIVE RND back
 
 #include <enaga/abi.h>
 #include <enaga/clock.hpp>
@@ -5089,4 +5090,284 @@ TEST(engine_kicks_tap_reaches_its_top_and_a_wave_mod_stops_at_the_last_mode) {
     CHECK_EQ(int(value), 120);
     CHECK(pattern_get_lock(engine.pattern(), wave, 1, uint8_t(kScnFirst), value));
     CHECK_EQ(int(value), kKitScanModes - 1);
+}
+
+TEST(engine_a_project_opened_with_its_chain_on_its_first_entry_applies_its_fields_on_play) {
+    // The saved live pattern is entry 1, so the chain follows at once (chain_resume) and nothing
+    // started entry 1: its fields waited until the chain came round again. They apply on the
+    // first tick played, not at the load.
+    SectionExtra first;
+    first.energy = section_energy_byte(30);
+    first.scene = 4;
+    Engine &engine = clean();
+    Project &incoming = engine.project_for_load();
+    incoming.settings.chain_length = 1;
+    incoming.settings.chain_enabled = true;
+    incoming.settings.scene_b = 1;
+    incoming.bank = 0;
+    incoming.slot = 0;
+    incoming.chain[0] = ChainEntry{0, 0, 2, 0};
+    for (int i = 1; i < kChainEntries; i++) incoming.chain[i] = ChainEntry{};
+    for (int i = 0; i < kChainEntries; i++) incoming.chain_extra[i] = SectionExtra{};
+    incoming.chain_extra[0] = first;
+    perf_lane_clear(incoming.perf_lane);
+    const uint8_t events = engine.status().section_event.load();
+    post(Cmd::project_loaded);
+    pump();
+    CHECK(engine.chain().active);
+    CHECK_EQ(int(engine.energy()), 0);
+    CHECK_EQ(engine.scene_slot(1), 1);
+    FakeHost::the().set_running(true);
+    tick_at(0);
+    CHECK_EQ(int(engine.energy()), 30);
+    CHECK_EQ(engine.scene_slot(1), 3);
+    CHECK_EQ(int(uint8_t(engine.status().section_event.load() - events)), 1);
+    // Once: the next ticks of the same pass apply nothing again.
+    post(Cmd::set_energy, 0, 0, 0);
+    pump();
+    tick_at(24);
+    CHECK_EQ(int(engine.energy()), 0);
+    section_chain_done();
+}
+
+// --- the PERF lane (core/perflane.hpp) ------------------------------------------------------
+
+namespace {
+
+PerfMove lane_move(uint8_t entry, uint16_t at, MoveKind kind, uint8_t a = 0, uint8_t b = 0,
+                   uint16_t len = 0) {
+    PerfMove m;
+    m.entry = entry;
+    m.at = at;
+    m.kind = uint8_t(kind);
+    m.a = a;
+    m.b = b;
+    m.len = len;
+    return m;
+}
+
+// section_chain's two entries (A01 x1 at ticks 0-1535, A02 x2 from 1536), with these moves on
+// them, the transport running and the chain started at tick 0.
+Engine &lane_chain(const PerfMove *moves, int count) {
+    Engine &engine = clean();
+    Project &incoming = engine.project_for_load();
+    incoming.settings.chain_length = 2;
+    incoming.settings.scene_a = 0;
+    incoming.settings.scene_b = 1;
+    incoming.chain[0] = ChainEntry{0, 0, 1, 0};
+    incoming.chain[1] = ChainEntry{0, 1, 2, 0};
+    for (int i = 2; i < kChainEntries; i++) incoming.chain[i] = ChainEntry{};
+    for (int i = 0; i < kChainEntries; i++) incoming.chain_extra[i] = SectionExtra{};
+    perf_lane_clear(incoming.perf_lane);
+    for (int i = 0; i < count; i++) CHECK(perf_lane_add(incoming.perf_lane, moves[i]));
+    post(Cmd::project_loaded);
+    pump();
+    FakeHost::the().set_running(true);
+    tick_at(0);
+    post(Cmd::set_chain, 0, 0, 1);
+    pump();
+    return engine;
+}
+
+void lane_chain_done() {
+    post(Cmd::set_chain, 0, 0, 0);
+    post(Cmd::perf_fx, 0, 0, 0, 0);
+    post(Cmd::set_live_rnd, 0, 0, kLiveRndOff, kLiveRndAllTracks);
+    for (uint8_t m = 0; m < kMacros; m++) post(Cmd::set_macro, 0, 0, m, 0);
+    section_chain_done();
+}
+
+constexpr uint32_t kStep = uint32_t(kTicksPerSixteenth);
+
+}  // namespace
+
+TEST(engine_lane_moves_play_on_their_steps_in_their_entries) {
+    const PerfMove moves[] = {
+        lane_move(0, 4, MoveKind::energy, section_energy_byte(20)),
+        lane_move(1, 70, MoveKind::fill, 0, 0, 2),   // entry 2's second pass, step 7
+        lane_move(1, 80, MoveKind::mutes, 1, 0x06),
+        lane_move(1, 90, MoveKind::live_rnd, 3, 0x30),
+    };
+    Engine &engine = lane_chain(moves, 4);
+    const Status &status = engine.status();
+    const uint8_t events = status.lane_event.load();
+    tick_at(4 * kStep - 1);
+    CHECK_EQ(int(engine.energy()), 0);
+    tick_at(4 * kStep);
+    CHECK_EQ(int(engine.energy()), 20);
+    CHECK_EQ(int(uint8_t(status.lane_event.load() - events)), 1);
+    CHECK_EQ(int(status.lane_kind.load()), int(MoveKind::energy));
+    CHECK_EQ(int(status.lane_a.load()), int(section_energy_byte(20)));
+
+    const uint32_t entry2 = 1536;
+    tick_at(entry2);
+    tick_at(entry2 + 1);
+    tick_at(entry2 + 70 * kStep - 1);
+    CHECK(!engine.fill());
+    tick_at(entry2 + 70 * kStep);
+    CHECK(engine.fill());
+    tick_at(entry2 + 71 * kStep);
+    CHECK(engine.fill());
+    tick_at(entry2 + 72 * kStep);
+    CHECK(!engine.fill());                       // held for its two steps
+    tick_at(entry2 + 80 * kStep);
+    CHECK(!engine.muted(0));
+    CHECK(engine.muted(1));
+    CHECK(engine.muted(2));
+    tick_at(entry2 + 90 * kStep);
+    CHECK_EQ(int(engine.live_rnd_unit()), 3);
+    CHECK_EQ(int(engine.live_rnd_armed()), 0x30);
+    CHECK_EQ(int(uint8_t(status.lane_event.load() - events)), 4);
+
+    // Round to entry 1: its move again.
+    post(Cmd::set_energy, 0, 0, 0);
+    pump();
+    tick_at(3u * 1536u);
+    tick_at(3u * 1536u + 4 * kStep);
+    CHECK_EQ(int(engine.energy()), 20);
+    lane_chain_done();
+}
+
+TEST(engine_lane_an_effect_ramps_up_and_a_hand_on_value_takes_it_over) {
+    const PerfMove moves[] = {
+        lane_move(0, 0, MoveKind::fx, uint8_t(PerfFx::echo_riser), 127, 16),
+        lane_move(0, 32, MoveKind::fx, uint8_t(PerfFx::echo_riser), 0, 16),
+        lane_move(0, 48, MoveKind::fx, 0, 0, 8),
+    };
+    Engine &engine = lane_chain(moves, 3);
+    const Status &status = engine.status();
+    tick_at(1);
+    CHECK(engine.perf_fx() == PerfFx::echo_riser);
+    CHECK(int(engine.perf_amount()) < 2);
+    CHECK_EQ(int(status.lane_riding.load()), 1);
+    tick_at(8 * kStep);
+    CHECK_NEAR(float(engine.perf_amount()), 63.5f, 2.0f);
+    tick_at(16 * kStep);
+    CHECK_EQ(int(engine.perf_amount()), 127);
+    tick_at(16 * kStep + 1);
+    CHECK_EQ(int(status.lane_riding.load()), 0);
+
+    // The ride down, and a hand on VALUE half way: the hand's amount stays.
+    tick_at(32 * kStep);
+    tick_at(36 * kStep);
+    CHECK(int(engine.perf_amount()) < 127);
+    post(Cmd::perf_fx, 0, 0, uint8_t(PerfFx::echo_riser), 100);
+    pump();
+    tick_at(40 * kStep);
+    tick_at(47 * kStep);
+    CHECK_EQ(int(engine.perf_amount()), 100);
+    CHECK_EQ(int(status.lane_riding.load()), 0);
+
+    // The next move takes it again: FX off rides it down and lets go.
+    tick_at(48 * kStep);
+    tick_at(52 * kStep);
+    CHECK(engine.perf_fx() == PerfFx::echo_riser);
+    CHECK(int(engine.perf_amount()) < 100);
+    tick_at(56 * kStep);
+    CHECK(engine.perf_fx() == PerfFx::none);
+    CHECK_EQ(int(engine.perf_amount()), 0);
+    lane_chain_done();
+}
+
+TEST(engine_lane_energy_morph_and_a_macro_ride_and_a_hand_wins_until_the_next_move) {
+    const PerfMove moves[] = {
+        lane_move(0, 0, MoveKind::energy, section_energy_byte(64), 0, 32),
+        lane_move(0, 0, MoveKind::morph, 127, 0, 16),
+        lane_move(0, 0, MoveKind::macro, 2, 100, 4),
+        lane_move(0, 40, MoveKind::energy, section_energy_byte(-10)),
+    };
+    Engine &engine = lane_chain(moves, 4);
+    tick_at(1);
+    tick_at(16 * kStep);
+    CHECK_NEAR(float(engine.energy()), 32.0f, 1.0f);
+    CHECK_EQ(int(engine.morph()), int(kMorphScale));
+    CHECK_EQ(int(engine.macro_position(2)), 100);
+    // A hand on ENERGY: the ride stops there.
+    post(Cmd::set_energy, 0, 0, uint8_t(int8_t(-30)));
+    pump();
+    tick_at(24 * kStep);
+    tick_at(32 * kStep);
+    CHECK_EQ(int(engine.energy()), -30);
+    // Until the next move.
+    tick_at(40 * kStep);
+    CHECK_EQ(int(engine.energy()), -10);
+    lane_chain_done();
+}
+
+TEST(engine_lane_repeat_holds_for_its_steps_and_a_hand_on_repeat_keeps_it) {
+    const PerfMove moves[] = {
+        lane_move(0, 8, MoveKind::repeat, uint8_t(RepeatLength::thirty_second), 1, 4),
+        lane_move(0, 20, MoveKind::repeat, uint8_t(RepeatLength::eighth), 0, 4),
+    };
+    Engine &engine = lane_chain(moves, 2);
+    tick_at(8 * kStep);
+    CHECK(engine.repeat_held());
+    CHECK(engine.repeat_length() == RepeatLength::thirty_second);
+    tick_at(12 * kStep);
+    CHECK(!engine.repeat_held());
+    tick_at(20 * kStep);
+    CHECK(engine.repeat_held());
+    CHECK(engine.repeat_length() == RepeatLength::eighth);
+    // The hand presses REPEAT while the lane holds it: the hand's, kept past the lane's end.
+    post(Cmd::set_repeat, 0, 0, uint8_t(RepeatLength::sixteenth), 1, 0);
+    pump();
+    tick_at(26 * kStep);
+    CHECK(engine.repeat_held());
+    post(Cmd::set_repeat, 0, 0, uint8_t(RepeatLength::sixteenth), 0, 0);
+    pump();
+    lane_chain_done();
+}
+
+TEST(engine_lane_plays_only_with_the_chain_and_a_stop_and_play_starts_the_entry_again) {
+    const PerfMove moves[] = {
+        lane_move(0, 4, MoveKind::energy, section_energy_byte(12)),
+        lane_move(0, 6, MoveKind::fill, 0, 0, 8),
+    };
+    Engine &engine = lane_chain(moves, 2);
+    // Chain off: nothing plays.
+    post(Cmd::set_chain, 0, 0, 0);
+    pump();
+    tick_at(4 * kStep);
+    tick_at(6 * kStep);
+    CHECK_EQ(int(engine.energy()), 0);
+    CHECK(!engine.fill());
+
+    // Chain on, the moves play; a STOP lets the FILL go and a PLAY from 0 plays them again.
+    post(Cmd::set_chain, 0, 0, 1);
+    pump();
+    tick_at(10 * kStep);
+    tick_at(14 * kStep);
+    CHECK_EQ(int(engine.energy()), 12);
+    tick_at(16 * kStep);
+    CHECK(engine.fill());
+    post(Cmd::stop, 0, 0, 0);
+    post(Cmd::set_energy, 0, 0, 0);
+    pump();
+    CHECK(!engine.fill());
+    tick_at(0);
+    tick_at(4 * kStep);
+    CHECK_EQ(int(engine.energy()), 12);
+    lane_chain_done();
+}
+
+TEST(engine_lane_a_project_opened_with_its_chain_on_plays_entry_1s_moves_from_play) {
+    Engine &engine = clean();
+    Project &incoming = engine.project_for_load();
+    incoming.settings.chain_length = 1;
+    incoming.settings.chain_enabled = true;
+    incoming.bank = 0;
+    incoming.slot = 0;
+    incoming.chain[0] = ChainEntry{0, 0, 2, 0};
+    for (int i = 1; i < kChainEntries; i++) incoming.chain[i] = ChainEntry{};
+    for (int i = 0; i < kChainEntries; i++) incoming.chain_extra[i] = SectionExtra{};
+    perf_lane_clear(incoming.perf_lane);
+    CHECK(perf_lane_add(incoming.perf_lane, lane_move(0, 2, MoveKind::energy, section_energy_byte(9))));
+    post(Cmd::project_loaded);
+    pump();
+    CHECK(engine.chain().active);
+    FakeHost::the().set_running(true);
+    tick_at(0);
+    tick_at(2 * kStep);
+    CHECK_EQ(int(engine.energy()), 9);
+    lane_chain_done();
 }

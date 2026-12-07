@@ -17212,3 +17212,61 @@ TEST(ui_layout_bench_running) {
     CHECK(!UiProbe::bench_running(app));
     setup_page(app, false);
 }
+
+// --- the PERF lane (core/perflane.hpp) ------------------------------------------------------
+
+TEST(ui_a_lane_move_is_said_picks_its_effect_and_value_takes_over_from_it) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    Project &incoming = app_engine().project_for_load();
+    incoming.settings.chain_length = 1;
+    incoming.chain[0] = ChainEntry{0, 0, 1, 0};
+    for (int i = 1; i < kChainEntries; i++) incoming.chain[i] = ChainEntry{};
+    for (int i = 0; i < kChainEntries; i++) incoming.chain_extra[i] = SectionExtra{};
+    perf_lane_clear(incoming.perf_lane);
+    PerfMove fx;
+    fx.kind = uint8_t(MoveKind::fx);
+    fx.a = uint8_t(PerfFx::noise_riser);
+    fx.b = 127;
+    fx.len = 4;
+    CHECK(perf_lane_add(incoming.perf_lane, fx));
+    PerfMove energy;
+    energy.kind = uint8_t(MoveKind::energy);
+    energy.at = 8;
+    energy.a = section_energy_byte(-20);
+    CHECK(perf_lane_add(incoming.perf_lane, energy));
+    post_cmd(Cmd::project_loaded);
+    pump(2);
+    host.set_running(true);
+    host.deliver_tick(0, 0);
+    pump();
+    post_cmd(Cmd::set_chain, 1);
+    pump(2);
+    for (uint32_t t = 1; t <= 4 * 24 + 1; t += 6) {
+        host.deliver_tick(t, 0);
+        pump();
+    }
+    CHECK_EQ(UiProbe::notice(app), "LANE NOISE RISER 127");
+    CHECK(std::strlen(UiProbe::notice(app)) <= 21);
+    CHECK(UiProbe::perf_picked(app) == PerfFx::noise_riser);
+    CHECK(app_engine().perf_fx() == PerfFx::noise_riser);
+    CHECK_EQ(int(app_engine().perf_amount()), 127);
+
+    // VALUE turns the effect the lane brought up, from where the lane left it.
+    app.on_encoder(4, -5);
+    pump(2);
+    CHECK_EQ(int(app_engine().perf_amount()), 117);
+
+    for (uint32_t t = 4 * 24 + 6; t <= 8 * 24; t += 6) {
+        host.deliver_tick(t, 0);
+        pump();
+    }
+    CHECK_EQ(UiProbe::notice(app), "LANE ENERGY -20");
+    CHECK_EQ(int(app_engine().energy()), -20);
+
+    post_cmd(Cmd::set_chain, 0);
+    post_cmd(Cmd::perf_fx, 0, 0);
+    post_cmd(Cmd::set_energy, 0);
+    host.set_running(false);
+    pump(2);
+}

@@ -21,6 +21,7 @@ void store(const Project &project, ArrBackup &backup) {
         backup.extra[i] = project.chain_extra[i];
     }
     backup.length = project.settings.chain_length;
+    backup.perf_lane = project.perf_lane;   // the PERF lane's moves belong to these sections
 }
 
 void restore(Project &project, const ArrBackup &backup) {
@@ -29,6 +30,7 @@ void restore(Project &project, const ArrBackup &backup) {
         project.chain_extra[i] = backup.extra[i];
     }
     project.settings.chain_length = backup.length;
+    project.perf_lane = backup.perf_lane;
 }
 
 bool same_mix(const ArrState &a, const ArrState &b) {
@@ -122,6 +124,7 @@ bool arr_start(Project &project, ArrRec &rec, ArrBackup &backup) {
         project.chain[i] = ChainEntry{};
         project.chain_extra[i] = SectionExtra{};
     }
+    perf_lane_clear(project.perf_lane);   // a take's sections are new: no moves are on them
     project.settings.chain_length = 0;
     rec = ArrRec{};
     rec.on = true;
@@ -250,6 +253,15 @@ bool arr_undo(Project &project, const ArrRec &rec, ArrBackup &backup, uint8_t *e
     const uint8_t length = project.settings.chain_length;
     project.settings.chain_length = backup.length;
     backup.length = length;
+    // And the PERF lane, move by move (no 2 KiB lane on the stack).
+    for (int i = 0; i < kPerfLaneMoves; i++) {
+        const PerfMove move = project.perf_lane.moves[i];
+        project.perf_lane.moves[i] = backup.perf_lane.moves[i];
+        backup.perf_lane.moves[i] = move;
+    }
+    const uint16_t moves = project.perf_lane.count;
+    project.perf_lane.count = backup.perf_lane.count;
+    backup.perf_lane.count = moves;
     if (backup.captured.count == 0) return true;
     // The take captured: empty what it filled, keep what is playing, and drop the take.
     for (int i = 0; i < backup.captured.count; i++) {
