@@ -535,6 +535,7 @@ void project_init(Project &project) {
     kit_clear(project.kit);
     for (int i = 0; i < kChainEntries; i++) project.chain[i] = ChainEntry{};
     for (int i = 0; i < kChainEntries; i++) project.chain_extra[i] = SectionExtra{};
+    perf_lane_clear(project.perf_lane);
     for (int bank = 0; bank < kBanks; bank++) {
         for (int slot = 0; slot < kPatternsPerBank; slot++) {
             pattern_init(project.patterns[bank][slot]);
@@ -563,15 +564,25 @@ bool bank_file_name(int bank, char *out, int max) {
 
 uint32_t project_bytes() { return kProjectTotalBytes; }
 
+uint32_t project_bytes(const Project &project) {
+    const uint32_t lane = perf_lane_bytes(project.perf_lane);
+    return kProjectTotalBytes + (lane == 0 ? 0u : kSectionEntryBytes + lane);
+}
+
 SerializeResult project_write(const Project &project, uint8_t *buffer, uint32_t capacity,
                               uint32_t *written) {
     if (written != nullptr) *written = 0;
+    const uint32_t lane_size = perf_lane_bytes(project.perf_lane);
+    const uint32_t total = project_bytes(project);
     // Checked before a byte is stored, so a buffer that is too small comes back untouched.
-    if (buffer == nullptr || capacity < kProjectTotalBytes) {
+    if (buffer == nullptr || capacity < total) {
         return SerializeResult::buffer_too_small;
     }
 
-    const Section sections[kProjectSections] = {
+    // The PERF lane's section only when it has a move: its table entry moves every offset on.
+    const uint32_t count = kProjectSections + (lane_size == 0 ? 0u : 1u);
+    const uint32_t shift = lane_size == 0 ? 0u : kSectionEntryBytes;
+    Section sections[kProjectSections + 1] = {
         {kSectionProjectSettings, kProjectSettingsOffset, kProjectSettingsBytes},
         {kSectionProjectChain, kProjectChainOffset, kProjectChainBytes},
         {kSectionProjectMixer, kProjectMixerOffset, kProjectMixerBytes},
@@ -582,11 +593,12 @@ SerializeResult project_write(const Project &project, uint8_t *buffer, uint32_t 
         {kSectionProjectLaunch, kProjectLaunchOffset, kProjectLaunchBytes},
         {kSectionProjectInput, kProjectInputOffset, kProjectInputBytes},
         {kSectionProjectSections, kProjectSectionsOffset, kProjectSectionsBytes},
+        {kSectionProjectLane, kProjectSectionsOffset + kProjectSectionsBytes, lane_size},
     };
+    for (uint32_t i = 0; i < count; i++) sections[i].offset += shift;
 
     Writer w(buffer, capacity);
-    write_container(w, kProjectVersion, sections, kProjectSections,
-                    kProjectTotalBytes - kHeaderBytes);
+    write_container(w, kProjectVersion, sections, count, total - kHeaderBytes);
 
     // Values go down as they stand. Clamping belongs to the reader, which is the side that
     // cannot trust its bytes; a writer that clamped would make a save and a load disagree about
@@ -660,8 +672,14 @@ SerializeResult project_write(const Project &project, uint8_t *buffer, uint32_t 
     }
     for (int i = 0; i < kChainEntries; i++) w.u8(project.chain_extra[i].kit);
 
-    if (!w.ok() || w.size() != kProjectTotalBytes) return SerializeResult::buffer_too_small;
-    return finish_container(w, buffer, kProjectTotalBytes, written);
+    if (lane_size != 0) {
+        uint8_t lane[kPerfLaneMaxBytes];
+        perf_lane_write(project.perf_lane, lane);
+        for (uint32_t i = 0; i < lane_size; i++) w.u8(lane[i]);
+    }
+
+    if (!w.ok() || w.size() != total) return SerializeResult::buffer_too_small;
+    return finish_container(w, buffer, total, written);
 }
 
 // Lower optimisation for THIS FUNCTION ONLY (first `-fno-unroll-loops`, now `-O1`), and it is a
@@ -704,6 +722,7 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
         project.settings = ProjectSettings{};
         for (int i = 0; i < kChainEntries; i++) project.chain[i] = ChainEntry{};
         for (int i = 0; i < kChainEntries; i++) project.chain_extra[i] = SectionExtra{};
+        perf_lane_clear(project.perf_lane);
         project.bank = 0;
         project.slot = 0;
         return why;
@@ -711,17 +730,18 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
 
     // The eight optional sections (mixer, live, song, MIDI, EVOLVE, launch, input, song
     // sections) come LAST: kProjectOptionalSections.
-    const uint16_t wanted[kProjectSections] = {kSectionProjectSettings, kSectionProjectChain,
+    const uint16_t wanted[kProjectSections + 1] = {kSectionProjectSettings, kSectionProjectChain,
                                                kSectionProjectMixer, kSectionProjectLive,
                                                kSectionProjectSong, kSectionProjectMidi,
                                                kSectionProjectEvolve, kSectionProjectLaunch,
                                                kSectionProjectInput,
-                                               kSectionProjectSections};
-    uint32_t offset[kProjectSections] = {};
-    uint32_t length[kProjectSections] = {};
+                                               kSectionProjectSections,
+                                               kSectionProjectLane};
+    uint32_t offset[kProjectSections + 1] = {};
+    uint32_t length[kProjectSections + 1] = {};
     const SerializeResult found =
-        find_sections(buffer, size, kProjectVersion, wanted, kProjectSections, offset, length,
-                      kProjectOptionalSections);
+        find_sections(buffer, size, kProjectVersion, wanted, kProjectSections + 1, offset, length,
+                      kProjectOptionalSections + 1);
     if (found != SerializeResult::ok) return refuse(found);
     if (length[0] < kProjectSettingsBytes) return refuse(SerializeResult::malformed);
     if (length[1] < kProjectChainBytes) return refuse(SerializeResult::malformed);
@@ -1030,6 +1050,16 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
                 if (!r.ok()) return refuse(SerializeResult::truncated);
             }
         }
+    }
+
+    // The PERF lane: absent is an older file, or a project with no moves. Read after the chain,
+    // so a move naming an entry the chain does not have is dropped with it.
+    perf_lane_clear(project.perf_lane);
+    if (offset[10] != 0) {
+        if (!perf_lane_read(project.perf_lane, buffer + kHeaderBytes + offset[10], length[10])) {
+            return refuse(SerializeResult::malformed);
+        }
+        perf_lane_trim(project.perf_lane, int(s.chain_length));
     }
 
     // The live pattern. Not a user setting but project state: docs/SPEC.md reopens the last
