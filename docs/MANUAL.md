@@ -1508,6 +1508,35 @@ says `EXT CLOCK: BPM SKIPPED` once. On the list, `+` under an entry marks fields
 own, `C` a CAP, and the cursor's entry lists them under MUTES (`S4 SNAP E-40 T+2 132BPM K2`). OK copies
 an entry with its fields. A project from before sections opens with every field `--`.
 
+**The PERF lane.** A project can also hold timed **moves** inside its sections: a performance
+effect riding up over two bars, ENERGY climbing into the drop, a FILL on the last bar, a beat
+repeat, LIVE RND, a mute state. The chain plays them by itself, each on its step, so a song can
+build, break and drop with no hands on the panel. The lane is written on a computer (the
+showcase generators in `tools/showcases/`, and the song tools that use `core/`); there is no
+screen to edit it on the unit yet.
+
+| Move | What it does on its step |
+| --- | --- |
+| FX | picks a performance effect (STEP 1-15 of push VALUE, not the morph or the looper) and rides its amount to a value over a length, or rides the playing effect down and lets it go |
+| ENERGY | rides ENERGY to a value, or jumps there |
+| MORPH | rides the scene morph to a position, or jumps there |
+| MACRO | rides one of the four macros to a position, or jumps there |
+| FILL | holds FILL for a number of steps |
+| REPEAT | holds beat repeat at a length (1/4 to 1/16T, pitch down if set) for a number of steps |
+| LIVE RND | sets LIVE RND's unit and the tracks it plays on |
+| MUTES | recalls a stored mute state, or sets the exact mutes |
+
+Each move says what it does as it plays (`LANE ECHO RISER 127`, `LANE ENERGY +30`, `LANE FILL`),
+and an effect move picks its slot, so VALUE turns the effect the lane brought up. Your hands win
+until the next move on the same control: turn VALUE, ENERGY, the morph or a macro, or press FILL
+or REPEAT, and the lane's ride or hold on it stops where it is. A ride runs on into the next
+section unless that section sets the same control (NRG, MRP). The lane plays only while the chain
+does; STOP lets every ride and hold go, and PLAY starts the playing entry's moves again from its
+start. The moves belong to their sections: an entry added or removed on the CHAIN page takes its
+moves with it, and an ARR REC take, which writes new sections, starts with none (ARR UNDO brings
+them back with the old chain). The lane is saved in the project; a build from before it plays the
+project without the moves.
+
 ### Recording a song by playing it: ARR REC
 
 **ARR REC** writes the jam into the chain while you play, so a set comes out as a song you can

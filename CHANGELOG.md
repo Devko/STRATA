@@ -8,6 +8,14 @@ the project file format or the controls.
 
 ### Added
 
+- **The PERF lane: performance moves that play themselves.** A project can hold timed moves inside
+  its chain's sections: a performance effect riding up, ENERGY climbing, MORPH and macro rides,
+  FILL and beat repeat held for a number of steps, LIVE RND, a mute state. The chain plays them on
+  their steps and says each one (`LANE ECHO RISER 127`); your hands win until the next move on the
+  same control. Written on a computer for now: the showcase generators put their arrangement
+  moves into it, so the projects play on the unit as their renders do. Saved as a new optional
+  part of PROJECT.BIN; a project without moves is the same file as before, and an older build
+  plays the project without them.
 - **BENCH on SETUP.** OK twice plays five fixed cases from the factory demo (the beat, PEAK, PAD,
   the beat into LONG and HALL, and GEN ALL), measures every audio block of each and writes peak,
   mean and p99 per case to `/ENAGA/DATA/STRATA/BENCH.TXT`, then opens your project again. D sets
@@ -33,6 +41,9 @@ the project file format or the controls.
 
 ### Fixed
 
+- **A project opened with its chain on skipped its first section's fields.** When the saved
+  pattern was the chain's first entry, that entry's MUT, SCN, MRP, NRG, TRN and BPM first applied
+  when the chain came round again. They apply on the first PLAY.
 - **A zone track played the wrong zone for a note outside the key.** The project's key folded
   the trig's note into the scale (and TRANSPOSE moved it) as on a melodic track, so in A# minor
   E4 played zone 4 instead of zone 5. A zone track's note picks the zone, as a sliced track's

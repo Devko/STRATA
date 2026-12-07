@@ -6437,6 +6437,71 @@ TEST(storage_the_collect_scenario_kit_reads_back) {
     CHECK_EQ(int(back.tracks[kLoopTrack].machine), int(kit.tracks[kLoopTrack].machine));
 }
 
+// tests/scenario_perflane.sh plays this project: the factory project with its chain on, A01 X4
+// as the only entry and the live pattern, and a PERF lane on it, one move of each kind the log
+// can name in the first two bars. `STRATA_PERFLANE_DIR=DIR build/host/strata-tests --only
+// storage_the_perflane_scenario_project_reads_back` writes PROJECT.BIN, KIT.BIN, PERFORM.BIN and
+// BANK_A.BIN into DIR through the real writers; without it the files are written and read back
+// in memory.
+TEST(storage_the_perflane_scenario_project_reads_back) {
+    static Project project;
+    static Project back;
+    static uint8_t bytes[kBankMaxBytes];
+    project = strata::test::factory();
+    project.settings.chain_length = 1;
+    project.settings.chain_enabled = true;
+    project.settings.chain_song = false;
+    project.chain[0] = ChainEntry{0, 0, 4, 0};
+    for (int i = 1; i < kChainEntries; i++) project.chain[i] = ChainEntry{};
+    for (int i = 0; i < kChainEntries; i++) project.chain_extra[i] = SectionExtra{};
+    project.bank = 0;
+    project.slot = 0;
+    perf_lane_clear(project.perf_lane);
+    const auto add = [](MoveKind kind, uint16_t at, uint8_t a, uint8_t b, uint16_t len) {
+        PerfMove m;
+        m.kind = uint8_t(kind);
+        m.at = at;
+        m.a = a;
+        m.b = b;
+        m.len = len;
+        CHECK(perf_lane_add(project.perf_lane, m));
+    };
+    add(MoveKind::fx, 4, uint8_t(PerfFx::echo_riser), 127, 4);       // LANE ECHO RISER 127
+    add(MoveKind::fx, 10, 0, 0, 2);                                   // LANE FX OFF
+    add(MoveKind::energy, 14, section_energy_byte(30), 0, 0);         // LANE ENERGY +30
+    add(MoveKind::fill, 18, 0, 0, 4);                                 // LANE FILL
+    add(MoveKind::repeat, 24, uint8_t(RepeatLength::sixteenth), 0, 2); // LANE REPEAT 1/16
+    add(MoveKind::live_rnd, 28, 4, 0x0C, 0);                          // LANE LIVE RND RND8
+    add(MoveKind::energy, 32, section_energy_byte(0), 0, 0);          // LANE ENERGY 0
+    add(MoveKind::live_rnd, 32, 0, 0xFF, 0);                          // LANE LIVE RND OFF
+
+    uint32_t written = 0;
+    CHECK(project_write(project, bytes, sizeof bytes, &written) == SerializeResult::ok);
+    CHECK(project_read(back, bytes, written) == SerializeResult::ok);
+    CHECK_EQ(int(back.perf_lane.count), 8);
+    CHECK(back.settings.chain_enabled);
+
+    const char *dir = std::getenv("STRATA_PERFLANE_DIR");
+    if (dir == nullptr || dir[0] == '\0') return;
+    const auto save = [dir](const char *leaf, uint32_t n) {
+        char path[512];
+        std::snprintf(path, sizeof path, "%s/%s", dir, leaf);
+        FILE *f = std::fopen(path, "wb");
+        CHECK(f != nullptr);
+        if (f == nullptr) return;
+        CHECK(std::fwrite(bytes, 1, n, f) == size_t(n));
+        std::fclose(f);
+    };
+    save("PROJECT.BIN", written);
+    CHECK(kit_write(project.kit, bytes, sizeof bytes, &written) == SerializeResult::ok);
+    save("KIT.BIN", written);
+    CHECK(perform_write(strata::test::factory_scenes(), strata::test::factory_macros(), bytes, sizeof bytes, &written) ==
+          SerializeResult::ok);
+    save("PERFORM.BIN", written);
+    CHECK(bank_write(project, 0, bytes, sizeof bytes, &written) == SerializeResult::ok);
+    save("BANK_A.BIN", written);
+}
+
 TEST(storage_a_collected_zone_track_loads_every_zone_from_the_renamed_folder) {
     clean();
     FakeHost &host = FakeHost::the();
