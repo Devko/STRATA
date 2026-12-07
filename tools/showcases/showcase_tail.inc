@@ -36,6 +36,9 @@ void save(const char *dir, const char *leaf, uint32_t n) {
 
 void write_and_verify(const char *dir) {
     mkdirs(dir);
+    // MIX's parameter bytes mirror the kit fields the generator set (WID CHO SLP DCK), as a load
+    // makes them; without this the read-back below differs from what was written there.
+    for (int t = 0; t < kTracks; t++) kit_mix_to_params(g_project.kit.tracks[t]);
     uint32_t n = 0;
     CHECK(project_write(g_project, g_buf, sizeof g_buf, &n) == SerializeResult::ok, "project_write");
     save(dir, "PROJECT.BIN", n);
