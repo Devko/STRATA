@@ -929,6 +929,12 @@ private:
     // Song sections: Status::section_event and Status::tempo_due as last acted on, and whether
     // this run of the transport has already said a section's BPM was refused (once a song).
     uint8_t section_event_seen_ = 0;
+    // The PERF lane (core/perflane.hpp): Status::lane_event as last acted on.
+    uint8_t lane_event_seen_ = 0;
+    // Status::lane_riding and Status::morph_riding as last seen, so the pass after a ride ends
+    // takes its end value.
+    bool lane_riding_seen_ = false;
+    bool morph_riding_seen_ = false;
     // A section's KIT: Storage's late and failed counts as last said.
     uint8_t section_kit_lates_seen_ = 0;
     uint8_t section_kit_errors_seen_ = 0;

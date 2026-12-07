@@ -915,6 +915,16 @@ struct Status {
     std::atomic<uint16_t> section_tempo{0};
     std::atomic<uint8_t> tempo_due{0};
     std::atomic<uint8_t> morph_riding{0};
+    // The PERF lane (core/perflane.hpp). `lane_event` is bumped each time a move plays, with the
+    // move's kind, a and b in `lane_kind` / `lane_a` / `lane_b` (written first), so the UI takes
+    // the knobs it shadows back from the engine and says what moved. `lane_riding` is 1 while a
+    // move ramps a control (the effect's amount, ENERGY, the morph, a macro), so the UI follows
+    // it all the way, as it follows `morph_riding`.
+    std::atomic<uint8_t> lane_event{0};
+    std::atomic<uint8_t> lane_kind{0};
+    std::atomic<uint8_t> lane_a{0};
+    std::atomic<uint8_t> lane_b{0};
+    std::atomic<uint8_t> lane_riding{0};
     // A section's KIT (Cmd::section_kit). `section_kit_done` echoes the command's `c` once the
     // audio side has let go of the inbox, `section_kit_landed` (written first) saying whether the
     // kit was applied (1, 2 when after its boundary) or dropped (0): the main context then puts
@@ -987,6 +997,15 @@ struct Status {
         arr_arg.store(arg, std::memory_order_relaxed);
         arr_event.store(uint8_t(arr_event.load(std::memory_order_relaxed) + 1),
                         std::memory_order_release);
+    }
+
+    // Audio context only, one writer, as bump_song_end.
+    void bump_lane_event(uint8_t kind, uint8_t a, uint8_t b) {
+        lane_kind.store(kind, std::memory_order_relaxed);
+        lane_a.store(a, std::memory_order_relaxed);
+        lane_b.store(b, std::memory_order_relaxed);
+        lane_event.store(uint8_t(lane_event.load(std::memory_order_relaxed) + 1),
+                         std::memory_order_release);
     }
 
     // Audio context only, one writer, as bump_song_end.

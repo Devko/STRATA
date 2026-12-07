@@ -377,6 +377,69 @@
         notice_logged(notice_buffer_);
     }
 
+    // --- the PERF lane (core/perflane.hpp) ----------------------------------------------------
+    //
+    // A move the lane played, said as the hand's would be with LANE in front, at most 21
+    // characters: "LANE ECHO RISER 127", "LANE ENERGY +32", "LANE FILL". An effect move also
+    // picks its slot, so VALUE turns the effect the lane brought up; LIVE RND's unit and armed
+    // tracks follow, as after a LOCK jump.
+    void lane_notice(uint8_t kind, uint8_t a, uint8_t b) {
+        char *out = notice_buffer_;
+        append(out, "LANE ");
+        switch (MoveKind(kind)) {
+            case MoveKind::fx:
+                perf_picked_ = PerfFx(a);
+                if (PerfFx(a) == PerfFx::none) {
+                    append(out, "FX OFF");
+                } else {
+                    append(out, perf_fx_name(PerfFx(a)));
+                    *out++ = ' ';
+                    append_number(out, b);
+                }
+                break;
+            case MoveKind::energy:
+                append(out, "ENERGY ");
+                append_signed(out, section_energy(a));
+                break;
+            case MoveKind::morph:
+                append(out, "MORPH ");
+                append_number(out, a);
+                break;
+            case MoveKind::macro:
+                append(out, "MACRO ");
+                *out++ = char('A' + (a & 3u));
+                *out++ = ' ';
+                append_number(out, b);
+                break;
+            case MoveKind::fill:
+                append(out, "FILL");
+                break;
+            case MoveKind::repeat:
+                append(out, "REPEAT ");
+                append(out, repeat_length_name(RepeatLength(a)));
+                break;
+            case MoveKind::live_rnd:
+                rnd_unit_ = engine_.live_rnd_unit();
+                rnd_armed_ = engine_.live_rnd_armed();
+                rnd_armed_chosen_ = true;
+                append(out, "LIVE RND ");
+                append(out, live_rnd_name(a));
+                break;
+            case MoveKind::mutes:
+                append(out, "MUTES");
+                if (a == 0) {
+                    *out++ = ' ';
+                    append_number(out, uint32_t(b) + 1);
+                }
+                break;
+            default:
+                append(out, "MOVE");
+                break;
+        }
+        *out = 0;
+        notice_logged(notice_buffer_);
+    }
+
     // --- the performance mixer (core/perffx.hpp, dsp/looper.hpp) ----------------------------
     //
     // The UI owns the picked slot, the effect's amount and the looper's mix, as it owns the
