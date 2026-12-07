@@ -2435,6 +2435,7 @@ bool Engine::apply_arrangement(const Command &command, int, int) {
         }
 
         case Cmd::set_chain:
+            entry_start_due_ = false;   // starting or stopping the chain decides it now
             // Playing the chain ends a take: the chain cannot be recorded and followed at once.
             if (command.a != 0 && arr_.on) arr_end(tick_, false);
             if (command.a != 0) {
@@ -2652,6 +2653,10 @@ bool Engine::apply_project(const Command &command, int, int) {
             if (project_.settings.chain_enabled && !chain_resume(project_, chain_)) {
                 project_.settings.chain_enabled = false;
             }
+            // On the first entry already (the live pattern is it): nothing has started that entry,
+            // so its section fields and PERF lane moves were never applied until the chain came
+            // round again. They are due on the next tick the transport plays (resolve_tick).
+            entry_start_due_ = chain_.active && !chain_.orphaned;
             deferred_count_ = 0;                 // hits of a pattern that no longer exists
             span_clear();   // and the rolls of spanning ratchets
             scheduler_.reset(true);
@@ -4170,6 +4175,13 @@ void Engine::resolve_tick(uint32_t tick, uint32_t frame) {
         queue_clear(queue_);
         origin_ = tick;
         boundary_known_ = false;
+    }
+
+    // A project opened with its chain on, on its first entry: that entry starts here, on the
+    // first tick played, with its section fields and its PERF lane moves.
+    if (entry_start_due_) {
+        entry_start_due_ = false;
+        if (chain_.active && !chain_.orphaned) chain_entry_started();
     }
 
     if (queue_due(queue_, tick)) {
@@ -5819,6 +5831,7 @@ void Engine::send_program_pending() {
 // waiting on the old position goes, as on a restart (Cmd::restart). With no chain the playing
 // pattern runs from 0, so its steps fall where the outside song's bars do.
 void Engine::locate(uint32_t tick) {
+    entry_start_due_ = false;   // the position decides the entry, and starts it, below
     count_in_end_ = 0;
     deferred_count_ = 0;
     span_clear();

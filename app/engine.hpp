@@ -767,6 +767,9 @@ private:
     // stops or starts again (`cross_boundary`).
     bool song_over_ = false;
     void chain_entry_started();
+    // A project opened with its chain on and the live pattern its first entry: that entry's start
+    // (its section fields, its PERF lane moves) waits for the first tick played (resolve_tick).
+    bool entry_start_due_ = false;
     // A section's MRP RIDE / BACK (chain_entry_started): the morph from `ride_from_` to
     // `ride_to_` over `ride_length_` ticks from `ride_start_`, `ride_rate_` a tick in 1/65536.
     void morph_ride_start(uint16_t to, uint32_t length);

@@ -5092,6 +5092,44 @@ TEST(engine_kicks_tap_reaches_its_top_and_a_wave_mod_stops_at_the_last_mode) {
     CHECK_EQ(int(value), kKitScanModes - 1);
 }
 
+TEST(engine_a_project_opened_with_its_chain_on_its_first_entry_applies_its_fields_on_play) {
+    // The saved live pattern is entry 1, so the chain follows at once (chain_resume) and nothing
+    // started entry 1: its fields waited until the chain came round again. They apply on the
+    // first tick played, not at the load.
+    SectionExtra first;
+    first.energy = section_energy_byte(30);
+    first.scene = 4;
+    Engine &engine = clean();
+    Project &incoming = engine.project_for_load();
+    incoming.settings.chain_length = 1;
+    incoming.settings.chain_enabled = true;
+    incoming.settings.scene_b = 1;
+    incoming.bank = 0;
+    incoming.slot = 0;
+    incoming.chain[0] = ChainEntry{0, 0, 2, 0};
+    for (int i = 1; i < kChainEntries; i++) incoming.chain[i] = ChainEntry{};
+    for (int i = 0; i < kChainEntries; i++) incoming.chain_extra[i] = SectionExtra{};
+    incoming.chain_extra[0] = first;
+    perf_lane_clear(incoming.perf_lane);
+    const uint8_t events = engine.status().section_event.load();
+    post(Cmd::project_loaded);
+    pump();
+    CHECK(engine.chain().active);
+    CHECK_EQ(int(engine.energy()), 0);
+    CHECK_EQ(engine.scene_slot(1), 1);
+    FakeHost::the().set_running(true);
+    tick_at(0);
+    CHECK_EQ(int(engine.energy()), 30);
+    CHECK_EQ(engine.scene_slot(1), 3);
+    CHECK_EQ(int(uint8_t(engine.status().section_event.load() - events)), 1);
+    // Once: the next ticks of the same pass apply nothing again.
+    post(Cmd::set_energy, 0, 0, 0);
+    pump();
+    tick_at(24);
+    CHECK_EQ(int(engine.energy()), 0);
+    section_chain_done();
+}
+
 // --- the PERF lane (core/perflane.hpp) ------------------------------------------------------
 
 namespace {
@@ -5309,5 +5347,27 @@ TEST(engine_lane_plays_only_with_the_chain_and_a_stop_and_play_starts_the_entry_
     tick_at(0);
     tick_at(4 * kStep);
     CHECK_EQ(int(engine.energy()), 12);
+    lane_chain_done();
+}
+
+TEST(engine_lane_a_project_opened_with_its_chain_on_plays_entry_1s_moves_from_play) {
+    Engine &engine = clean();
+    Project &incoming = engine.project_for_load();
+    incoming.settings.chain_length = 1;
+    incoming.settings.chain_enabled = true;
+    incoming.bank = 0;
+    incoming.slot = 0;
+    incoming.chain[0] = ChainEntry{0, 0, 2, 0};
+    for (int i = 1; i < kChainEntries; i++) incoming.chain[i] = ChainEntry{};
+    for (int i = 0; i < kChainEntries; i++) incoming.chain_extra[i] = SectionExtra{};
+    perf_lane_clear(incoming.perf_lane);
+    CHECK(perf_lane_add(incoming.perf_lane, lane_move(0, 2, MoveKind::energy, section_energy_byte(9))));
+    post(Cmd::project_loaded);
+    pump();
+    CHECK(engine.chain().active);
+    FakeHost::the().set_running(true);
+    tick_at(0);
+    tick_at(2 * kStep);
+    CHECK_EQ(int(engine.energy()), 9);
     lane_chain_done();
 }
