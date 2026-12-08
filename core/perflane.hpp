@@ -18,7 +18,8 @@
 // ## How it plays
 //
 // Only while the chain plays (app/engine.cpp, perf_lane_tick). Each entry's moves fire on their
-// steps; a STOP and PLAY, or a jump, starts the entry's moves again from where it is. A move
+// steps; a STOP and PLAY, or a jump, picks the entry's moves up where the chain is: the pass it
+// kept, or the song position's step (app/engine.cpp, perf_lane_into). A move
 // with a length RAMPS: the control rides from where it is to the move's value over `len` steps.
 // FILL and REPEAT hold for `len` steps and let go. The hands win: touching a control the lane
 // is riding (VALUE on the effect, ENERGY, the morph, a macro, FILL, REPEAT) stops the lane's

@@ -2296,6 +2296,7 @@ bool Engine::apply_arrangement(const Command &command, int, int) {
                 chain_.active = false;
                 project_.settings.chain_enabled = false;
             }
+            perf_lane_chain_edited();   // the PERF lane's cursor follows the playing entry
             break;
         }
 
@@ -3648,7 +3649,7 @@ void Engine::evolve_from_settings() {
 void Engine::chain_entry_started() {
     morph_ride_stop();
     // The entry's PERF lane moves, from its first tick (core/perflane.hpp).
-    perf_lane_restart(tick_);
+    perf_lane_restart(tick_, 0);
     const int state = chain_entry_mutes(project_, chain_);
     if (state >= 0) apply_mutes(project_.settings.mute_states[state]);
     const SectionExtra *section = chain_entry_section(project_, chain_);
@@ -3777,15 +3778,55 @@ static_assert(int(RepeatLength::count) == 7, "core/perflane.cpp's kPerfLaneRepea
 static_assert(kLiveRndMax == 5, "core/perflane.cpp's kPerfLaneRndUnits");
 static_assert(kSectionEnergyMax == 129, "core/perflane.cpp's kPerfLaneEnergyMax");
 
-// The playing entry's moves from its first, due from `tick`. Nothing while the chain is off.
-void Engine::perf_lane_restart(uint32_t tick) {
+// The playing entry's moves from `into` ticks into it, at `tick`: those before that place are
+// passed over (STOP let their rides and holds go), one on it plays on this tick. Nothing while
+// the chain is off.
+void Engine::perf_lane_restart(uint32_t tick, uint32_t into) {
     if (!chain_.active || chain_.orphaned) {
         moves_entry_ = -1;
         return;
     }
     moves_entry_ = int(chain_.entry);
-    moves_cursor_ = perf_lane_first(project_.perf_lane, moves_entry_);
     moves_base_ = tick;
+    moves_into_ = into;
+    perf_lane_seek(into, false);
+}
+
+// How far into the playing entry `tick` is, from the chain's pass count and the place in the
+// pass: what a STOP and PLAY or a restart (the clock back at 0, the chain on the pass it was on)
+// and a song position (chain_locate's pass) leave. One division, once a jump.
+uint32_t Engine::perf_lane_into(uint32_t tick) const {
+    const uint32_t loop = uint32_t(master_loop_ticks(live()));
+    if (loop == 0) return 0;
+    const uint32_t in_pass = tick > origin_ ? (tick - origin_) % loop : 0u;
+    return uint32_t(chain_.played) * loop + in_pass;
+}
+
+// The cursor on the playing entry's first move still to play at `position` ticks into it: a
+// move on `position` itself is still to play unless `through` (it played on that tick).
+void Engine::perf_lane_seek(uint32_t position, bool through) {
+    const PerfLane &lane = project_.perf_lane;
+    moves_cursor_ = perf_lane_first(lane, moves_entry_);
+    while (moves_cursor_ < int(lane.count) && int(lane.moves[moves_cursor_].entry) == moves_entry_) {
+        const uint32_t at = uint32_t(lane.moves[moves_cursor_].at) * uint32_t(kTicksPerSixteenth);
+        if (through ? at > position : at >= position) break;
+        moves_cursor_++;
+    }
+}
+
+// An entry inserted, copied or removed while the chain plays: the moves moved with their entries
+// (core/queue.cpp) and the player with its entry, so the cursor finds the playing entry's moves
+// again, after the ones already played. The playing entry removed (orphaned): its moves went with
+// it, and the next entry starts its own.
+void Engine::perf_lane_chain_edited() {
+    if (moves_entry_ < 0) return;
+    if (!chain_.active || chain_.orphaned) {
+        moves_entry_ = -1;
+        return;
+    }
+    moves_entry_ = int(chain_.entry);
+    const uint32_t played = moves_into_ + (tick_ >= moves_base_ ? tick_ - moves_base_ : 0u);
+    perf_lane_seek(played, true);
 }
 
 // Every ride and hold a move started lets go; what they set stays where it got to.
@@ -3902,12 +3943,14 @@ void Engine::perf_lane_apply(const PerfMove &move, uint32_t tick) {
 void Engine::perf_lane_tick(uint32_t tick) {
     const PerfLane &lane = project_.perf_lane;
     if (moves_entry_ >= 0 && !song_over_) {
+        // Ticks of the entry played, counting this one.
+        const uint32_t position = moves_into_ + (tick >= moves_base_ ? tick - moves_base_ : 0u);
         while (moves_cursor_ < int(lane.count) && int(lane.moves[moves_cursor_].entry) == moves_entry_) {
             const PerfMove &move = lane.moves[moves_cursor_];
-            const uint32_t due = moves_base_ + uint32_t(move.at) * uint32_t(kTicksPerSixteenth);
-            if (tick < due) break;
+            const uint32_t at = uint32_t(move.at) * uint32_t(kTicksPerSixteenth);
+            if (position < at) break;
             // From its own tick, so a ramp or a hold ends on the grid when ticks come late.
-            perf_lane_apply(move, due);
+            perf_lane_apply(move, tick - (position - at));
             moves_cursor_++;
         }
     }
@@ -4221,9 +4264,10 @@ void Engine::resolve_tick(uint32_t tick, uint32_t frame) {
     // A section's morph ride (MRP RIDE / BACK), after the boundary that may have started it.
     morph_ride_tick(tick);
     // The PERF lane's moves, after the boundary that may have started an entry and before FILL
-    // is resolved below, so a FILL move on this step fills this step. A jump back starts the
-    // entry's moves again from here, as it starts the section's ride again.
-    if (jumped_back && moves_entry_ >= 0) perf_lane_restart(tick);
+    // is resolved below, so a FILL move on this step fills this step. A jump back (STOP and
+    // PLAY, a restart) picks the entry's moves up where the chain is: the pass it kept, from
+    // that pass's step 1.
+    if (jumped_back && moves_entry_ >= 0) perf_lane_restart(tick, perf_lane_into(tick));
     perf_lane_tick(tick);
     // EVOLVE's turns, in the last ticks before the boundary (evolve_lead says why).
     if (boundary_known_ && next_boundary_ > tick &&
@@ -5861,8 +5905,9 @@ void Engine::locate(uint32_t tick) {
     origin_ = origin;
     for (int t = 0; t < kTracks; t++) lane_origin_[t] = origin;
     tick_ = tick;
-    // The PERF lane: the entry's moves again from here (chain_entry_started ran on the old tick).
-    if (moves_entry_ >= 0) perf_lane_restart(tick);
+    // The PERF lane: the entry's moves from the step the song position is on (chain_entry_started
+    // ran on the old tick, from the entry's start).
+    if (moves_entry_ >= 0) perf_lane_restart(tick, perf_lane_into(tick));
     // 1ST is true only if the position is in the pattern's first pass.
     const uint32_t into = tick >= origin ? tick - origin : 0u;
     scheduler_.reset(into < uint32_t(master_loop_ticks(live())));

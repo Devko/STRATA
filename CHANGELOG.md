@@ -41,6 +41,11 @@ the project file format or the controls.
 
 ### Fixed
 
+- **The PERF lane lost its place after a STOP and PLAY in a section's later pass.** The chain
+  goes on from the pass it was on, but the lane started the section's moves again from its first
+  pass, so a FILL on the section's last bar never came and the first pass's moves played twice.
+  The same after a song position from an outside sequencer, and after an entry was added or
+  removed in front of the playing one. The moves stay on their steps in all three.
 - **A project opened with its chain on skipped its first section's fields.** When the saved
   pattern was the chain's first entry, that entry's MUT, SCN, MRP, NRG, TRN and BPM first applied
   when the chain came round again. They apply on the first PLAY.

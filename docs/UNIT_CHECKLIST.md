@@ -3928,8 +3928,11 @@ edit not saved yet (note which).
   away, `LANE ENERGY +30` with the beat filling out, `LANE FILL`, `LANE REPEAT 1/16` with a
   short stutter, `LANE LIVE RND RND8`, then ENERGY and LIVE RND back to rest. SETUP MAX: `____ %`.
   `____`
-- PLAY again from stop: the same moves again from the start. Mid-way, turn VALUE while the echo
+- FUNC+STOP, then PLAY: the same moves again from the start. Mid-way, turn VALUE while the echo
   rides up: it stops where your hand is and the lane leaves it until `LANE FX OFF`. `____`
+- Plain STOP in the third bar, then PLAY: the chain carries on from that pass, so the moves of
+  bar 3 come again (`LANE ENERGY 0`, `LANE LIVE RND OFF` on its first step) and those of bars 1
+  and 2 wait for the chain to come round. `____`
 - Open TECHNO_LANE, PLAY, hands off to the end (about two minutes): the FILLs into DRIVE and
   PEAK, the morph to DUB and back in DRIVE, macro B's acid sweep in PEAK and the drums-only mute
   in the last DRIVE play by themselves, as in `TECHNO_ARRANGEMENT.wav`. `____`

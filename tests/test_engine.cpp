@@ -5350,6 +5350,83 @@ TEST(engine_lane_plays_only_with_the_chain_and_a_stop_and_play_starts_the_entry_
     lane_chain_done();
 }
 
+// A STOP and PLAY in an entry's second pass: the chain plays on from that pass (`played` is
+// kept), so the lane's moves follow the entry's pass, not its first.
+TEST(engine_lane_a_stop_and_play_in_a_later_pass_keeps_the_moves_on_their_pass) {
+    const PerfMove moves[] = {
+        lane_move(1, 8, MoveKind::energy, section_energy_byte(10)),       // pass 1, step 9
+        lane_move(1, 64 + 8, MoveKind::fill, 0, 0, 2),                     // pass 2, step 9
+        lane_move(1, 64 + 12, MoveKind::energy, section_energy_byte(30)),  // pass 2, step 13
+    };
+    Engine &engine = lane_chain(moves, 3);
+    const uint32_t entry2 = 1536;
+    tick_at(entry2);
+    tick_at(entry2 + 8 * kStep);
+    CHECK_EQ(int(engine.energy()), 10);
+    tick_at(entry2 + 64 * kStep);          // the second pass of entry 2
+    tick_at(entry2 + 66 * kStep);
+    CHECK_EQ(int(engine.chain().played), 1);
+    post(Cmd::stop, 0, 0, 0);
+    post(Cmd::set_energy, 0, 0, 0);
+    pump();
+    // PLAY: the clock starts at 0, the chain on entry 2's second pass.
+    tick_at(0);
+    CHECK_EQ(int(engine.chain().entry), 1);
+    CHECK_EQ(int(engine.chain().played), 1);
+    tick_at(8 * kStep);
+    CHECK_EQ(int(engine.energy()), 0);      // pass 1's move stays in pass 1
+    CHECK(engine.fill());                   // pass 2's FILL, on its step
+    tick_at(12 * kStep);
+    CHECK_EQ(int(engine.energy()), 30);
+    lane_chain_done();
+}
+
+// An outside sequencer's song position into an entry's second pass: the moves before that step
+// are passed over, the ones after it land on their own steps.
+TEST(engine_lane_a_song_position_picks_the_moves_up_at_its_step) {
+    const PerfMove moves[] = {
+        lane_move(1, 64 + 2, MoveKind::energy, section_energy_byte(20)),   // pass 2, step 3
+        lane_move(1, 64 + 8, MoveKind::fill, 0, 0, 2),                      // pass 2, step 9
+    };
+    Engine &engine = lane_chain(moves, 2);
+    post(Cmd::stop, 0, 0, 0);
+    pump();
+    const uint32_t pass2 = 1536 + 1536;
+    locate_to(pass2 + 4 * kStep);           // entry 2's second pass, step 5
+    CHECK_EQ(int(engine.chain().entry), 1);
+    CHECK_EQ(int(engine.chain().played), 1);
+    tick_at(pass2 + 4 * kStep);
+    tick_at(pass2 + 8 * kStep - 1);
+    CHECK(!engine.fill());
+    CHECK_EQ(int(engine.energy()), 0);      // step 3 was before the position
+    tick_at(pass2 + 8 * kStep);
+    CHECK(engine.fill());                   // on step 9, not 4 steps late
+    lane_chain_done();
+}
+
+// An entry put in front of the playing one: the player moves to its entry's new place, and so do
+// its moves; the lane keeps playing them, and not the ones it already played.
+TEST(engine_lane_a_chain_edit_while_it_plays_keeps_the_playing_entrys_moves) {
+    const PerfMove moves[] = {
+        lane_move(1, 4, MoveKind::energy, section_energy_byte(5)),
+        lane_move(1, 20, MoveKind::energy, section_energy_byte(25)),
+    };
+    Engine &engine = lane_chain(moves, 2);
+    const uint32_t entry2 = 1536;
+    tick_at(entry2);
+    tick_at(entry2 + 10 * kStep);
+    CHECK_EQ(int(engine.energy()), 5);
+    post(Cmd::set_energy, 0, 0, 0);
+    chain_op(ChainEdit::insert, 0, 0, 9, 1);   // A10 at the top: entry 2 is now entry 3
+    pump();
+    CHECK_EQ(int(engine.chain().entry), 2);
+    tick_at(entry2 + 19 * kStep);
+    CHECK_EQ(int(engine.energy()), 0);      // the move on step 5 does not play again
+    tick_at(entry2 + 20 * kStep);
+    CHECK_EQ(int(engine.energy()), 25);
+    lane_chain_done();
+}
+
 TEST(engine_lane_a_project_opened_with_its_chain_on_plays_entry_1s_moves_from_play) {
     Engine &engine = clean();
     Project &incoming = engine.project_for_load();

@@ -777,11 +777,17 @@ private:
     void morph_ride_tick(uint32_t tick);
     bool ride_on_ = false;
     // The PERF lane (core/perflane.hpp): the playing entry's moves, from `moves_cursor_` in
-    // project_.perf_lane, each due `at` sixteenths after `moves_base_`, the tick the entry (or a
-    // jump into it) started; -1 while the chain does not play. The rides a move started
-    // (kPerfLaneRamp*), the effect the effect's ride ends on, and FILL and REPEAT held by a move
-    // until their tick. A hand on any of them lets the lane's go (apply_perform).
-    void perf_lane_restart(uint32_t tick);
+    // project_.perf_lane; -1 while the chain does not play. A move is due once the entry has
+    // played `at` sixteenths: `moves_into_` ticks of it were behind it at `moves_base_` (0 when
+    // the entry starts; its passes played and the place in the pass after a STOP and PLAY, a
+    // restart or a song position, which keep the chain's pass), and every tick since adds one.
+    // The rides a move started (kPerfLaneRamp*), the effect the effect's ride ends on, and FILL
+    // and REPEAT held by a move until their tick. A hand on any of them lets the lane's go
+    // (apply_perform).
+    void perf_lane_restart(uint32_t tick, uint32_t into);
+    uint32_t perf_lane_into(uint32_t tick) const;
+    void perf_lane_seek(uint32_t position, bool through);
+    void perf_lane_chain_edited();
     void perf_lane_tick(uint32_t tick);
     void perf_lane_apply(const PerfMove &move, uint32_t tick);
     void perf_lane_let_go();
@@ -789,6 +795,7 @@ private:
     int moves_entry_ = -1;
     int moves_cursor_ = 0;
     uint32_t moves_base_ = 0;
+    uint32_t moves_into_ = 0;
     MoveRamp moves_ramp_[kPerfLaneRamps];
     PerfFx moves_fx_end_ = PerfFx::none;
     bool moves_fill_ = false;
