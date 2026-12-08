@@ -2617,6 +2617,9 @@ bool Engine::apply_project(const Command &command, int, int) {
             undo_.clear();
             // Locks are RAM only and belong to the project they were taken in.
             locks_.clear();
+            // As does what SOUNDS' AS WAS row keeps: that is a track of the old project.
+            sound_back_track_ = -1;
+            arp_back_track_ = -1;
             // And so do the live moves a lock holds, and VariSpeed: none is saved, so the
             // project opens at rest, as it was written. Left as they were, ENERGY -64 opened a
             // project nearly silent and VariSpeed +12.0 an octave up. The UI's copies follow
