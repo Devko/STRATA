@@ -1112,6 +1112,25 @@ TEST(engine_the_bar_counter_resyncs_on_a_backwards_jump) {
     CHECK_EQ(int(engine.bar()), 1);
 }
 
+// A restart is a jump to bar 1 at once: PERFORM's BAR said the bar played last until the next
+// tick, which on a stopped box (where only the next PLAY brings one) was a while.
+TEST(engine_a_restart_puts_the_bar_count_back_at_once) {
+    Engine &engine = clean();
+    FakeHost::the().set_running(true);
+    sync_bars();
+    tick_at(5u * kTicksPerBar + 20u);
+    CHECK_EQ(int(engine.bar()), 5);
+    FakeHost::the().set_running(false);
+    post(Cmd::restart);
+    pump();
+    CHECK_EQ(int(engine.bar()), 0);
+    // And the next tick counts on from there.
+    FakeHost::the().set_running(true);
+    tick_at(kTicksPerBar);
+    CHECK_EQ(int(engine.bar()), 1);
+    FakeHost::the().set_running(false);
+}
+
 TEST(engine_auto_fill_fires_on_the_last_bar_of_its_period) {
     Engine &engine = clean();
     FakeHost::the().set_running(true);

@@ -2184,6 +2184,7 @@ bool Engine::apply_arrangement(const Command &command, int, int) {
             song_over_ = false;
             boundary_known_ = false;
             bar_known_ = false;
+            bar_ = 0;       // what the next tick resyncs to, so PERFORM's BAR agrees until then
             break;
 
         case Cmd::chain_edit: {
