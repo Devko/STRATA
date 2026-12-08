@@ -236,6 +236,9 @@ struct UiProbe {
         app.take_from_track_ = -1;
         app.take_source_ = 0;
         app.take_level_ = ENAGA_INPUT_NORMAL;
+        app.take_threshold_ = 0;          // AUTO REC OFF (the RESAMPLE audit turns D)
+        app.take_auto_ = false;
+        app.take_free_ = false;
         app.input_applied_ = false;
         app.pressure_pad_ = -1;
         app.pressure_sent_ = 0;
@@ -316,6 +319,10 @@ struct UiProbe {
         app.stop_armed_ = false;
         app.field_page_ = 0;
         for (int t = 0; t < kTracks; t++) app.muted_[t] = false;
+        // MUTE MODE off. fresh() taps MUTE to turn it off, but in KEYS that pad is a piano key,
+        // so a test that ended in KEYS with FUNC + MUTE (the audit does) left it on, and the
+        // next test's STEP keys recalled mute states.
+        app.mute_mode_ = false;
         app.click_on_ = false;         // the metronome (fresh() posts the engine's off)
         app.cpu_max_ = 0;              // MAX holds since the last PLAY, which may be tests ago
     }
@@ -16158,6 +16165,9 @@ void zone_track(int n) {
     KitTrack &kit = app_engine().project_for_load().kit.tracks[0];
     zones_clear(kit);
     for (int i = 0; i < kSamplePathBytes; i++) kit.sample[i] = '\0';
+    // Written here, not loaded: empty the loader's zone layout as a load would, or a layout an
+    // earlier test loaded for track 1 (PREP's) stands in for this one.
+    app_engine().zones_for_load(0).count = 0;
     char path[] = "/SAMPLES/A.WAV";
     for (int z = 0; z < n; z++) {
         path[9] = char('A' + z);

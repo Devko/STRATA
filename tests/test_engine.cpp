@@ -3922,6 +3922,15 @@ TEST(engine_a_width_push_steps_off_spread_unison_off) {
     CHECK_EQ(int(w), 0);
 }
 
+// One note on `track`, two blocks of it: the insert chain's pan and WID gains move only while
+// the track sounds, so the first block after a kit change ramps from the last kit's (one block,
+// so a turn never clicks). Here the last kit can be a test's before: the factory beat's.
+void play_chain_to_this_kit(uint8_t track) {
+    post(Cmd::trigger_note, track, 0, 60, 127);
+    pump();
+    pump();
+}
+
 // WID on a mono track (2026-11-29): the chain widens the machine's highs, so a lone HAT track
 // comes out with two different sides, where at WID 0 they are the same.
 TEST(engine_width_on_a_mono_track_makes_its_two_sides_differ) {
@@ -3929,6 +3938,7 @@ TEST(engine_width_on_a_mono_track_makes_its_two_sides_differ) {
     const uint8_t was = strata::test::engine().project().kit.tracks[2].machine;
     post(Cmd::set_machine, 2, 0, uint8_t(MachineId::hat));
     pump();
+    play_chain_to_this_kit(2);
     auto side_difference = [](int blocks) {
         float diff = 0.0f;
         for (int b = 0; b < blocks; b++) {
@@ -4024,6 +4034,7 @@ TEST(engine_a_macro_on_wid_is_heard) {
     post_macro_assign(0, 2, kMixWidth, 0, 127);
     post(Cmd::set_macro, 0, 0, 0, 0);
     pump();
+    play_chain_to_this_kit(2);
     auto side_difference = [](int blocks) {
         float diff = 0.0f;
         for (int b = 0; b < blocks; b++) {

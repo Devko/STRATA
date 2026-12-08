@@ -397,6 +397,7 @@ TEST(master_loop_ticks_clamps_a_damaged_master_length) {
     // One clamp in one place, because every caller of `queue_arm` needs it and two of them
     // would eventually disagree about what a master_length of 0 means.
     Pattern &pattern = g_project.patterns[0][0];
+    pattern_init(pattern);                                     // the chain tests shorten it
     CHECK_EQ(int(pattern.master_length), kStepsPerTrack);     // a fresh pattern is 64 steps
     CHECK_EQ(master_loop_ticks(pattern), 64 * 24);            // four bars at 1x
 
