@@ -198,6 +198,10 @@ void fill_chain(Project &project) {
 void fill_kit(Kit &kit) {
     for (int t = 0; t < kTracks; t++) {
         KitTrack &track = kit.tracks[t];
+        // Every field from its default first: g_kit_source is shared, and a field this does not
+        // set (MAN points, a slice mode, mod slots, choke, the arp) left by an earlier test would
+        // add an optional section and move every size the older-file tests cut the file at.
+        track = KitTrack{};
         for (int p = 0; p < kKitParams; p++) {
             // Within each parameter's range: WAV and DST hold numbers (core/project.hpp).
             track.params[p] = uint8_t((t * 16 + p * 7) % (int(kit_param_max(p)) + 1));
