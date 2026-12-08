@@ -925,6 +925,15 @@ struct Status {
     std::atomic<uint8_t> lane_a{0};
     std::atomic<uint8_t> lane_b{0};
     std::atomic<uint8_t> lane_riding{0};
+    // What the lane's last FX move picked (PerfFx, 0 for FX OFF) and its last LIVE RND move set
+    // (unit, tracks), each with a count bumped after it: several moves on one step land in one
+    // block and `lane_kind` holds only the last, so the UI takes these from here (VALUE turns
+    // the effect the lane brought up; the RND row shows the lane's unit).
+    std::atomic<uint8_t> lane_fx{0};
+    std::atomic<uint8_t> lane_fx_event{0};
+    std::atomic<uint8_t> lane_rnd_unit{0};
+    std::atomic<uint8_t> lane_rnd_armed{0};
+    std::atomic<uint8_t> lane_rnd_event{0};
     // A section's KIT (Cmd::section_kit). `section_kit_done` echoes the command's `c` once the
     // audio side has let go of the inbox, `section_kit_landed` (written first) saying whether the
     // kit was applied (1, 2 when after its boundary) or dropped (0): the main context then puts
@@ -997,6 +1006,19 @@ struct Status {
         arr_arg.store(arg, std::memory_order_relaxed);
         arr_event.store(uint8_t(arr_event.load(std::memory_order_relaxed) + 1),
                         std::memory_order_release);
+    }
+
+    // Audio context only, one writer, as bump_song_end. Before bump_lane_event for the same move.
+    void bump_lane_fx(uint8_t fx) {
+        lane_fx.store(fx, std::memory_order_relaxed);
+        lane_fx_event.store(uint8_t(lane_fx_event.load(std::memory_order_relaxed) + 1),
+                            std::memory_order_release);
+    }
+    void bump_lane_rnd(uint8_t unit, uint8_t armed) {
+        lane_rnd_unit.store(unit, std::memory_order_relaxed);
+        lane_rnd_armed.store(armed, std::memory_order_relaxed);
+        lane_rnd_event.store(uint8_t(lane_rnd_event.load(std::memory_order_relaxed) + 1),
+                             std::memory_order_release);
     }
 
     // Audio context only, one writer, as bump_song_end.

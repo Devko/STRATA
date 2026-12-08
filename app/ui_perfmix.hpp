@@ -388,7 +388,6 @@
         append(out, "LANE ");
         switch (MoveKind(kind)) {
             case MoveKind::fx:
-                perf_picked_ = PerfFx(a);
                 if (PerfFx(a) == PerfFx::none) {
                     append(out, "FX OFF");
                 } else {
@@ -419,9 +418,6 @@
                 append(out, repeat_length_name(RepeatLength(a)));
                 break;
             case MoveKind::live_rnd:
-                rnd_unit_ = engine_.live_rnd_unit();
-                rnd_armed_ = engine_.live_rnd_armed();
-                rnd_armed_chosen_ = true;
                 append(out, "LIVE RND ");
                 append(out, live_rnd_name(a));
                 break;
@@ -438,6 +434,28 @@
         }
         *out = 0;
         notice_logged(notice_buffer_);
+    }
+
+    // What the moves since the last pass set, all of them: moves on one step land in one block,
+    // and lane_notice hears only the last. An FX move picks its slot (Status::lane_fx), so VALUE
+    // turns the effect the lane brought up; a LIVE RND move's unit and tracks are taken as a
+    // LOCK's are, as chosen.
+    uint8_t lane_fx_seen_ = 0;
+    uint8_t lane_rnd_seen_ = 0;
+    void lane_follow_moves() {
+        const Status &status = engine_.status();
+        const uint8_t picks = status.lane_fx_event.load(std::memory_order_acquire);
+        if (picks != lane_fx_seen_) {
+            lane_fx_seen_ = picks;
+            perf_picked_ = PerfFx(status.lane_fx.load(std::memory_order_relaxed));
+        }
+        const uint8_t rnds = status.lane_rnd_event.load(std::memory_order_acquire);
+        if (rnds != lane_rnd_seen_) {
+            lane_rnd_seen_ = rnds;
+            rnd_unit_ = status.lane_rnd_unit.load(std::memory_order_relaxed);
+            rnd_armed_ = status.lane_rnd_armed.load(std::memory_order_relaxed);
+            rnd_armed_chosen_ = true;
+        }
     }
 
     // --- the performance mixer (core/perffx.hpp, dsp/looper.hpp) ----------------------------

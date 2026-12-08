@@ -3874,6 +3874,7 @@ void Engine::perf_lane_apply(const PerfMove &move, uint32_t tick) {
         case MoveKind::fx: {
             const PerfFx fx = PerfFx(move.a);
             MoveRamp &ramp = moves_ramp_[kPerfLaneRampFx];
+            status_.bump_lane_fx(move.a);   // the UI's pick, whatever else plays on this step
             if (fx == PerfFx::none) {
                 // The playing effect rides down and lets go at the end.
                 moves_fx_end_ = PerfFx::none;
@@ -3948,6 +3949,7 @@ void Engine::perf_lane_apply(const PerfMove &move, uint32_t tick) {
         case MoveKind::live_rnd:
             perform_.rnd_unit = move.a;
             perform_.rnd_armed = move.b;
+            status_.bump_lane_rnd(move.a, move.b);
             break;
         case MoveKind::mutes:
             apply_mutes(move.a == 0 ? project_.settings.mute_states[move.b & 7u] : move.b);

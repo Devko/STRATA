@@ -17270,3 +17270,55 @@ TEST(ui_a_lane_move_is_said_picks_its_effect_and_value_takes_over_from_it) {
     host.set_running(false);
     pump(2);
 }
+
+// Several moves on one step land in one audio block, and the screen says the last. What the
+// others set still reaches the UI: the effect the lane picked (VALUE turns it) and LIVE RND's
+// unit and tracks, not only when theirs was the last move.
+TEST(ui_moves_on_one_step_all_reach_the_knobs_the_ui_keeps) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    Project &incoming = app_engine().project_for_load();
+    incoming.settings.chain_length = 1;
+    incoming.chain[0] = ChainEntry{0, 0, 1, 0};
+    for (int i = 1; i < kChainEntries; i++) incoming.chain[i] = ChainEntry{};
+    for (int i = 0; i < kChainEntries; i++) incoming.chain_extra[i] = SectionExtra{};
+    perf_lane_clear(incoming.perf_lane);
+    PerfMove fx;
+    fx.kind = uint8_t(MoveKind::fx);
+    fx.at = 4;
+    fx.a = uint8_t(PerfFx::echo_riser);
+    fx.b = 90;
+    CHECK(perf_lane_add(incoming.perf_lane, fx));
+    PerfMove rnd;
+    rnd.kind = uint8_t(MoveKind::live_rnd);
+    rnd.at = 4;
+    rnd.a = 4;
+    rnd.b = 0x0C;
+    CHECK(perf_lane_add(incoming.perf_lane, rnd));
+    PerfMove energy;
+    energy.kind = uint8_t(MoveKind::energy);
+    energy.at = 4;
+    energy.a = section_energy_byte(10);
+    CHECK(perf_lane_add(incoming.perf_lane, energy));
+    post_cmd(Cmd::project_loaded);
+    pump(2);
+    host.set_running(true);
+    host.deliver_tick(0, 0);
+    pump();
+    post_cmd(Cmd::set_chain, 1);
+    pump(2);
+    host.deliver_tick(4 * 24, 0);
+    pump(2);
+    CHECK_EQ(UiProbe::notice(app), "LANE ENERGY +10");    // the last of the three
+    CHECK(app_engine().perf_fx() == PerfFx::echo_riser);
+    CHECK(UiProbe::perf_picked(app) == PerfFx::echo_riser);
+    CHECK_EQ(UiProbe::rnd_unit(app), 4);
+    CHECK_EQ(int(app_engine().live_rnd_unit()), 4);
+
+    post_cmd(Cmd::set_chain, 0);
+    post_cmd(Cmd::perf_fx, 0, 0);
+    post_cmd(Cmd::set_energy, 0);
+    post_cmd(Cmd::set_live_rnd, kLiveRndOff, kLiveRndAllTracks);
+    host.set_running(false);
+    pump(2);
+}

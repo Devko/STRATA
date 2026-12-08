@@ -744,6 +744,7 @@
                     lane_notice(status.lane_kind.load(std::memory_order_relaxed),
                                 status.lane_a.load(std::memory_order_relaxed),
                                 status.lane_b.load(std::memory_order_relaxed));
+                    lane_follow_moves();
                 }
                 morph_ = engine_.morph();
                 energy_ = engine_.energy();

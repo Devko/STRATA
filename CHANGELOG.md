@@ -53,6 +53,9 @@ the project file format or the controls.
   beat repeat left it held until the clock came back round to where the hold was due to end,
   which deep into a song is minutes. The hold ends with the restart, and the move plays again on
   its step.
+- **PERF lane moves on one step reached the screen only in part.** When an FX move shared its
+  step with another move, VALUE kept turning the effect picked before, and a LIVE RND move
+  sharing a step left the RND unit on screen unchanged. Every move on a step reaches the screen.
 - **A project opened with its chain on skipped its first section's fields.** When the saved
   pattern was the chain's first entry, that entry's MUT, SCN, MRP, NRG, TRN and BPM first applied
   when the chain came round again. They apply on the first PLAY.
