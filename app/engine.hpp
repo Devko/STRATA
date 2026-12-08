@@ -791,6 +791,7 @@ private:
     void perf_lane_tick(uint32_t tick);
     void perf_lane_apply(const PerfMove &move, uint32_t tick);
     void perf_lane_let_go();
+    void perf_lane_off();
     void perf_lane_set_fx(PerfFx fx, uint8_t amount);
     int moves_entry_ = -1;
     int moves_cursor_ = 0;

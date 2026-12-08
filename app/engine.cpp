@@ -2306,9 +2306,11 @@ bool Engine::apply_arrangement(const Command &command, int, int) {
                 arr_start(project_, arr_, arr_backup_);
                 arr_undone_ = false;
                 status_.arr_capture_banks.store(0, std::memory_order_relaxed);
-                // The chain is being written, so it is not followed: the jam plays on.
+                // The chain is being written, so it is not followed: the jam plays on. Nor is its
+                // PERF lane, which the take has just emptied.
                 chain_.active = false;
                 project_.settings.chain_enabled = false;
+                perf_lane_off();
                 // With the transport running the take starts here, mid-pass (the half rule
                 // decides whether this pass is kept); stopped, it starts with the next PLAY.
                 if (was_running_) {
@@ -2339,9 +2341,11 @@ bool Engine::apply_arrangement(const Command &command, int, int) {
                     std::memory_order_release);
             }
             // The chain under a running player has been swapped: it stops being followed, as
-            // an emptied chain does, and the pattern plays on.
+            // an emptied chain does, and the pattern plays on. The lane that came back with it
+            // waits for the chain too.
             chain_.active = false;
             project_.settings.chain_enabled = false;
+            perf_lane_off();
             arr_publish();
             status_.bump_arr_event(uint8_t(arr_undone_ ? ArrEvent::undone : ArrEvent::redone),
                                    uint8_t(chain_length(project_)));
@@ -2459,8 +2463,7 @@ bool Engine::apply_arrangement(const Command &command, int, int) {
                 // runs again and asks anew.
                 if (section_kit_entry_ >= 0) section_kit_let_go(0);
                 // And the PERF lane plays only with the chain.
-                perf_lane_let_go();
-                moves_entry_ = -1;
+                perf_lane_off();
             }
             song_over_ = false;
             // And record it, which nothing did: `ProjectSettings::chain_enabled` round-tripped
@@ -2600,8 +2603,7 @@ bool Engine::apply_project(const Command &command, int, int) {
             // A section kit read ahead belongs to the project that was replaced.
             if (section_kit_entry_ >= 0) section_kit_let_go(0);
             // And so do the PERF lane's place and rides (core/perflane.hpp).
-            perf_lane_let_go();
-            moves_entry_ = -1;
+            perf_lane_off();
             // Everything derived from the pattern that was just replaced. The kit first, because
             // the machines read `params_` and not `project_.kit`; then the undo history, which
             // belonged to a pattern that no longer exists (restoring it would write another
@@ -3840,6 +3842,13 @@ void Engine::perf_lane_let_go() {
     if (moves_repeat_) repeat_held_ = false;
     moves_repeat_ = false;
     status_.lane_riding.store(0, std::memory_order_relaxed);
+}
+
+// The chain stops being followed (CHAIN off, a project loaded, ARR REC, ARR UNDO): the lane
+// lets go of what it holds and plays nothing until the chain starts an entry again.
+void Engine::perf_lane_off() {
+    perf_lane_let_go();
+    moves_entry_ = -1;
 }
 
 void Engine::perf_lane_set_fx(PerfFx fx, uint8_t amount) {

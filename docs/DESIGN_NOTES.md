@@ -1103,7 +1103,9 @@ the format and the pure logic, `Engine::perf_lane_*` the playing.
   byte for byte the file it was and its sections 1-10 are what an older build reads. The record
   size is in the header, so a later field goes on the end of a record.
 - **ARR REC** writes new sections, so a take starts with an empty lane; the backup keeps the old
-  lane with the old chain and ARR UNDO swaps both. Recording moves into the lane is a later step.
+  lane with the old chain and ARR UNDO swaps both. Both take the chain off, and every place that
+  does (CHAIN off, a project loaded, ARR REC, ARR UNDO) stops the lane with it
+  (`perf_lane_off`): a lane with no chain under it never plays. Recording moves into the lane is a later step.
 - **Found on the way**: a project opened with its chain on, its live pattern the first entry,
   never started that entry (chain_resume follows at once), so its section fields waited a whole
   round of the chain. `Engine::entry_start_due_` starts it on the first tick played.

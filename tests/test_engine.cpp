@@ -5427,6 +5427,32 @@ TEST(engine_lane_a_chain_edit_while_it_plays_keeps_the_playing_entrys_moves) {
     lane_chain_done();
 }
 
+// ARR REC takes the chain off (the take writes it), and ARR UNDO gives the old chain and its lane
+// back with the chain still off: the lane plays only with the chain, so neither leaves the old
+// entry's moves playing over the jam.
+TEST(engine_lane_arr_rec_and_arr_undo_stop_the_lane_with_the_chain) {
+    const PerfMove moves[] = {
+        lane_move(0, 8, MoveKind::fill, 0, 0, 16),
+        lane_move(0, 40, MoveKind::energy, section_energy_byte(20)),
+    };
+    Engine &engine = lane_chain(moves, 2);
+    tick_at(8 * kStep);
+    CHECK(engine.fill());
+    post(Cmd::arr_rec, 0, 0, 1);
+    pump();
+    CHECK(!engine.chain().active);
+    tick_at(9 * kStep);
+    CHECK(!engine.fill());                  // the lane's hold went with the chain
+    post(Cmd::arr_rec, 0, 0, 0);            // the take ends
+    post(Cmd::arr_undo);                    // and the chain it replaced comes back, off
+    pump();
+    CHECK(!engine.chain().active);
+    CHECK_EQ(int(engine.project().perf_lane.count), 2);
+    tick_at(40 * kStep);
+    CHECK_EQ(int(engine.energy()), 0);      // the old chain's lane is back, not playing
+    lane_chain_done();
+}
+
 TEST(engine_lane_a_project_opened_with_its_chain_on_plays_entry_1s_moves_from_play) {
     Engine &engine = clean();
     Project &incoming = engine.project_for_load();
