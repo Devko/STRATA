@@ -3844,6 +3844,16 @@ void Engine::perf_lane_let_go() {
     status_.lane_riding.store(0, std::memory_order_relaxed);
 }
 
+// The clock went back (a restart, an outside clock's jump) with no STOP to let go: a FILL or
+// REPEAT the lane holds is timed on the old position, and would last until the clock came back
+// up to it. It ends here; the moves on the steps ahead hold them again. A ride starts again from
+// the new tick by itself (move_ramp_at), as the section's morph ride does.
+void Engine::perf_lane_jumped() {
+    moves_fill_ = false;               // perform_.fill is worked out again below (resolve_tick)
+    if (moves_repeat_) repeat_held_ = false;
+    moves_repeat_ = false;
+}
+
 // The chain stops being followed (CHAIN off, a project loaded, ARR REC, ARR UNDO): the lane
 // lets go of what it holds and plays nothing until the chain starts an entry again.
 void Engine::perf_lane_off() {
@@ -4276,6 +4286,7 @@ void Engine::resolve_tick(uint32_t tick, uint32_t frame) {
     // is resolved below, so a FILL move on this step fills this step. A jump back (STOP and
     // PLAY, a restart) picks the entry's moves up where the chain is: the pass it kept, from
     // that pass's step 1.
+    if (jumped_back) perf_lane_jumped();
     if (jumped_back && moves_entry_ >= 0) perf_lane_restart(tick, perf_lane_into(tick));
     perf_lane_tick(tick);
     // EVOLVE's turns, in the last ticks before the boundary (evolve_lead says why).
@@ -5915,7 +5926,8 @@ void Engine::locate(uint32_t tick) {
     for (int t = 0; t < kTracks; t++) lane_origin_[t] = origin;
     tick_ = tick;
     // The PERF lane: the entry's moves from the step the song position is on (chain_entry_started
-    // ran on the old tick, from the entry's start).
+    // ran on the old tick, from the entry's start), and no hold timed on the old position.
+    perf_lane_jumped();
     if (moves_entry_ >= 0) perf_lane_restart(tick, perf_lane_into(tick));
     // 1ST is true only if the position is in the pattern's first pass.
     const uint32_t into = tick >= origin ? tick - origin : 0u;

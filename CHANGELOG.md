@@ -49,6 +49,10 @@ the project file format or the controls.
 - **The PERF lane played on with the chain off after ARR REC.** Starting a take left the lane's
   FILL or REPEAT held, and ARR UNDO, which gives the old chain back switched off, let that chain's
   moves play over the jam. Both now stop the lane with the chain, as CHAIN off does.
+- **A restart kept the PERF lane's FILL or REPEAT on.** FUNC + PLAY while a move held FILL or
+  beat repeat left it held until the clock came back round to where the hold was due to end,
+  which deep into a song is minutes. The hold ends with the restart, and the move plays again on
+  its step.
 - **A project opened with its chain on skipped its first section's fields.** When the saved
   pattern was the chain's first entry, that entry's MUT, SCN, MRP, NRG, TRN and BPM first applied
   when the chain came round again. They apply on the first PLAY.

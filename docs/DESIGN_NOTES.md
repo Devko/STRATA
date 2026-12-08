@@ -1090,7 +1090,8 @@ the format and the pure logic, `Engine::perf_lane_*` the playing.
   its moves together, and `perf_lane_chain_edited` finds the cursor again past what has played.
   A ride's rate is worked out once when it starts, as the section morph ride does (this chip has
   no integer divide). Rides and holds start from the move's own tick, so they end on the grid
-  when ticks arrive late.
+  when ticks arrive late. A jump back with no STOP (a restart) ends the holds, which are timed
+  on the old position (`perf_lane_jumped`); a ride starts again from the new tick by itself.
 - **Hands win** the same way as with a section's RIDE: the command a hand posts on a control
   (perf_fx, set_energy, set_morph, set_macro, set_fill, set_repeat, a LOCK jump) stops the lane's
   ride or hold on that control only. FILL from the lane ORs with the pad's, so letting go of one

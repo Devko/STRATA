@@ -5453,6 +5453,33 @@ TEST(engine_lane_arr_rec_and_arr_undo_stop_the_lane_with_the_chain) {
     lane_chain_done();
 }
 
+// A restart (FUNC + PLAY) while a move holds FILL and REPEAT: the clock goes back to 0, and a hold
+// timed on the old position would last until the clock caught up with it again.
+TEST(engine_lane_a_restart_ends_the_holds_timed_on_the_old_position) {
+    const PerfMove moves[] = {
+        lane_move(0, 20, MoveKind::fill, 0, 0, 4),
+        lane_move(0, 20, MoveKind::repeat, uint8_t(RepeatLength::eighth), 0, 4),
+    };
+    Engine &engine = lane_chain(moves, 2);
+    tick_at(20 * kStep);
+    tick_at(21 * kStep);
+    CHECK(engine.fill());
+    CHECK(engine.repeat_held());
+    post(Cmd::restart);
+    pump();
+    tick_at(0);
+    tick_at(1 * kStep);
+    CHECK(!engine.fill());
+    CHECK(!engine.repeat_held());
+    tick_at(20 * kStep);
+    CHECK(engine.fill());                   // and the moves come again on their step
+    CHECK(engine.repeat_held());
+    tick_at(24 * kStep);
+    CHECK(!engine.fill());
+    CHECK(!engine.repeat_held());
+    lane_chain_done();
+}
+
 TEST(engine_lane_a_project_opened_with_its_chain_on_plays_entry_1s_moves_from_play) {
     Engine &engine = clean();
     Project &incoming = engine.project_for_load();
