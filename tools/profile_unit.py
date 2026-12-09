@@ -5,6 +5,7 @@
     profile_unit.py sample ENAGA_TOOLS PINNED OUT [--check KIND:ADDR:WORDS]... [--send PACKAGE] [--wait]
                     [--seconds S] [--interval US] [--port NAME]                         (the unit's Python)
     profile_unit.py report ENAGA_TOOLS SAMPLES [--app ELF] [--firmware ELF] [--top N]   (WSL)
+    profile_unit.py firmware                             the path of the pin's enaga.elf, built if needed (WSL)
 
 `sample` runs under the Python that sees the unit's MIDI ports (Windows' on Roland's PC: tools/usb_python.sh) and
 needs nothing but python-rtmidi. It opens the debug port once (Windows MIDI Services went silent after the first
@@ -21,9 +22,15 @@ Why the memory check: the table is only right for the build that ran. app.elf na
 $ENAGA_BUILD, and the unit may still run another (an older send, the card's install); a mismatch is refused. The
 firmware ELF is the pin's own build (Enaga's release builds the same bytes from its tag); when the unit's
 firmware differs it is left out and Enaga's time shows as "(Enaga)".
+
+`firmware` gives that ELF: the build the scenarios use, from the cache tools/enaga_cached.py keeps by the Enaga
+tree and the toolchain, or built into it now (seconds). Enaga's firmware/build.py run as a script builds the
+same ELF but then fails, printing its update files' paths relative to the Enaga tree, when $ENAGA_BUILD is
+outside it (as STRATA's always is).
 """
 import argparse
 import struct
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -249,6 +256,25 @@ def report_lines(usb_debug, info, samples, app=None, firmware=None, top=30):
     return out
 
 
+def firmware_elf(strata=Path(__file__).resolve().parents[1]):
+    """The pinned Enaga's enaga.elf, through tools/enaga_cached.py's firmware cache (shared with the scenarios)."""
+    import importlib
+    import importlib.util
+    enaga = strata / "third_party" / "enaga"
+    for folder in (enaga / "tools", strata / "tools"):
+        if str(folder) not in sys.path:
+            sys.path.insert(0, str(folder))
+    import enaga_cached                        # noqa: E402
+    paths = importlib.import_module("paths")
+    if not paths.toolchain_present():
+        raise RuntimeError(f"no tic6x toolchain at {paths.TOOLCHAIN} (tools/fetch_enaga_toolchain.sh)")
+    spec = importlib.util.spec_from_file_location("enaga_firmware_build", enaga / "firmware" / "build.py")
+    firmware_build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(firmware_build)
+    enaga_cached.wrap_firmware(firmware_build, paths)
+    return Path(firmware_build.build()["elf"])
+
+
 def report(args):
     sys.path.insert(0, str(args.tools))
     import usb_debug                           # noqa: E402
@@ -286,9 +312,17 @@ def main(argv=None):
     r.add_argument("--firmware", type=Path, help="Enaga's enaga.elf")
     r.add_argument("--top", type=int, default=30)
     r.add_argument("--out", type=Path, help="also write the report here")
+    sub.add_parser("firmware", help="the path of the pinned Enaga's enaga.elf, built if the cache lacks it")
     args = ap.parse_args(argv)
     if args.command == "checks":
         print("\n".join(checks(args.elf, args.kind, args.symbol)))
+        return 0
+    if args.command == "firmware":
+        try:
+            print(firmware_elf())
+        except (RuntimeError, OSError, subprocess.CalledProcessError) as e:
+            print(f"error: no enaga.elf: {e}", file=sys.stderr)
+            return 1
         return 0
     return sample(args) if args.command == "sample" else report(args)
 

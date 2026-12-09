@@ -12,13 +12,15 @@
 #   tools/profile_unit.sh --top N          rows in the table (30)
 #   tools/profile_unit.sh --port NAME      a part of the debug port's name
 #   tools/profile_unit.sh --app ELF        name functions from another build's app.elf
+#   tools/profile_unit.sh --firmware ELF   name Enaga's functions from another enaga.elf
 #   tools/profile_unit.sh --report FILE    the table again from a saved .samples file (no unit)
 #
 # Writes build/profile/<date>-<label>.samples (the raw addresses, the unit's STATUS before and
-# after) and .txt (the table), both reachable from Windows. Names come from the build's app.elf
-# ($ENAGA_BUILD/apps/STRATA) and Enaga's enaga.elf ($ENAGA_BUILD/firmware, built from the pin if
-# missing). Before sampling it compares a few words of the unit's code with app.elf and stops
-# when the unit runs another STRATA: --send runs this one.
+# after) and .txt (the table), both reachable from Windows. Names come from the app.elf that
+# tools/build.sh leaves ($ENAGA_BUILD/stage/STRATA/build) and from the pinned Enaga's enaga.elf
+# (`tools/profile_unit.py firmware`: the scenarios' cached build, or built now in seconds).
+# Before sampling it compares a few words of the unit's code with app.elf and stops when the
+# unit runs another STRATA: --send runs this one.
 #
 # Run it from WSL like tools/send_app.sh, with Windows' Python and python-rtmidi (tools/usb_python.sh),
 # nothing else holding the unit's second MIDI port, and Enaga's firmware at the pinned version.
@@ -39,7 +41,10 @@ LABEL=""
 TOP=30
 PORT=()
 REPORT=""
-APP_ELF="$ENAGA_BUILD/apps/STRATA/app.elf"
+# Where tools/build.sh's build_app.py links: the staged folder's build/ (an app outside the Enaga
+# tree builds there). $ENAGA_BUILD/apps/STRATA holds the emulator's own build, when there is one.
+APP_ELF="$ENAGA_BUILD/stage/STRATA/build/app.elf"
+FW_ELF=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --send)     SEND=1; shift ;;
@@ -52,7 +57,8 @@ while [ $# -gt 0 ]; do
         --port)     PORT=(--port "$2"); shift 2 ;;
         --report)   REPORT="$2"; shift 2 ;;
         --app)      APP_ELF="$2"; shift 2 ;;
-        -h|--help)  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --firmware) FW_ELF="$2"; shift 2 ;;
+        -h|--help)  sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *)          echo "error: unknown argument: $1 (tools/profile_unit.sh --help)" >&2; exit 2 ;;
     esac
 done
@@ -60,13 +66,22 @@ case "$LABEL" in *[!A-Za-z0-9_-]*) echo "error: --label takes letters, digits, -
 # After a send STRATA starts on an empty project: wait for Enter while it is set up (--no-wait skips).
 [ -n "$WAIT" ] || WAIT=$SEND
 
-FW_ELF="$ENAGA_BUILD/firmware/enaga.elf"
 TOOLS="$ENAGA_ROOT/tools"
+
+# The pinned Enaga's enaga.elf, unless --firmware named one: without it Enaga's time shows as (Enaga).
+if [ -z "$FW_ELF" ]; then
+    FW_ELF=$(python3 -B tools/profile_unit.py firmware) ||
+        { echo "warning: no enaga.elf: Enaga's functions show as (Enaga)" >&2; FW_ELF=""; }
+elif [ ! -f "$FW_ELF" ]; then
+    echo "error: no enaga.elf at $FW_ELF" >&2
+    exit 1
+fi
 
 report() {   # samples file, report file
     local args=("$TOOLS" "$1" --top "$TOP" --out "$2")
-    [ -f "$APP_ELF" ] && args+=(--app "$APP_ELF")
-    [ -f "$FW_ELF" ] && args+=(--firmware "$FW_ELF")
+    if [ -f "$APP_ELF" ]; then args+=(--app "$APP_ELF")
+    else echo "warning: no $APP_ELF: STRATA's functions show as (STRATA)" >&2; fi
+    [ -n "$FW_ELF" ] && args+=(--firmware "$FW_ELF")
     python3 -B tools/profile_unit.py report "${args[@]}"
     echo "report: $2"
 }
@@ -86,10 +101,6 @@ if [ "$SEND" -eq 1 ] && [ ! -f "$PACKAGE" ]; then
     exit 1
 fi
 [ -f "$APP_ELF" ] || { echo "error: no $APP_ELF: build first (tools/profile_unit.sh --build)" >&2; exit 1; }
-if [ ! -f "$FW_ELF" ]; then
-    echo "building Enaga's firmware from the pin, for its symbols ..."
-    python3 -B "$ENAGA_ROOT/firmware/build.py" >/dev/null || echo "warning: no enaga.elf: Enaga's functions show as (Enaga)" >&2
-fi
 
 PINNED=$(strata_pinned_enaga)
 [ -n "$PINNED" ] || { echo "error: no VERSION in $ENAGA_ROOT/firmware/build.py" >&2; exit 1; }
@@ -97,7 +108,7 @@ strata_usb_python || exit 1
 
 # A few words of code from each ELF, compared with the unit's memory before sampling.
 WORDS=$(python3 -B tools/profile_unit.py checks "$APP_ELF" app)
-if [ -f "$FW_ELF" ]; then
+if [ -n "$FW_ELF" ]; then
     WORDS+=$'\n'$(python3 -B tools/profile_unit.py checks "$FW_ELF" firmware --symbol kernel_idle)
 fi
 CHECKS=()
