@@ -194,7 +194,8 @@ flag here and a byte there, each in a cache line of its own, and on the unit eac
 blocks let go is a DDR fill (250 cycles, 0.05 points). The tick blocks read more, and the blocks
 that fire a step more again: those are the peaks. Measured with a host probe (the host engine with
 Enaga's heap layout under valgrind's memory trace, split at each block: distinct 128-byte data
-lines a block, those of the Engine object apart), 768 blocks from the first bar of A01 and GEN.
+lines a block, those of the Engine object apart), 768 blocks from the first bar of A01, GEN and
+AMB.
 
 Each change its own commit, each bit-exact (the goldens, and the five BENCH cases' output byte for
 byte on the host):
@@ -208,45 +209,56 @@ byte on the host):
 | fire: the slice count read only on SAMPLE tracks; span_start writes no SpanRun when none runs | 5 on a block that fires |
 | Frozen tracks and streams: a bit a track | 5 a block |
 | Duck::render's curve in chainloops.ti.c, branch-free | none: per sample in C++ it was about 2,700 GCC cycles a block the duck moves |
+| The classic reverb's twelve rings start on a 128-byte line (Mixer::init_reverb takes a line more) | 9 a block in A01 here; it moved by up to 12 between builds with where the heap put them |
+| LONG's and HALL's rings likewise (ambient.cpp, zeroed) | 19 a block in AMB: HALL's lines 4, its all-passes 4, LONG's sides 2, the rest where later allocations moved |
 
 The probe, lines a block (mean / max; the Engine's own in brackets):
 
-| Case | blocks | before (`43268dc2`) | after |
+| Case | blocks | before (`43268dc2`) | after (`92a0d4ac`) |
 | --- | --- | --- | --- |
-| A01 | all 768 | 374 / 469 | 336 / 409 |
-| | no tick (555) | 364 (202) | 331 (174) |
-| | a tick (204) | 401 (239) | 348 (191) |
-| | a step fires (9) | 427 (251) | 371 (201) |
-| GEN | all 768 | 386 / 472 | 347 / 412 |
-| | no tick | 375 (208) | 342 (179) |
-| | a tick | 412 (245) | 359 (197) |
-| | a step fires | 439 (259) | 382 (208) |
+| A01 | all 768 | 374 / 469 | 327 / 400 |
+| | no tick (555) | 364 (202) | 322 (174) |
+| | a tick (204) | 401 (239) | 339 (191) |
+| | a step fires (9) | 427 (251) | 362 (201) |
+| GEN | all 768 | 386 / 472 | 337 / 401 |
+| | no tick | 375 (208) | 332 (179) |
+| | a tick | 412 (245) | 349 (197) |
+| | a step fires | 439 (259) | 372 (208) |
+| AMB | all 768 | 399 / 495 | 353 / 427 |
+| | no tick | 389 (202) | 348 (174) |
+| | a tick | 425 (239) | 365 (191) |
+| | a step fires | 454 (251) | 388 (201) |
 
 The unit model (`tools/unit_predict.sh --bars 1`), predicted unit mean / p99 / peak, and L2 data
 misses a block, mean and over the busiest 5% of blocks:
 
-| Case | before (`43268dc2`) | after | L2 data before | after |
+| Case | before (`43268dc2`) | after (`92a0d4ac`) | L2 data before | after |
 | --- | --- | --- | --- | --- |
-| A01 | 32.3 / 52.3 / 71.9 | 31.1 / 50.1 / 68.2 | 73.7, 118.5 | 64.6, 98.6 |
-| A04 | 34.2 / 54.7 / 74.0 | 32.7 / 51.8 / 69.8 | 77.3, 125.3 | 66.5, 103.4 |
-| A05 | 34.8 / 50.5 / 64.9 | 34.4 / 48.6 / 58.4 | 67.9, 111.1 | 62.9, 98.4 |
-| AMB | 42.9 / 67.1 / 88.0 | 41.3 / 63.4 / 84.2 | 124.8, 191.6 | 113.9, 169.4 |
-| GEN | 47.5 / 72.7 / 95.1 | 45.5 / 68.7 / 92.6 | 140.0, 209.7 | 125.1, 184.5 |
+| A01 | 32.3 / 52.3 / 71.9 | 30.9 / 49.5 / 68.6 | 73.7, 118.5 | 62.9, 101.5 |
+| A04 | 34.2 / 54.7 / 74.0 | 32.7 / 52.4 / 68.4 | 77.3, 125.3 | 65.5, 105.6 |
+| A05 | 34.8 / 50.5 / 64.9 | 33.9 / 49.2 / 58.1 | 67.9, 111.1 | 60.8, 103.1 |
+| AMB | 42.9 / 67.1 / 88.0 | 40.7 / 62.2 / 83.4 | 124.8, 191.6 | 108.3, 162.1 |
+| GEN | 47.5 / 72.7 / 95.1 | 44.8 / 68.2 / 90.1 | 140.0, 209.7 | 120.8, 177.5 |
 
 The emulator's own mean (cl6x's code at 1/2.6) falls 0.2 points a case, the duck's loop; the data
-stall 0.3 to 0.8 points; the busiest blocks' L2 data misses 12-17%. The L2 code misses move 10-15%
+stall 0.4 to 1.1 points; the busiest blocks' L2 data misses 7-16%. The L2 code misses move 10-15%
 between builds of the same code (the model's layout noise), which is the rest of the means'
 movement and hides part of this one: an intermediate build with the first four changes read 59.9
-L2 data misses a block in A01 and a mean of 30.2. The probe shows one source of that noise: the
-classic reverb's rings took 33.5, 42.9 and 45.5 lines a block in three builds whose arithmetic is
-identical, by where the heap put them against the 128-byte lines (the Engine's size moves every
-later allocation).
+L2 data misses a block in A01 and a mean of 30.2, and the build before LONG's and HALL's commit
+61.4 and 30.5 (their pad comes from the heap and moves everything allocated after them).
+The probe showed one source of that noise: the classic reverb's rings took 33.5, 42.9 and 45.5
+lines a block in three builds whose arithmetic is identical, by where the heap put them against
+the 128-byte lines (the Engine's size moves every later allocation). Their rings start on a line
+now, and so do LONG's and HALL's.
 
 Left: the scheduler's per-tick reads (each track's TrackPattern header and the line of steps near
 its playhead, about 12 lines a tick block; a micro-timing column kept on every edit would take
 them, and every writer of a step would have to keep it); `effective_` from `performed_` every block
 (6 lines; fifteen writers of `effective_`); the kit's line a track (a mirror would need every
-writer of the kit, the main context's loads among them); the reverb's rings aligned to the cache.
+writer of the kit, the main context's loads among them); HALL's odd lines (STRATA_HALL_STRIDE is
+64 bytes past a multiple of 128, so lines 1, 3, 5 and 7 still take two L2 lines a block's write: a
+stride of RING + 1088 keeps the eight write heads in eight L2 and eight L1D sets and aligns all
+eight, about 4 lines a block in AMB, a change to ambientloops.h's recorded choice).
 
 ### The engine review's picks, #355 (2026-12-09, emulator, Enaga v0.6.0)
 
