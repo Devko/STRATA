@@ -118,15 +118,24 @@ const char *fm_wave_name(int wave) {
 
 namespace {
 
-// How far up a carrier's sidebands may reach by Carson's estimate, as a fraction of the rate.
-// Above 0.5 they fold back down as inharmonic tones -- FM's aliasing, which was loud: the stack
-// (ALG 1) at IDX 90 on middle C had a folded tone 12 dB under the loudest harmonic, and 9 dB
-// on C6, with the old per-pair cap. Carson's rule is pessimistic through a chain (the far
-// sidebands it counts are weak), so the limit is set by measurement (tools/sound_probe.py),
-// not at 0.5: at 1.0 the strongest fold under 5 kHz is 45-56 dB down, about the VA oscillators'
-// own floor, and middle C keeps 20x of its 23x brightness; at 0.625 it was -93 dB but only 9x
-// bright, and at 1.5 -28 dB.
-constexpr float kBandLimit = 1.0f;
+// How far up a carrier's sidebands may reach by Carson's estimate, as a fraction of the rate,
+// for each algorithm. Above 0.5 they fold back down as inharmonic tones -- FM's aliasing, which
+// was loud: the stack (ALG 1) at IDX 90 on middle C had a folded tone 12 dB under the loudest
+// harmonic, and 9 dB on C6, with the old per-pair cap. Carson's rule is pessimistic through the
+// stack (the far sidebands it counts are weak), so its limit is set by measurement
+// (tools/sound_probe.py), not at 0.5: at 1.0 the strongest fold under 5 kHz is 45-56 dB down,
+// about the VA oscillators' own floor, and middle C keeps 20x of its 23x brightness; at 0.625
+// it was -93 dB but only 9x bright, and at 1.5 -28 dB.
+//
+// That held for the stack alone. A plain pair (5, 6, 7) is what Carson's rule describes, and
+// its last sidebands are strong: at 1.0 a pair at RAT 3 to 14 with IDX 100-127 folded tones
+// 2-8 dB under the loudest harmonic below 5 kHz, and up to 2 dB OVER it in 5-12 kHz, from C4
+// up; the branched chains (2, 3, 4) 19-24 dB under, from C3 up (engine review 2026-12-09).
+// The pairs take Carson's own limit, the chains 0.8; the strongest fold under 5 kHz is then
+// 38-49 dB down on the chains and 50-74 on the pairs, RAT 14 above C6 aside (its modulator
+// passes 14 kHz there). At velocity 100 only GLASS on C6 and HORN on C5 and C6 lose
+// brightness among the presets.
+constexpr float kBandLimit[kFmAlgorithms] = {1.0f, 0.8f, 0.8f, 0.8f, 0.5f, 0.5f, 0.5f, 1.0f};
 
 // The highest frequency each carrier reaches at index `turns` (fm_index_cap). Carson's rule
 // for a sine is (I + 1) fm; the `min(I, 1)` makes the +1 fade in from I = 0, where a link with
@@ -344,7 +353,8 @@ void FmVoice::run(const FmSettings &s, float *out, int n, float *env) {
             cap_ratio_[op] = s.ratio[op];
             f[op] = base * s.ratio[op];
         }
-        cap_ = fm_index_cap(s.algorithm, f, s.feedback, kBandLimit, fm_wave_band(wave_));
+        cap_ = fm_index_cap(s.algorithm, f, s.feedback, kBandLimit[s.algorithm],
+                            fm_wave_band(wave_));
     }
     float target[3];
     for (int m = 0; m < 3; m++) target[m] = clamp(index, 0.0f, cap_);

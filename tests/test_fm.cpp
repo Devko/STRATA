@@ -826,3 +826,48 @@ TEST(fm_detune_spreads_either_side_of_the_note_on_the_algorithms_with_two_carrie
       }
     }
 }
+
+TEST(fm_every_algorithm_at_full_index_keeps_its_folds_under_5k_down) {
+    // The cap held the stack (ALG 1) to its claim, but the limit it was measured on let a plain
+    // pair fold tones 2-8 dB under the loudest harmonic below 5 kHz at RAT 3-14 and full IDX,
+    // and the branched chains 19-24 dB (engine review 2026-12-09). On A3, A4 and A5 at IDX
+    // 127, RAT 1, 3 and 7, every modulating algorithm's strongest fold under 5 kHz is 35 dB or
+    // more under its loudest harmonic. 4,800 frames: every harmonic of A3-A5 lands on a bin.
+    static float out[9600];
+    for (int alg = 0; alg < 7; alg++) {
+        for (uint8_t rat : {uint8_t(20), uint8_t(56), uint8_t(100)}) {   // RAT 1, 3, 7
+            for (int note : {57, 69, 81}) {
+                TrackParams p = fm_params();
+                p.set(0, uint8_t(alg * 16 + 8));
+                p.set(1, rat);
+                p.set(2, 127);
+                p.set(kAsrFirst + 1, 127);   // SUS: hold
+                p.set(kOscFirst + 1, 64);    // FIN 0
+                const FmSettings s = FmSettings::make(p, kRate, 1.0f / kRate);
+                FmVoice v;
+                v.reset();
+                v.set_note(float(note), 1.0f);
+                v.gate_on();
+                for (float &x : out) x = 0.0f;
+                render(v, s, out, 9600);
+                const float *x = out + 4800;
+                const int step = note == 57 ? 22 : note == 69 ? 44 : 88;   // the note's bins
+                double harm = 0.0, fold = 0.0;
+                for (int bin = 1; bin <= 500; bin++) {
+                    double re = 0.0, im = 0.0;
+                    for (int i = 0; i < 4800; i++) {
+                        const double w = 2.0 * M_PI * bin * i / 4800.0;
+                        re += x[i] * std::cos(w);
+                        im += x[i] * std::sin(w);
+                    }
+                    const double e = re * re + im * im;
+                    if (bin % step == 0) harm = e > harm ? e : harm;
+                    else fold = e > fold ? e : fold;
+                }
+                const double db = 10.0 * std::log10(fold / harm + 1e-30);
+                if (db >= -45.0) std::printf("    alg %d rat %d note %d: fold %.1f dB\n", alg + 1, rat, note, db);
+                CHECK(db < -35.0);
+            }
+        }
+    }
+}
