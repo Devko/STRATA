@@ -53,6 +53,120 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### L2 HOLD (2026-12-09, unit model, GCC-only, Enaga v0.6.0)
+
+Through the unit model about a quarter of the audio block's memory stall was on lines the main
+loop had evicted from L2 since the audio path last used them, and the block after each draw and
+convert carried 8 to 12 points more than the others. `app/l2hold.hpp` freezes L2 while the main
+context works and thaws it for `audio()`; SETUP's C picks the mode (not saved; BENCH.TXT names
+it), so the unit can A/B it without a rebuild (W147).
+
+**Freeze mode.** L2CFG (0x01840000) bits 3-4 are L2CC: 0 normal, 1 freeze (SYS/BIOS's C64x+/C674x
+`Cache_setMode`: `L2CFG_L2CC_FREEZE 0x8`, written with L2MODE kept and L2CFG read back
+after, interrupts off for its read-modify-write; its `Mode_FREEZE` is "no new cache lines are
+allocated"). In freeze mode hits are served as usual and a miss allocates nothing, so nothing is
+evicted (SPRUFK5A 2.4.4 says so for L1P in so many words, with the same write-then-read rule;
+4.3.5 is L2's, whose text could not be fetched here). A write hit still dirties its line; a write
+miss goes to DDR. Taken as given and not yet read in TI's text: that the block coherence
+operations (L2WIBAR / L2IBAR, which Enaga runs on the audio buffers, the panel's frame and the
+card's DMA buffers) act on the lines L2 holds whatever the mode, as SYS/BIOS's `Cache_wbInv` and
+`Cache_inv` assume (they take no account of it). Were they ignored while frozen, the line input,
+the screen and the card would show it at once; W147 checks all three in MAIN. L1P and L1D are
+not frozen (L1D's freeze needs two data-free cycles before the write, a silicon issue SYS/BIOS
+works round; L1P's would make the main loop miss L1P on every line). The C6748 errata (SPRZ301)
+list nothing on freeze; their L1D/SDMA advisories need L2 RAM, and Enaga makes all of L2 cache.
+STRATA writes only L2MODE (as read at init) and L2CC, with ID and IP 0, then reads L2CFG back.
+Enaga runs apps in supervisor mode, which may write it. With L2MODE 0 (no L2 cache) it writes
+nothing.
+
+**The emulator.** The pinned emulator (d1941f3) models L2CFG: a write keeps L2MODE, drops L2CC
+and reads back without it; nothing stops, and the scenarios run as before (stock emulator, L2
+HOLD MAIN with the beat playing: app running, no crash, no overrun). Its cache model emptied L2
+on every L2CFG write; the unit-model patch now resizes only on a new L2MODE and honours L2CC
+(no allocation while frozen), counts `l2_frozen_reads` (in the L2 misses, priced 250 as any) and
+`l2_frozen_writes` (no line filled: priced apart, 0 like write-backs), and counts each stretch's
+IDLE cycles so the main loop's busy time can be priced. The guest sees the same register as on
+the stock emulator.
+
+**The modes, BENCH one bar a case** (`tools/unit_predict.sh --l2hold MODE`, GCC build with cl6x's
+code at 1/2.6). Predicted unit mean / p99 / peak, %:
+
+| case | OFF | DRAW | APP | MAIN |
+| --- | --- | --- | --- | --- |
+| A01 | 31.3 / 48.8 / 72.1 | 30.7 / 47.7 / 69.7 | **29.2 / 45.4** / 70.2 | 30.4 / 44.2 / 68.1 |
+| A04 | 33.0 / 54.6 / 71.0 | 32.4 / 48.9 / 71.4 | **30.8 / 46.2** / 69.4 | 31.9 / 46.3 / 70.0 |
+| A05 | 34.5 / 48.8 / 65.9 | 33.7 / 47.2 / 62.9 | **32.5 / 43.2** / 58.6 | 33.7 / 44.1 / 59.4 |
+| AMB | 42.9 / 66.2 / 92.5 | 42.3 / 64.0 / 89.1 | **40.0 / 61.4** / 88.5 | 40.2 / 59.1 / 86.4 |
+| GEN | 47.3 / 72.3 / 95.3 | 46.7 / 71.7 / 103.0 | **44.0 / 64.9** / 96.6 | 43.7 / 64.3 / 92.6 |
+
+| A01 (the others alike) | OFF | DRAW | APP | MAIN |
+| --- | --- | --- | --- | --- |
+| stall on lines the main loop evicted | 3.7 | 3.2 | 2.2 | 1.1 (L1P and L1D only) |
+| the block after a draw, over the others | +8.0 (A04-GEN +9 to +12) | +4.1 (+2 to +4) | +2.1 (+1 to +3) | +1.4 (+1 to +2) |
+| L2 misses with L2 frozen in the audio block | 0 | 0.9 | 1.3 | **95.8** |
+| the main loop, % of each block on the unit | 8.9 | 9.1 | 20.2 | 33.3 |
+
+Peaks are single blocks and move a few points from run to run (GEN's DRAW peak is its first
+bar's); read means and p99s. The main loop's emulator cycles are the same in every mode (3.9-4.0%
+of a block): what changes is its memory time on the unit.
+
+- **DRAW** takes half of the after-draw penalty (the draw's code, the canvas and the frame no
+  longer allocate) for 0.5-0.8 points of mean, and costs the main loop almost nothing: a frame's
+  stretch takes about 670 frozen misses where it took 270 allocating ones, about 100,000 cycles
+  more a frame on the unit, 0.5% of the CPU at 20 frames a second.
+- **APP** (DRAW's stretch and every `update()`) is the best of the four on mean and close to
+  MAIN on p99: 2.1-3.3 points of mean and 3.4-8.4 of p99 under OFF. STRATA's update code is
+  fetched from DDR on every pass, so the main loop's memory time doubles (9% to 20% of each
+  block). Freezing only the sweeps (every 4 ms) and leaving the light passes allocating costs
+  the main loop 17-18% but gives back 1.1-1.4 points of mean: the light passes' lines, few as they
+  are, still crowd the audio path's.
+- **MAIN** evicts nothing but pays for it twice. Enaga's interrupt code around `audio()` (its
+  entry, the input's conversion before the call, the output's after it) runs with L2 as the main
+  context left it, frozen, so it never keeps a line: 96 misses a block, about 4.8 points of every
+  block, which is why MAIN's mean is no better than APP's. And the main loop's every line comes
+  from DDR: a third of each block. APP leaves the sleep between passes allocating, where nearly
+  every audio interrupt lands, so Enaga's lines stay.
+
+**OFF against APP, 8 bars a case** (BENCH's own length), the same build and model:
+
+| 8 bars | unit mean | unit p99 | unit peak | the block after a draw | main loop, % a block |
+| --- | --- | --- | --- | --- | --- |
+| A01 | 31.8 -> **29.0** | 51.3 -> 44.4 | 78.7 -> 71.5 | +9.6 -> +2.7 | 8.9 -> 19.8 |
+| A04 | 33.5 -> **30.7** | 53.9 -> 48.2 | 84.8 -> 74.8 | +11.2 -> +3.3 | 9.1 -> 19.8 |
+| A05 | 34.0 -> **31.5** | 48.7 -> 42.6 | 69.3 -> 64.1 | +9.7 -> +2.5 | 8.6 -> 19.4 |
+| AMB | 39.2 -> **36.5** | 60.4 -> 56.0 | 96.2 -> 89.4 | +10.4 -> +2.1 | 9.4 -> 20.4 |
+| GEN | 37.6 -> **34.7** | 64.8 -> 59.1 | 96.1 -> 92.8 | +11.1 -> +1.9 | 9.5 -> 20.3 |
+
+2.5-2.9 points of mean, 4.4-6.9 of p99; the stall on lines the main loop evicted falls from about
+4 points to 2 (what is left is L1P and L1D, which stay unfrozen, and Enaga's polls).
+
+**The main loop under freeze.** A frozen L2 costs the main context its own misses' allocation,
+so its time on the unit grows, not its work: per block about 44,000 cycles OFF, 100,000 APP,
+165,000 MAIN (out of 496,000), before the frozen writes (about 10,800 a frame from the canvas and
+the frame; at an assumed 15 cycles each, one point more of a block in every freezing mode). The
+pass still follows every block while the audio path leaves the time; the watchdog's 1 s and the
+panel's 650 ms ring are far off. A long `update()` (a project opened, BENCH's case built) is
+frozen for at most 64 blocks: with no `update()` for 85 ms `audio()` stops freezing L2 again,
+which also thaws it under the Enaga menu (it pauses `update()` and `draw()`, not `audio()`).
+Saves and loads run on the main context and the background job; frozen, their code comes from
+DDR and their streams no longer pass through L2 (W147 times a save). `stop()` thaws first, and
+`init()` thaws what an earlier run left.
+
+**A crash.** A fault or a hang in a frozen stretch drops the app without a word to it, and
+Enaga's crash path writes no cache register: L2 stays frozen for Enaga's status page, its menu
+and whatever app starts next, until STRATA starts again (init thaws) or the unit is switched off
+(a power-on reset clears L2CFG; Enaga's `cache_setup` and `stock_start` change L2MODE only, by
+read-modify-write, so nothing else clears it). Nothing breaks: L2 still serves hits and memory
+stays coherent; the next app runs with whatever L2 held and its misses from DDR, at a higher
+load until then. A hang (APP NOT RESPONDING) is thawed by `audio()` 85 ms in.
+The app cannot do more without a hook in Enaga's drop path (one write, `L2CFG &= ~0x18`): an
+upstream request, not a bug.
+
+**Default: APP.** The predicted gain is the largest for the main loop's time spent, the frozen
+stretches are STRATA's own code, and DRAW is one turn away if the unit says otherwise. The unit
+has the last word: W147 BENCHes each mode on a cl6x build. CI's unit-model job runs the default
+(`tools/unit_predict.sh` with no `--l2hold`), so its figures from here on are APP's.
+
 ### The main loop (2026-12-09, emulator, GCC-only, Enaga v0.6.0)
 
 On the unit, A01's PC profile put `Strata::update` first of all functions (8.2% of all samples,

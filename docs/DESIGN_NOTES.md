@@ -1194,3 +1194,24 @@ job"): a project load, ADD STARTERS, a take's write and PREP's WRITE. The rest s
   interleaving. `tests/fakehost.cpp` runs it on a thread handed control by hand: the rig calls
   `worker_slice()` after each pass, every yield gives way, and `worker_wind_up()` is an app
   stopping.
+
+## L2 HOLD
+
+`app/l2hold.hpp`; the measurements and the crash analysis are in docs/BUDGET.md, "L2 HOLD".
+
+- **Why freeze, not lock or place.** The C674x has no L2 way locking, and the audio path's code
+  and data do not fit in L2 RAM beside a cache. Freeze mode keeps what L2 holds and takes nothing
+  new, which is the whole wish: whatever the main loop does, it does not evict the audio path.
+- **Who writes the register when.** Only STRATA, at the edges of its own callbacks: `audio()`'s
+  start and end, `update()`'s start and end, `draw()`'s start, `stop()` and `init()`. No hook in
+  Enaga's loop exists for the sleep between passes, so MAIN (frozen from one `audio()` to the next)
+  also freezes Enaga's interrupt code around `audio()`, which then fetches its lines from DDR on
+  every block; APP leaves the sleep allocating, and is the default for it.
+- **Two flags.** `frozen_` says the register may be frozen (set before the freezing write,
+  cleared after the thawing one), `held_` says the main context wants it frozen (set before,
+  cleared before). `audio()` thaws on the first and freezes again on the second, so an interrupt
+  between a flag and its write never leaves the audio path frozen nor freezes behind a thaw.
+- **Paused or hung.** After 64 blocks with no `update()` `audio()` stops freezing again: the Enaga
+  menu, a long `update()` and a hang all end up thawed. `update()` takes the hold again after.
+- **Not saved.** It is an A/B for BENCH. A setting that made the unit slower should not outlive a
+  restart.
