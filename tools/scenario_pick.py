@@ -3,6 +3,13 @@
 
     python3 -B tools/scenario_pick.py [--why] FILE...     the scenario names, one a line
     git diff --name-only origin/main... | python3 -B tools/scenario_pick.py --why -
+    python3 -B tools/scenario_pick.py --shard K/N NAME... shard K (1..N) of those scenarios
+    python3 -B tools/scenario_pick.py --shards SECONDS NAME...
+                                                          how many shards keep each near SECONDS
+
+Shards (CI's scenario jobs, tools/scenarios.sh --shard) are cut by each scenario's time in
+tests/scenario_seconds.txt (a 4-core run at -j 4; a scenario not listed counts 1 s per 10 M of
+its CYCLES), longest first onto the shard with least so far, so N runners finish close together.
 
 A full pass is 94 scenarios, 6 to 45 minutes a compiler on Roland's PC, from -j 8 down to -j 2
 with one emulator slot (docs/SCENARIO_LOG.md); with several threads at once it was most of the
@@ -127,7 +134,48 @@ def pick(files):
     return chosen
 
 
+def seconds(name):
+    """A scenario's time from tests/scenario_seconds.txt, else an estimate from its CYCLES."""
+    table = {}
+    path = ROOT / "tests" / "scenario_seconds.txt"
+    if path.exists():
+        for line in path.read_text().splitlines():
+            parts = line.split()
+            if len(parts) == 2 and not line.startswith("#"):
+                table[parts[0]] = float(parts[1])
+    if name in table:
+        return table[name]
+    script = ROOT / "tests" / f"scenario_{name}.sh"
+    m = re.search(r"^CYCLES=(\d+)", script.read_text(errors="replace"), re.M) if script.exists() else None
+    return int(m.group(1)) / 10_000_000 if m else 100.0
+
+
+def shard(names, k, n):
+    """Shard k (1..n) of names: longest first onto the least loaded shard, in the names' order."""
+    load = [0.0] * n
+    owner = {}
+    for name in sorted(names, key=lambda x: (-seconds(x), x)):
+        i = load.index(min(load))
+        owner[name] = i
+        load[i] += seconds(name)
+    return [name for name in names if owner[name] == k - 1]
+
+
+def shards_for(names, target):
+    """How many shards (1..8) keep each one's summed time near target seconds."""
+    total = sum(seconds(x) for x in names)
+    return max(1, min(8, -(-int(total) // int(target))))
+
+
 def main(argv):
+    if argv[:1] == ["--shard"]:
+        k, n = (int(x) for x in argv[1].split("/"))
+        for name in shard(argv[2:], k, n):
+            print(name)
+        return 0
+    if argv[:1] == ["--shards"]:
+        print(shards_for(argv[2:], float(argv[1])))
+        return 0
     why = "--why" in argv
     args = [a for a in argv if a != "--why"]
     files = sys.stdin.read().split() if args == ["-"] else args

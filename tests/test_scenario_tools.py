@@ -551,6 +551,14 @@ def test_pick():
     got = scenario_pick.pick(["app/app.hpp"])
     check(len(got) < every // 3, "a stem every script says as a plain word ('app is running') picks by path only",
           f"{len(got)} of {every}")
+    names = scenario_pick.scenarios()
+    parts = [scenario_pick.shard(names, k, 5) for k in range(1, 6)]
+    check(sorted(sum(parts, [])) == sorted(names) and all(parts), "five shards hold every scenario once, none empty")
+    times = [sum(scenario_pick.seconds(n) for n in p) for p in parts]
+    check(max(times) - min(times) <= max(scenario_pick.seconds(n) for n in names),
+          "shards differ by less than the longest scenario", str([round(t) for t in times]))
+    check(scenario_pick.shards_for(["m0"], 1200) == 1 and scenario_pick.shards_for(names, 1) == 8,
+          "one shard for a small set, at most eight")
     check(scenario_pick.header("#!/bin/sh\n# covers grain\n\n# more\nset -e\n# not this\n") == "# covers grain\n# more",
           "a scenario's header is its top comment block")
     check(scenario_pick.stem("dsp/valoops.ti.c") == "va" and scenario_pick.stem("app/ui_trackmenu.hpp") == "trackmenu",
