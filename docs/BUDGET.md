@@ -143,14 +143,18 @@ where the cache costs most (AMB's HALL and LONG rings against A01's dry beat).
 
 | case | what | emulator cl6x peak / mean | unit cl6x peak / mean | ratio (mean) |
 | --- | --- | --- | --- | --- |
-| A01 | the factory beat | | | |
-| A04 | PEAK | | | |
-| A05 | PAD, held VA POLY chords | | | |
-| AMB | A01 into LONG and HALL | | | |
-| GEN | A01, GEN ALL on every track | | | |
+| A01 | the factory beat | | 85.8 / 41.4 | |
+| A04 | PEAK | | 87.3 / 42.9 | |
+| A05 | PAD, held VA POLY chords | | 76.9 / 41.6 | |
+| AMB | A01 into LONG and HALL | | 101.3 / 52.3 (3 overruns) | |
+| GEN | A01, GEN ALL on every track | | 108.4 / 48.8 (9 overruns) | |
 
-Waiting for the first unit run (W137). The per-PR scenario plays one bar a case to stay near
-`scenario_stack`'s length; its figures are a check that BENCH works, not the emulator column.
+The unit column is v0.9.0's first BENCH (cl6x, 8 bars, Enaga 0.6.0; W145 sets the next run beside
+it). The emulator column is owed: CI's Unit model job run by hand on `v0.9.0` with `unit_bars` 8
+gives the cl6x emulator figures in its log (below, "The unit model"). The per-PR scenario plays
+one bar a case to stay near `scenario_stack`'s length; its figures are a check that BENCH works,
+not the emulator column. A mean of 41-52% on the unit against 18-22% in the emulator, and peaks
+over 100% where the emulator reads 35%, are what the unit model below sets out to explain.
 
 ### Profiles from the unit (tools/profile_unit.sh)
 
@@ -158,6 +162,112 @@ Waiting for the first unit run (W137). The per-PR scenario plays one bar a case 
 "Profiling on the unit"): the unit-side counterpart of `tools/profile_guest.py`. Set against the
 emulator's profile of the same music, a function whose share grows on the unit is paying for the
 caches. No unit run yet (W140).
+
+### The unit model (2026-12-09, emulator with a cache model, fitted on v0.9.0's BENCH)
+
+The emulator charges nothing for memory. `tools/emulator/unit-model.patch` gives its cache
+observer an L1P (32 KiB, direct-mapped, 32-byte lines) beside the L1D and L2 it already modelled,
+a record per audio block (from `audio_isr` to its `account()`, the main loop's stretch before it
+kept apart), the misses on lines the other context evicted, and a class of code whose cycles are
+counted apart (what cl6x builds). `tools/fetch_emulator.sh --unit-model` makes that emulator in
+`third_party/smpltrek-re-unit`, and `tools/unit_predict.sh` runs BENCH in it, as
+`tests/scenario_bench.sh` does, and prices every block:
+
+    unit block = emulator block + 5 a sequential L1P miss + 12 a branch L1P miss
+                 + 10 an L1D read miss + 1.5 an L1D write miss + 250 an L2 miss (code or data)
+
+in cycles. The L1 costs are held at values inside the C674x cache guide's ranges (SPRUG82); the
+DDR2 line, 250 cycles, is the one number fitted. On a GCC build the emulator cycles spent in the
+code cl6x builds on the unit (`*.ti.c`, Enaga's DSP library: 30-42% of the block in BENCH's cases)
+are divided by a loop ratio, 2.6, to stand in for the cl6x build; on a cl6x build they stand.
+
+**The fit**: the unit's v0.9.0 BENCH against the model on `d46c758` (v0.9.0's code), GCC-only, 8
+bars, the case windows BENCH measures. The L2 line alone fits best at 235 cycles on these data
+(`--fit`); 250 stays, the figure the team's wider search settled on.
+
+| case | unit peak / mean | predicted peak / p99 / mean | stall a block: code / data / main-evicted (points) |
+| --- | --- | --- | --- |
+| A01 | 85.8 / 41.4 | 87.4 / 62.3 / 41.1 | 13.8 / 8.4 / 6.8 |
+| A04 | 87.3 / 42.9 | 88.2 / 63.7 / 42.4 | 14.4 / 8.2 / 6.7 |
+| A05 | 76.9 / 41.6 | 90.3 / 58.9 / 42.6 | 12.6 / 7.5 / 5.8 |
+| AMB | 101.3 / 52.3 | 107.9 / 74.6 / 48.8 | 14.9 / 12.7 / 7.8 |
+| GEN | 108.4 / 48.8 | 115.1 / 78.0 / 48.3 | 16.2 / 10.6 / 7.6 |
+
+The rms error is 1.7 points on the means and 7.4 on the peaks (A05's peak 13 points high). The
+stall is about 22 points of a 41% A01: code fetched from L2 and DDR (the audio path runs about
+68 KiB of code a block through a 32 KiB L1P, "The main loop" above) more than data. "Main-evicted"
+is the part of the stall on lines the main loop pushed out since the audio path last used them:
+about 7 points, 30% of the stall.
+
+**What it cannot say yet:**
+
+- **GCC standing in for cl6x.** Every figure above is a GCC build with one ratio for the cl6x
+  code. cl6x's code is smaller and laid out differently, so its L1P and L2 misses are not GCC's.
+  The fit on CI's cl6x run (below) is the one that counts.
+- **Five data points, one free number.** The L2 cost and the loop ratio trade against each
+  other: with both free a GCC run fits a ratio of 1.8 as readily as 2.6. So the ratio is to be
+  measured (a cl6x and a GCC run of one commit; both runs print the cl6x code's own cycles), not
+  fitted.
+- **One DDR cost.** No DDR2 page or bank effects, no write buffer, no EDMA or bus contention, no
+  difference between a code and a data line. Write-backs are priced at 0.
+- **Peaks are single blocks.** A predicted peak moves with where the case's busiest block falls,
+  as the scenarios' peaks do; trust means first, p99 next, peaks least. A 1-bar run (CI's) sees an
+  eighth of the blocks BENCH's 8 bars do, so its peaks read lower than BENCH's.
+
+**#366, the main loop's sweep every 4 ms** (and three bit-exact audio-path cuts), predicted, GCC-only,
+the same penalties; before is `d46c758` (`main`, v0.9.0), after the PR's head:
+
+| 8 bars | unit mean | unit p99 | unit peak | emulator mean | stall | main-evicted (of the stall) |
+| --- | --- | --- | --- | --- | --- | --- |
+| A01 | 41.1 -> **36.9** | 62.3 -> 58.4 | 87.4 -> 83.7 | 18.8 -> 18.2 | 22.3 -> 18.6 | 6.8 -> 4.8 (30% -> 26%) |
+| A04 | 42.4 -> **38.4** | 63.7 -> 59.9 | 88.2 -> 86.7 | 19.8 -> 19.2 | 22.6 -> 19.2 | 6.7 -> 4.7 (30% -> 25%) |
+| A05 | 42.6 -> **39.5** | 58.9 -> 55.4 | 90.3 -> 88.9 | 22.5 -> 22.0 | 20.1 -> 17.5 | 5.8 -> 4.1 (29% -> 23%) |
+| AMB | 48.8 -> **44.3** | 74.6 -> 68.6 | 107.9 -> 106.7 | 21.2 -> 20.6 | 27.6 -> 23.6 | 7.8 -> 5.4 (28% -> 23%) |
+| GEN | 48.3 -> **43.5** | 78.0 -> 72.1 | 115.1 -> 102.9 | 21.4 -> 20.9 | 26.8 -> 22.6 | 7.6 -> 5.4 (28% -> 24%) |
+
+One bar a case (CI's length) moves the means by the same 3-5 points (A01 41.1 -> 36.9; GEN, whose
+first measured bar is its heaviest, 59.8 -> 54.3) and the peaks by 4-10.
+
+The emulator's own audio cycles fall 0.5-0.6 points of mean (the three cuts); the predicted unit
+mean falls 3-5 points, the rest of it in the stall: a light pass of the main loop fetches 16 KiB of
+code where it fetched 26 KiB, so the audio path finds more of its own lines still in L1P and L2.
+The main-evicted part falls by 2 points a case, and the stall by 3-4: lines the main loop no
+longer brings in are also lines it no longer pushes the audio path's out of L2 with. Peaks move
+less and unevenly (one block each). W145's BENCH on the unit is the check.
+
+**In CI** (the Scenarios workflow, job "Unit model (cl6x, report only)"): on every run that runs
+scenarios, the cl6x build, the patched emulator and BENCH one bar a case under the model; the
+predicted unit peak, p99 and mean per case go to the job summary, and `unit-model.json`,
+`unit-model.log` and `unit-model.pickle` (every block's counts) to an artifact. It is
+`continue-on-error` and outside the Scenarios check. Expected 10-15 minutes on a runner, not yet
+timed there: the toolchains and caches as the scenario shards, the patched emulator core compiled
+(30 s here), the build mostly from `main`'s cl6x cache, and the run interpreted, since the cache
+model sees every fetch (1 bar: 3.5-4 minutes GCC-only in a 4-core cloud session shared with four
+other runs; a cl6x build runs the same guest cycles). When an emulator pin move breaks the patch,
+`fetch_emulator.sh --unit-model` exits 3, the summary shows git's reason and the job says SKIP:
+refresh the patch against the new pin (apply it by hand, fix the rejects, `git diff >
+tools/emulator/unit-model.patch` from `third_party/smpltrek-re-unit`).
+
+**Re-fitting, once CI's cl6x run exists, and with each BENCH from the unit:**
+
+1. On the unit, BENCH (SETUP, OK twice, 8 bars) on a cl6x build of commit X; `BENCH.TXT` into the
+   thread and its figures into the unit column of the BENCH table above.
+2. Run the Scenarios workflow by hand on X with `unit_bars` 8 (`gh workflow run scenarios.yml
+   --ref <branch or tag> -f unit_bars=8`; about an hour) and download its `unit-model` artifact.
+3. `python3 -B tools/unit_predict.py --load unit-model.pickle --unit BENCH.TXT --fit` prints the
+   L2 cost that fits and the rms error on means and peaks; `--load A --unit A.TXT --load B --unit
+   B.TXT` fits several runs together, which is the point: each new BENCH is another five cases.
+4. Put the cost in `PENALTY` (`tools/unit_predict.py`), and this section's table and errors with
+   the date, the commits and the compiler. The loop ratio matters only to GCC-only runs (a cloud
+   session): the cl6x code's cycles in a GCC run over those in a cl6x run of the same commit.
+
+**Next, designed and not enforced: unit baselines.** Once two unit runs agree with the cl6x fit
+within its error, `tests/unit_baselines.txt` keeps the predicted figures of CI's cl6x job, one row
+a case (`case mean p99 peak`), taken from the job's JSON as `tools/load_baseline.py update` takes
+scenario peaks, and the job becomes a check: a predicted mean more than 1 point up, or a p99 more
+than 2, fails; peaks are reported only. A file of its own rather than a column of
+`tests/load_baselines.txt`, whose rows are scenario peaks, one per compiler: the model gives three
+figures per case for one compiler, and its runs and its tolerance are not the scenarios'.
 
 ### HALL's lines and the cache (2026-12-01, unit report and a cache model)
 

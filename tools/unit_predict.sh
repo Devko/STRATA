@@ -2,7 +2,7 @@
 # The unit's BENCH, predicted: BENCH in the emulator with the unit model (tools/unit_predict.py;
 # docs/BUDGET.md, "The unit model"). Builds this tree first, with cl6x when tools/env.sh finds it.
 #
-#   tools/fetch_emulator.sh --unit-model           once: the patched emulator beside the stock one
+#   tools/fetch_emulator.sh --unit-model           once, where the stock clone is (the main checkout)
 #   tools/unit_predict.sh                          1 bar a case (about 4 minutes GCC-only on 4 cores)
 #   tools/unit_predict.sh --bars 8 --save F.pickle BENCH's own length, every block kept for --fit
 #   tools/unit_predict.sh --json F --summary F     machine-readable figures, a Markdown table

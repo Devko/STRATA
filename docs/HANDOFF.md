@@ -28,9 +28,10 @@ the top of `docs/UNIT_CHECKLIST.md` is the next pass.
 | | |
 | --- | --- |
 | `make -C host test` | **5,153,536 checks, 0 failures** at `d75cfe2` (2026-12-06): `core/`, `dsp/` and all of `app/`. CI runs the same under ASan and UBSan, with `ASAN_OPTIONS=detect_leaks=0` |
-| CI | `.github/workflows/ci.yml` on every PR: the suite with GCC, again under ASan and UBSan at -O1, the layout check, the screenshots, and the repo checks (`audit_commands.sh`, `check_rules.sh`, `enaga_check.sh`, `check_scripts.sh`, the packaging and build-cache scripts' tests, the card builder's tests), and `tools/cache_probe.py --fail-above 2` (no function over 2 L2 misses a frame under the unit's cache geometry: the emulator has no caches). A docs-only PR skips the test jobs. `tools/ci_local.sh` runs the same lanes in WSL. `enaga-upstream.yml` reports new Enaga releases weekly. No device build or scenario runs in CI |
+| CI | `.github/workflows/ci.yml` on every PR: the suite with GCC, again under ASan and UBSan at -O1, the layout check, the screenshots, and the repo checks (`audit_commands.sh`, `check_rules.sh`, `enaga_check.sh`, `check_scripts.sh`, the packaging and build-cache scripts' tests, the card builder's tests), and `tools/cache_probe.py --fail-above 2` (no function over 2 L2 misses a frame under the unit's cache geometry: the emulator has no caches). A docs-only PR skips the test jobs. `tools/ci_local.sh` runs the same lanes in WSL. `enaga-upstream.yml` reports new Enaga releases weekly. The device build and the scenarios run in `scenarios.yml` (section 1) |
 | `tools/build.sh` | links. Last measured image (cl6x, 2026-11-28): payload 1,833,672 bytes, bss 1,684,400 (at `af72cfa`); no BOOT / MCU / SPI sections. `tests/test_memory.cpp` reads these two figures from here, so update both together |
 | `tools/scenarios.sh` | `--changed` is a PR's set (CLAUDE.md, "The check loop"); with no names, every emulator scenario, run on Roland's PC only; each full pass and its worst peak is in `docs/SCENARIO_LOG.md`, what each change cost in `docs/BUDGET.md`. Every run fails a peak more than 1 point over its baseline in `tests/load_baselines.txt` (`--accept` takes the last run's). `tools/profile_guest.py` gives a scenario's guest profile by function, `tools/profile_unit.sh` the unit's ("Profiling on the unit") |
+| unit model | `tools/unit_predict.sh` predicts the unit's BENCH (peak, p99, mean a case) from an emulator run with `tools/emulator/unit-model.patch` (L1P, per-block records by context; `tools/fetch_emulator.sh --unit-model`), priced by miss counts fitted on v0.9.0's unit BENCH: 1.7 points rms on means, 7.4 on peaks, GCC-only standing in for cl6x (`docs/BUDGET.md`, "The unit model"). CI's Scenarios workflow runs it on cl6x, report only, into the job summary; it becomes a check (`tests/unit_baselines.txt`, designed there) once a cl6x fit holds on a second unit BENCH |
 | unit | v0.3.1 and builds from `main` boot and play. Load on the top line (2026-11-27, main after #208): A01 15-28%, GENERATE on all tracks 40-60%, so the unit reads about 1.2-1.8x the emulator on a light beat and 2.0-2.4x on dense parts (`docs/BUDGET.md`, "GENERATE on every track"). MAX readings from SETUP are still owed |
 | memory | init takes **105.17 MiB of a 120 MiB heap**: 14.83 MiB spare against an 8 MiB headroom rule (16 WAVE table slots since 2026-12-09). `tests/test_memory.cpp` itemises it. Never checked on the unit |
 | milestones | M0–M7 code-complete; every load and feel exit criterion waits for the unit (`docs/PLAN.md`) |
@@ -92,7 +93,7 @@ Smaller open items, none urgent:
 | --- | --- | --- |
 | **Roland's PC** (`D:\DEV\STRATA`, builds in WSL) | everything a container can, plus **cl6x** (TI 8.5.0.LTS at `~/ti/ti-cgt-c6000_8.5.0.LTS`), and it writes the SD card | — |
 | **Cloud session that reaches github.com** | host suite; GCC-only device build after `tools/fetch_enaga_toolchain.sh` (Enaga's prebuilt GCC for the pinned release, seconds; `tools/build_toolchain.sh` builds the same in ~30 min); emulator scenarios after `tools/fetch_emulator.sh` (97 in 17 min at `-j 4` on 4 cores, warm); `tools/render.sh`; ASan | cl6x: TI's installer needs a licence click |
-| **GitHub Actions** (`.github/workflows/scenarios.yml`) | the `--changed` scenarios on every PR push and the full pass on every push to `main`, with **cl6x** (TI 8.5.0.LTS, `tools/fetch_ti_cgt.sh`, unattended: Roland accepted TI's licence for CI on 2026-12-09) and GCC-only, sharded over up to 8 runners a compiler | the unit |
+| **GitHub Actions** (`.github/workflows/scenarios.yml`) | the `--changed` scenarios on every PR push and the full pass on every push to `main`, with **cl6x** (TI 8.5.0.LTS, `tools/fetch_ti_cgt.sh`, unattended: Roland accepted TI's licence for CI on 2026-12-09) and GCC-only, sharded over up to 8 runners a compiler; the unit model's BENCH prediction on cl6x (report only, `docs/BUDGET.md`, "The unit model") | the unit |
 | **Any other cloud session** | host suite (`git submodule update --init --recursive` first), `make -C host render` (the engine to WAV, no emulator), `tools/audit_commands.sh`, `tools/enaga_check.sh` | a device build or the emulator: `ftp.gnu.org` is not reachable |
 | **Nowhere but the unit** | hearing it, feel, real load (caches, DDR), the heap | — |
 
@@ -144,6 +145,8 @@ The emulator models no caches and no DDR latency. Compared block for block, the 
 "GENERATE on every track"): the ratio grows with the voices, so every headroom figure in
 `docs/BUDGET.md` shrinks by more than one constant factor. Do not plan voice counts from
 emulator figures alone, and do not take "hardware is faster" from anywhere until MAX says so.
+The unit model (`tools/unit_predict.sh`, `docs/BUDGET.md`) prices the caches the emulator leaves
+out and puts v0.9.0's BENCH means within 2 points; read its peaks as a range, not a figure.
 High-pitch GRAIN and SAMPLE are where the gap should be widest (U3).
 
 ### 4. `tests/fakehost.cpp` is why `app/` is testable
@@ -403,8 +406,12 @@ WSL, in the worktree, same Python and port rules as `send_app.sh`) samples what 
 and in STRATA (of all samples and of the busy ones), the unit's STATUS load peak, the overruns
 while sampling, and the functions by share. `--send` (or `--build`) runs `build/APP.ENA` from RAM
 first and waits for Enter while you set the unit up; `--label A01` names the files; `--report FILE`
-prints a saved run again. Names come from `$ENAGA_BUILD/apps/STRATA/app.elf` and Enaga's
-`enaga.elf` (`$ENAGA_BUILD/firmware`, built from the pin when missing).
+prints a saved run again. Names come from the `app.elf` that `tools/build.sh` leaves
+(`$ENAGA_BUILD/stage/STRATA/build`; `--app` names another) and the pinned Enaga's `enaga.elf`
+(`tools/profile_unit.py firmware`: the scenarios' cached firmware build, built in seconds when
+missing; `--firmware` names another). Enaga's own `firmware/build.py`, run as a script, builds the
+ELF and then fails printing paths relative to the Enaga tree whenever `ENAGA_BUILD` lies outside
+it, so the script does not call it (an upstream report to file).
 
 The table is only right for the build that ran, so before sampling it reads a few words of code
 from the unit and compares them with app.elf: when the unit runs another STRATA (an older send,
