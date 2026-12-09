@@ -6,9 +6,11 @@ namespace strata {
 
 namespace {
 
-int micro_of(const int8_t *micro, int step_index) {
+// `stride` bytes from one step's micro to the next's: 1 for a plain column, sizeof(Step) for the
+// column read in place from a pattern's steps (steps_firing_at, below).
+int micro_of(const int8_t *micro, int stride, int step_index) {
     if (micro == nullptr) return 0;
-    return clamp_int(int(micro[step_index]), -kMicroRange, kMicroRange);
+    return clamp_int(int(micro[step_index * stride]), -kMicroRange, kMicroRange);
 }
 
 // The same avalanche as core/scheduler's probability roll ("lowbias32"): neighbouring blocks and
@@ -24,9 +26,10 @@ uint32_t mix32(uint32_t h) {
 
 // Where slot `slot` sits in its pass, with the swing of the SLOT and the micro of the step it
 // plays (timing.hpp, steps_firing_at).
-int slot_tick(int slot, int step, const TrackTiming &timing, const int8_t *micro) {
+int slot_tick(int slot, int step, const TrackTiming &timing, const int8_t *micro, int stride) {
     const int step_ticks = timing.step_ticks();
-    return slot * step_ticks + swing_offset(slot, timing.swing, step_ticks) + micro_of(micro, step);
+    return slot * step_ticks + swing_offset(slot, timing.swing, step_ticks) +
+           micro_of(micro, stride, step);
 }
 
 // One DRIFT target, -1024 .. 1023: the top 11 bits of the hash, centred.
@@ -101,10 +104,15 @@ uint8_t play_step(int slot, uint32_t loop, const TrackTiming &timing) {
 }
 
 int effective_tick(int step_index, const TrackTiming &timing, const int8_t *micro) {
-    return slot_tick(step_index, step_index, timing, micro);
+    return slot_tick(step_index, step_index, timing, micro, 1);
 }
 
 int steps_firing_at(uint32_t tick, const TrackTiming &timing, const int8_t *micro,
+                    Firing *out, int max) {
+    return steps_firing_at(tick, timing, micro, 1, out, max);
+}
+
+int steps_firing_at(uint32_t tick, const TrackTiming &timing, const int8_t *micro, int stride,
                     Firing *out, int max) {
     if (out == nullptr || max <= 0) return 0;
 
@@ -156,7 +164,7 @@ int steps_firing_at(uint32_t tick, const TrackTiming &timing, const int8_t *micr
         const uint8_t plays = forward ? uint8_t(step_index)
                                       : play_step(int(step_index), uint32_t(loop), timing);
         const int32_t nominal =
-            loop_start + slot_tick(int(step_index), plays, timing, micro) +
+            loop_start + slot_tick(int(step_index), plays, timing, micro, stride) +
             (feel_ticks != 0 ? feel_offset(timing.feel, timing.feel_seed, grid) : 0);
         // Only the first pass's, and only once. On a track a step or two long with micro and
         // FEEL past its own loop (1 step at 2x, micro -11, FEEL) a later pass of the same slot is

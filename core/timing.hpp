@@ -357,6 +357,13 @@ constexpr int kMaxFiringsPerTick = 4;   // at 2x, a 23-tick window can hold at m
 int steps_firing_at(uint32_t tick, const TrackTiming &timing, const int8_t *micro,
                     Firing *out, int max);
 
+// The same, with step i's micro-timing at micro[i * stride]: the column read in place from an
+// array of steps (Scheduler::tick passes &steps[0].micro and sizeof(Step)), so a tick reads only
+// its few candidates' bytes. Gathering the whole column first touched every step of every track
+// on every tick, 48 cache lines a tick for nothing (docs/BUDGET.md, "Per-block data").
+int steps_firing_at(uint32_t tick, const TrackTiming &timing, const int8_t *micro, int stride,
+                    Firing *out, int max);
+
 // The effective tick of one step within its loop pass, after swing and micro-timing, playing
 // forward. FEEL is left out: it moves a step differently on every pass. Exposed for tests and for the UI, which draws where a step actually sits.
 int effective_tick(int step_index, const TrackTiming &timing, const int8_t *micro);

@@ -6,8 +6,10 @@
 // trivial to catch here. So most of these tests sweep every tick across several loops and count.
 #include "check.hpp"
 
+#include "pattern.hpp"
 #include "timing.hpp"
 
+#include <cstddef>
 #include <cstring>
 
 using namespace strata;
@@ -814,4 +816,56 @@ TEST(feel_moves_each_slot_by_its_offset_and_off_moves_nothing) {
                      tick);
         }
     }
+}
+
+// The scheduler reads micro-timing in place from the pattern's steps, a Step apart, rather than
+// gathering the column into an array every tick (core/scheduler.cpp). Read either way, every
+// timing must fire the same steps on the same ticks: lengths, speeds, swing, every play mode,
+// FEEL, and micro-timing anywhere in its range, including out-of-range bytes the clamp catches.
+TEST(timing_micro_read_with_a_stride_fires_exactly_as_the_gathered_column) {
+    Step steps[kMaxSteps];
+    int8_t column[kMaxSteps];
+    uint32_t h = 0x12345678u;
+    const auto next = [&h]() {
+        h ^= h << 13;
+        h ^= h >> 17;
+        h ^= h << 5;
+        return h;
+    };
+    const int8_t *in_place = reinterpret_cast<const int8_t *>(steps) + offsetof(Step, micro);
+    int compared = 0;
+    for (int round = 0; round < 96; round++) {
+        for (int i = 0; i < kMaxSteps; i++) {
+            const int8_t m = round % 8 == 7 ? int8_t(int(next() % 41) - 20)   // past the range
+                                            : int8_t(int(next() % 23) - 11);
+            steps[i].micro = m;
+            steps[i].note = uint8_t(next() & 0x7Fu);   // the neighbours a stride skips over
+            steps[i].velocity = uint8_t(next() & 0x7Fu);
+            column[i] = m;
+        }
+        TrackTiming timing;
+        timing.length = uint8_t(1 + next() % kMaxSteps);
+        timing.speed = Speed(next() % uint32_t(Speed::count));
+        timing.swing = uint8_t(kSwingMin + int(next() % uint32_t(kSwingMax - kSwingMin + 1)));
+        timing.play = PlayMode(round % int(PlayMode::count));
+        timing.play_seed = next();
+        timing.feel = uint8_t(round % 3 == 0 ? 0u : next() % (uint32_t(kFeelMax) + 1u));
+        timing.feel_seed = next();
+        const int ticks = 3 * timing.loop_ticks() + 48;
+        for (int tick = 0; tick < ticks; tick++) {
+            Firing a[kMaxFiringsPerTick];
+            Firing b[kMaxFiringsPerTick];
+            const int na = steps_firing_at(uint32_t(tick), timing, column, a, kMaxFiringsPerTick);
+            const int nb = steps_firing_at(uint32_t(tick), timing, in_place, int(sizeof(Step)), b,
+                                           kMaxFiringsPerTick);
+            CHECK_EQ(na, nb);
+            for (int f = 0; f < na && f < nb; f++) {
+                CHECK_EQ(a[f].step, b[f].step);
+                CHECK_EQ(a[f].loop, b[f].loop);
+                CHECK_EQ(a[f].slot, b[f].slot);
+            }
+            compared += na;
+        }
+    }
+    CHECK(compared > 1000);   // the sweep fired steps, so the comparison compared something
 }

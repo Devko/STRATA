@@ -47,6 +47,8 @@
 // in tests/test_scheduler.cpp against the built-in operators.
 #include "scheduler.hpp"
 
+#include <cstddef>
+
 #include "clamp.hpp"
 #include "energy.hpp"
 #include "liverand.hpp"
@@ -414,11 +416,12 @@ int Scheduler::tick(const uint32_t lane_ticks[kTracks], uint32_t frame, const Pa
         const uint32_t seed = pattern.seed;
         const uint32_t tick_number = lane_ticks[t];
 
-        // core/timing wants micro-timing as a plain array and Step is 12 bytes wide, so the
-        // column has to be gathered. 64 bytes of stack, read fresh every tick: a step edit
-        // must not need a configure() to be heard.
-        int8_t micro[kStepsPerTrack];
-        for (int i = 0; i < kStepsPerTrack; i++) micro[i] = source.steps[i].micro;
+        // Micro-timing is read in place, a Step apart, and fresh every tick: a step edit must
+        // not need a configure() to be heard. Only the few candidate steps near the tick are
+        // read; gathering the whole column into an array touched all 64 steps of all eight
+        // tracks every tick (core/timing.hpp, steps_firing_at with a stride).
+        const int8_t *micro =
+            reinterpret_cast<const int8_t *>(source.steps) + offsetof(Step, micro);
 
         // The play mode and its seed are read fresh too, for the same reason: an undo or a
         // mutation that changes them must be heard on the next step, configure() or not.
@@ -437,7 +440,8 @@ int Scheduler::tick(const uint32_t lane_ticks[kTracks], uint32_t frame, const Pa
 
         Firing firings[kMaxFiringsPerTick];
         const int found =
-            steps_firing_at(tick_number, state.timing, micro, firings, kMaxFiringsPerTick);
+            steps_firing_at(tick_number, state.timing, micro, int(sizeof(Step)), firings,
+                            kMaxFiringsPerTick);
 
         for (int f = 0; f < found; f++) {
             const Firing &firing = firings[f];
