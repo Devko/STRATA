@@ -74,6 +74,7 @@ bool MidiOut::note_on(MidiSink &sink, int track, uint8_t channel, uint8_t note,
 
     Slot &s = slots_[index];
     s.used = true;
+    busy_ = true;
     s.ending = false;
     s.track = uint8_t(track);
     s.channel = channel;
@@ -107,14 +108,19 @@ void MidiOut::release_all(MidiSink &sink) {
 }
 
 void MidiOut::begin_block(MidiSink &sink, uint32_t frames) {
+    if (!busy_) return;
+    bool any = false;
     for (int i = 0; i < kSlots; i++) {
         Slot &s = slots_[i];
         if (!s.used) continue;
         if (s.ending || (s.left != kMidiHeld && s.left < frames)) end(sink, s);
+        any = any || s.used;
     }
+    busy_ = any;
 }
 
 void MidiOut::end_block(uint32_t frames) {
+    if (!busy_) return;
     for (int i = 0; i < kSlots; i++) {
         Slot &s = slots_[i];
         if (!s.used || s.ending || s.left == kMidiHeld) continue;
@@ -142,6 +148,7 @@ int MidiOut::waiting() const {
 
 void MidiOut::clear() {
     for (int i = 0; i < kSlots; i++) slots_[i] = Slot{};
+    busy_ = false;
 }
 
 }  // namespace strata

@@ -103,6 +103,11 @@ public:
     // The end of that block: every gate is now `frames` closer.
     void end_block(uint32_t frames);
 
+    // False only when no slot is in use, so begin_block and end_block have nothing to walk.
+    // Both run every audio block, MIDI out or not, and the 64 slots are six 128-byte cache lines
+    // the block need not touch while nothing is sounding (docs/BUDGET.md, "Per-block data").
+    bool busy() const { return busy_; }
+
     // How many notes are sounding (sent, and their note-off not yet sent), all tracks or one.
     int sounding() const;
     int sounding(int track) const;
@@ -127,6 +132,9 @@ private:
     int free_slot(MidiSink &sink);
 
     Slot slots_[kSlots];
+    // Set by note_on, the only place a slot becomes used; cleared by begin_block once its walk
+    // found every slot free. True while any slot may be in use: never false with one used.
+    bool busy_ = false;
 };
 
 }  // namespace strata

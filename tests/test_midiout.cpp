@@ -140,6 +140,54 @@ TEST(midiout_a_gate_ending_exactly_on_the_block_boundary_goes_in_the_next_block)
     CHECK_EQ(g_sink.count, 2);
 }
 
+TEST(midiout_an_idle_table_skips_its_walk_and_wakes_for_the_next_note) {
+    // begin_block and end_block run every audio block; with nothing sounding they return at
+    // once (busy). Idle must never hide a slot in use: a note after an idle stretch still ends
+    // on its gate, and a note-off a full queue refused keeps the table busy until it leaves.
+    fresh();
+    CHECK(!g_out.busy());
+    run(10);
+    CHECK(!g_out.busy());
+    g_out.begin_block(g_sink, 64);
+    CHECK(g_out.note_on(g_sink, 0, 1, 60, 100, 10, 200));
+    CHECK(g_out.busy());
+    g_out.end_block(64);
+    run(2);
+    CHECK(g_out.busy());
+    CHECK_EQ(g_sink.count, 1);
+    g_sink.full = true;                         // the off is due in block 4, and refused
+    g_out.begin_block(g_sink, 64);
+    g_out.end_block(64);
+    CHECK_EQ(g_sink.count, 1);
+    CHECK_EQ(g_out.waiting(), 1);
+    CHECK(g_out.busy());
+    g_sink.full = false;
+    g_out.begin_block(g_sink, 64);              // retried, and it leaves: nothing in use
+    CHECK_EQ(g_sink.count, 2);
+    CHECK(g_sink.is(1, 0x80, 60, 0));
+    CHECK(!g_out.busy());
+    g_out.end_block(64);
+    run(50);
+    // A second note after the idle stretch, its off exactly where the first's fell.
+    g_out.begin_block(g_sink, 64);
+    CHECK(g_out.note_on(g_sink, 0, 1, 62, 100, 10, 200));
+    g_out.end_block(64);
+    run(2);
+    CHECK_EQ(g_sink.count, 3);
+    g_out.begin_block(g_sink, 64);
+    CHECK_EQ(g_sink.count, 4);
+    CHECK(g_sink.is(3, 0x80, 62, 0));
+    // A release frees the slot without a begin_block; the next walk finds the table empty.
+    CHECK(g_out.note_on(g_sink, 1, 2, 64, 100, 0, kMidiHeld));
+    g_out.end_block(64);
+    g_out.release(g_sink, 1, 64);
+    CHECK_EQ(g_out.sounding(), 0);
+    g_out.begin_block(g_sink, 64);
+    CHECK(!g_out.busy());
+    g_out.clear();
+    CHECK(!g_out.busy());
+}
+
 TEST(midiout_a_held_note_never_ends_by_itself_and_ends_on_release) {
     fresh();
     CHECK(g_out.note_on(g_sink, 4, 5, 48, 90, 0, kMidiHeld));
