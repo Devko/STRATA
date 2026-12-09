@@ -119,8 +119,8 @@ apps: every six hours the page reads each repository with the topic `enaga-app`
 (third_party/enaga/website/docs/developers/publishing.md). For STRATA:
 
 - `enaga-app.json` at the top of the repository describes the app: folder and name `STRATA`, kind
-  `instrument`, a summary, a description that sends users to the card builder for the starter
-  content, and `docs/screens/grid.png` as the thumbnail. Its `"enaga"` is the pinned release
+  `instrument`, a summary, a description, `docs/screens/grid.png` as the thumbnail and `"files"`,
+  the sample pack's packs (below). Its `"enaga"` is the pinned release
   (`tools/enaga_check.sh` fails otherwise) and moves with the pin.
 - **The page reads only the release GitHub marks Latest: never a pre-release or a draft.** A
   pre-release, the default, stays off the page; `--latest` lists the release. The page reads
@@ -128,6 +128,14 @@ apps: every six hours the page reads each repository with the topic `enaga-app`
 - Each release carries `STRATA.ENA`, the card's `APP.ENA` under the name the page looks for:
   STRATA's own build, cl6x or GCC-only as `--build` says. Enaga's template workflow, which builds a
   GCC-only app on GitHub, is not used. `STRATA.ENA` is the app alone, never firmware.
+- `"files"` lists the sample pack as two packs (`tools/sample_pack.py`, from the card builder's
+  `web/public/starter/samples.zip`), which **Install** writes to `/ENAGA/DATA/STRATA/PACKS/` and
+  ADD SAMPLES copies into `/SAMPLES/STRATA`. `tools/publish_release.sh` builds them in step 4,
+  checks them against `enaga-app.json` and the table in the app, and attaches them: the page
+  skips a release that lacks one. Their names carry a hash of the samples, because Install never
+  overwrites a file already on the card; after the samples change, run
+  `python3 tools/sample_pack.py` and commit `core/samplepackdata.cpp` and `enaga-app.json` (CI
+  fails until then).
 - **Try it** was checked in the emulator on 2026-12-04 (Enaga 0.5.0, GCC build, sent over the
   debug port as the page sends it): STRATA starts from RAM with an empty card and with no card,
   draws GRID and plays the factory beat on PLAY with no overrun. An app run from RAM has no

@@ -2716,8 +2716,8 @@ of eight at a time.
   file menu (below) collects the open project without a new name (`COLLECTING`, then the count, or `NOTHING TO COLLECT`): for a project saved
   before it had a SAMPLES folder. The copies are under `PROJECT/` at the top of the sample
   browser.
-- **File menu:** hold OK on a project for its menu: RENAME, DELETE, COLLECT OPEN PROJECT and
-  ADD STARTERS. UP/DOWN pick, OK runs, CLR closes it (`PROJECTS`). A tap of OK still opens, as
+- **File menu:** hold OK on a project for its menu: RENAME, DELETE, COLLECT OPEN PROJECT,
+  ADD STARTERS and ADD SAMPLES. UP/DOWN pick, OK runs, CLR closes it (`PROJECTS`). A tap of OK still opens, as
   above, and pushes B, C and D say `HOLD OK: MENU`. The menu opens on an empty list too, which
   says `HOLD OK: ADD STARTERS`.
 - **Add starters:** ADD STARTERS in the file menu writes the ten starter projects (below), which
@@ -2725,6 +2725,13 @@ of eight at a time.
   STARTERS`). A starter already on the card is left as it is, your changes included (`ADDED 8 2
   THERE`, or `STARTERS ALL THERE`); delete one and ADD STARTERS brings it back as it came. They take
   about 8 MB of the card and a few seconds; the music plays on meanwhile.
+- **Add samples:** ADD SAMPLES in the file menu puts the sample pack (below) in `/SAMPLES/STRATA`
+  when STRATA was installed from Enaga's Apps page, which brings the pack along in STRATA's own
+  folder (`/ENAGA/DATA/STRATA/PACKS`). `ADDING SAMPLES`, `SAMPLES 12/201` as it goes, then `ADDED
+  201 SAMPLES`. A file already there at its full size is left as it is (`ADDED 3 198 THERE`, or
+  `SAMPLES ALL THERE`); one cut short is written again. Without the pack it says `NO SAMPLE PACK`:
+  a card made with the card builder has the samples in place already. The pack is about 18 MB and
+  takes a minute or so to copy; the music plays on meanwhile.
 - **Rename:** RENAME in the file menu opens the same name entry, titled RENAME and starting from
   that project's name. OK renames it (`RENAMING`), CLR leaves it (`NAME KEPT`); a name another
   project has is refused (`NAME TAKEN`). The open project can be renamed too: it carries on under
@@ -2758,7 +2765,8 @@ everything else and says `FOLDER NOT EMPTY`.
 
 Ten starter projects, each a short arrangement in its own style, built from the factory sounds
 and opening with the chain on. STRATA carries them: ADD STARTERS in the PROJECTS file menu writes
-them to the card (above), and the card builder can add them too.
+them to the card (above), and the card builder can add them too. The sample pack comes with the
+card builder's card, or with an install from Enaga's Apps page and ADD SAMPLES (above).
 
 | Project | Style | Tempo, key |
 | --- | --- | --- |
@@ -2924,11 +2932,14 @@ names one.
 
 ## 8. Troubleshooting
 
-### The audio load: LOAD and MAX
+### The audio load: LOAD, MAX and CLICKS
 
-The top line's last figure, `23%`, is how much of each audio block the DSP used: the **load**.
-It changes every block, so it flickers. PROJECT's SETUP page holds **MAX** (`MAX 27.0%`): the
-highest block since PLAY was last pressed, so press PLAY to start a fresh reading.
+The top line's last figure, `23%`, is how much of each audio block the DSP used: the **load**,
+averaged over about a third of a second so it can be read. PROJECT's SETUP page holds **MAX**
+(`MAX 27.0%`): the highest single block since PLAY was last pressed, so press PLAY to start a
+fresh reading. Beside `OK TWICE: BENCH` it counts **CLICKS** since the same PLAY: blocks that ran
+past their time and were heard as a click (an overrun). `CLICKS 0` is the aim; the figure lights
+up when it is not 0.
 
 **BENCH** measures the same thing on a fixed set of music, for a figure that compares with the
 next card's. On SETUP, OK twice (`OK AGAIN: BENCH`) with the transport stopped: STRATA saves your
@@ -2937,8 +2948,8 @@ the bars D sets (8 to start, about 17 s a case at 130 BPM): `A01`, `A04` (PEAK),
 (A01 into the LONG delay and HALL reverb) and `GEN` (A01 with GEN ALL on every track). The screen
 shows each case's peak and mean as it finishes. At the end it writes
 `/ENAGA/DATA/STRATA/BENCH.TXT` and opens your project again, unsaved edits included: peak, mean
-and p99 (the load 99 blocks in 100 stay under) per case, the highest CPU guard level, which build
-it was (CL6X or GCC) and the device. CLR stops a run; the cases done are written and the rest read
+and p99 (the load 99 blocks in 100 stay under) per case, the highest CPU guard level, the clicks
+(`OVER`, overruns; a case with any failed), which build it was (CL6X or GCC) and the device. CLR stops a run; the cases done are written and the rest read
 `SKIPPED`. BENCH needs a card and the internal clock (`BENCH: NO CARD`, `BENCH: EXT CLOCK`, `BENCH:
 STOP FIRST`).
 
@@ -2950,7 +2961,8 @@ sound crackles:
   notes per chord (MIN rather than MIN11), or fewer POLY tracks. All POLY tracks share 12 voices,
   and a unison note (WID 64 and up) counts two.
 - **GRAIN** with high DEN is eight grains at once; lower DEN or use SAMPLE.
-- **The CPU guard** steps in on its own when the load stays high: the tabs' line shows
+- **The CPU guard** steps in on its own when the load stays high, or at once after a click:
+  the tabs' line shows
   `GUARD1` to `GUARD4` at its right, POLY chords get thinner (two voices fewer a step, the quietest fading
   out first) and GRAIN clouds get sparser. It steps back down one level a second once the load
   falls, and a second STOP clears it. Seeing `GUARD` often means the pattern asks for more than

@@ -534,9 +534,149 @@ def wrap_emulate(emulate, paths):
     wrap_blocks(emulate)
     wrap_full_log(emulate)
     wrap_turn(emulate)
+    wrap_block_inputs(emulate)
+
+
+# What wrap_block_inputs writes: Enaga's key sampler (firmware/hal/keys.c) and encoder counts
+# (encoders.c), the same variables emulate.py's key_at_block and turn_at_block write.
+_BLOCK_INPUT_NAMES = ("ms_count", "sampled_ms", "open_once", "debounced", "encoder_count")
+
+
+def wrap_block_inputs(emulate):
+    """Key presses and knob turns timed in audio blocks, so both compilers get them in the same block.
+
+    The unit samples its keys every 6 ms in the main loop. A key set at a fixed cycle therefore
+    reached the app at the next sample, and where that falls depends on how long the main loop's
+    passes take, which differs between a GCC and a cl6x build. The same press then started PLAY,
+    or opened a screen, a block or a few apart on the two compilers, so the sequencer's steps sat
+    at a different phase against the audio blocks and peak loads moved between compilers by close
+    to 2 points with no change in cost (docs/BUDGET.md; Enaga 0.6.0's emulate.py added @bBLOCK
+    inputs for this).
+
+    Here Emulation.key(key, down) does not set the key at once. It is held back to the entry of
+    the next audio interrupt, set there, and the key sampler's clock moved back (as key_at_block
+    does), so the main-loop pass after that interrupt hands it to the app, before the next block
+    is computed, on any build. Emulation.run still runs exactly the cycles it is asked for, so the
+    scenarios' timelines (--key K@CYCLE, go(cycles)) keep their meaning; each input only moves
+    later by under one block (1.33 ms) to the block boundary. Turns go the same way, one detent
+    at a block boundary every 12 ms, written to Enaga's encoder count (as turn_at_block does)
+    instead of the pins' four phases, whose pace followed the main loop's.
+
+    Inputs given as @bBLOCK (emulate.py's own key_at_block and turn_at_block) pass straight
+    through. STRATA_BLOCK_INPUTS=off restores cycle-timed inputs; so does a firmware without the
+    sampler's symbols.
+    """
+    if os.environ.get("STRATA_BLOCK_INPUTS", "on") == "off":
+        return
+    E = getattr(emulate, "Emulation", None)
+    if E is None or getattr(E, "_strata_block_inputs", False):
+        return
+    if not all(hasattr(E, n) for n in ("run", "key", "key_at_block", "turn_at_block")) or \
+            not all(hasattr(emulate, n) for n in ("AUDIO_INTERRUPT", "BLOCK_CYCLES", "MS", "turn")):
+        return                                      # an emulate.py without block inputs
+    irq, block_cycles, ms = emulate.AUDIO_INTERRUPT, emulate.BLOCK_CYCLES, emulate.MS
+    real_run, real_key = E.run, E.key
+    real_key_at_block, real_turn_at_block = E.key_at_block, E.turn_at_block
+    real_turn = emulate.turn
+
+    def able(emu):
+        names = getattr(emu, "names", {})
+        return not getattr(emu, "_direct_inputs", False) and all(n in names for n in _BLOCK_INPUT_NAMES)
+
+    def pending(emu):
+        if not hasattr(emu, "_pending_inputs"):
+            emu._pending_inputs = []
+        return emu._pending_inputs
+
+    def write_word(emu, name, value, offset=0):
+        emu.cpu.write(emu.names[name] + offset, (value & 0xFFFFFFFF).to_bytes(4, "little"))
+
+    def apply(emu):
+        """At an audio interrupt's entry: everything held back, in order, as key_at_block does."""
+        items, emu._pending_inputs = emu._pending_inputs, []
+        keys = released = False
+        for kind, what, value in items:
+            if kind == "key":
+                real_key(emu, what, value)
+                keys = True
+                released = released or not value
+            else:
+                count = int.from_bytes(emu.cpu.read(emu.names["encoder_count"] + 4 * what, 4), "little")
+                write_word(emu, "encoder_count", count + value, 4 * what)
+                emu.inputs.append(dict(cycles=emu.cpu.state()["cycles"], block=emu.word("audio_blocks"),
+                                       encoder=what, detents=value))
+        if keys:
+            write_word(emu, "sampled_ms", emu.word("ms_count") - 6)
+        if released:
+            emu.cpu.write(emu.names["open_once"], emu.cpu.read(emu.names["debounced"], 8))
+
+    def run(self, cycles, slice_cycles=1_000_000):
+        if cycles <= 0 or not getattr(self, "_pending_inputs", None):
+            return real_run(self, cycles, slice_cycles)
+        import time
+        try:
+            from cpu import CoreFault
+        except ImportError:                         # no emulator on the path (tests' fakes)
+            CoreFault = RuntimeError
+        start, end = time.perf_counter(), self.cpu.state()["cycles"] + cycles
+        try:
+            state = self.cpu.run_until(min(cycles, 2 * block_cycles), interrupt=irq)
+        except CoreFault as fault:
+            return dict(error=str(fault), host_seconds=time.perf_counter() - start,
+                        cycles=self.cpu.state()["cycles"])
+        if getattr(self, "keep_audio", False):
+            self.drain_audio()
+        if state["status"] == "stopped":
+            apply(self)
+        elif state["status"] != "budget":
+            return dict(error=f"stopped: {state['status']} at {state['pc']:#010x}",
+                        host_seconds=time.perf_counter() - start, cycles=self.cpu.state()["cycles"])
+        left = end - self.cpu.state()["cycles"]
+        result = real_run(self, max(left, 0), slice_cycles)
+        return {**result, "host_seconds": time.perf_counter() - start}
+
+    def key(self, key, down):
+        if not able(self):
+            return real_key(self, key, down)
+        pending(self).append(("key", key, bool(down)))
+
+    def direct(real):
+        def call(self, *a, **k):
+            self._direct_inputs = True
+            try:
+                return real(self, *a, **k)
+            finally:
+                self._direct_inputs = False
+        return call
+
+    def turn(emu, encoder, detents, phase_ms=3):
+        if not able(emu):
+            return real_turn(emu, encoder, detents, phase_ms)
+        for _ in range(abs(detents)):
+            pending(emu).append(("turn", encoder, 1 if detents > 0 else -1))
+            emu.run(4 * phase_ms * ms)
+
+    E.run, E.key = run, key
+    E.key_at_block, E.turn_at_block = direct(real_key_at_block), direct(real_turn_at_block)
+    E._strata_block_inputs = True
+    emulate.turn = turn
 
 
 BOOT_MARGIN = 20_000_000     # cycles between "strata ready" and the first key, at the least
+# The cycle every scenario takes "strata ready" to come at, unless it comes later. Boot takes a
+# different time on each compiler (about 368 M cycles GCC-only at Enaga 0.6.0), and keys moved by
+# the measured boot then sat at different cycles on the two; from one fixed cycle they do not.
+READY_FLOOR = 400_000_000
+
+
+def first_input_cycle(ready):
+    """The first cycle a scenario may press a key at, for an app that said "strata ready" at `ready`:
+    BOOT_MARGIN after READY_FLOOR, or after `ready` when that is later (said on stderr, since the
+    keys then follow this build's boot and no longer match the other compiler's run)."""
+    if ready > READY_FLOOR:
+        _say(f"boot: strata ready at {ready // 1_000_000} M, past the {READY_FLOOR // 1_000_000} M "
+             "floor: keys follow this build's boot (raise READY_FLOOR in tools/enaga_cached.py)")
+    return max(ready, READY_FLOOR) + BOOT_MARGIN
 
 
 def _boot_cycles(emulate, args):
@@ -581,9 +721,10 @@ def _after_boot(emulate, args):
     Scenarios press their first key at a fixed cycle, PLAY at 300 M mostly, and a key pressed
     before the app listens is lost. Boot grows with the factory project: about 320 M cycles at
     #283 and more at #290, when 51 scenarios lost their PLAY at once (2026-11-30). So the boot is
-    measured, once per app, compiler and card (cached), and when the first key would come less
-    than BOOT_MARGIN after "strata ready", every event and the run's end move later by the same
-    amount. Nothing moves otherwise, so a scenario that already waits long enough runs exactly
+    measured, once per app, compiler and card (cached), and when the first key would come before
+    first_input_cycle (BOOT_MARGIN after READY_FLOOR, or after "strata ready" if that is later),
+    every event and the run's end move later by the same amount: the same on both compilers
+    while both are ready by READY_FLOOR. Nothing moves otherwise, so a scenario that already waits long enough runs exactly
     as before. STRATA_BOOT_SHIFT=off turns it off.
     """
     if os.environ.get("STRATA_BOOT_SHIFT", "on") == "off":
@@ -595,7 +736,7 @@ def _after_boot(emulate, args):
     ready = _boot_cycles(emulate, args)
     if ready is None:
         return args                 # the app never got ready: the scenario reports that itself
-    shift = ready + BOOT_MARGIN - min(firsts)
+    shift = first_input_cycle(ready) - min(firsts)
     if shift <= 0:
         return args
     shift = -(-shift // 10_000_000) * 10_000_000      # in whole 10 M steps

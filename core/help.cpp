@@ -378,11 +378,12 @@ constexpr Text kProjectMenu = {"FILE MENU:", {
     "DELETE     OK TWICE",
     "COLLECT OPEN PROJECT",
     "ADD STARTERS",
-    "  THE TEN STARTER",
-    "  PROJECTS IN THE APP",
-    "  ONTO THE CARD",
+    "  10 STARTER PROJECTS",
+    "ADD SAMPLES",
+    "  THE APPS PAGE PACK",
+    "  INTO /SAMPLES",
     "UP/DOWN PICK  OK RUN",
-    nullptr, nullptr,
+    nullptr,
 }};
 
 constexpr Text kNaming = {"NAMING:", {

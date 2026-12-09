@@ -398,10 +398,10 @@ TEST(app_a_project_load_is_refused_under_an_external_clock) {
 
     host.set_source(ENAGA_CLOCK_MIDI);
     host.set_running(true);
-    const int loads_before = host.read_alls();
+    const int loads_before = host.loads();
     storage().request_reload();
     pump(40);
-    CHECK_EQ(host.read_alls(), loads_before);   // it did not read a byte
+    CHECK_EQ(host.loads(), loads_before);   // it did not read a byte
     CHECK(host.running());                      // and it did not stop the clock either
 }
 
@@ -860,6 +860,7 @@ bool take_from(uint8_t source, float left, float right) {
         engine.process(g_in, g_master, ENAGA_BLOCK_FRAMES);
         storage().service();
         host.complete_loads();
+        host.worker_slice();
         const uint8_t state = engine.status().resample_state.load(std::memory_order_relaxed);
         if (i > 4 && state == 0u) {
             return true;
@@ -917,6 +918,7 @@ bool bounce(uint8_t track, int into = -1) {
         engine.process(nullptr, g_master, ENAGA_BLOCK_FRAMES);
         storage().service();
         host.complete_loads();
+        host.worker_slice();
         const uint8_t state = engine.status().resample_state.load(std::memory_order_relaxed);
         if (i > 4 && state == 0u && storage().busy_text() == nullptr) return true;
     }
@@ -1187,6 +1189,7 @@ TEST(app_auto_rec_waits_for_the_input_with_the_transport_stopped_and_writes_the_
         engine.process(g_in, g_master, ENAGA_BLOCK_FRAMES);
         storage().service();
         host.complete_loads();
+        host.worker_slice();
     }
     CHECK_EQ(int(take_state()), 0);
     CHECK(host.has_file(last_take_path()));

@@ -1028,10 +1028,22 @@
     //
     // ADD STARTERS writes the starter projects built into the app (core/starterpack.hpp) to the
     // card, passing over any already there. The menu opens on an empty list too, for that row.
-    static constexpr int kFileMenuRows = 4;
+    // ADD SAMPLES copies the sample pack the Enaga Apps page installed (core/samplepack.hpp)
+    // into /SAMPLES/STRATA, likewise passing over what is there.
+    //
+    // The rows in order. Scenarios walk to one by its place here (tools/menu_rows.py FileRow).
+    enum class FileRow : uint8_t { rename, remove, collect, starters, samples, count };
+    static constexpr int kFileMenuRows = int(FileRow::count);
     static const char *file_menu_name(int row) {
-        return row == 0 ? "RENAME" : row == 1 ? "DELETE" : row == 2 ? "COLLECT OPEN PROJECT"
-                                                                     : "ADD STARTERS";
+        switch (FileRow(row)) {
+            case FileRow::rename: return "RENAME";
+            case FileRow::remove: return "DELETE";
+            case FileRow::collect: return "COLLECT OPEN PROJECT";
+            case FileRow::starters: return "ADD STARTERS";
+            case FileRow::samples: return "ADD SAMPLES";
+            case FileRow::count: break;
+        }
+        return "";
     }
 
     bool file_ok_target() const {
@@ -1055,9 +1067,11 @@
                 return true;
             }
             file_menu_ = false;
-            if (file_menu_cursor_ == 3) add_starters();
-            else if (file_menu_cursor_ == 2) project_collect();
-            else project_rename_or_delete(file_menu_cursor_ == 0);
+            const FileRow row = FileRow(file_menu_cursor_);
+            if (row == FileRow::samples) add_samples();
+            else if (row == FileRow::starters) add_starters();
+            else if (row == FileRow::collect) project_collect();
+            else project_rename_or_delete(row == FileRow::rename);
             return true;
         }
         if (key != ENAGA_KEY_OK || !file_ok_target() || delete_armed_ >= 0) return false;
@@ -1117,6 +1131,16 @@
         } else {
             projects_op_reread_ = true;
             notice("ADDING STARTERS");
+        }
+    }
+
+    void add_samples() {
+        if (!storage_.card_usable()) {
+            notice("NO CARD");
+        } else if (!storage_.request_samples()) {
+            notice("CARD BUSY");
+        } else {
+            notice("ADDING SAMPLES");
         }
     }
 

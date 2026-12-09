@@ -399,6 +399,7 @@ float pump(int blocks = 1) {
         app.update(g_ms);
         g_ms += 1;
         FakeHost::the().complete_loads();
+        FakeHost::the().worker_slice();
     }
     return peak;
 }
@@ -408,11 +409,17 @@ float pump(int blocks = 1) {
 // ring drained.
 bool pump_until_idle(int limit = 4000) {
     bool started = false;
+    // A background job that starts and ends inside one pump (a load whose first file is not
+    // there) counts as started: the screen never saw it busy, but it ran.
+    const int starts = FakeHost::the().worker_starts();
     for (int i = 0; i < limit; i++) {
         pump();
-        if (app_storage().busy_text() != nullptr) {
+        if (app_storage().busy_text() != nullptr || FakeHost::the().worker_starts() != starts) {
             started = true;
-        } else if (started && FakeHost::the().pending_loads() == 0) {
+        }
+        if (app_storage().busy_text() != nullptr) {
+        } else if (started && FakeHost::the().pending_loads() == 0 &&
+                   !FakeHost::the().worker_active()) {
             return true;
         }
     }
@@ -2635,9 +2642,10 @@ TEST(ui_with_sus_up_a_track_pad_holds_its_note_until_it_comes_up) {
 
 TEST(ui_play_is_refused_while_a_project_is_loading) {
     // docs/UNIT_CHECKLIST.md: "Press PLAY while a project is loading. It should refuse and say
-    // LOADING, not start the transport over pattern memory that `step_load` is halfway through
-    // rewriting." `step_load` reads one file per pass, so a load is in flight for ten passes --
-    // which is the window this test sits in, and which the emulator cannot produce on purpose.
+    // LOADING, not start the transport over pattern memory that the load is halfway through
+    // rewriting." The load is a background job that reads a file at a time and waits for each
+    // read, so it is in flight for many passes -- the window this test sits in, and which the
+    // emulator cannot produce on purpose.
     Strata &app = fresh();
     FakeHost &host = FakeHost::the();
 
@@ -4556,6 +4564,69 @@ TEST(ui_the_held_cpu_max_keeps_the_highest_block_and_restarts_on_play) {
     host.set_running(false);
     host.set_audio_load(0);
     pump();
+}
+
+// The top line's load is Enaga's average over about 0.34 s (enaga::audio_load_average, 0.6.0),
+// not the last block's figure, which changed 750 times a second and could not be read.
+TEST(ui_the_top_line_shows_enagas_average_load) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    host.set_audio_load(450);
+    host.set_audio_load_average(234);
+    pump();
+    CHECK(screen_has(app, "23%"));
+    CHECK(!screen_has(app, "45%"));
+    host.set_audio_load(0);
+    host.set_audio_load_average(0);
+    pump();
+}
+
+// SETUP's CLICKS: the blocks Enaga counted as overruns (enaga::audio_overruns, 0.6.0) since the
+// transport last started, as MAX is held since then. Lit when there are any.
+TEST(ui_setup_counts_the_clicks_since_play) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    host.set_running(false);
+    pump(2);
+    host.add_audio_overruns(5);                     // before this PLAY: not this run's
+    host.set_running(true);
+    pump(2);
+    setup_page(app, true);
+    CHECK(screen_has(app, "CLICKS 0"));
+    host.add_audio_overruns(2);
+    pump();
+    CHECK(screen_has(app, "CLICKS 2"));
+    host.set_running(false);                        // a stop keeps the count ...
+    pump();
+    CHECK(screen_has(app, "CLICKS 2"));
+    host.set_running(true);                         // ... the next start clears it
+    pump();
+    CHECK(screen_has(app, "CLICKS 0"));
+    host.add_audio_overruns(5000);
+    CHECK(screen_has(app, "CLICKS 999"));           // held at three digits: it fits the line
+    setup_page(app, false);
+    host.set_running(false);
+    post_cmd(Cmd::stop, 1);                         // the overruns raised the guard: start over
+    pump();
+}
+
+// An overrun Enaga counted raises the CPU guard at once, whatever the load figure read: the
+// user heard a click (core/cpuguard.hpp).
+TEST(ui_an_overrun_raises_the_cpu_guard_at_once) {
+    fresh();
+    FakeHost &host = FakeHost::the();
+    host.set_audio_load(200);
+    pump(20);
+    CHECK_EQ(app_engine().cpu_guard_level(), 0);
+    host.add_audio_overruns(1);
+    pump();
+    CHECK_EQ(app_engine().cpu_guard_level(), 1);
+    pump(20);
+    CHECK_EQ(app_engine().cpu_guard_level(), 1);    // one overrun, one level
+    post_cmd(Cmd::stop, 1);
+    pump();
+    host.set_audio_load(0);
+    CHECK_EQ(app_engine().cpu_guard_level(), 0);
 }
 
 // The `ld <avg> <max>` log lines: one per BAR, averaged and maxed, in ONE burst of four after a
@@ -7796,7 +7867,7 @@ void wait_for_list(Strata &app, const char *name, bool there) {
 }
 
 // PROJECTS' file menu (review 2026-11-30, proposal 8): hold OK, walk DOWN to the row (0 RENAME,
-// 1 DELETE, 2 COLLECT OPEN PROJECT, 3 ADD STARTERS) and run it with OK.
+// 1 DELETE, 2 COLLECT OPEN PROJECT, 3 ADD STARTERS, 4 ADD SAMPLES) and run it with OK.
 void project_menu(Strata &app, int row) {
     app.on_key(ENAGA_KEY_OK, true);
     g_ms += 600;
@@ -7959,7 +8030,7 @@ TEST(ui_projects_a_held_ok_opens_the_file_menu_and_the_pushes_point_to_it) {
     app.on_key(ENAGA_KEY_OK, false);                 // the hold's release does nothing
     CHECK(UiProbe::file_menu(app));
     check_layout(app, "PROJECTS file menu");
-    key(ENAGA_KEY_UP);                               // wraps to ADD STARTERS
+    key(ENAGA_KEY_UP);                               // wraps to ADD SAMPLES
     key(ENAGA_KEY_DOWN);
     key(ENAGA_KEY_CLR);
     CHECK(!UiProbe::file_menu(app));
@@ -7995,6 +8066,21 @@ TEST(ui_projects_add_starters_from_an_empty_card) {
     CHECK(pump_until_idle(4000));
     pump(2);
     CHECK(std::strcmp(UiProbe::notice(app), "STARTERS ALL THERE") == 0);
+    key(ENAGA_KEY_F4);
+}
+
+// ADD SAMPLES: the sample pack the Enaga Apps page installs (core/samplepack.hpp), from the file
+// menu. Without the packs it says so (tests/test_samplepack.cpp has the copy itself).
+TEST(ui_projects_add_samples_says_when_there_is_no_pack) {
+    Strata &app = fresh();
+    to_projects_page(app);
+    project_menu(app, 4);
+    CHECK(std::strcmp(UiProbe::notice(app), "ADDING SAMPLES") == 0);
+    CHECK(app_storage().project_op_pending());
+    CHECK(pump_until_idle(4000));
+    pump(2);
+    CHECK(std::strcmp(UiProbe::notice(app), "NO SAMPLE PACK") == 0);
+    check_layout(app, "PROJECTS, NO SAMPLE PACK");
     key(ENAGA_KEY_F4);
 }
 

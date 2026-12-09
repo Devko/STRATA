@@ -1058,9 +1058,12 @@ private:
     void shed_poly_voices();
     CpuGuard cpu_guard_;
     int guard_applied_ = 0;
+    // enaga::audio_overruns() at the last block; the first block takes it from 0, so overruns
+    // before STRATA's first audio block (none, unless init ran long) count once, there.
+    uint32_t overruns_seen_ = 0;
     // BENCH's meter and its hand-over (bench_arm above). `bench_gen_` is the main context's,
     // `bench_seen_` and the meter the audio side's while armed.
-    void run_bench(uint32_t load);
+    void run_bench(uint32_t load, uint32_t new_overruns);
     std::atomic<uint32_t> bench_gen_{0};
     std::atomic<uint32_t> bench_seen_{0};
     BenchMeter bench_meter_{};

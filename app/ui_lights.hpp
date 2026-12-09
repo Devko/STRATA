@@ -555,6 +555,8 @@
         if (const char *collected = storage_.take_collect_message()) notice(collected);
         // ADD STARTERS: how many it wrote, or why it stopped (Storage logs it).
         if (const char *starters = storage_.take_starters_message()) notice(starters);
+        // ADD SAMPLES likewise.
+        if (const char *samples = storage_.take_samples_message()) notice(samples);
         // PREP's WRITE: WROTE KICK-E1.WAV, or why not.
         if (const char *wrote = storage_.take_prep_write_message()) notice_logged(wrote);
         // Frames the card was too slow for, said once a second while they keep coming.
@@ -843,6 +845,8 @@
                 // now and not to a load or an earlier pattern. Here rather than in on_transport
                 // because this edge is seen whoever started the clock.
                 if (running && !logged_running_) cpu_max_ = 0;
+                // The clicks too: SETUP counts Enaga's overruns from the same start.
+                if (running && !logged_running_) overruns_at_play_ = enaga::audio_overruns();
                 // And a fresh song: its first refused BPM is said again.
                 if (running && !logged_running_) bpm_skip_said_ = false;
                 logged_running_ = running;
@@ -854,8 +858,8 @@
             (void)logged_position_;
         }
 
-        // The held CPU maximum for the bottom line. The top line's figure is the LAST block, which
-        // changes 750 times a second and cannot be read on the unit. update() runs after every
+        // The held CPU maximum for SETUP. The top line's figure is an average, which hides the
+        // one block that nearly ran out. update() runs after every
         // block, so polling here sees each block's cost. Enaga's own audio_load_peak() is held
         // since the app started, which includes init and every load; this one restarts on PLAY.
         {

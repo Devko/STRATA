@@ -3,8 +3,12 @@
 
 #include "paint.hpp"
 
+#include <condition_variable>
+#include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <new>
+#include <thread>
 
 namespace strata::test {
 namespace {
@@ -53,6 +57,9 @@ void FakeHost::install() {
     strata::paint::small_text_hook = record_small;
     abi_.audio_load = t_audio_load;
     abi_.audio_load_peak = t_audio_load_peak;
+    abi_.audio_load_average = t_audio_load_average;
+    abi_.audio_load_max = t_audio_load_max;
+    abi_.audio_overruns = t_audio_overruns;
     abi_.led = t_led;
 
     abi_.file_open = t_file_open;
@@ -91,6 +98,9 @@ void FakeHost::install() {
     abi_.clock_ticks = t_clock_ticks;
     abi_.usb_send = t_usb_send;
     abi_.usb_outputs = t_usb_outputs;
+    abi_.worker_start = t_worker_start;
+    abi_.worker_yield = t_worker_yield;
+    abi_.worker_running = t_worker_running;
 }
 
 void FakeHost::clear_usb() {
@@ -111,6 +121,9 @@ void FakeHost::t_usb_send(uint32_t out, const float *stereo, uint32_t frames) {
 int32_t FakeHost::t_usb_outputs() { return int32_t(the().usb_outputs_); }
 
 void FakeHost::reset() {
+    // A job a test left running belongs to that test: it is wound up as a stopping app's is.
+    if (worker_active()) worker_wind_up();
+    worker_starts_ = worker_slices_ = 0;
     usb_outputs_ = 0;
     clear_usb();
     input_source_ = input_level_ = -1;
@@ -156,6 +169,7 @@ void FakeHost::reset() {
     leds_ = 0;
     clear_text();
     audio_load_ = 0;
+    audio_average_ = kFollowLoad;
     device_ = 0;
     ms_ = 0;
 
@@ -390,6 +404,7 @@ bool FakeHost::logged(const char *text) const {
 }
 
 void FakeHost::set_audio_load(uint32_t per_mille) { audio_load_ = per_mille; }
+void FakeHost::set_audio_load_average(uint32_t per_mille) { audio_average_ = per_mille; }
 void FakeHost::set_device(uint32_t device) { device_ = device; }
 
 // --- the trampolines ------------------------------------------------------
@@ -439,6 +454,12 @@ void FakeHost::record_text(int x, int y, const char *text, uint8_t grey, bool sm
 }
 uint32_t FakeHost::t_audio_load() { return the().audio_load_; }
 uint32_t FakeHost::t_audio_load_peak() { return the().audio_load_; }
+uint32_t FakeHost::t_audio_load_average() {
+    const FakeHost &h = the();
+    return h.audio_average_ == kFollowLoad ? h.audio_load_ : h.audio_average_;
+}
+uint32_t FakeHost::t_audio_load_max(int32_t) { return the().audio_load_; }
+uint32_t FakeHost::t_audio_overruns() { return the().audio_overruns_; }
 void FakeHost::t_led(uint32_t led, uint32_t red, uint32_t green, uint32_t blue) {
     FakeHost &h = the();
     h.leds_++;
@@ -948,6 +969,108 @@ uint32_t FakeHost::t_clock_ticks(enaga_clock_tick_t *ticks, uint32_t max) {
     if (n > 0u) h.clock_.position = ticks[n - 1].tick;
     return n;
 }
+
+
+// --- the background worker ---------------------------------------------------
+//
+// One job at a time, on a std::thread, handed control by `turn`: the test's side waits while the
+// job runs and the other way round, so nothing here ever runs beside anything else. Held through
+// a pointer that is never freed, so an abandoned job's thread (still waiting for a turn that will
+// not come) never outlives the mutex it waits on.
+namespace {
+
+struct FakeWorker {
+    std::mutex mutex;
+    std::condition_variable changed;
+    bool job_turn = false;           // whose turn: the job's, or the test's
+    bool active = false;             // started, not yet returned (worker_running)
+    bool executing = false;          // inside worker_slice
+    bool stopping = false;           // worker_wind_up: yield returns false
+    std::thread::id job_thread;
+    std::thread thread;
+    void (*job)(void *) = nullptr;
+    void *user = nullptr;
+};
+
+FakeWorker *g_worker = nullptr;
+
+FakeWorker &fake_worker() {
+    if (g_worker == nullptr) g_worker = new FakeWorker;
+    return *g_worker;
+}
+
+void fake_worker_main(FakeWorker *w) {
+    {
+        std::unique_lock<std::mutex> lock(w->mutex);
+        w->changed.wait(lock, [w] { return w->job_turn; });
+    }
+    w->job(w->user);
+    std::lock_guard<std::mutex> lock(w->mutex);
+    w->active = false;
+    w->job_turn = false;
+    w->changed.notify_all();
+}
+
+}  // namespace
+
+bool FakeHost::worker_active() const { return fake_worker().active; }
+
+void FakeHost::worker_slice() {
+    FakeWorker &w = fake_worker();
+    if (!w.active || w.executing) return;
+    worker_slices_++;
+    w.executing = true;
+    {
+        std::unique_lock<std::mutex> lock(w.mutex);
+        w.job_turn = true;
+        w.changed.notify_all();
+        w.changed.wait(lock, [&w] { return !w.job_turn; });
+    }
+    w.executing = false;
+    if (!w.active && w.thread.joinable()) w.thread.join();
+}
+
+bool FakeHost::worker_wind_up(int slices) {
+    FakeWorker &w = fake_worker();
+    if (!w.active) return true;
+    w.stopping = true;
+    for (int i = 0; i < slices && w.active; i++) worker_slice();
+    w.stopping = false;
+    if (!w.active) return true;
+    // Ignored: dropped, as Enaga drops it. Its thread waits for ever on a worker nobody frees.
+    std::fprintf(stderr, "fakehost: a background job ignored the wind-up and was abandoned\n");
+    w.thread.detach();
+    g_worker = new FakeWorker;
+    return false;
+}
+
+int32_t FakeHost::t_worker_start(void (*job)(void *), void *user) {
+    FakeWorker &w = fake_worker();
+    // As the firmware: no job, one still running, or a call from the job itself is refused.
+    if (job == nullptr || w.active || w.executing) return -1;
+    the().worker_starts_++;
+    w.job = job;
+    w.user = user;
+    w.stopping = false;
+    w.job_turn = false;
+    w.active = true;
+    w.thread = std::thread(fake_worker_main, &w);
+    w.job_thread = w.thread.get_id();
+    return 0;
+}
+
+int32_t FakeHost::t_worker_yield() {
+    FakeWorker &w = fake_worker();
+    // Outside the job (update, draw, an event) there is nothing to give way to.
+    if (!w.executing || std::this_thread::get_id() != w.job_thread) return 1;
+    std::unique_lock<std::mutex> lock(w.mutex);
+    w.job_turn = false;
+    w.changed.notify_all();
+    w.changed.wait(lock, [&w] { return w.job_turn; });
+    return w.stopping ? 0 : 1;
+}
+
+int32_t FakeHost::t_worker_running() { return fake_worker().active ? 1 : 0; }
 
 }  // namespace strata::test
 

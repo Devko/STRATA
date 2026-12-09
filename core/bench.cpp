@@ -28,9 +28,10 @@ void BenchMeter::reset() {
     peak = 0;
     sum = 0;
     guard_max = 0;
+    overruns = 0;
 }
 
-void BenchMeter::add(uint32_t permille, int guard_level) {
+void BenchMeter::add(uint32_t permille, int guard_level, uint32_t new_overruns) {
     const uint32_t bin = permille < uint32_t(kBins) ? permille : uint32_t(kBins - 1);
     bins[bin]++;
     blocks++;
@@ -38,6 +39,7 @@ void BenchMeter::add(uint32_t permille, int guard_level) {
     if (permille > peak) peak = permille;
     const uint8_t level = guard_level < 0 ? 0 : (guard_level > 255 ? 255 : uint8_t(guard_level));
     if (level > guard_max) guard_max = level;
+    overruns += new_overruns;
 }
 
 uint32_t BenchMeter::mean() const {
@@ -65,6 +67,7 @@ BenchResult BenchResult::from(const BenchMeter &meter) {
     r.p99 = meter.p99();
     r.blocks = meter.blocks;
     r.guard = meter.guard_max;
+    r.overruns = meter.overruns;
     r.done = true;
     return r;
 }
@@ -116,7 +119,7 @@ int bench_report(char *out, int max, const BenchResult *results, const char *dev
     o.number(uint32_t(bench_bars_clamp(bars)));
     o.text(" EACH\n");
     o.text("LOAD IN % OF THE AUDIO BLOCK\n");
-    o.text("CASE  PEAK  MEAN  P99   BLOCKS  GUARD\n");
+    o.text("CASE  PEAK  MEAN  P99   BLOCKS  GUARD  OVER\n");
     for (int i = 0; i < kBenchCases; i++) {
         const char *line = o.at;
         o.text(kBenchCaseList[i].name);
@@ -135,6 +138,8 @@ int bench_report(char *out, int max, const BenchResult *results, const char *dev
         o.number(r.blocks);
         o.pad(line, 32);
         o.number(r.guard);
+        o.pad(line, 39);
+        o.number(r.overruns);
         o.text("\n");
     }
     *o.at = '\0';
@@ -154,6 +159,8 @@ int bench_log_line(char *out, int max, const BenchCase &c, const BenchResult &r)
     o.number(r.p99);
     o.text(" g");
     o.number(r.guard);
+    o.text(" o");
+    o.number(r.overruns);
     *o.at = '\0';
     return int(o.at - out);
 }

@@ -30,7 +30,7 @@ the top of `docs/UNIT_CHECKLIST.md` is the next pass.
 | `make -C host test` | **5,153,536 checks, 0 failures** at `d75cfe2` (2026-12-06): `core/`, `dsp/` and all of `app/`. CI runs the same under ASan and UBSan, with `ASAN_OPTIONS=detect_leaks=0` |
 | CI | `.github/workflows/ci.yml` on every PR: the suite with GCC, again under ASan and UBSan at -O1, the layout check, the screenshots, and the repo checks (`audit_commands.sh`, `check_rules.sh`, `enaga_check.sh`, `check_scripts.sh`, the packaging and build-cache scripts' tests, the card builder's tests), and `tools/cache_probe.py --fail-above 2` (no function over 2 L2 misses a frame under the unit's cache geometry: the emulator has no caches). A docs-only PR skips the test jobs. `tools/ci_local.sh` runs the same lanes in WSL. `enaga-upstream.yml` reports new Enaga releases weekly. No device build or scenario runs in CI |
 | `tools/build.sh` | links. Last measured image (cl6x, 2026-11-28): payload 1,833,672 bytes, bss 1,684,400 (at `af72cfa`); no BOOT / MCU / SPI sections. `tests/test_memory.cpp` reads these two figures from here, so update both together |
-| `tools/scenarios.sh` | `--changed` is a PR's set (CLAUDE.md, "The check loop"); with no names, every emulator scenario, run on Roland's PC only; each full pass and its worst peak is in `docs/SCENARIO_LOG.md`, what each change cost in `docs/BUDGET.md`. Every run fails a peak more than 1 point over its baseline in `tests/load_baselines.txt` (`--accept` takes the last run's). `tools/profile_guest.py` gives a scenario's guest profile by function |
+| `tools/scenarios.sh` | `--changed` is a PR's set (CLAUDE.md, "The check loop"); with no names, every emulator scenario, run on Roland's PC only; each full pass and its worst peak is in `docs/SCENARIO_LOG.md`, what each change cost in `docs/BUDGET.md`. Every run fails a peak more than 1 point over its baseline in `tests/load_baselines.txt` (`--accept` takes the last run's). `tools/profile_guest.py` gives a scenario's guest profile by function, `tools/profile_unit.sh` the unit's ("Profiling on the unit") |
 | unit | v0.3.1 and builds from `main` boot and play. Load on the top line (2026-11-27, main after #208): A01 15-28%, GENERATE on all tracks 40-60%, so the unit reads about 1.2-1.8x the emulator on a light beat and 2.0-2.4x on dense parts (`docs/BUDGET.md`, "GENERATE on every track"). MAX readings from SETUP are still owed |
 | memory | init takes **105.17 MiB of a 120 MiB heap**: 14.83 MiB spare against an 8 MiB headroom rule (16 WAVE table slots since 2026-12-09). `tests/test_memory.cpp` itemises it. Never checked on the unit |
 | milestones | M0–M7 code-complete; every load and feel exit criterion waits for the unit (`docs/PLAN.md`) |
@@ -124,8 +124,19 @@ logs `scr <MODE> <PAGE>` on each screen change for this, and `notice_logged` put
 log; on the unit the first tells "wedged" from "on a page I did not expect". Enaga's log ring
 keeps 32 lines and emulate.py reports 16, but `tools/enaga_cached.py` reads the ring after every
 1 M-cycle slice, so a scenario's report holds every line since boot (`log_lost` counts any a
-slice overran). Its turns hold each encoder phase until Enaga's decoder has seen it, so a slow
-main-loop pass no longer drops detents. Menus are walked by row name (`tools/menu_rows.py`).
+slice overran). Menus are walked by row name (`tools/menu_rows.py`).
+
+Scenarios give their inputs in cycles, but the app gets them in audio blocks
+(`enaga_cached.wrap_block_inputs`, on Enaga 0.6.0's key sampler and encoder counts): each key and
+each detent is held back to the next audio interrupt, and the key sampler's clock is moved back so
+the main-loop pass after that interrupt hands it to the app. A press timed in cycles otherwise
+waited for the next 6 ms key sample, which falls at a different point in a GCC and a cl6x build,
+so the same scenario started PLAY a block or more apart on the two compilers and its peaks moved
+with the phase, not the cost. The run still takes exactly its cycles; an input lands at most one
+block (1.33 ms) later than its cycle. A turn is one detent every 12 ms, each at a block boundary.
+The first key waits for `READY_FLOOR` (400 M cycles) plus 20 M, not for this build's own
+"strata ready", so both compilers start from one cycle; boot past the floor is said on stderr.
+`STRATA_BLOCK_INPUTS=off` gives the old cycle-timed inputs, for comparing.
 
 ### 3. Why the unit may read higher than the emulator
 
@@ -383,3 +394,22 @@ per process, to tell the WinMM layer from the unit.
 `run` is the default because a card holding a known-good install stays as it was: switch off
 and the installed STRATA comes back. A card for a release check or a long session is still built
 the usual way, or sent with `--install`.
+
+## Profiling on the unit
+
+Enaga 0.6.0's debug port samples where the CPU is on the unit itself, caches and DDR included,
+which the emulator leaves out (the HALL episode, `docs/BUDGET.md`). `tools/profile_unit.sh` (from
+WSL, in the worktree, same Python and port rules as `send_app.sh`) samples what the unit plays for
+8 seconds and writes `build/profile/<date>-<label>.samples` and `.txt`: the time asleep, in Enaga
+and in STRATA (of all samples and of the busy ones), the unit's STATUS load peak, the overruns
+while sampling, and the functions by share. `--send` (or `--build`) runs `build/APP.ENA` from RAM
+first and waits for Enter while you set the unit up; `--label A01` names the files; `--report FILE`
+prints a saved run again. Names come from `$ENAGA_BUILD/apps/STRATA/app.elf` and Enaga's
+`enaga.elf` (`$ENAGA_BUILD/firmware`, built from the pin when missing).
+
+The table is only right for the build that ran, so before sampling it reads a few words of code
+from the unit and compares them with app.elf: when the unit runs another STRATA (an older send,
+the card's install) it stops and says to `--send`, or to name that build's app.elf with `--app`.
+When the unit's Enaga is not the pin's build it samples anyway and leaves Enaga's names out.
+Samples count where code runs, not cycles, and Enaga's interrupt handlers show as `(idle)`; BENCH
+and SETUP MAX stay the load figures.

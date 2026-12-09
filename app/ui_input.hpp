@@ -632,7 +632,7 @@
 
         switch (key) {
             case ENAGA_KEY_F5:
-                // Not while a project is loading. `step_load` rewrites pattern memory a pass at
+                // Not while a project is loading. The load job rewrites pattern memory a file at
                 // a time, and the audio side would play a pattern half of which belongs to the
                 // project being replaced. The load itself stops the transport; this is the gap
                 // where someone starts it again before the load has finished. A SAMPLE load is

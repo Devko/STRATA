@@ -3,6 +3,8 @@
 
   tools/enaga_cached.py  wrap_full_log  every log line since boot, not the newest 16
                          wrap_turn      no detent lost when a main-loop pass outlasts a phase
+                         wrap_block_inputs  keys and turns reach the app in the same audio block
+                                        whatever the main loop's pace
                          wrap_compile   one object per source, cached by its inputs, in parallel
   tools/scenario_pick.py which scenarios a change needs (tools/scenarios.sh --changed)
   tools/menu_rows.py     a menu row's place, read from the enum that orders the menu
@@ -186,6 +188,194 @@ def test_turn():
     emu = nosym.Emulation(names={"log_count": LOG_COUNT, "log_lines": LOG_LINES})
     emu.turn(2, 8)
     check(emu.cpu.cycles == 8 * 4 * 3 * MS, "without a last_phase symbol it is emulate.py's turn")
+
+
+# --- a fake emulator with audio blocks: Enaga's key sampler and encoder counts ---------------
+BLOCK = 496_000
+AUDIO_START = 80_000_000
+SYMBOLS = {name: 0x5000 + 0x40 * i for i, name in enumerate(
+    ("audio_blocks", "ms_count", "sampled_ms", "open_once", "debounced", "last_keys", "encoder_count",
+     "encoder_last"))}
+
+
+class BlockCpu:
+    """Audio interrupts every BLOCK cycles from AUDIO_START (the codec's pace, whatever the build),
+    and a main-loop pass `isr` cycles after each one (the build's speed): the pass samples the keys
+    once 6 ms have passed since the last sample (firmware/hal/keys.c) and hands the app any new
+    encoder count. Records the audio block each change reached the app for."""
+
+    def __init__(self, isr):
+        self.cycles, self.isr, self.entered = 0, isr, 0
+        self.raw, self.last_keys, self.sampled_ms, self.open_once = 0, 0, 0, 0
+        self.encoder_count, self.encoder_last = [0] * 5, [0] * 5
+        self.passes, self.got = [], []
+
+    def entry(self, k):
+        return AUDIO_START + k * BLOCK
+
+    def key_input(self, key, down):
+        self.raw = self.raw | 1 << key if down else self.raw & ~(1 << key)
+
+    def main_pass(self):
+        ms = self.cycles // MS
+        if ms - self.sampled_ms >= 6:
+            self.sampled_ms = ms
+            if self.raw != self.last_keys:
+                self.got.append(("keys", self.raw, self.entered))
+                self.last_keys = self.raw
+        for i in range(5):
+            if self.encoder_count[i] != self.encoder_last[i]:
+                self.got.append(("turn", i, self.encoder_count[i] - self.encoder_last[i], self.entered))
+                self.encoder_last[i] = self.encoder_count[i]
+
+    def run(self, cycles):
+        end = self.cycles + cycles
+        while True:
+            entry = self.entry(self.entered)
+            nxt = min([entry] + self.passes)
+            if nxt > end or (nxt == end and cycles == 0) or (nxt == end and nxt == entry):
+                break
+            self.cycles = nxt
+            if nxt == entry:
+                self.entered += 1
+                self.passes.append(nxt + self.isr)
+            else:
+                self.passes.remove(nxt)
+                self.main_pass()
+        self.cycles = end
+        return {"cycles": self.cycles, "status": "budget"}
+
+    def run_until(self, cycles, interrupt=None):
+        entry = self.entry(self.entered)
+        if entry > self.cycles + cycles:
+            return self.run(cycles)
+        self.run(entry - self.cycles)
+        return {"cycles": self.cycles, "status": "stopped"}
+
+    def state(self):
+        return {"cycles": self.cycles}
+
+    def _value(self, name):
+        return {"audio_blocks": self.entered, "ms_count": self.cycles // MS, "sampled_ms": self.sampled_ms,
+                "open_once": self.open_once, "debounced": self.last_keys, "last_keys": self.last_keys}[name]
+
+    def read(self, address, size):
+        base = SYMBOLS["encoder_count"]
+        if base <= address < base + 20:
+            return (self.encoder_count[(address - base) // 4] & 0xFFFFFFFF).to_bytes(4, "little")[:size]
+        name = next(n for n, a in SYMBOLS.items() if a == address)
+        return (self._value(name) & ((1 << 8 * size) - 1)).to_bytes(size, "little")
+
+    def write(self, address, data):
+        value = int.from_bytes(data, "little")
+        base = SYMBOLS["encoder_count"]
+        if base <= address < base + 20:
+            self.encoder_count[(address - base) // 4] = value - (1 << 32) if value & 0x80000000 else value
+            return
+        name = next(n for n, a in SYMBOLS.items() if a == address)
+        if name == "sampled_ms":
+            self.sampled_ms = value - (1 << 32) if value & 0x80000000 else value
+        elif name == "open_once":
+            self.open_once = value
+
+
+def block_emulate(isr):
+    """A module shaped like Enaga 0.6.0's emulate.py, as far as wrap_block_inputs uses it."""
+    m = types.ModuleType("emulate")
+    m.MS, m.AUDIO_INTERRUPT, m.BLOCK_CYCLES = MS, 8, BLOCK
+
+    def turn(emu, encoder, detents, phase_ms=3):         # the pins' turn, a detent each 12 ms
+        for _ in range(abs(detents)):
+            emu.cpu.encoder_count[encoder] += 1 if detents > 0 else -1
+            emu.run(4 * phase_ms * MS)
+
+    class Emulation:
+        def __init__(self, names=None):
+            self.cpu = BlockCpu(isr)
+            self.names = dict(SYMBOLS) if names is None else names
+            self.inputs = []
+
+        def word(self, name):
+            return int.from_bytes(self.cpu.read(self.names[name], 4), "little")
+
+        def run(self, cycles, slice_cycles=1_000_000):
+            end = self.cpu.cycles + cycles
+            while self.cpu.cycles < end:
+                self.cpu.run(min(slice_cycles, end - self.cpu.cycles))
+            return {"error": None, "host_seconds": 0.0, "cycles": self.cpu.cycles}
+
+        def key(self, key, down):
+            self.cpu.key_input(key, down)
+            self.inputs.append(dict(cycles=self.cpu.cycles, key=key, down=down))
+
+        def key_at_block(self, block, key, down):
+            self.key(key, down)
+
+        def turn_at_block(self, block, encoder, detents):
+            pass
+
+        def turn(self, encoder, detents, phase_ms=3):
+            m.turn(self, encoder, detents, phase_ms)
+
+    m.turn, m.Emulation = turn, Emulation
+    return m
+
+
+def script(emu):
+    """A scenario's inputs: PLAY tapped, a knob turned, OK held, at cycles as a scenario gives them."""
+    emu.run(300_123_457)
+    emu.key(22, True)
+    emu.run(12_000_000)
+    emu.key(22, False)
+    emu.run(50_000_000)
+    emu.turn(4, -3)
+    emu.run(7_654_321)
+    emu.key(23, True)
+    emu.run(20_000_000)
+    emu.key(23, False)
+    emu.run(20_000_000)
+    return emu.cpu.got, emu.cpu.cycles
+
+
+def test_block_inputs():
+    plain = [script(block_emulate(isr).Emulation()) for isr in (30_000, 400_000)]
+    check(plain[0][0] != plain[1][0], "plain cycle-timed keys reach the app in different blocks on a fast "
+          "and a slow build", f"{[g[-1] for g in plain[0][0]]} vs {[g[-1] for g in plain[1][0]]}")
+    runs = []
+    for isr in (30_000, 400_000):
+        em = block_emulate(isr)
+        enaga_cached.wrap_block_inputs(em)
+        runs.append(script(em.Emulation()))
+    (fast, fast_end), (slow, slow_end) = runs
+    check(fast == slow, "with wrap_block_inputs every input reaches the app in the same block on both",
+          f"{fast} vs {slow}")
+    check(fast_end == slow_end == plain[0][1], "the run takes exactly the cycles it was given",
+          f"{fast_end}, {slow_end}, plain {plain[0][1]}")
+    keys = [g for g in fast if g[0] == "keys"]
+    check(len(keys) == 4 and keys[0][1] == 1 << 22 and keys[1][1] == 0 and keys[2][1] == 1 << 23,
+          "presses and releases arrive in order", str(keys))
+    press_block = keys[0][2]
+    next_entry = -(-(300_123_457 - AUDIO_START) // BLOCK)
+    check(press_block == next_entry + 1,
+          "a press reaches the app in the pass after the next audio interrupt", str(press_block))
+    turns = [g for g in fast if g[0] == "turn"]
+    check([t[2] for t in turns] == [-1, -1, -1] and turns[1][3] - turns[0][3] == 9,
+          "a turn is one detent at a time, 12 ms (9 blocks) apart", str(turns))
+    nosym = block_emulate(30_000)
+    enaga_cached.wrap_block_inputs(nosym)
+    emu = nosym.Emulation(names={k: v for k, v in SYMBOLS.items() if k != "sampled_ms"})
+    emu.key(22, True)
+    check(emu.cpu.raw == 1 << 22, "without the sampler's symbols a key is set at once, as before")
+    os.environ["STRATA_BLOCK_INPUTS"] = "off"
+    off = block_emulate(30_000)
+    enaga_cached.wrap_block_inputs(off)
+    check(script(off.Emulation())[0] == plain[0][0], "STRATA_BLOCK_INPUTS=off leaves the inputs cycle-timed")
+    del os.environ["STRATA_BLOCK_INPUTS"]
+    check(enaga_cached.first_input_cycle(368_000_000) == enaga_cached.first_input_cycle(330_000_000),
+          "the first key waits for the same cycle whichever build boots faster")
+    check(enaga_cached.first_input_cycle(enaga_cached.READY_FLOOR + 50_000_000)
+          == enaga_cached.READY_FLOOR + 50_000_000 + enaga_cached.BOOT_MARGIN,
+          "a boot past the floor still gets its margin")
 
 
 def test_compile():
@@ -394,7 +584,7 @@ def test_load_baseline():
     check(all(len(row) >= 1 for row in load_baseline.read().values()), "tests/load_baselines.txt parses")
 
 
-for test in (test_full_log, test_turn, test_compile, test_build_checks, test_build_060, test_pick, test_menu_rows, test_load_baseline):
+for test in (test_full_log, test_turn, test_block_inputs, test_compile, test_build_checks, test_build_060, test_pick, test_menu_rows, test_load_baseline):
     print(test.__name__)
     test()
 print("all pass" if not failures else f"FAILED: {failures}")

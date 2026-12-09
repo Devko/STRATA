@@ -3116,7 +3116,7 @@ rather than the only check there will ever be.
       a hold could be stranded forever, and the next encoder move wrote a lock onto a phantom
       step.
 - [ ] **Press PLAY while a project is loading.** It should refuse and say `LOADING`, not start
-      the transport over pattern memory that `step_load` is halfway through rewriting.
+      the transport over pattern memory that the load is halfway through rewriting.
 - [ ] **The unsaved-changes `*`.** Six gestures — mutate, a live-recorded hit, a queued pattern,
       a macro assignment, a morph move and a mixer level — built their command by hand and so
       skipped `note_command` completely, leaving the screen claiming the project was saved. All
@@ -3409,7 +3409,7 @@ while every counted voice is still waiting for its frame are dropped. Twelve is 
 
 When the block's load runs high, STRATA sheds the costliest sustaining work instead of letting
 the next chord overrun (`core/cpuguard.hpp`). It rises a level when the load averaged over about
-85 ms reaches 70%, or at once on one block at 90%; it falls a level after a second's worth of
+85 ms reaches 70%, or at once on one block at 90% or on an overrun Enaga counted (2026-12-09); it falls a level after a second's worth of
 blocks under 55% (each block over 55% takes one back; 11 ms and a strict second in a row until
 2026-11-27, which tripped on generated parts at 40-60%, W56). Each level takes two voices off the shared VA POLY budget (12, 10, 8, 6, 4) and shrinks
 every GRAIN cloud's pool (8, 6, 4, 3, 2 grains). Shed POLY voices fade over 1.3 ms, quietest
@@ -3868,7 +3868,7 @@ Main alone). A01 playing.
 **W133. ADD STARTERS (3 min).** A card without the starter projects (or move them off first).
 PLAY the demo.
 - PROJECTS (FUNC + HOME, OPEN PROJECT). An empty list reads `NO PROJECTS YET` and `HOLD OK: ADD
-  STARTERS`. Hold OK, UP (round to the last row), OK: `ADDING STARTERS`, the top line counts
+  STARTERS`. Hold OK, UP twice (round the bottom to ADD STARTERS), OK: `ADDING STARTERS`, the top line counts
   `STARTERS 1/10` to `10/10`, then `ADDED 10 STARTERS` and the list shows all ten. The music
   never stutters on the way. Time it: `____ s`. `____`
 - OK twice on TECHNO: it opens and plays at 132. Change something, save, then ADD STARTERS again:
@@ -3948,7 +3948,58 @@ edit not saved yet (note which).
   its SECTION view, make entry 1's pattern the playing one, turn CHAIN on, SAVE, reopen it. PLAY:
   ENERGY reads +40 from the first bar, not only when the chain comes round again. `____`
 
-**W139. The engine review's fixes (5 min).** A01 playing.
+**W139. ADD SAMPLES from the Apps page (5 min).** Enaga 0.6.0 on the unit, a release of STRATA
+that lists the sample packs, and a card without `/SAMPLES/STRATA` (move it off first).
+- Install STRATA from [Enaga's Apps page](https://seawaffle.github.io/enaga/apps/) (Chrome or Edge,
+  USB). On the card afterwards: `/ENAGA/DATA/STRATA/PACKS/` holds two `SAMPLES-....PAK` files of
+  about 8.8 MB each. Time the install: `____ s`. `____`
+- PLAY the demo. PROJECTS, hold OK, UP (round to the last row), OK: `ADDING SAMPLES`, the top line
+  counts `SAMPLES 1/201` up to `201/201`, then `ADDED 201 SAMPLES`. The music never stutters.
+  Time it: `____ s`. `____`
+- SAMPLES browser (on a SAMPLE track): `SAMPLES`, `STRATA`, then BASS, CHORDS, DRUMS, KICKPACK,
+  LEADS, PERC; audition a kick and a chord: they play. `____`
+- ADD SAMPLES again: `SAMPLES ALL THERE`. Delete one WAV on a computer, then again: `ADDED 1 200
+  THERE`. Move the PACKS folder off, then again: `NO SAMPLE PACK`. `____`
+
+**W140. Profiling on the unit (5 min, needs the PC).** Enaga 0.6.0 firmware, USB to the PC,
+nothing else on the unit's second MIDI port. In WSL, in the worktree: `tools/profile_unit.sh
+--build --label A01`.
+- The build runs from RAM and the script waits. Open the demo (FUNC menu, LOAD DEMO), PLAY A01,
+  press Enter. About 8 s later it prints the table and `report: build/profile/...-A01.txt`. The
+  `unit:` line shows Enaga 0.6.0 and app STRATA; `asleep` plus STRATA plus Enaga make 100%.
+  STRATA's share of all samples against SETUP MAX: `____ %` / `____ %`. `____`
+- The same on A05 (the PAD) with send B on HALL (`--label HALL`, without `--build`): HALL's
+  functions near the top? Their share: `____ %`. Paste both `.txt` files into the thread. `____`
+- Switch off and on (the card's installed STRATA comes back), PLAY, run `tools/profile_unit.sh`
+  with no options: it stops with `the unit's STRATA is not the build in app.elf` and samples
+  nothing (unless the card holds this very build). `____`
+
+**W141. Slow jobs in the background (5 min).** A cl6x build, Enaga 0.6.0 firmware, a card with
+a few projects.
+- Open a large project (PROJECT, PROJECTS, OK twice) and press the arrow keys while it loads:
+  the screen answers each press, with no stall at each file. The project then plays. `____`
+- ADD STARTERS on PROJECTS' file menu, on a card without the starters: `STARTERS n/m` counts up
+  smoothly and the screen answers keys meanwhile. `____`
+- RESAMPLE a 4-bar take TO FILE, and PREP's WRITE on a long sample: the screen stays live while
+  each is written; both files play back whole. `____`
+- Start an open of a large project and pick another app in the Enaga menu at once: STRATA stops
+  without `APP NOT RESPONDING`; restart it: the project that was open before is the one that
+  opens (no autosave of the half-loaded one). `____`
+
+**W142. Enaga's load figures: the average, CLICKS and OVER (5 min).** A cl6x build from `main`
+on Enaga 0.6.0.
+- A01, PLAY: the top line's `%` holds still enough to read (it is Enaga's average over about
+  0.34 s), and sits near the STATUS page's average for the same beat (F1 + POWER while it
+  plays). Top line / STATUS: `____ %` / `____ %`. `____`
+- SETUP (PROJECT, screen key RIGHT three times): `CLICKS 0` dim beside `OK TWICE: BENCH`, with
+  `MAX` above. Two minutes of A01: still `CLICKS 0`. `____`
+- Force a click: four POLY tracks holding MIN11 chords, GRAIN at high DEN and SIZ, HALL and LONG
+  thrown on, until the sound crackles. CLICKS counts up and lights; the bottom line shows `GUARD`
+  at the first click even when the top line reads under 90%. STOP, PLAY: `CLICKS 0` again.
+  Clicks seen / highest GUARD: `____` / `____`. `____`
+- BENCH (W137): `BENCH.TXT`'s header ends `GUARD  OVER`, and every case's OVER reads 0. `____`
+
+**W143. The engine review's fixes (5 min).** A01 playing.
 - Track 1 (KICK), HEAVY from SOUNDS, CHK 100: each hit stops at the next beat, no boom ringing
   under it. CHK 1 with a 1/32 ratchet on one step: the roll is even and ends before the next
   beat. `____`
@@ -3963,7 +4014,7 @@ edit not saved yet (note which).
 - A GRAIN track, STUTTR on every step: no click on each retrigger. `____`
 
 
-**W140. The engine review's sound picks (10 min).** A01 playing, headphones.
+**W144. The engine review's sound picks (10 min).** A01 playing, headphones.
 - HALL: send the chord to it, DMP 104, DEC 100: the tail stays full and long, dark on top, no
   low rumble alone. SIZ 0 against 120: about the same loudness. `____`
 - The classic delay with FBK up: the repeats thin out in the lows as they darken; ROUTE LCT 0

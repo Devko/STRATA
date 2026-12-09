@@ -189,6 +189,14 @@ public:
     struct LedLevel { uint8_t r, g, b; };
     LedLevel led(int address) const { return led_level_[address]; }
     void set_audio_load(uint32_t per_mille);   // what enaga::audio_load() reports
+    // What enaga::audio_load_average() reports. Until set, it follows set_audio_load (a steady
+    // load averages to itself); reset() goes back to following.
+    void set_audio_load_average(uint32_t per_mille);
+    // enaga::audio_overruns() counts up from the app's start and never goes back, so the fake
+    // only adds to it, and reset() leaves it: an engine that remembers the last count must never
+    // see it fall.
+    void add_audio_overruns(uint32_t blocks) { audio_overruns_ += blocks; }
+    uint32_t audio_overruns() const { return audio_overruns_; }
     void set_device(uint32_t device);          // what enaga::system::device() reports; 0 after reset
 
     // Every `Canvas::text` call since the last `clear_text()`, in order. The real host draws the
@@ -243,6 +251,23 @@ public:
         return usb_[out - 1][2 * frame + side];
     }
 
+    // --- the background worker (enaga::worker) -------------------------------
+    //
+    // The job runs on a thread of its own but never beside the test: control passes by hand, one
+    // side waiting while the other runs, as on the unit, where the job is a slice of Enaga's main
+    // loop and never meets update(), draw() or an event. `worker_slice()` runs the job until its
+    // next `yield()` or its end. Every yield gives way here, the strictest reading of Enaga's
+    // 1 ms slice, so a test sees the job between any two of its steps. tests/apprig.cpp calls it
+    // after each pass, as Enaga's loop runs the job where it would otherwise sleep.
+    // `worker_wind_up()` is the app stopping (Enaga's apps_unload, before stop()): `yield()`
+    // returns false and the job gets slices until it returns; false if it never did, and the job
+    // is then abandoned, as Enaga drops it after 0.5 s. reset() winds up a job left running.
+    void worker_slice();
+    bool worker_wind_up(int slices = 1000);
+    bool worker_active() const;
+    int worker_starts() const { return worker_starts_; }
+    int worker_slices() const { return worker_slices_; }
+
     // The struct the app sees. `enaga::host()` returns this.
     const enaga_host_t &abi() const { return abi_; }
 
@@ -259,9 +284,10 @@ private:
     // handle count gets a signed name rather than a cast at each of its six comparisons.
     static constexpr int kHandles = int(ENAGA_FILES_OPEN);
 
-    // 192: the ten built-in starter projects are 120 entries with their folders
-    // (tests/test_starterpack.cpp), with room for the project a test has open.
-    static constexpr int kMaxFiles = 192;
+    // 320: the sample pack is 201 WAVs, their folders and its packs (tests/test_samplepack.cpp);
+    // the ten built-in starter projects are 120 entries with their folders
+    // (tests/test_starterpack.cpp); and room for the project a test has open.
+    static constexpr int kMaxFiles = 320;
     // 48 MiB: a project or two, and the long WAVs the chunked loader is tested with (a file
     // bigger than the loader's 16.5 MiB staging buffer, and one past Cmd::set_sample's 24 bits).
     static constexpr uint32_t kArenaBytes = 48u << 20;
@@ -326,6 +352,9 @@ private:
     static void record_small(int x, int y, const char *text, int grey);
     static uint32_t t_audio_load();
     static uint32_t t_audio_load_peak();
+    static uint32_t t_audio_load_average();
+    static uint32_t t_audio_load_max(int32_t reset);
+    static uint32_t t_audio_overruns();
     static void t_led(uint32_t led, uint32_t red, uint32_t green, uint32_t blue);
     static int32_t t_file_open(const char *path, uint32_t mode);
     static int32_t t_file_close(int32_t file);
@@ -366,6 +395,9 @@ private:
     static uint32_t t_clock_ticks(enaga_clock_tick_t *ticks, uint32_t max);
     static void t_usb_send(uint32_t out, const float *stereo, uint32_t frames);
     static int32_t t_usb_outputs();
+    static int32_t t_worker_start(void (*job)(void *), void *user);
+    static int32_t t_worker_yield();
+    static int32_t t_worker_running();
 
     enaga_host_t abi_{};
 
@@ -406,6 +438,8 @@ private:
 
     // --- USB ---
     int usb_outputs_ = 0;
+    int worker_starts_ = 0;
+    int worker_slices_ = 0;
     int usb_sends_[8]{};
     float usb_[8][2 * kUsbFrames]{};
 
@@ -428,6 +462,9 @@ private:
     int leds_ = 0;
     LedLevel led_level_[ENAGA_LED_COUNT]{};
     uint32_t audio_load_ = 0;
+    uint32_t audio_average_ = kFollowLoad;
+    static constexpr uint32_t kFollowLoad = 0xFFFFFFFFu;
+    uint32_t audio_overruns_ = 0;
     uint32_t device_ = 0;
     uint32_t ms_ = 0;
 };

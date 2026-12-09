@@ -53,8 +53,8 @@ projects to jam on (techno, deep house, dub, ambient, electro, synthwave, breakb
 pack rendered by STRATA's own machines, and a one-page quick start.
 
 **From the browser:** with Enaga 0.5.0 on the unit, [Enaga's Apps page](https://seawaffle.github.io/enaga/apps/)
-tries or installs STRATA over USB from Chrome or Edge. It carries the app alone; ADD STARTERS on
-the PROJECTS page writes the ten starter projects to the card.
+tries or installs STRATA over USB from Chrome or Edge. Install brings the sample pack too; ADD
+STARTERS and ADD SAMPLES on the PROJECTS page write the ten starter projects and the samples to the card.
 
 **By hand:** STRATA needs two downloads: **Enaga 0.5.0**, the firmware, from Enaga's own release, and the
 **STRATA zip**, which holds only the app.

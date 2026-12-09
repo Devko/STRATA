@@ -10,7 +10,7 @@
 #
 #   PLAY                            the beat runs
 #   PROJECT, SELECT_RIGHT x4        the PROJECTS page, empty: "HOLD OK: ADD STARTERS"
-#   hold OK, UP, OK                 the file menu, wrapped round to its last row, ADD STARTERS
+#   hold OK, UP x2, OK              the file menu, round the bottom to ADD STARTERS (FileRow)
 #   (wait)                          `starters added 10 there 0`
 #   FUNC + UP                       the list read again; the cursor on the first, BREAKS
 #   OK, OK                          open it: `loaded`
@@ -46,6 +46,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path.cwd() / "tools"))
 import emu_drive  # noqa: E402
 from emu_drive import M, MS, F1, F3, PLAY, OK, UP  # noqa: E402
+import menu_rows  # noqa: E402
 
 SELECT_RIGHT = 9
 
@@ -72,7 +73,8 @@ for _ in range(4):
     d.tap(SELECT_RIGHT)              # ... to PROJECTS
 d.go(100 * M)
 hold_ok()
-d.tap(UP)                            # round to the last row, ADD STARTERS
+for _ in range(menu_rows.up("app/ui_browsers.hpp", "FileRow", "starters")):
+    d.tap(UP)                        # round the bottom to ADD STARTERS
 d.tap(OK)
 wait_for("starters ", 20000 * M)
 added = [line for line in d.log if line.startswith("starters ")]

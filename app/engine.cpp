@@ -480,13 +480,19 @@ void Engine::run_cpu_guard() {
     // The PREVIOUS block's cost, per mille. Enaga's own unit check app reads it from audio() the
     // same way; core/cpuguard.hpp says why it averages rather than reacting to one block.
     const uint32_t load = enaga::audio_load();
-    const int level = cpu_guard_.update(load);
+    // And the overruns Enaga counted since the last block (0.6.0): each one was heard as a click.
+    // A running count since the app started, so the difference is what is new; unsigned, so a
+    // wrap after four billion blocks still subtracts right.
+    const uint32_t overruns = enaga::audio_overruns();
+    const uint32_t new_overruns = overruns - overruns_seen_;
+    overruns_seen_ = overruns;
+    const int level = cpu_guard_.update(load, new_overruns);
     if (level != guard_applied_) apply_cpu_guard(level);
     shed_poly_voices();
-    run_bench(load);
+    run_bench(load, new_overruns);
 }
 
-void Engine::run_bench(uint32_t load) {
+void Engine::run_bench(uint32_t load, uint32_t new_overruns) {
     // BENCH (Engine::bench_arm): a new generation empties the meter when it arms and is
     // acknowledged when it disarms; in between, every block is counted. The meter is written
     // here only, and the acknowledgement is what lets the main context read it.
@@ -496,7 +502,7 @@ void Engine::run_bench(uint32_t load) {
         bench_seen_.store(g, std::memory_order_release);
         if ((g & 1u) == 0) return;
     }
-    if ((g & 1u) != 0) bench_meter_.add(load, guard_applied_);
+    if ((g & 1u) != 0) bench_meter_.add(load, guard_applied_, new_overruns);
 }
 
 void Engine::apply_cpu_guard(int level) {

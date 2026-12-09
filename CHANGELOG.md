@@ -13,8 +13,30 @@ the project file format or the controls.
   0.6.0. Projects and kits are unchanged. Drum and synth voices with no sustain now end once they
   have faded below -80 dB instead of idling on, which frees them a little sooner; the sound is
   the same.
+- **The top line's load is an average** over about a third of a second (Enaga 0.6.0's), so it
+  can be read; a single block's figure changed 750 times a second. SETUP's MAX still holds the
+  highest single block.
+- **The CPU guard also answers a click.** An overrun raises it a level at once, as one block at
+  90% does, even when the load figure did not show it.
+- **Project loads, ADD STARTERS, takes and PREP's WRITE run in the background.** They use Enaga
+  0.6.0's background job, which works while the main loop would otherwise wait. A project opens
+  with the screen and the keys live between its files, where each bank read held them for a
+  moment, and PREP's WRITE renders a long window in short pieces. Switching to another app
+  during one of them stops it cleanly: a half-written PREP file is removed, and a half-loaded
+  project is not autosaved over the card.
 
 ### Added
+
+- **CLICKS on SETUP.** Beside `OK TWICE: BENCH`, the blocks that ran out of time since PLAY, each
+  one heard as a click (Enaga 0.6.0 counts them). It lights when it is not 0; PLAY starts it
+  over, as it does MAX.
+- **BENCH counts clicks too.** `BENCH.TXT` has an `OVER` column after `GUARD`: the overruns
+  during each case. The log line ends `o<count>`.
+- **The sample pack from Enaga's Apps page.** Installing STRATA from the Apps page also puts the
+  sample pack on the card, in STRATA's own folder, and **ADD SAMPLES** in the PROJECTS file menu
+  (hold OK) copies it into `/SAMPLES/STRATA`, where the sample browser finds it. A file already
+  there at its full size is left as it is. With ADD STARTERS, an Apps page install has all the
+  starter content but the quick start. A card made with the card builder needs neither.
 
 - **The PERF lane: performance moves that play themselves.** A project can hold timed moves inside
   its chain's sections: a performance effect riding up, ENERGY climbing, MORPH and macro rides,
@@ -24,6 +46,10 @@ the project file format or the controls.
   moves into it, so the projects play on the unit as their renders do. Saved as a new optional
   part of PROJECT.BIN; a project without moves is the same file as before, and an older build
   plays the project without them.
+- **Profiling on the unit** (`tools/profile_unit.sh`, on the PC, Enaga 0.6.0). Samples where
+  the SmplTrek's CPU spends its time over USB for 8 seconds and writes a table by function, with
+  the time asleep, in Enaga and in STRATA, the unit's load peak and the overruns meanwhile.
+  `--send` runs the build from RAM first. It checks that the unit runs the build it names.
 - **BENCH on SETUP.** OK twice plays five fixed cases from the factory demo (the beat, PEAK, PAD,
   the beat into LONG and HALL, and GEN ALL), measures every audio block of each and writes peak,
   mean and p99 per case to `/ENAGA/DATA/STRATA/BENCH.TXT`, then opens your project again. D sets
