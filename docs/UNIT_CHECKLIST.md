@@ -3948,7 +3948,7 @@ edit not saved yet (note which).
   its SECTION view, make entry 1's pattern the playing one, turn CHAIN on, SAVE, reopen it. PLAY:
   ENERGY reads +40 from the first bar, not only when the chain comes round again. `____`
 
-**W139. Enaga's load figures: the average, CLICKS and OVER (5 min).** A cl6x build from `main`
+**W140. Enaga's load figures: the average, CLICKS and OVER (5 min).** A cl6x build from `main`
 on Enaga 0.6.0.
 - A01, PLAY: the top line's `%` holds still enough to read (it is Enaga's average over about
   0.34 s), and sits near the STATUS page's average for the same beat (F1 + POWER while it
