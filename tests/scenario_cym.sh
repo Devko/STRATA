@@ -3,11 +3,15 @@
 # HAT track, and the default beat with the closed hat's tail band turned up (TLV, TDC) stays
 # inside the target. SNARE's CLAP page is the same page on another machine and costs nothing
 # but a random draw a burst, so the hat's tail, an SVF and an envelope a voice, is the one to
-# measure (docs/BUDGET.md, "SNARE's CLAP and HAT's CYM").
+# measure (docs/BUDGET.md, "SNARE's CLAP and HAT's CYM"). Then the page after it, AIR
+# (2026-12-09), turned up on the same hat, whose NOI the factory CLOSED has: the noise splits
+# around the band-pass in its own back loop, so the run measures both on at once. SNARE's BND
+# (the CLAP page's D) costs nothing: it only picks the band's Q.
 #
 #   PLAY, EDIT (track 1), DOWN x2   -> track 3, the closed hat
 #   SELECT_RIGHT x6                 -> SRC FLTR AMP FX LFO ARP ENV: scr EDIT CYM
 #   turn A 30, turn B 30            -> TLV and TDC about 60 of 127: a tail of about 1.3 s
+#   SELECT_RIGHT, turn A 40         -> scr EDIT AIR, AIR about 80 of 127
 #
 # Keys (third_party/enaga/include/enaga/abi.h): F5 = 22, F8 = 28 (EDIT), DOWN = 25,
 # SELECT_RIGHT = 9. Encoders 0 and 1 are A and B. The first press must come LATE
@@ -18,7 +22,7 @@ cd "$(dirname "$0")/.."
 # shellcheck source=tools/env.sh
 source tools/env.sh
 
-CYCLES=1900000000
+CYCLES=2300000000
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -43,8 +47,9 @@ LOG="$ENAGA_BUILD/scenario_cym.log"
 keys=(--key 22@300000000 --key 28@380000000 --key 25@440000000 --key 25@500000000)
 for i in 0 1 2 3 4 5; do keys+=(--key "9@$((560000000 + i * 60000000))"); done
 keys+=(--turn 0:30@960000000 --turn 1:30@1200000000)
+keys+=(--key 9@1440000000 --turn 0:40@1520000000)
 
-echo "running the emulator for $CYCLES cycles: play, EDIT CYM on track 3, TLV and TDC up ..."
+echo "running the emulator for $CYCLES cycles: play, EDIT CYM on track 3, TLV and TDC up, AIR up ..."
 python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" "${keys[@]}" \
     > "$LOG" 2>&1 || {
     echo "FAIL: emulate.py exited non-zero" >&2
@@ -88,6 +93,7 @@ check(bool(screens), "the screen was logged at all", f"log={log}")
 
 # The page drew.
 check("scr EDIT CYM" in screens, "drew EDIT CYM", f"screens={screens}")
+check(bool(screens) and screens[-1] == "scr EDIT AIR", "the next page is AIR", f"screens={screens}")
 
 blocks = report.get("audio_blocks", 0)
 check(blocks > 1000, "audio ran throughout", f"blocks={blocks}")
