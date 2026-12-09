@@ -66,6 +66,22 @@ def ti_flags(src=None):
     return flags
 
 
+def gcc_flags(src):
+    """Extra GCC flags for `src`, a STRATA C++ source, after Enaga's CXXFLAGS: STRATA_GCC_FLAGS,
+    for an A/B on the unit of code size against cycles (-Os, -fno-unroll-loops); none by default.
+    STRATA_GCC_FLAGS_EXCEPT names files that keep Enaga's flags (GCC 13.3 ICEs on chord.cpp and
+    generate.cpp with -fno-unroll-loops), STRATA_GCC_FLAGS_ONLY the only files that take them.
+    Never a *.ti.c (cl6x's on the real build) or Enaga's own sources. Both caches key on them."""
+    if Path(src).name.endswith(".ti.c") or not is_strata_source(src):
+        return []
+    if Path(src).name in os.environ.get("STRATA_GCC_FLAGS_EXCEPT", "").split():
+        return []
+    only = os.environ.get("STRATA_GCC_FLAGS_ONLY", "").split()
+    if only and Path(src).name not in only:
+        return []
+    return os.environ.get("STRATA_GCC_FLAGS", "").split()
+
+
 def ti_flags_except():
     skip = os.environ.get("STRATA_TI_FLAGS_EXCEPT")
     return list(TI_FLAGS_EXCEPT) if skip is None else skip.split()
@@ -197,6 +213,7 @@ def wrap_compile(build_app, paths):
             flags = build_app.CFLAGS if src.suffix == ".c" else build_app.CXXFLAGS
             h.update(repr([f.replace(include, "<enaga>/include") for f in map(str, flags)]).encode())
             _hash_tool(h, build_app.GCC if src.suffix == ".c" else build_app.GXX)
+            h.update(repr(gcc_flags(src)).encode())
         h.update(f"{src.suffix} {src.name.endswith('.ti.c')}\n".encode())
         h.update(hashlib.sha256(src.read_bytes()).digest())
         h.update(_headers_digest(src.parent).encode())
@@ -216,6 +233,9 @@ def wrap_compile(build_app, paths):
             if keep_asm:
                 more["keep_asm"] = keep_asm
             return real(src, out, name, **({"checks": True} if checks else {}), **more)
+        extra = gcc_flags(src)
+        if extra:
+            more["flags"] = {"gcc": extra}
         if root is None:
             return real(src, out, name, **more)
         src, out = Path(src), Path(out)
@@ -288,6 +308,9 @@ def wrap_build_app(build_app, paths):
             return real(app_dir, out, name, app_version, **extra)
         h = hashlib.sha256(b"strata build_app cache v1\n")
         h.update(f"args {name} {app_version}\n".encode())
+        if os.environ.get("STRATA_GCC_FLAGS"):
+            h.update(f"gcc flags {os.environ['STRATA_GCC_FLAGS']}|{os.environ.get('STRATA_GCC_FLAGS_EXCEPT', '')}|"
+                     f"{os.environ.get('STRATA_GCC_FLAGS_ONLY', '')}\n".encode())
         _hash_tree(h, app_dir, "app")
         _hash_tree(h, ENAGA / "include", "include")
         _hash_tree(h, ENAGA / "runtime", "runtime")

@@ -140,6 +140,34 @@ def test_ti_flags(check, enaga):
           "Enaga's own extra flags follow STRATA's")
 
 
+def test_gcc_flags(check, enaga):
+    """gcc_flags: STRATA_GCC_FLAGS on STRATA's C++ sources only, never on a *.ti.c or Enaga's own
+    sources; STRATA_GCC_FLAGS_EXCEPT and STRATA_GCC_FLAGS_ONLY pick files by name."""
+    os.environ["ENAGA_ROOT"] = str(enaga)
+    sys.path.insert(0, str(STRATA / "tools"))
+    import enaga_cached
+    names = ("STRATA_GCC_FLAGS", "STRATA_GCC_FLAGS_EXCEPT", "STRATA_GCC_FLAGS_ONLY")
+    saved = {n: os.environ.get(n) for n in names}
+    try:
+        for n in names:
+            os.environ.pop(n, None)
+        check(enaga_cached.gcc_flags("/stage/engine.cpp") == [], "no STRATA_GCC_FLAGS: no extra GCC flags")
+        os.environ["STRATA_GCC_FLAGS"] = "-Os -fno-unroll-loops"
+        check(enaga_cached.gcc_flags("/stage/engine.cpp") == ["-Os", "-fno-unroll-loops"],
+              "STRATA_GCC_FLAGS go on STRATA's C++")
+        check(enaga_cached.gcc_flags("/stage/valoops.ti.c") == [], "but not on a *.ti.c loop")
+        check(enaga_cached.gcc_flags(str(enaga / "runtime" / "runtime.cpp")) == [],
+              "nor on Enaga's own sources")
+        os.environ["STRATA_GCC_FLAGS_EXCEPT"] = "chord.cpp"
+        check(enaga_cached.gcc_flags("/stage/chord.cpp") == [], "STRATA_GCC_FLAGS_EXCEPT leaves a file alone")
+        os.environ["STRATA_GCC_FLAGS_ONLY"] = "va.cpp"
+        check(enaga_cached.gcc_flags("/stage/engine.cpp") == [] and enaga_cached.gcc_flags("/stage/va.cpp") != [],
+              "STRATA_GCC_FLAGS_ONLY limits them to the files it names")
+    finally:
+        for n, v in saved.items():
+            os.environ.pop(n, None) if v is None else os.environ.update({n: v})
+
+
 def main():
     failures = []
 
@@ -223,16 +251,23 @@ def main():
         check(builds() == 8, "other STRATA_TI_FLAGS miss")
         run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_TI_FLAGS="--fp_mode=relaxed")
         check(builds() == 8, "STRATA_TI_FLAGS do not split a GCC-only build's key")
+        run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_GCC_FLAGS="-Os")
+        check(builds() == 9, "STRATA_GCC_FLAGS are an input: a build with them misses")
+        run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_GCC_FLAGS="-Os",
+            STRATA_GCC_FLAGS_EXCEPT="a.cpp")
+        check(builds() == 10, "and so are the files they leave out")
+        run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_TI_FLAGS="--fp_mode=relaxed")
+        check(builds() == 10, "the build without them still hits")
 
         run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_ENAGA_CACHE="off")
-        check(builds() == 9, "STRATA_ENAGA_CACHE=off always builds")
+        check(builds() == 11, "STRATA_ENAGA_CACHE=off always builds")
 
         # emulate: the app hits the cache tools/build.sh filled, the firmware is built once, and a
         # second $ENAGA_BUILD (a parallel scenario) reuses both.
         r1 = run("emulate", str(stage))
         r2 = run("emulate", str(stage), ENAGA_BUILD=str(t / "build2"))
         fw = int((t / "fwcount").read_text())
-        check(builds() == 9, "emulate reuses the app tools/build.sh built")
+        check(builds() == 11, "emulate reuses the app tools/build.sh built")
         check(fw == 1, "the firmware is built once for two build folders")
         check(r1.stdout == r2.stdout and '"fw_elf": "FW"' in r2.stdout and
               '"elf_exists": true' in r2.stdout, "a cached firmware result points at real files")
@@ -249,6 +284,7 @@ def main():
               "STRATA_EMU_BLOCKS=off leaves the emulator alone")
 
         test_ti_flags(check, enaga)
+        test_gcc_flags(check, enaga)
 
     print(f"{'all pass' if not failures else str(len(failures)) + ' failed'}")
     return 1 if failures else 0
