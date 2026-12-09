@@ -42,9 +42,10 @@ repo checks: `tools/audit_commands.sh` (every command posted and handled), `tool
 builder's tests in `web/`. A docs-only change skips the test jobs. `tools/ci_local.sh` runs the same lanes locally (`--scenarios` adds
 the emulator scenarios).
 
-The device build, the emulator scenarios (`tools/scenarios.sh`) and the load figures need the
-tic6x toolchain, and their real numbers need cl6x, so they run on a developer's machine and go
-into [BUDGET.md](BUDGET.md). A weekly job reports new Enaga releases; moving the pin is a
+The emulator scenarios (`tools/scenarios.sh`) run in a second workflow, `scenarios.yml`, with
+TI's cl6x and with Enaga's prebuilt tic6x GCC: what a pull request's changes need, and every
+scenario after a push to `main`, sharded over several runners. Load figures for
+[BUDGET.md](BUDGET.md) come from its logs or a developer's machine. A weekly job reports new Enaga releases; moving the pin is a
 deliberate step ([HANDOFF.md](HANDOFF.md), "Moving the Enaga pin").
 
 ## Layout

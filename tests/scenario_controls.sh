@@ -20,7 +20,7 @@ cd "$(dirname "$0")/.."
 # shellcheck source=tools/env.sh
 source tools/env.sh
 
-CYCLES=1200000000
+CYCLES=1600000000   # the save runs on the background worker: GCC-only it lands after 1.2 G
 while [ $# -gt 0 ]; do
     case "$1" in
         --cycles) CYCLES="$2"; shift 2 ;;

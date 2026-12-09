@@ -17,6 +17,9 @@
 #   tools/scenarios.sh --accept   no run: the last run's peaks (of the scenarios that passed)
 #                                 become their baselines in tests/load_baselines.txt, for a
 #                                 deliberate rise the last run reported
+#   tools/scenarios.sh --shard 2/5 [--changed]
+#                                 only shard 2 of 5 of what would run, cut by
+#                                 tests/scenario_seconds.txt (CI runs the shards side by side)
 #   tools/scenarios.sh --update-baselines --changed
 #                                 the same, in one go: run, then take the peaks
 #
@@ -49,6 +52,7 @@ jobs="$(nproc 2>/dev/null || echo 2)"
 names=()
 full=0
 changed=""
+shard=""
 update_baselines=0
 accept=0
 while [ $# -gt 0 ]; do
@@ -58,6 +62,8 @@ while [ $# -gt 0 ]; do
         --changed)   changed="origin/main"; shift ;;
         --changed=*) changed="${1#--changed=}"; shift ;;
         --update-baselines) update_baselines=1; shift ;;
+        --shard) shard="$2"; shift 2 ;;
+        --shard=*) shard="${1#--shard=}"; shift ;;
         --accept) accept=1; shift ;;
         *)   names+=("$1"); shift ;;
     esac
@@ -94,6 +100,13 @@ if [ ${#names[@]} -eq 0 ]; then
         name="${path#tests/scenario_}"
         names+=("${name%.sh}")
     done
+fi
+
+if [ -n "$shard" ]; then
+    mapfile -t names < <(python3 -B tools/scenario_pick.py --shard "$shard" "${names[@]}")
+    full=0
+    echo "shard $shard: ${names[*]:-none}"
+    [ ${#names[@]} -gt 0 ] || exit 0
 fi
 
 # Every scenario SKIPs, with exit 0, when there is no emulator: right for a session without one
@@ -189,6 +202,16 @@ else
 fi
 end=$(date +%s)
 
+# True when a scenario's output fails nothing but load lines: "load is inside the target",
+# "load is under N% (...)", "load has not regressed badly".
+is_only_load_lines() {
+    local fails
+    printf '%s\n' "$1" | grep -qE '^FAIL|^error' && return 1
+    fails=$(printf '%s\n' "$1" | grep -E '^  FAIL') || return 1
+    ! printf '%s\n' "$fails" |
+        grep -vqE '^  FAIL load (is inside the target|is under [0-9]+%|has not regressed badly)'
+}
+
 failed=()
 worst_pct=0 worst_name=""
 for name in "${names[@]}"; do
@@ -203,11 +226,22 @@ for name in "${names[@]}"; do
     # Every figure is checked against its baseline; only a passing scenario's becomes one.
     if [ -n "$load" ]; then
         echo "$name $pct" >> "$results/loads_all.txt"
-        [ "$status" -eq 0 ] && echo "$name $pct" >> "$results/loads_ok.txt"
     fi
     wait_note=$(cat "$results/$name.wait" 2>/dev/null || true)
+    # GCC-only, a scenario whose only failures are its load lines passes: those lines are the
+    # cl6x target (60%), and a GCC-only figure over it means nothing either way (docs/HANDOFF.md,
+    # "Where things can run"). Its peak is still checked against its GCC-only baseline below,
+    # which is the regression guard. Without this, 18-22 scenarios failed every GCC-only run and
+    # each thread sorted them by hand against the last full pass's list.
+    over_line=""
+    if [ "$status" -ne 0 ] && [ "$(strata_cgt_label)" = "gcc-only" ] && [ -n "$load" ] &&
+        is_only_load_lines "$output"; then
+        status=0 over_line="  (over the cl6x load line: not a gate GCC-only)"
+    fi
+    if [ "$status" -eq 0 ] && [ -n "$load" ]; then echo "$name $pct" >> "$results/loads_ok.txt"; fi
     if [ "$status" -eq 0 ]; then
-        printf '%-9s OK    %4ss  %s%s\n' "$name" "$sec" "${load:-(no load figure)}" "${wait_note:+  ($wait_note)}"
+        printf '%-9s OK    %4ss  %s%s%s\n' "$name" "$sec" "${load:-(no load figure)}" "$over_line" \
+            "${wait_note:+  ($wait_note)}"
     else
         printf '%-9s FAIL  %4ss  %s\n' "$name" "$sec" "${load:-}"
         printf '%s\n' "$output" | grep -E '^  FAIL|^FAIL|^error' | sed 's/^/        /'

@@ -1,11 +1,7 @@
 # Host-side CI: everything that runs without cl6x, the cross toolchain or the emulator.
 #
-# What does NOT run here, and why: the device build (tools/build.sh) needs the tic6x GCC
-# toolchain (~30 min to build) and, for the real figures, TI cl6x, whose installer needs an
-# interactive licence click and exists only on Roland's PC. The emulator scenarios
-# (tools/scenarios.sh) and every load figure in docs/BUDGET.md depend on that build. Those stay
-# manual: see docs/BUILDING.md, "Checks". The cache probe (cache-probe below) is the one load
-# check here: what the emulator cannot see, the caches.
+# The emulator scenarios, with cl6x and GCC-only, run in their own workflow (scenarios.yml). The
+# cache probe (cache-probe below) checks what the emulator cannot see, the caches.
 name: CI
 
 on:

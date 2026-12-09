@@ -54,6 +54,8 @@ PROJECT_DIR="$ENAGA_BUILD/perflane_project"
 mkdir -p "$PROJECT_DIR"
 make -C host build -j"$(nproc)" > "$ENAGA_BUILD/perflane_hostbuild.log" 2>&1 || {
     echo "FAIL: host build" >&2; tail -20 "$ENAGA_BUILD/perflane_hostbuild.log" >&2; exit 1; }
+# host/Makefile builds into $ENAGA_BUILD/host when ENAGA_BUILD is set, and tools/env.sh always
+# sets it: build/host/ is only there from a build run without it.
 STRATA_PERFLANE_DIR="$PROJECT_DIR" "$ENAGA_BUILD/host/strata-tests" \
     --only storage_the_perflane_scenario_project_reads_back > /dev/null
 files=()
