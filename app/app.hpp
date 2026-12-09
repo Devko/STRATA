@@ -1155,6 +1155,9 @@ private:
     enum class ProjectPage : uint8_t { slots = 0, chain, pattern, setup, files, launch, count };
     ProjectPage project_page_ = ProjectPage::slots;
     bool project_setup() const { return project_page_ == ProjectPage::setup; }
+    // SETUP's CLICKS: Enaga's overruns since the transport last started (unsigned, so the count
+    // wrapping still subtracts right).
+    uint32_t setup_clicks() const { return enaga::audio_overruns() - overruns_at_play_; }
     int chain_cursor_ = 0;         // the CHAIN page's entry
     // The LAUNCH page (app/ui_launch.hpp): the lower pads held there, OK's hold for CAPTURE,
     // the last Status::launch_event said, and the lane sources and live pattern last seen, so a
@@ -1528,6 +1531,7 @@ private:
     bool draw_logged_ = false;
     uint8_t logged_guard_ = 0;     // the CPU guard level last logged
     uint32_t cpu_max_ = 0;         // per mille, the highest block cost since the last start
+    uint32_t overruns_at_play_ = 0;    // enaga::audio_overruns() at the last start (SETUP's CLICKS)
     static constexpr uint8_t kLoadBurst = 4;       // `ld` lines (bars) after a freeze or unfreeze
     uint8_t load_skip_ = 0;        // bar lines to pass before the burst's first bar
     uint32_t load_bar_ = 0;        // the bar the last poll was in

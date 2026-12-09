@@ -4558,6 +4558,69 @@ TEST(ui_the_held_cpu_max_keeps_the_highest_block_and_restarts_on_play) {
     pump();
 }
 
+// The top line's load is Enaga's average over about 0.34 s (enaga::audio_load_average, 0.6.0),
+// not the last block's figure, which changed 750 times a second and could not be read.
+TEST(ui_the_top_line_shows_enagas_average_load) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    host.set_audio_load(450);
+    host.set_audio_load_average(234);
+    pump();
+    CHECK(screen_has(app, "23%"));
+    CHECK(!screen_has(app, "45%"));
+    host.set_audio_load(0);
+    host.set_audio_load_average(0);
+    pump();
+}
+
+// SETUP's CLICKS: the blocks Enaga counted as overruns (enaga::audio_overruns, 0.6.0) since the
+// transport last started, as MAX is held since then. Lit when there are any.
+TEST(ui_setup_counts_the_clicks_since_play) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    host.set_running(false);
+    pump(2);
+    host.add_audio_overruns(5);                     // before this PLAY: not this run's
+    host.set_running(true);
+    pump(2);
+    setup_page(app, true);
+    CHECK(screen_has(app, "CLICKS 0"));
+    host.add_audio_overruns(2);
+    pump();
+    CHECK(screen_has(app, "CLICKS 2"));
+    host.set_running(false);                        // a stop keeps the count ...
+    pump();
+    CHECK(screen_has(app, "CLICKS 2"));
+    host.set_running(true);                         // ... the next start clears it
+    pump();
+    CHECK(screen_has(app, "CLICKS 0"));
+    host.add_audio_overruns(5000);
+    CHECK(screen_has(app, "CLICKS 999"));           // held at three digits: it fits the line
+    setup_page(app, false);
+    host.set_running(false);
+    post_cmd(Cmd::stop, 1);                         // the overruns raised the guard: start over
+    pump();
+}
+
+// An overrun Enaga counted raises the CPU guard at once, whatever the load figure read: the
+// user heard a click (core/cpuguard.hpp).
+TEST(ui_an_overrun_raises_the_cpu_guard_at_once) {
+    fresh();
+    FakeHost &host = FakeHost::the();
+    host.set_audio_load(200);
+    pump(20);
+    CHECK_EQ(app_engine().cpu_guard_level(), 0);
+    host.add_audio_overruns(1);
+    pump();
+    CHECK_EQ(app_engine().cpu_guard_level(), 1);
+    pump(20);
+    CHECK_EQ(app_engine().cpu_guard_level(), 1);    // one overrun, one level
+    post_cmd(Cmd::stop, 1);
+    pump();
+    host.set_audio_load(0);
+    CHECK_EQ(app_engine().cpu_guard_level(), 0);
+}
+
 // The `ld <avg> <max>` log lines: one per BAR, averaged and maxed, in ONE burst of four after a
 // track freezes or comes back, while the transport runs, skipping the part bar the change lands
 // in and one whole bar after it. Not after PLAY or a pattern change: Enaga's log ring keeps

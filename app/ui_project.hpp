@@ -633,6 +633,17 @@
         paint::small_text(canvas.data(), 0, 97, "SETTINGS: FUNC+POWER", 10);
         // BENCH (app/ui_bench.hpp): the unit's load figures to the card.
         paint::small_text(canvas.data(), 0, 105, "OK TWICE: BENCH", 12);
+        // And beside it, CLICKS: the blocks Enaga counted as overruns since PLAY (0.6.0), each
+        // one heard. MAX says how close the load came; this says whether it got there. Lit when
+        // there are any.
+        {
+            const uint32_t clicks = setup_clicks();
+            out = line;
+            append(out, "CLICKS ");
+            append_number(out, clicks > 999u ? 999u : clicks);
+            *out = 0;
+            paint::small_text(canvas.data(), 80, 105, line, clicks != 0 ? 15 : 10);
+        }
         out = line;
         append(out, "D: BENCH BARS ");
         append_number(out, uint32_t(bench_bars_));
