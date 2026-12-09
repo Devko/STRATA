@@ -3961,17 +3961,6 @@ that lists the sample packs, and a card without `/SAMPLES/STRATA` (move it off f
 - ADD SAMPLES again: `SAMPLES ALL THERE`. Delete one WAV on a computer, then again: `ADDED 1 200
   THERE`. Move the PACKS folder off, then again: `NO SAMPLE PACK`. `____`
 
-**W140. Slow jobs in the background (5 min).** A cl6x build, Enaga 0.6.0 firmware, a card with
-a few projects.
-- Open a large project (PROJECT, PROJECTS, OK twice) and press the arrow keys while it loads:
-  the screen answers each press, with no stall at each file. The project then plays. `____`
-- ADD STARTERS on PROJECTS' file menu, on a card without the starters: `STARTERS n/m` counts up
-  smoothly and the screen answers keys meanwhile. `____`
-- RESAMPLE a 4-bar take TO FILE, and PREP's WRITE on a long sample: the screen stays live while
-  each is written; both files play back whole. `____`
-- Start an open of a large project and pick another app in the Enaga menu at once: STRATA stops
-  without `APP NOT RESPONDING`; restart it: the project that was open before is the one that
-  opens (no autosave of the half-loaded one). `____`
 **W140. Profiling on the unit (5 min, needs the PC).** Enaga 0.6.0 firmware, USB to the PC,
 nothing else on the unit's second MIDI port. In WSL, in the worktree: `tools/profile_unit.sh
 --build --label A01`.
@@ -3984,3 +3973,15 @@ nothing else on the unit's second MIDI port. In WSL, in the worktree: `tools/pro
 - Switch off and on (the card's installed STRATA comes back), PLAY, run `tools/profile_unit.sh`
   with no options: it stops with `the unit's STRATA is not the build in app.elf` and samples
   nothing (unless the card holds this very build). `____`
+
+**W141. Slow jobs in the background (5 min).** A cl6x build, Enaga 0.6.0 firmware, a card with
+a few projects.
+- Open a large project (PROJECT, PROJECTS, OK twice) and press the arrow keys while it loads:
+  the screen answers each press, with no stall at each file. The project then plays. `____`
+- ADD STARTERS on PROJECTS' file menu, on a card without the starters: `STARTERS n/m` counts up
+  smoothly and the screen answers keys meanwhile. `____`
+- RESAMPLE a 4-bar take TO FILE, and PREP's WRITE on a long sample: the screen stays live while
+  each is written; both files play back whole. `____`
+- Start an open of a large project and pick another app in the Enaga menu at once: STRATA stops
+  without `APP NOT RESPONDING`; restart it: the project that was open before is the one that
+  opens (no autosave of the half-loaded one). `____`
