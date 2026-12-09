@@ -40,6 +40,7 @@ def build(app_dir, out, name=None, app_version=1):
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     body = b"".join(p.read_bytes() for p in sorted(Path(app_dir).glob("*.cpp")))
     (out / "app.elf").write_bytes(b"ELF" + body)
+    (out / "app.map").write_bytes(b"MAP" + body)
     return {"package": b"PKG" + body + str(paths.ti_present()).encode(), "elf": out / "app.elf",
             "payload_size": len(body), "bss_size": 4, "entry": 8, "ti_sources": []}
 def main(argv=None):
@@ -168,6 +169,77 @@ def test_gcc_flags(check, enaga):
             os.environ.pop(n, None) if v is None else os.environ.update({n: v})
 
 
+APP_LD = """SECTIONS {
+    .text : { *(.text .text.* .text:*) } > APP    /* cl6x names function sections .text:NAME */
+    .rodata : { *(.rodata .rodata.*) } > APP
+}
+"""
+
+
+def test_hot_text(check, enaga, t):
+    """wrap_hot_text: the final link takes a copy of app.ld with the hot list's statements ahead
+    of the catch-all, in the list's order, for GCC's and cl6x's section names; unknown shapes of
+    app.ld, other commands and STRATA_HOT_TEXT=off link as Enaga does."""
+    import types
+    os.environ["ENAGA_ROOT"] = str(enaga)
+    sys.path.insert(0, str(STRATA / "tools"))
+    import enaga_cached
+    hot = t / "hot.txt"
+    hot.write_text("# comment\n_ZN6strata6Engine7processEPKfPfm\nstrata_svf_block  # a C loop\n\n"
+                   "libgcc.a:_divsi3.o\nbad name(\n_ZN6strata3Hat3runEPfi.part.0\n")
+    saved = os.environ.get("STRATA_HOT_TEXT")
+    try:
+        os.environ["STRATA_HOT_TEXT"] = str(hot)
+        names = enaga_cached.hot_text_names()
+        check(names == ["_ZN6strata6Engine7processEPKfPfm", "strata_svf_block", "libgcc.a:_divsi3.o",
+                        "_ZN6strata3Hat3runEPfi.part.0"],
+              "the hot list: comments, blank lines and names a linker script cannot hold are left out")
+        pats = enaga_cached.hot_text_patterns(names)
+        check(pats == ["*(.text._ZN6strata6Engine7processEPKfPfm)", "*(.text.strata_svf_block)",
+                       "*(.text:strata_svf_block)", "*libgcc.a:_divsi3.o(.text)",
+                       "*(.text._ZN6strata3Hat3runEPfi.part.0)"],
+              "a C name matches GCC's .text.NAME and cl6x's .text:NAME, a mangled one GCC's only")
+        script = enaga_cached.hot_text_script(APP_LD, names)
+        body = script.split(".text : {")[1].split("}")[0]
+        order = [body.index(p) for p in pats] + [body.index(enaga_cached.HOT_TEXT_ANCHOR)]
+        check(order == sorted(order) and script.count(enaga_cached.HOT_TEXT_ANCHOR) == 1,
+              "the hot statements come first in .text, in order, and the catch-all stays")
+        check(script.replace(body, "") == APP_LD.replace(APP_LD.split(".text : {")[1].split("}")[0], ""),
+              "nothing outside .text's statements changes")
+        check(enaga_cached.hot_text_script(APP_LD.replace(" .text:*", ""), names) is None,
+              "an app.ld without the catch-all statement is not touched")
+        check(enaga_cached.hot_text_script(APP_LD, []) is None, "an empty list changes nothing")
+
+        calls = []
+        ld = t / "app.ld"
+        ld.write_text(APP_LD)
+        build_app = types.SimpleNamespace(LD=Path("/tc/bin/tic6x-elf-ld"),
+                                          run=lambda args, cwd: calls.append(list(map(str, args))))
+        enaga_cached.wrap_hot_text(build_app, None)
+        enaga_cached.wrap_hot_text(build_app, None)          # wrapping twice wraps once
+        out = t / "out"
+        out.mkdir()
+        build_app.run([build_app.LD, "-EL", "-T", ld, "-o", out / "app.elf", "a.o"], out)
+        build_app.run(["/tc/bin/tic6x-elf-objcopy", "-O", "binary", out / "app.elf", out / "app.raw"], out)
+        check(calls[0][3] == str(out / "app.hot.ld") and calls[0][:3] + calls[0][4:] ==
+              ["/tc/bin/tic6x-elf-ld", "-EL", "-T", "-o", str(out / "app.elf"), "a.o"],
+              "the link takes app.hot.ld in app.ld's place, every other argument as it was")
+        check((out / "app.hot.ld").read_text() == script, "app.hot.ld is hot_text_script's")
+        check(calls[1][0].endswith("objcopy") and len(calls[1]) == 5, "other commands run as they are")
+        os.environ["STRATA_HOT_TEXT"] = "off"
+        build_app.run([build_app.LD, "-T", ld, "a.o"], out)
+        check(calls[2][2] == str(ld), "STRATA_HOT_TEXT=off links with Enaga's app.ld")
+        os.environ["STRATA_HOT_TEXT"] = str(t / "missing.txt")
+        check(enaga_cached.hot_text_names() == [], "a missing list is no list")
+        os.environ.pop("STRATA_HOT_TEXT")
+        default = enaga_cached.hot_text_names()
+        check(default == (enaga_cached.hot_text_names() if enaga_cached.HOT_TEXT.exists() else []) and
+              all(enaga_cached._HOT_NAME.fullmatch(n) for n in default),
+              "the checked-in list (tools/hot_text.txt) parses")
+    finally:
+        os.environ.pop("STRATA_HOT_TEXT", None) if saved is None else os.environ.update(STRATA_HOT_TEXT=saved)
+
+
 def main():
     failures = []
 
@@ -220,6 +292,8 @@ def main():
         out.unlink()
         run("build_app", str(stage), "-o", str(out), "--name", "STRATA")
         check(builds() == 1 and out.read_bytes() == first, "the same inputs hit, with the same bytes")
+        link_map = stage / "build" / "app.map"
+        check(link_map.read_bytes() == b"MAPint x;", "a hit leaves the link map of the build it stored")
 
         (stage / "build").mkdir(exist_ok=True)
         (stage / "build" / "junk.txt").write_text("output, not input")
@@ -259,15 +333,29 @@ def main():
         run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_TI_FLAGS="--fp_mode=relaxed")
         check(builds() == 10, "the build without them still hits")
 
+        hot = t / "hot.txt"
+        hot.write_text("_ZN6strata6Engine7processEPKfPfm\n")
+        run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_HOT_TEXT=str(hot),
+            STRATA_TI_FLAGS="--fp_mode=relaxed")
+        check(builds() == 11, "a hot list is an input: a build with one misses")
+        hot.write_text("strata_svf_block\n_ZN6strata6Engine7processEPKfPfm\n")
+        run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_HOT_TEXT=str(hot))
+        check(builds() == 12, "and so is its order")
+        run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_HOT_TEXT=str(hot))
+        check(builds() == 12, "the same list hits")
+        run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_HOT_TEXT="off",
+            STRATA_TI_FLAGS="--fp_mode=relaxed")
+        check(builds() == 12, "STRATA_HOT_TEXT=off is the key of a build without a list")
+
         run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_ENAGA_CACHE="off")
-        check(builds() == 11, "STRATA_ENAGA_CACHE=off always builds")
+        check(builds() == 13, "STRATA_ENAGA_CACHE=off always builds")
 
         # emulate: the app hits the cache tools/build.sh filled, the firmware is built once, and a
         # second $ENAGA_BUILD (a parallel scenario) reuses both.
         r1 = run("emulate", str(stage))
         r2 = run("emulate", str(stage), ENAGA_BUILD=str(t / "build2"))
         fw = int((t / "fwcount").read_text())
-        check(builds() == 11, "emulate reuses the app tools/build.sh built")
+        check(builds() == 13, "emulate reuses the app tools/build.sh built")
         check(fw == 1, "the firmware is built once for two build folders")
         check(r1.stdout == r2.stdout and '"fw_elf": "FW"' in r2.stdout and
               '"elf_exists": true' in r2.stdout, "a cached firmware result points at real files")
@@ -285,6 +373,7 @@ def main():
 
         test_ti_flags(check, enaga)
         test_gcc_flags(check, enaga)
+        test_hot_text(check, enaga, t)
 
     print(f"{'all pass' if not failures else str(len(failures)) + ' failed'}")
     return 1 if failures else 0

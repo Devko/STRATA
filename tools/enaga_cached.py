@@ -32,6 +32,7 @@ import importlib
 import json
 import os
 import pickle
+import re
 import shutil
 import sys
 import tempfile
@@ -85,6 +86,87 @@ def gcc_flags(src):
 def ti_flags_except():
     skip = os.environ.get("STRATA_TI_FLAGS_EXCEPT")
     return list(TI_FLAGS_EXCEPT) if skip is None else skip.split()
+
+
+# Hot code first. Enaga's app.ld places .text file by file, in link order, so the ~140 functions
+# one audio block runs lie spread over 2.4 MB: on the unit they evict each other in L1P (32 KiB,
+# direct-mapped) and use L2's 128-byte lines poorly. tools/hot_text.txt (written by
+# tools/hot_text.py from an emulator trace of audio blocks) names them in the order a block first
+# runs them; the final link gets a copy of app.ld with one input-section statement per name ahead
+# of the catch-all, so they land together at the start of .text, in that order. Nothing else in
+# the image changes: the same output sections, the same package. A name is a function section
+# without its ".text." (GCC); a C name also matches cl6x's ".text:NAME"; "lib.a:member.o" is an
+# archive member's plain .text (libgcc). A name that matches nothing places nothing.
+# STRATA_HOT_TEXT=off links as Enaga does; STRATA_HOT_TEXT=FILE uses another list.
+HOT_TEXT = HERE / "hot_text.txt"
+HOT_TEXT_ANCHOR = "*(.text .text.* .text:*)"
+_HOT_NAME = re.compile(r"[A-Za-z_.$][\w.$]*(\.a:[\w.$-]+\.o)?")
+_C_NAME = re.compile(r"[A-Za-z_][\w]*")
+
+
+def hot_text_names():
+    """The hot list in force: [] when off, or when the file is missing."""
+    chosen = os.environ.get("STRATA_HOT_TEXT", "on")
+    if chosen == "off":
+        return []
+    path = HOT_TEXT if chosen in ("", "on") else Path(chosen)
+    if not path.exists():
+        return []
+    names = []
+    for line in path.read_text().splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line and _HOT_NAME.fullmatch(line):
+            names.append(line)
+    return names
+
+
+def hot_text_patterns(names):
+    """Input-section statements for the names, one name's in a row, in the list's order."""
+    out = []
+    for name in names:
+        if ".a:" in name:
+            archive, member = name.split(":", 1)
+            out.append(f"*{archive}:{member}(.text)")
+            continue
+        out.append(f"*(.text.{name})")
+        if _C_NAME.fullmatch(name) and not name.startswith("_Z"):
+            out.append(f"*(.text:{name})")
+    return out
+
+
+def hot_text_script(app_ld, names):
+    """app.ld's text with the hot statements ahead of its catch-all .text statement, or None when
+    the script has no such statement exactly once (another Enaga's app.ld: link as Enaga does)."""
+    if not names or app_ld.count(HOT_TEXT_ANCHOR) != 1:
+        return None
+    hot = "\n        ".join(hot_text_patterns(names))
+    return app_ld.replace(HOT_TEXT_ANCHOR, f"/* STRATA hot text (tools/hot_text.txt) */\n        {hot}\n"
+                                           f"        {HOT_TEXT_ANCHOR}")
+
+
+def wrap_hot_text(build_app, paths):
+    """build_app.run with the final link's -T app.ld swapped for hot_text_script()'s copy, written
+    beside the objects (app.hot.ld). Every other command runs as it is."""
+    if not all(hasattr(build_app, n) for n in ("run", "LD")) or getattr(build_app.run, "hot_text", False):
+        return
+    real = build_app.run
+
+    def run(args, cwd):
+        args = list(args)
+        names = hot_text_names()
+        if names and args and str(args[0]) == str(build_app.LD) and "-T" in args[:-1]:
+            at = args.index("-T") + 1
+            script = hot_text_script(Path(args[at]).read_text(), names)
+            if script is None:
+                _say(f"hot text not placed: {Path(args[at]).name} has no single {HOT_TEXT_ANCHOR}")
+            else:
+                hot = Path(cwd) / "app.hot.ld"
+                hot.write_text(script)
+                args[at] = hot
+        return real(args, cwd)
+
+    run.hot_text = True
+    build_app.run = run
 
 
 def is_strata_source(src):
@@ -296,6 +378,7 @@ def wrap_ti_flags(build_app, paths):
 
 def wrap_build_app(build_app, paths):
     wrap_ti_flags(build_app, paths)
+    wrap_hot_text(build_app, paths)
     real = build_app.build
     precompile = wrap_compile(build_app, paths) if os.environ.get("STRATA_OBJ_CACHE", "on") != "off" else None
 
@@ -306,11 +389,14 @@ def wrap_build_app(build_app, paths):
         # build_app takes neither (0.4.0) or only checks (0.5.0)
         if cache_root() is None or checks or loops:
             return real(app_dir, out, name, app_version, **extra)
-        h = hashlib.sha256(b"strata build_app cache v1\n")
+        h = hashlib.sha256(b"strata build_app cache v2\n")   # v2: entries keep app.map
         h.update(f"args {name} {app_version}\n".encode())
         if os.environ.get("STRATA_GCC_FLAGS"):
             h.update(f"gcc flags {os.environ['STRATA_GCC_FLAGS']}|{os.environ.get('STRATA_GCC_FLAGS_EXCEPT', '')}|"
                      f"{os.environ.get('STRATA_GCC_FLAGS_ONLY', '')}\n".encode())
+        hot = hot_text_names()
+        if hot:                                     # no list: the key of a build without one
+            h.update(("hot text\n" + "\n".join(hot) + "\n").encode())
         _hash_tree(h, app_dir, "app")
         _hash_tree(h, ENAGA / "include", "include")
         _hash_tree(h, ENAGA / "runtime", "runtime")
@@ -325,6 +411,10 @@ def wrap_build_app(build_app, paths):
             meta = json.loads((entry / "meta.json").read_text())
             out.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(entry / "app.elf", out / "app.elf")
+            # the link map too (tools/hot_text.py reads it), and never a map of another build
+            (out / "app.map").unlink(missing_ok=True)
+            if (entry / "app.map").exists():
+                shutil.copyfile(entry / "app.map", out / "app.map")
             _say(f"app build cached ({key[:12]})")
             return {**meta, "package": (entry / "package.bin").read_bytes(), "elf": out / "app.elf"}
         if precompile is not None:
@@ -334,6 +424,9 @@ def wrap_build_app(build_app, paths):
         def write(folder):
             (folder / "package.bin").write_bytes(result["package"])
             shutil.copyfile(result["elf"], folder / "app.elf")
+            link_map = Path(result["elf"]).with_name("app.map")
+            if link_map.exists():
+                shutil.copyfile(link_map, folder / "app.map")
             meta = {k: v for k, v in result.items() if k not in ("package", "elf")}
             (folder / "meta.json").write_text(json.dumps(meta))
 
