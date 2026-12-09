@@ -24,6 +24,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=tools/env.sh
 source tools/env.sh
+# shellcheck source=tools/usb_python.sh
+source tools/usb_python.sh
 
 MODE=run
 BUILD=0
@@ -59,43 +61,17 @@ case "$NAME" in
     ''|*[!A-Z0-9_]*) echo "error: $PACKAGE has no app name in its header: is it an APP.ENA?" >&2; exit 1 ;;
 esac
 
-# The Enaga version the pin builds against: firmware/build.py's VERSION = (0, 5, 0).
-PINNED=$(sed -n 's/^VERSION = (\([0-9]*\), *\([0-9]*\), *\([0-9]*\)).*/\1.\2.\3/p' "$ENAGA_ROOT/firmware/build.py")
+PINNED=$(strata_pinned_enaga)
 [ -n "$PINNED" ] || { echo "error: no VERSION in $ENAGA_ROOT/firmware/build.py" >&2; exit 1; }
 TOOL="$ENAGA_ROOT/tools/usb_debug.py"
 [ -f "$TOOL" ] || { echo "error: no $TOOL: Enaga before 0.5.0 cannot send apps" >&2; exit 1; }
 
-# Which Python reaches the MIDI ports, and the paths as it sees them.
-if [ -n "${STRATA_USB_PYTHON:-}" ]; then
-    read -r -a PY <<<"$STRATA_USB_PYTHON"
-elif grep -qi microsoft /proc/version 2>/dev/null; then
-    if command -v py.exe >/dev/null 2>&1; then PY=(py.exe -3)
-    elif command -v python.exe >/dev/null 2>&1; then PY=(python.exe)
-    else
-        echo "error: no Windows Python (py.exe or python.exe) on WSL's PATH; WSL cannot see MIDI ports" >&2
-        echo "       install Python for Windows, or set STRATA_USB_PYTHON" >&2
-        exit 1
-    fi
-else
-    PY=(python3)
-fi
-host_path() {
-    case "${PY[0]}" in
-        *.exe) wslpath -w "$(realpath "$1")" ;;
-        *)     realpath "$1" ;;
-    esac
-}
-TOOLS_HOST=$(host_path "$ENAGA_ROOT/tools")
-PACKAGE_HOST=$(host_path "$PACKAGE")
-SENDER_HOST=$(host_path tools/send_app.py)
-
-if ! "${PY[@]}" -c 'import rtmidi' >/dev/null 2>&1; then
-    case "${PY[0]}" in
-        *.exe) echo "error: ${PY[*]} has no python-rtmidi: in a Windows shell, py -m pip install python-rtmidi" >&2 ;;
-        *)     echo "error: ${PY[*]} has no python-rtmidi: pip install python-rtmidi" >&2 ;;
-    esac
-    exit 1
-fi
+# Which Python reaches the MIDI ports (tools/usb_python.sh), and the paths as it sees them.
+strata_usb_python || exit 1
+PY=("${USB_PY[@]}")
+TOOLS_HOST=$(strata_usb_path "$ENAGA_ROOT/tools")
+PACKAGE_HOST=$(strata_usb_path "$PACKAGE")
+SENDER_HOST=$(strata_usb_path tools/send_app.py)
 
 SIZE=$(stat -c %s "$PACKAGE")
 WHEN=$(date -r "$PACKAGE" '+%Y-%m-%d %H:%M')
