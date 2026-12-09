@@ -1,5 +1,5 @@
 diff --git a/emulator/core/cache.h b/emulator/core/cache.h
-index 4b7f42d..690300b 100644
+index 4b7f42d..9ca39fb 100644
 --- a/emulator/core/cache.h
 +++ b/emulator/core/cache.h
 @@ -1,6 +1,8 @@
@@ -11,7 +11,7 @@ index 4b7f42d..690300b 100644
  #include <unordered_map>
  #include <vector>
  
-@@ -11,13 +13,31 @@
+@@ -11,13 +13,36 @@
  //   L2   four ways, 128-byte lines, allocates on a read or a write miss (4.3.2)
  //   both replace the least recently used line of the set
  //
@@ -19,8 +19,10 @@ index 4b7f42d..690300b 100644
 -// modes, L1P, the write buffer's merging, and a DMA or host write to a line the cache holds (the cache would then
 +//   L1P  direct-mapped, 32-byte lines (one fetch packet); a miss reads the line from L2 like a data load (SPRUFK5A ch. 2)
 +//
-+// The sizes are the guest's own L1PCFG, L1DCFG and L2CFG modes and the cacheable regions its MAR bits. Not modelled:
-+// freeze modes, the write buffer's merging, and a DMA or host write to a line the cache holds (the cache would then
++// The sizes are the guest's own L1PCFG, L1DCFG and L2CFG modes and the cacheable regions its MAR bits. L2's freeze
++// mode (L2CFG.L2CC = 1, SPRUFK5A 4.3.5; SYS/BIOS Cache_setMode writes bit 3): hits are served as usual (a write hit
++// still dirties its line) and a miss allocates nothing, so nothing is evicted; a read miss reads DDR, a write miss
++// goes to DDR. Not modelled: L1P's and L1D's freeze modes, the write buffer's merging, and a DMA or host write to a line the cache holds (the cache would then
  // hold stale data on the chip; here the line just stays valid).
 +//
 +// Contexts (optional): with two marker PCs set (context_markers), a fetch of the entry marker starts context 1 (an
@@ -37,7 +39,10 @@ index 4b7f42d..690300b 100644
 +    enum Count { FETCHES, L1P_MISSES, L1P_SEQ_MISSES, L2_CODE_MISSES, LOADS, STORES, L1D_LOAD_MISSES,
 +                 L1D_STORE_MISSES, L2_LOAD_MISSES, L2_STORE_MISSES, L2_WRITEBACKS, L1D_VICTIMS, UNCACHED,
 +                 L1P_MISSES_OTHER, L2_CODE_MISSES_OTHER, L2_DATA_MISSES_OTHER, L1D_MISSES_OTHER,
-+                 LINES_L1P, LINES_L2_CODE, LINES_L1D, LINES_L2_DATA, CLASS_CYCLES, START_CYCLE, END_CYCLE, COUNTS };
++                 LINES_L1P, LINES_L2_CODE, LINES_L1D, LINES_L2_DATA, CLASS_CYCLES, START_CYCLE, END_CYCLE,
++                 // L2 frozen: read misses (code or data, also in L2_*_MISSES), write misses (in no other count: no
++                 // line is filled), and the cycles with no packet issued (IDLE, a megamodule sleep).
++                 L2_FROZEN_READS, L2_FROZEN_WRITES, IDLE_CYCLES, COUNTS };
 +    // Per fetch-packet rows with code counts and the context split: FETCHES .. UNCACHED.
 +    static constexpr unsigned ROW_COUNTS = UNCACHED + 1;
 +    using Counts = std::array<uint64_t, COUNTS>;
@@ -45,7 +50,7 @@ index 4b7f42d..690300b 100644
  private:
      struct Level {
          unsigned ways, shift; uint32_t sets = 0;
-@@ -49,52 +69,160 @@ private:
+@@ -49,52 +74,175 @@ private:
              }
          }
      };
@@ -69,7 +74,7 @@ index 4b7f42d..690300b 100644
 +    // Code marked by code_class (32-byte granules of DDR): the cycles from the issue of a packet there to the next
 +    // issue are counted as CLASS_CYCLES (say, the loops another compiler would build).
 +    std::vector<bool> code_marked;
-+    uint64_t last_issue = 0; bool last_marked = false;
++    uint64_t last_issue = 0, last_any = 0; bool last_marked = false;
 +    void count(unsigned what, uint64_t n = 1) { live[context][what] += n; }
 +    void touch(std::vector<uint32_t> &stamps, uint32_t index, unsigned what) {
 +        if (stamps[index] != stretch) { stamps[index] = stretch; count(what); }
@@ -86,12 +91,14 @@ index 4b7f42d..690300b 100644
          if (auto *line = l2.find(address)) { line->dirty |= store; return; }
 -        ++(store ? row.l2_store_misses : row.l2_load_misses);
 -        if (l2.sets && l2.allocate(address, store).dirty) row.l2_writebacks++;
++        if (l2_frozen && l2.sets && store) { count(L2_FROZEN_WRITES); return; }   // to DDR, no line filled
++        if (l2_frozen && l2.sets) count(L2_FROZEN_READS);
 +        if (code) { row[L2_CODE_MISSES]++; count(L2_CODE_MISSES); if (other(evictor_l2, address, 7)) count(L2_CODE_MISSES_OTHER); }
 +        else {
 +            ++row[store ? L2_STORE_MISSES : L2_LOAD_MISSES]; count(store ? L2_STORE_MISSES : L2_LOAD_MISSES);
 +            if (other(evictor_l2, address, 7)) count(L2_DATA_MISSES_OTHER);
 +        }
-+        if (!l2.sets) return;
++        if (!l2.sets || l2_frozen) return;
 +        auto old = l2.allocate(address, store);
 +        evicted(evictor_l2, old, 7);
 +        if (old.dirty) { row[L2_WRITEBACKS]++; count(L2_WRITEBACKS); }
@@ -131,6 +138,9 @@ index 4b7f42d..690300b 100644
 +    // through L1P (a packet in a loop buffer is not fetched and does not come here). Called once per issue.
 +    void fetch(uint32_t pc, uint32_t next, uint64_t cycle) {
 +        if (last_marked) count(CLASS_CYCLES, cycle - last_issue);
++        // No packet for a long while: the core slept (IDLE) until an interrupt. Counted where it slept.
++        if (cycle - last_any > IDLE_GAP) count(IDLE_CYCLES, cycle - last_any);
++        last_any = cycle;
 +        last_issue = cycle; last_marked = !code_marked.empty() && ddr(pc) && code_marked[(pc - DDR) >> 5];
 +        if (pc == enter_pc && enter_pc) { if (context == 0) { close(cycle); main_before = live[0]; open(1, cycle); } }
 +        else if (pc == exit_pc && exit_pc && context == 1) {
@@ -169,7 +179,17 @@ index 4b7f42d..690300b 100644
      void l1d_mode(uint32_t mode) { l1d.resize(l1d_bytes(mode)); }
 -    void l2_mode(uint32_t mode) { l2.resize(l2_bytes(mode)); l2_ram = l2_bytes(mode) < 262144; }
 -    void clear() { rows.clear(); }
++    bool l2_frozen = false;
++    static constexpr uint64_t IDLE_GAP = 64;
++    // The guest wrote L2CFG: a new L2MODE resizes (and so empties) L2; the same mode with another L2CC only freezes or
++    // thaws it, which keeps every line.
++    void l2_config(uint32_t value) {
++        if (l2_mode_now != (value & 7)) l2_mode(value & 7);
++        l2_frozen = ((value >> 3) & 3) == 1;
++    }
++    uint32_t l2_mode_now = 0xffffffffu;
 +    void l2_mode(uint32_t mode) {
++        l2_mode_now = mode;
 +        // What-if knob (not the chip): SMPLTREK_CACHE_L2_WAYS changes L2's associativity at the same size.
 +        if (const char *w = std::getenv("SMPLTREK_CACHE_L2_WAYS")) l2.ways = unsigned(std::atoi(w));
 +        l2.resize(l2_bytes(mode)); l2_ram = l2_bytes(mode) < 262144;
@@ -220,10 +240,10 @@ index 4b7f42d..690300b 100644
      uint32_t l2_size() const { return l2.sets * 4 * 128; }
  };
 diff --git a/emulator/core/core.cpp b/emulator/core/core.cpp
-index 71b2171..a4defaf 100644
+index 71b2171..7d61e3e 100644
 --- a/emulator/core/core.cpp
 +++ b/emulator/core/core.cpp
-@@ -496,6 +496,7 @@ public:
+@@ -496,13 +496,15 @@ public:
      uint64_t held[2] = {0, 0};
      void cache_configure() {
          data_cache.l1d_mode(board.cache_register(0x40) & 7); data_cache.l2_mode(board.cache_register(0) & 7);
@@ -231,9 +251,10 @@ index 71b2171..a4defaf 100644
          for (unsigned index = 0; index < 256; index++) data_cache.cacheable[index] = board.cache_register(0x8000 + index * 4) & 1;
      }
      // The guest wrote a cache control register (SPRUFK5A Tables 3-4, 3-5, 4-5, 4-6). A block operation starts with
-@@ -503,6 +504,7 @@ public:
+     // the write of its word count, in 32-bit words from the base address written before it.
      void cache_written(uint32_t off, uint32_t value) {
-         if (off == 0) return data_cache.l2_mode(value & 7);
+-        if (off == 0) return data_cache.l2_mode(value & 7);
++        if (off == 0) return data_cache.l2_config(value);
          if (off == 0x40) return data_cache.l1d_mode(value & 7);
 +        if (off == 0x20) return data_cache.l1p_mode(value & 7);
          if (off >= 0x8000) { data_cache.cacheable[(off - 0x8000) / 4] = value & 1; return; }
@@ -335,7 +356,7 @@ index 622f217..d6c05d7 100644
     4 service: A5C6 written and DA7E awaited, 5 timed out), services (A5C6 then DA7E while active), the cycle of the
     last one (or of becoming active), the counter now, the period, writes ignored under write protection, whether
 diff --git a/emulator/cpu.py b/emulator/cpu.py
-index e985ba3..a7bb2a6 100644
+index e985ba3..81a5614 100644
 --- a/emulator/cpu.py
 +++ b/emulator/cpu.py
 @@ -55,6 +55,11 @@ class CPU:
@@ -350,7 +371,7 @@ index e985ba3..a7bb2a6 100644
              "watchdog_stats": (C.c_int, [C.c_void_p, C.POINTER(C.c_uint64)]),
              "enable_board": (C.c_int, [C.c_void_p]),
              "enable_board_profile": (C.c_int, [C.c_void_p, C.c_uint32]),
-@@ -488,6 +493,57 @@ class CPU:
+@@ -488,6 +493,58 @@ class CPU:
          return dict(enabled=bool(fields[0]), l1d_bytes=fields[1], l2_bytes=fields[2], rows=rows,
                      total={name: sum(row[name] for row in rows) for name in self.CACHE_COUNTS})
  
@@ -359,7 +380,8 @@ index e985ba3..a7bb2a6 100644
 +                            "l1d_load_misses", "l1d_store_misses", "l2_load_misses", "l2_store_misses", "l2_writebacks",
 +                            "l1d_victims", "uncached", "l1p_misses_other", "l2_code_misses_other",
 +                            "l2_data_misses_other", "l1d_misses_other", "lines_l1p", "lines_l2_code", "lines_l1d",
-+                            "lines_l2_data", "class_cycles", "start_cycle", "end_cycle")
++                            "lines_l2_data", "class_cycles", "start_cycle", "end_cycle", "l2_frozen_reads",
++                            "l2_frozen_writes", "idle_cycles")
 +
 +    def cache_context(self, enter_pc, exit_pc):
 +        """Fetching `enter_pc` starts context 1 and fetching `exit_pc` ends it (an interrupt handler's entry and
