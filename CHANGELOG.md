@@ -104,6 +104,11 @@ the project file format or the controls.
 
 ### Fixed
 
+- **SAMPLE clicked where a window is cut inside its file.** A one-shot cut by LEN, a slice or a
+  zone's END stopped on whatever value it had reached, a loop jumped from its end to its start,
+  and a reversed cut started on a step. A cut end fades over 1.3 ms, a loop's seam crossfades into
+  the frames before its start (up to 10 ms), and a reversed cut start fades in over 0.33 ms. A
+  forward start, a loop under 11 ms and a whole file play as they did.
 - **KICK's choke let a held hit come back.** With HLD up (HEAVY, FAT), a hit cut by CHK returned
   at full level when the choke's fade ended and rang under the next hit until HLD ran out. A
   choke cuts it for good, so HEAVY and FAT stop at the next beat as their descriptions say.

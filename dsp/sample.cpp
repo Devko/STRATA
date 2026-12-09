@@ -74,6 +74,39 @@ constexpr float kInvFracScale = 1.0f / kFracScale;
 constexpr float kStepMin = 1.0f / 64.0f;
 constexpr float kStepMax = 32.0f;
 
+// --- Edges: the declick at a cut window ------------------------------------------------------
+//
+// A window that ends inside its file (LEN, a slice, a zone's END) used to stop on whatever value
+// the read had reached, and a loop to jump from its end to its start: a step, heard as a click
+// (engine review, 2026-12-09: a 110 Hz sine cut by LEN, a burst 15 dB under the tone's peak; a
+// loop's seam, 7 dB). Three fixes, at control rate but for a short pass in the blocks that hold
+// them:
+//
+//   - a one-shot whose window ends inside its file fades out over its last kEndFade samples;
+//   - a loop crossfades its last kLoopXfadeMax source frames (at most a quarter of the window)
+//     into the frames just before its start, so the seam lands on the start's own value; with no
+//     such frames in the file (START at the file's first frame) it fades out instead, if its end
+//     is inside the file;
+//   - a reversed window whose first frame read is inside its file (its end, cut by LEN, a slice
+//     or a zone's END) fades in over its first kStartFade samples: 0.33 ms. A forward start is
+//     START, a slice's or a zone's own, chosen to begin on, and plays as it is: ATK 0 is no
+//     attack, because a one-shot's transient is the sound (docs/ENAGA_API.md, "Gotchas").
+//
+// A file played whole -- START at its first frame, LEN to its end, looped or not -- is untouched,
+// bit for bit: its edges are the file's own. The per-sample passes are cl6x loops
+// (sampleloops.ti.c): a gain ramp, and a crossfade against a second read of the source.
+constexpr uint8_t kEdgeNone = 0;
+constexpr uint8_t kEdgeFade = 1;
+constexpr uint8_t kEdgeXfade = 2;
+constexpr int kEndFade = 64;                // 1.33 ms at 48 kHz, in output samples
+constexpr int kStartFade = 16;              // 0.33 ms
+constexpr float kInvStartFade = 1.0f / float(kStartFade);
+constexpr float kLoopXfadeMax = 480.0f;     // 10 ms of source frames at 48 kHz
+// A loop shorter than this (10.7 ms at 48 kHz) is a waveform more than a loop -- its seam is part
+// of its tone -- and keeps its seam as it is. A longer one fades or crossfades over at most a
+// quarter of itself.
+constexpr int32_t kLoopEdgeMin = 512;
+
 // A release so STOP-once leaves something to hear. Short, because a sampler's tail is the
 // sample's own: this is a declick, not an effect. It is REL at 0 (the ASR page); REL up runs on
 // to 8 s, the VAs' top, so a held sample can fade like a pad.
@@ -129,6 +162,18 @@ inline float read4(const int16_t *p, int stride, float t) {
 inline int32_t run_end(int32_t pos, uint32_t frac, int32_t istep, uint32_t fstep, int k) {
     const uint32_t j = uint32_t(k - 1);
     return pos + int32_t(j) * istep + int32_t((frac + j * fstep) >> kFracBits);
+}
+
+// The position k samples on from (pos, frac), the fraction kept: run_end's arithmetic.
+inline void walk(int32_t &pos, uint32_t &frac, int32_t istep, uint32_t fstep, int k) {
+    const uint32_t f = frac + uint32_t(k) * fstep;
+    pos += int32_t(k) * istep + int32_t(f >> kFracBits);
+    frac = f & kFracMask;
+}
+
+// How far (pos, frac) is from the window's end, in source frames.
+inline float to_end(int32_t len, int32_t pos, uint32_t frac) {
+    return float(len - pos) - float(int32_t(frac)) * kInvFracScale;
 }
 
 // out += gain * in with gain walking by step each sample: the ramp a stolen voice fades out
@@ -783,6 +828,36 @@ void Sampler::start(Voice &v) {
     v.safe_lo = lo < 0 ? 0 : lo;
     v.safe_hi = hi > len - 1 ? len - 1 : hi;
 
+    // The edges (Edges, above): the file this window is cut from, its first and last frame.
+    int32_t file_lo = 0, file_hi = last;
+    if (v.zone >= 0) {
+        file_lo = zones_[v.zone].file_base;
+        file_hi = file_lo + zones_[v.zone].file_frames - 1;
+    }
+    // In playing order: the frame a start reads first and the one an end reads last.
+    const int32_t from = v.dir > 0 ? file_lo : file_hi;
+    const int32_t to = v.dir > 0 ? file_hi : file_lo;
+    const int32_t end_frame = v.read0 + v.dir * (len - 1);
+    // Forward, the start is START, a slice's or a zone's: where the player chose to begin, often
+    // on a transient, which plays as it is (ATK 0 is no attack). Reversed, the first frame read
+    // is the window's END, a cut: that one fades in.
+    v.cut_start = v.dir < 0 && v.read0 != from;
+    v.fade_in = v.dir < 0 && (v.read0 + v.dir * v.pos) != from ? kStartFade : 0;
+    v.edge = end_frame != to && (!loop || len >= kLoopEdgeMin) ? kEdgeFade : kEdgeNone;
+    v.xfade = 0.0f;
+    v.inv_xfade = 0.0f;
+    if (loop && len >= kLoopEdgeMin) {
+        // The frames before the start in playing order, that the seam crossfades into.
+        const int32_t before = v.dir > 0 ? v.read0 - file_lo : file_hi - v.read0;
+        float xf = float(len) * 0.25f;
+        xf = xf < kLoopXfadeMax ? xf : kLoopXfadeMax;
+        if (float(before) >= xf + 3.0f && xf >= 4.0f) {
+            v.edge = kEdgeXfade;
+            v.xfade = xf;
+            v.inv_xfade = reciprocal(xf);
+        }
+    }
+
     const float velocity = float(t.velocity) * (1.0f / 127.0f);
     v.level = clamp(velocity * (t.accent ? 1.25f : 1.0f), 0.0f, 1.0f);
     v.amp.gate_on(true);
@@ -891,9 +966,15 @@ void Sampler::run(Voice &v, float *out, int n) {
         if (channels_ == 2) generate_stream<2>(v, istep, fstep, voice_, n);
         else generate_stream<1>(v, istep, fstep, voice_, n);
     } else if (channels_ == 2) {
+        const int32_t pos = v.pos;
+        const uint32_t frac = v.frac;
         generate<2>(v, istep, fstep, inv_step, voice_, n);
+        declick<2>(v, pos, frac, istep, fstep, step, inv_step, voice_, n);
     } else {
+        const int32_t pos = v.pos;
+        const uint32_t frac = v.frac;
         generate<1>(v, istep, fstep, inv_step, voice_, n);
+        declick<1>(v, pos, frac, istep, fstep, step, inv_step, voice_, n);
     }
 
     v.amp.render(env_, n, amp_shape_);
@@ -978,6 +1059,87 @@ void Sampler::generate(Voice &v, int32_t istep, uint32_t fstep, float inv_step, 
         }
     }
     while (i < n) dst[i++] = 0.0f;      // the window ended inside this slice
+}
+
+// The declick (Edges, at the top): over dst[0..n), which generate() has just filled from window
+// position (pos, frac). Nothing unless the block holds a fade: a start still fading in, or the
+// window's end within reach. Then the block is walked run by run -- the samples up to the end or a
+// loop's wrap, over which the position moves in a straight line -- and each run that holds a
+// fade takes one pass of a cl6x loop.
+template <int kCh>
+void Sampler::declick(Voice &v, int32_t pos, uint32_t frac, int32_t istep, uint32_t fstep,
+                      float step, float inv_step, float *dst, int n) {
+    if (v.fade_in == 0 && v.edge == kEdgeNone) return;
+    // A fade's length in source frames: kEndFade output samples, at most a quarter of a loop.
+    float fade_src = v.edge == kEdgeXfade ? v.xfade : float(kEndFade) * step;
+    if (v.edge == kEdgeFade && v.loop && fade_src > 0.25f * float(v.len)) fade_src = 0.25f * float(v.len);
+    const bool near_end = v.edge != kEdgeNone &&
+                          float(v.len - pos) <= float(n) * step + fade_src + 1.0f;
+    if (v.fade_in == 0 && !near_end) return;
+    const float inv_fade = reciprocal(fade_src);
+    const int stride = v.dir * kCh;
+    const int istride = int(istep) * stride;
+
+    int i = 0;
+    while (i < n) {
+        // The run: how many samples read a position inside the window from here. The estimate
+        // made exact with run_end, as generate() makes its own.
+        const int room = n - i;
+        const float left = to_end(v.len, pos, frac);
+        int m = int(left * inv_step) + 1;
+        m = m < 1 ? 1 : (m > room ? room : m);
+        while (m > 1 && run_end(pos, frac, istep, fstep, m) >= v.len) m--;
+        while (m < room && run_end(pos, frac, istep, fstep, m + 1) < v.len) m++;
+        const float last_left = left - float(m - 1) * step;   // the run's last sample's
+
+        // A start fading in and an end fading out, one gain ramp.
+        const bool fades_out = v.edge == kEdgeFade && last_left < fade_src;
+        if (v.fade_in > 0 || fades_out) {
+            const float in0 = v.fade_in > 0 ? float(kStartFade - v.fade_in) * kInvStartFade : 1.0f;
+            const float in_step = v.fade_in > 0 ? kInvStartFade : 0.0f;
+            const float end0 = fades_out ? left * inv_fade : 2.0f;
+            const float end_step = fades_out ? step * inv_fade : 0.0f;
+            strata_sample_edge_gain(dst + i, m, in0, in_step, end0, end_step);
+            v.fade_in = v.fade_in > m ? v.fade_in - m : 0;
+        }
+
+        // A loop's last frames crossfaded into the ones before its start: from the run's first
+        // sample within xfade of the end, read again at the same fraction a window earlier.
+        if (v.edge == kEdgeXfade && last_left < v.xfade) {
+            const float early = (left - v.xfade) * inv_step;
+            int j = early > 1.0f ? int(early) - 1 : 0;
+            if (j > m - 1) j = m - 1;
+            int32_t pj = pos;
+            uint32_t fj = frac;
+            walk(pj, fj, istep, fstep, j);
+            while (j < m - 1 && to_end(v.len, pj, fj) >= v.xfade) {
+                walk(pj, fj, istep, fstep, 1);
+                j++;
+            }
+            // Every tap is inside the file: start() asked for xfade + 3 frames before the start,
+            // and from here to the run's end the read is less than xfade + 1 frames before it
+            // and at most a frame past it.
+            const int k = m - j;
+            const int16_t *p = data_ + (v.read0 + v.dir * (pj - v.len)) * kCh;
+            const float w0 = 1.0f - to_end(v.len, pj, fj) * v.inv_xfade;
+            int32_t at = pj;
+            if constexpr (kCh == 2) {
+                strata_sample_read_stereo(pre_, k, p, stride, istride, &fj, fstep, &at, istep);
+            } else {
+                strata_sample_read_mono(pre_, k, p, stride, istride, &fj, fstep, &at, istep);
+            }
+            strata_sample_xfade(dst + i + j, pre_, k, w0, step * v.inv_xfade);
+        }
+
+        walk(pos, frac, istep, fstep, m);
+        i += m;
+        if (pos >= v.len) {
+            if (!v.loop) break;               // generate() zeroed the rest
+            while (pos >= v.len) pos -= v.len;
+            // A faded loop starts again from inside its file: it fades in again.
+            if (v.edge == kEdgeFade && v.cut_start) v.fade_in = kStartFade;
+        }
+    }
 }
 
 // --- the stream voice -------------------------------------------------------

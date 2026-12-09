@@ -264,6 +264,15 @@ private:
         bool sync_known = false;
         uint32_t sync_bar = 0;
         int32_t sync_into = 0;
+        // The declick at a cut window's edges (start(), declick()): what the window's end does
+        // (kEdgeNone, a fade to it, or a crossfade into the frames before the loop's start), how
+        // long that crossfade is in source frames, whether the window starts inside its file
+        // (each start of a faded loop then fades in), and how much of a fade-in is still to come.
+        uint8_t edge = 0;
+        bool cut_start = false;
+        int fade_in = 0;
+        float xfade = 0.0f;
+        float inv_xfade = 0.0f;
         Trig next{};
 
         // An Envelope with sustain 0 parks in the `sustain` stage rather than reaching `idle`
@@ -293,6 +302,10 @@ private:
     // and the mono case does not pay for a stereo sum.
     template <int kCh>
     void generate(Voice &voice, int32_t istep, uint32_t fstep, float inv_step, float *dst, int n);
+    // The declick, over dst[0..n) just generated from (pos, frac): see sample.cpp, "Edges".
+    template <int kCh>
+    void declick(Voice &voice, int32_t pos, uint32_t frac, int32_t istep, uint32_t fstep,
+                 float step, float inv_step, float *dst, int n);
     // The stream voice's: taps from the head or the fifo, by file frame.
     template <int kCh>
     void generate_stream(Voice &voice, int32_t istep, uint32_t fstep, float *dst, int n);
@@ -374,6 +387,7 @@ private:
 
     float voice_[kBlock] = {};
     float env_[kBlock] = {};
+    float pre_[kBlock] = {};       // the declick's read of the frames before a loop's start
 };
 
 }  // namespace strata

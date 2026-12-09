@@ -3988,3 +3988,7 @@ edit not saved yet (note which).
 - A SNARE track, SOUNDS TCLAP, then CRACK: the honk at 2-3 kHz turns into a broad crack. On TCLAP,
   CLAP page knob D, BND, from OFF up: the same opening, the level held. In snare mode (CLP under
   43) BND changes nothing. `____`
+- A SAMPLE track with a sustained sound (a pad or a bass note), PLY forward loop, STA 20 and LEN
+  about 10: the loop's seam no longer clicks. PLY forward, LEN about 40: the cut end fades instead
+  of stopping dead. PLY reverse, LEN 40: no click at the start. The factory LOOP's slices play as
+  they did. `____`

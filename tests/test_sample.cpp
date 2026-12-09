@@ -15,6 +15,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 
 #include <enaga/abi.h>
 #include <enaga/dsp.hpp>
@@ -501,6 +502,175 @@ TEST(sample_interpolation_is_exact_on_whole_frames) {
     for (int i = 0; i < 2048; i++) {
         CHECK_NEAR(g_out[i], float(g_mono[start + i]) * (1.0f / 32768.0f), 1e-6);
     }
+}
+
+// --- the edges of a cut window (sample.cpp, "Edges") ----------------------------------------
+//
+// A 110 Hz sine at half scale moves at most 0.5 x 2 pi x 110 / 48,000 = 0.0072 a sample, so a
+// step much over that anywhere in the output is a click: the window stopping on a value, or a
+// loop jumping from its end to its start.
+
+namespace {
+
+float largest_step(const float *x, int n) {
+    float best = 0.0f;
+    for (int i = 1; i < n; i++) {
+        const float d = x[i] - x[i - 1];
+        best = d > best ? d : (-d > best ? -d : best);
+    }
+    return best;
+}
+
+float render_bass(uint8_t sta, uint8_t len, uint8_t ply) {
+    fill_sine(g_mono, kSrcFrames, 1, 110.0f, kRate, 0.5f);
+    Sampler s;
+    s.init(kRate);
+    s.set_sample(g_mono, uint32_t(kSrcFrames), 1, kRate);
+    TrackParams p = plain();
+    p.set(1, sta);
+    p.set(2, len);
+    p.set(10, ply);
+    s.prepare(p);
+    s.trigger(hit(Sampler::kRootNote, 127, 100));
+    clear(g_out, kCapture);
+    render_blocks(s, p, g_out, kCapture / kBlk);
+    // From just after the trig's frame: a forward START inside the file begins on its own value
+    // (sample_a_forward_start_is_not_faded); what is checked here is everything after it.
+    return largest_step(g_out + 101, kCapture - 101);
+}
+
+}  // namespace
+
+TEST(sample_a_one_shot_cut_by_len_fades_out_at_its_end) {
+    // LEN 37 ends the window 0.29 s in, mid-cycle: it used to stop on whatever value it had
+    // reached, a step of a third of the tone's height. It fades over its last 64 samples.
+    CHECK(render_bass(0, 37, 0) < 0.012f);
+}
+
+TEST(sample_a_loop_from_inside_the_file_crossfades_its_seam) {
+    // START 20 and LEN 3 loop 74 ms that is not a whole number of cycles: the seam crossfades
+    // into the frames before START, so it lands on START's own value. It used to jump.
+    CHECK(render_bass(20, 3, 40) < 0.012f);
+}
+
+TEST(sample_a_loop_from_the_files_first_frame_fades_at_a_cut_seam) {
+    // START 0: no frames before the start to crossfade into. The cut end fades out instead and
+    // the loop starts again on the file's first frame, as it plays the first time.
+    CHECK(render_bass(0, 3, 40) < 0.015f);
+}
+
+TEST(sample_a_reversed_cut_window_fades_in) {
+    // Reversed, the first frame read is LEN's cut: it fades in over 16 samples, and the end
+    // (the file's first frame, a zero of the sine) needs nothing.
+    CHECK(render_bass(0, 37, 70) < 0.02f);
+    CHECK(g_out[100] == 0.0f);      // the trig's frame: the fade's first sample
+}
+
+TEST(sample_a_waveform_loop_keeps_its_seam) {
+    // A loop under 512 frames is a waveform (here 141 frames, a 340 Hz buzz): its seam is part of
+    // its tone and is left as it is, so it plays at its full level, bit for bit the old loop.
+    fill_sine(g_mono, kSrcFrames, 1, 110.0f, kRate, 0.5f);
+    Sampler s;
+    s.init(kRate);
+    s.set_sample(g_mono, uint32_t(kSrcFrames), 1, kRate);
+    TrackParams p = plain();
+    p.set(1, 40);
+    p.set(2, 0);           // LEN 0 is silence; LEN 1 of what is left is the shortest loop
+    p.set(2, 1);
+    p.set(10, 40);
+    s.prepare(p);
+    CHECK(s.play_length() < 512);
+    const int start = s.window_start();
+    const int len = s.play_length();
+    s.trigger(hit());
+    clear(g_out, kCapture);
+    render_blocks(s, p, g_out, 40);
+    for (int i = 0; i < 40 * kBlk; i++) {
+        CHECK_EQ(g_out[i], float(g_mono[start + i % len]) * (1.0f / 32768.0f));
+    }
+}
+
+TEST(sample_a_whole_file_keeps_its_own_edges_bit_for_bit) {
+    // START 0 and LEN to the end, once and looped: the file's own edges, nothing faded. At the
+    // root pitch every output sample is a source sample, through the last one and over the seam.
+    fill_ramp(g_mono, 2000, 1, -20000, 20000);
+    for (uint8_t ply : {uint8_t(0), uint8_t(40)}) {
+        Sampler s;
+        s.init(kRate);
+        s.set_sample(g_mono, 2000, 1, kRate);
+        TrackParams p = plain();
+        p.set(10, ply);
+        s.prepare(p);
+        s.trigger(hit());
+        clear(g_out, kCapture);
+        render_blocks(s, p, g_out, 100);
+        const int n = ply == 0 ? 2000 : 6000;
+        for (int i = 1; i < n - 1; i++) {
+            CHECK_EQ(g_out[i], float(g_mono[i % 2000]) * (1.0f / 32768.0f));
+        }
+    }
+}
+
+TEST(sample_the_edges_read_nothing_outside_the_file_at_any_pitch) {
+    // The crossfade reads the frames before a loop's start without the guarded path's clamps
+    // (sample.cpp, "Edges"). Here the file sits between two guards of full-scale noise and holds
+    // a quiet sine: any tap outside it would show as a sample far over the sine's level. Every
+    // play mode, windows from the file's edges inward, notes from four octaves down to three up.
+    constexpr int kGuard = 64;
+    constexpr int kFrames = 6000;
+    static int16_t buffer[(kFrames + 2 * kGuard) * 2];
+    static float x[kBlk * 120];
+    for (int ch = 1; ch <= 2; ch++) {
+        for (int i = 0; i < (kFrames + 2 * kGuard) * ch; i++) {
+            buffer[i] = int16_t((i * 7919) % 2 == 0 ? 32000 : -32000);
+        }
+        int16_t *file = buffer + kGuard * ch;
+        for (int i = 0; i < kFrames; i++) {
+            const float v = 3000.0f * enaga::dsp::sin_turns(float(i) * (330.0f / kRate));
+            for (int c = 0; c < ch; c++) file[i * ch + c] = int16_t(v);
+        }
+        for (uint8_t ply : {uint8_t(0), uint8_t(40), uint8_t(70), uint8_t(100)}) {
+            for (uint8_t sta : {uint8_t(0), uint8_t(3), uint8_t(60), uint8_t(120)}) {
+                for (uint8_t len : {uint8_t(1), uint8_t(9), uint8_t(64), uint8_t(127)}) {
+                    for (int note : {Sampler::kRootNote - 48, Sampler::kRootNote - 7,
+                                     Sampler::kRootNote, Sampler::kRootNote + 19,
+                                     Sampler::kRootNote + 36}) {
+                        Sampler s;
+                        s.init(kRate);
+                        s.set_sample(file, kFrames, ch, kRate);
+                        TrackParams p = plain();
+                        p.set(1, sta);
+                        p.set(2, len);
+                        p.set(10, ply);
+                        s.prepare(p);
+                        s.trigger(hit(uint8_t(note), 127, 7));
+                        clear(x, kBlk * 120);
+                        render_blocks(s, p, x, 120);
+                        float worst = 0.0f;
+                        for (float v : x) worst = v > worst ? v : (-v > worst ? -v : worst);
+                        CHECK(worst < 0.15f);   // the sine is 0.09; a guard tap is up to 1
+                    }
+                }
+            }
+        }
+    }
+}
+
+TEST(sample_a_forward_start_is_not_faded) {
+    // START is where the player chose to begin, often a transient: ATK 0 is no attack, so the
+    // first sample of a window inside the file is the source's own, at full level.
+    fill_ramp(g_mono, 8192, 1, 0, 32000);
+    Sampler s;
+    s.init(kRate);
+    s.set_sample(g_mono, 8192, 1, kRate);
+    TrackParams p = plain();
+    p.set(1, 64);
+    p.set(2, 64);
+    s.prepare(p);
+    s.trigger(hit());
+    clear(g_out, kCapture);
+    render_blocks(s, p, g_out, 4);
+    CHECK_EQ(g_out[0], float(g_mono[s.window_start()]) * (1.0f / 32768.0f));
 }
 
 // --- the window -----------------------------------------------------------

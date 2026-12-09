@@ -55,3 +55,25 @@ void strata_sample_read_stereo(float *restrict dst, int k, const int16_t *restri
                                int32_t istep) {
     SAMPLE_READ_BODY(TAP_STEREO)
 }
+
+void strata_sample_edge_gain(float *restrict dst, int n, float in0, float in_step, float end0,
+                             float end_step) {
+    int j;
+    for (j = 0; j < n; j++) {
+        const float a = in0 + (float)j * in_step;
+        const float b = end0 - (float)j * end_step;
+        const float g_in = a < 1.0f ? a : 1.0f;
+        const float g_end = b < 0.0f ? 0.0f : (b < 1.0f ? b : 1.0f);
+        dst[j] *= g_in * g_end;
+    }
+}
+
+void strata_sample_xfade(float *restrict dst, const float *restrict pre, int n, float w0,
+                         float w_step) {
+    int j;
+    for (j = 0; j < n; j++) {
+        const float a = w0 + (float)j * w_step;
+        const float w = a < 0.0f ? 0.0f : (a < 1.0f ? a : 1.0f);
+        dst[j] += w * (pre[j] - dst[j]);
+    }
+}

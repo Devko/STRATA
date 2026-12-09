@@ -873,6 +873,14 @@ window is cut into equal slices and the **note picks the slice**: C4 (60) is sli
 2, and so on, so a chopped loop lies across the notes in order. The factory LOOP track uses 8
 slices. Loop modes repeat the window or the slice.
 
+**Cut edges.** Where STA, LEN, a slice or a zone's END cuts the sample inside its file, the cut
+does not click. A one-shot fades over its last 1.3 ms. A loop crossfades its last frames, up to
+10 ms or a quarter of the loop, into the frames just before its start, so the seam lands on the
+start's own value; a loop that starts on the file's first frame fades out at its end instead.
+Played in reverse, a cut start fades in over 0.33 ms. A forward start plays as it is, because it
+is usually a transient; a loop under 11 ms is a waveform and keeps its seam; a whole file keeps
+its own edges.
+
 **STA and LEN open PREP.** Push **B** or **C** (the STA or LEN knob) on the SRC page to set the
 start and end on the waveform instead, in PREP (below): the markers snap to zero crossings and
 push A cuts the silence before a take. CLR goes back to GRID.

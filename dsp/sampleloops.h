@@ -30,6 +30,17 @@ void strata_sample_read_mono(float *dst, int k, const int16_t *p, int stride, in
 void strata_sample_read_stereo(float *dst, int k, const int16_t *p, int stride, int istride,
                                uint32_t *frac, uint32_t fstep, int32_t *pos, int32_t istep);
 
+/* The declick at a cut window's edges (sample.cpp, "Edges"), over a run in which the read
+ * position walks on without a loop wrap, so every ramp is a straight line in j:
+ *   strata_sample_edge_gain: dst[j] *= min(1, in0 + j * in_step) * clamp(end0 - j * end_step, 0, 1),
+ *     the fade-in at a cut start times the fade-out towards a cut end;
+ *   strata_sample_xfade: dst[j] += w * (pre[j] - dst[j]), w = clamp(w0 + j * w_step, 0, 1), a
+ *     loop's last frames crossfaded into the ones before its start (read into pre).
+ * Branch-free: the clamps are selects. */
+void strata_sample_edge_gain(float *dst, int n, float in0, float in_step, float end0,
+                             float end_step);
+void strata_sample_xfade(float *dst, const float *pre, int n, float w0, float w_step);
+
 #ifdef __cplusplus
 }
 #endif
