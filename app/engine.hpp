@@ -37,6 +37,7 @@
 #include "mutate.hpp"      // Cmd::mutate
 #include "evolve.hpp"      // EVOLVE: a track mutating every few passes
 #include "generate.hpp"    // Cmd::generate
+#include "genjob.hpp"      // and the part written in the main context (gen_offer)
 #include "pattern.hpp"
 #include "perc.hpp"
 #include "perform.hpp"   // scenes, the morph, macros, mute states, auto-fill
@@ -152,6 +153,19 @@ public:
         return (g & 1u) == 0 && bench_seen_.load(std::memory_order_acquire) == g;
     }
     const BenchMeter &bench_meter() const { return bench_meter_; }
+
+    // GEN and GEN ALL off the audio path (core/genjob.hpp). Main context only: writes the part
+    // for `command` (Cmd::generate or Cmd::generate_all) on a copy of the live pattern, and marks
+    // the command (`e`) as carrying it. False, with the command unmarked, while the last part
+    // offered has not been taken yet: the audio side then writes this one itself, as it always
+    // did. The slot has one writer at a time: the main context fills it and bumps `gen_offered_`;
+    // the audio side reads it only for a marked command and hands it back by catching
+    // `gen_taken_` up, whether it took the part or not. If the post fails, gen_withdraw hands
+    // it back instead (no command will ever take it).
+    bool gen_offer(Command &command);
+    void gen_withdraw();
+    // How many parts the audio side has taken as written in the main context, for the tests.
+    uint32_t gen_parts_taken() const { return gen_parts_taken_.load(std::memory_order_acquire); }
 
     // A track's MIDI OUT channel, 0 off or 1-16 (ProjectSettings::midi_out). For the screen.
     uint8_t midi_out(int track) const {
@@ -1073,6 +1087,20 @@ private:
     std::atomic<uint32_t> bench_gen_{0};
     std::atomic<uint32_t> bench_seen_{0};
     BenchMeter bench_meter_{};
+    // GEN's hand-over (gen_offer above): the slot, the main context's count of parts offered and
+    // the audio side's of parts handed back. The slot is the main context's while the two are
+    // equal, the audio side's to read while they differ.
+    GenJob gen_job_;
+    std::atomic<uint32_t> gen_offered_{0};
+    std::atomic<uint32_t> gen_taken_{0};
+    std::atomic<uint32_t> gen_parts_taken_{0};
+    // Audio context: the slot, when `command` is the marked command it was written for; null
+    // otherwise. gen_hand_back returns the slot after any marked command, applied or refused.
+    const GenJob *gen_offered(const Command &command) const;
+    void gen_hand_back(const Command &command);
+    // Audio context: the part `command` asks for, taken from the slot when it fits and written
+    // here otherwise. Returns generate_all's count, or 1 if generate_track changed the track.
+    int gen_write(const Command &command, int track, const GenSettings &settings);
     int poly_budget_ = kPolyVoiceBudget;
 
     void prepare_machine(int track);

@@ -6003,12 +6003,15 @@ TEST(ui_gen_all_writes_every_unmuted_track_in_one_undo_level) {
     post_cmd_track(Cmd::set_mute, 5, 1);                // track 6 out
     pump(2);
     const int depth = int(undo_depth());
+    const uint32_t taken = app_engine().gen_parts_taken();
 
     menu_run(kMenuGenAll);
     pump(2);
     CHECK_EQ(UiProbe::notice(app), "GEN ALL 7 TRACKS");
     CHECK_EQ(UiProbe::mode(app), int(Mode::menu));
     CHECK_EQ(int(undo_depth()), depth + 1);
+    // Written in the main context and taken whole by the audio side (core/genjob.hpp).
+    CHECK_EQ(app_engine().gen_parts_taken(), taken + 1);
     auto trigs = [&](int t) {
         int count = 0;
         for (int s = 0; s < kStepsPerTrack; s++) count += (step_of(t, s).flags & kStepTrig) != 0;
@@ -6024,6 +6027,7 @@ TEST(ui_gen_all_writes_every_unmuted_track_in_one_undo_level) {
     key(ENAGA_KEY_OK);
     pump(2);
     CHECK_EQ(int(undo_depth()), depth + 2);
+    CHECK_EQ(app_engine().gen_parts_taken(), taken + 2);
     bool differs = false;
     for (int t = 0; t < kTracks; t++) {
         for (int s = 0; s < kStepsPerTrack; s++) {
@@ -15321,10 +15325,13 @@ TEST(ui_hold_ok_in_grid_opens_the_track_menu_for_gen_and_evolve) {
     CHECK(screen_has(app, "OK: RUN"));
 
     const uint8_t depth = app_engine().status().undo_depth.load(std::memory_order_relaxed);
+    const uint32_t taken = app_engine().gen_parts_taken();
     key(ENAGA_KEY_OK);
     CHECK_EQ(UiProbe::notice(app), "GEN T1 KICK BOTH");    // the kick's own type
     pump(2);
     CHECK_EQ(int(app_engine().status().undo_depth.load(std::memory_order_relaxed)), depth + 1);
+    // Written in the main context and taken whole by the audio side (core/genjob.hpp).
+    CHECK_EQ(app_engine().gen_parts_taken(), taken + 1);
 
     for (int i = 0; i < 6; i++) key(ENAGA_KEY_DOWN);
     CHECK(screen_has(app, ">EVOLVE"));

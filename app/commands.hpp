@@ -256,14 +256,16 @@ enum class Cmd : uint8_t {
     mutate,            // track, step: the first step, a: Mutation, b: amount 0-100, c: how many
 
     // GEN (core/generate.hpp): a new part for the track, one undo level like `mutate`, of the
-    // track's TYPE (`gen_type`, below). `u` is the variant.
-    generate,          // track, a: density 0-100, b: range 1-3, c: leap 0-100, d: GenWhat
+    // track's TYPE (`gen_type`, below). `u` is the variant. `e` is kGenOffered when the main
+    // context has written the part already (Engine::gen_offer, core/genjob.hpp), 0 when the
+    // audio side is to write it.
+    generate,          // track, a: density 0-100, b: range 1-3, c: leap 0-100, d: GenWhat, e
     // The track's GEN TYPE, PROJECT.BIN's (core/project.hpp): a: 1 + GenType, 0 the machine's.
     gen_type,          // track, a: the saved byte
     // GEN ALL (FUNC menu): `generate` on every unmuted track with its own TYPE, the same knobs
     // and the same variant, as ONE edit, so the UI's one mark makes it one undo level. A track
     // a launched lane borrows is passed over, not refused (Engine::launch_refuses).
-    generate_all,      // a-d as `generate`; `track` is ignored
+    generate_all,      // a-e as `generate`; `track` is ignored
 
     // EVOLVE (core/evolve.hpp): RAM only, no undo level. `evolve_set` with a: 0 is a KEEP.
     evolve_set,        // track, a: period index 0-4
@@ -611,6 +613,9 @@ struct Command {
 };
 
 static_assert(sizeof(Command) == 16, "the spec fixes commands at 16 bytes");
+
+// Cmd::generate's and Cmd::generate_all's `e`: the part rides in Engine's hand-over slot.
+constexpr uint8_t kGenOffered = 1;
 static_assert(alignof(Command) == 4, "a misaligned 32-bit read on this chip silently misreads");
 
 // A single-producer single-consumer ring. Capacity must be a power of two so the wrap is a mask

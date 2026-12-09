@@ -282,7 +282,7 @@
         command.c = uint8_t(gen_leap_);
         command.d = uint8_t(gen_what_);
         command.u = gen_variant_++;          // a new part each press
-        post_command(command);
+        post_generate(command);
         end_gesture();
         mutate_track_ = selected_;           // NOTHING TO MUTATE names this track if it did nothing
         char *out = notice_buffer_;

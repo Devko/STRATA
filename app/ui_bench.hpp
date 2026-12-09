@@ -103,7 +103,10 @@
                 }
                 if (c.gen_all) {
                     // GEN ALL as the FUNC menu does it, with the track menu's starting knobs and
-                    // the first variant, so every run writes the same parts.
+                    // the first variant, so every run writes the same parts. Written on the audio
+                    // side (no post_generate): the switch to the case's pattern is still in the
+                    // ring, so a copy taken here would be of the pattern before it, and the
+                    // press's block is a bar before the meter arms.
                     Command command;
                     command.cmd = Cmd::generate_all;
                     command.a = uint8_t(kBenchGenDensity);

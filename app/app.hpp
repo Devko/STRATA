@@ -746,8 +746,8 @@ private:
     // queued pattern, a macro assignment, a morph move and a mixer level each changed a file
     // while the screen went on claiming the project was saved. The ring and the dirty flags have
     // to be fed by one function or they drift apart again the next time someone needs a float.
-    void post_command(const Command &command) {
-        engine_.commands().post(command);
+    bool post_command(const Command &command) {
+        const bool posted = engine_.commands().post(command);
 
         // Which of a project's ten files this edit will have changed. The live bank is read from
         // the status rather than assumed, because a chain may have moved the live pattern without
@@ -755,6 +755,14 @@ private:
         storage_.note_command(
             command.cmd, int(engine_.status().live_bank.load(std::memory_order_relaxed)),
             int(command.track));
+        return posted;
+    }
+
+    // GEN and GEN ALL: the part written here, in the main context, and carried by the command
+    // (Engine::gen_offer, core/genjob.hpp), so the audio side's block only checks and copies it.
+    void post_generate(Command command) {
+        const bool offered = engine_.gen_offer(command);
+        if (!post_command(command) && offered) engine_.gen_withdraw();
     }
 
     // The tempo, as the engine wants it: BPM in `f` (app/commands.hpp). The engine stores it in

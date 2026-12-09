@@ -397,6 +397,7 @@ void Engine::apply_commands() {
         // resident sample, which machine the track hosts, the kit -- change only here.
         forget_prepared();
         apply(command);
+        gen_hand_back(command);
     }
 }
 
@@ -1234,15 +1235,11 @@ bool Engine::apply_perform(const Command &command, int track, int step) {
         }
 
         case Cmd::generate: {
-            // The track's TYPE: the user's, or the machine's while none is chosen.
+            // The track's TYPE: the user's, or the machine's while none is chosen. Written in
+            // the main context when it could be (gen_write).
             const GenSettings settings = GenSettings::make(int(command.a), int(command.b),
                                                            int(command.c), int(command.d));
-            // In the ensemble (core/generate.hpp): the track's role read off the others.
-            GenTrackInfo info[kTracks];
-            gen_infos(info);
-            info[track].skip = false;
-            if (!generate_track(live(), track, gen_type(track), settings, command.u,
-                                gen_context(live(), info, track))) {
+            if (gen_write(command, track, settings) == 0) {
                 status_.bump_refused();
                 status_.bump_mutate_unchanged();
             }
@@ -1256,11 +1253,7 @@ bool Engine::apply_perform(const Command &command, int track, int step) {
             // (launch_refuses); the rest of the pattern still gets its parts.
             const GenSettings settings = GenSettings::make(int(command.a), int(command.b),
                                                            int(command.c), int(command.d));
-            // Written as an ensemble (review of 2026-11-30, proposal 2): the kicks, then the
-            // bass off them, then the answers in the bass's gaps (core/generate.hpp).
-            GenTrackInfo info[kTracks];
-            gen_infos(info);
-            if (generate_all(live(), info, settings, command.u) == 0) status_.bump_refused();
+            if (gen_write(command, track, settings) == 0) status_.bump_refused();
             break;
         }
 
@@ -3647,6 +3640,77 @@ void Engine::gen_infos(GenTrackInfo (&info)[kTracks]) const {
             i.zones = zones >= 2;
         }
     }
+}
+
+// --- GEN off the audio path (core/genjob.hpp) ---------------------------------------------------
+
+// Main context. The copy of the live pattern and of the tracks' info may tear against a block
+// that writes them while this runs; the audio side compares both before it takes the part
+// (gen_write), so a torn copy only costs the part being written there instead.
+bool Engine::gen_offer(Command &command) {
+    command.e = 0;
+    if (command.cmd != Cmd::generate && command.cmd != Cmd::generate_all) return false;
+    if (command.track >= kTracks) return false;
+    const uint32_t offered = gen_offered_.load(std::memory_order_relaxed);
+    if (gen_taken_.load(std::memory_order_acquire) != offered) return false;   // not back yet
+    GenJob &job = gen_job_;
+    job.all = command.cmd == Cmd::generate_all;
+    job.track = command.track;
+    job.settings = GenSettings::make(int(command.a), int(command.b), int(command.c),
+                                     int(command.d));
+    job.variant = command.u;
+    gen_infos(job.info);
+    if (!job.all) job.info[command.track].skip = false;
+    job.before = live();
+    gen_job_run(job);
+    command.e = kGenOffered;
+    gen_offered_.store(offered + 1u, std::memory_order_release);
+    return true;
+}
+
+// Main context, after a marked command failed to post: no command will take the slot, and the
+// audio side reads it only for one, so it is the main context's to hand back.
+void Engine::gen_withdraw() {
+    gen_offered_.store(gen_taken_.load(std::memory_order_acquire), std::memory_order_release);
+}
+
+const GenJob *Engine::gen_offered(const Command &command) const {
+    if (command.e != kGenOffered) return nullptr;
+    if (gen_offered_.load(std::memory_order_acquire) == gen_taken_.load(std::memory_order_relaxed)) {
+        return nullptr;                       // nothing in the slot: written here instead
+    }
+    return &gen_job_;
+}
+
+void Engine::gen_hand_back(const Command &command) {
+    if (command.e != kGenOffered ||
+        (command.cmd != Cmd::generate && command.cmd != Cmd::generate_all)) {
+        return;
+    }
+    gen_taken_.store(gen_offered_.load(std::memory_order_acquire), std::memory_order_release);
+}
+
+int Engine::gen_write(const Command &command, int track, const GenSettings &settings) {
+    const bool all = command.cmd == Cmd::generate_all;
+    // In the ensemble (core/generate.hpp): each track's role read off the others. GEN writes its
+    // own track even when it is muted; GEN ALL passes over the muted and the borrowed.
+    GenTrackInfo info[kTracks];
+    gen_infos(info);
+    if (!all) info[track].skip = false;
+    const GenJob *job = gen_offered(command);
+    if (job != nullptr && gen_job_fits(*job, all, track, settings, command.u, live(), info)) {
+        if (job->changed != 0) live() = job->after;
+        gen_parts_taken_.store(gen_parts_taken_.load(std::memory_order_relaxed) + 1u,
+                               std::memory_order_release);
+        return job->changed;
+    }
+    // Written as an ensemble (review of 2026-11-30, proposal 2): the kicks, then the bass off
+    // them, then the answers in the bass's gaps.
+    if (all) return generate_all(live(), info, settings, command.u);
+    return generate_track(live(), track, gen_type(track), settings, command.u,
+                          gen_context(live(), info, track))
+               ? 1
+               : 0;
 }
 
 // The project's copy, which is what PROJECT.BIN saves (core/project.hpp). Written whenever the
