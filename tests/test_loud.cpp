@@ -33,7 +33,8 @@ TEST(loud_climbs_every_byte_and_never_drops_one) {
     CHECK_EQ(int(last.push) + last.clip + last.mono + last.glue, 0);
     for (int p = 1; p <= kLoudMax; p++) {
         const LoudBytes now = loud_curve(p);
-        CHECK_EQ(int(now.push), p);
+        CHECK(now.push >= last.push);
+        CHECK(int(now.push) <= p);   // CLP's drive makes up the rest (core/loud.cpp)
         CHECK(now.clip >= last.clip);
         CHECK(now.mono >= last.mono);
         CHECK(now.glue >= last.glue);
@@ -42,20 +43,32 @@ TEST(loud_climbs_every_byte_and_never_drops_one) {
     }
     // Clamped at both ends.
     CHECK_EQ(int(loud_curve(-5).push), 0);
-    CHECK_EQ(int(loud_curve(400).push), kLoudMax);
+    CHECK_EQ(int(loud_curve(400).push), int(loud_curve(kLoudMax).push));
 }
 
 TEST(loud_reads_back_what_it_wrote_and_knows_a_hand_turned_byte) {
     uint8_t master[kMasterFields] = {};
+    int ties = 0;
     for (int p = 0; p <= kLoudMax; p++) {
         loud_apply(master, p);
-        CHECK_EQ(loud_position(master), p);
-        CHECK_EQ(loud_start(master), p);
+        // Two neighbours can round to the same four bytes, which is the same sound: the first.
+        const int back = loud_position(master);
+        CHECK(back >= 0 && back <= p);
+        CHECK(back == p || (loud_curve(back).push == loud_curve(p).push &&
+                            loud_curve(back).clip == loud_curve(p).clip &&
+                            loud_curve(back).glue == loud_curve(p).glue));
+        ties += back != p ? 1 : 0;
+        CHECK_EQ(loud_start(master), back);
     }
+    CHECK(ties < 16);
     loud_apply(master, 64);
     master[kLoudClipField] = uint8_t(master[kLoudClipField] + 6);    // CLP turned on its page
     CHECK_EQ(loud_position(master), -1);
-    CHECK_EQ(loud_start(master), 64);                                // from its PSH
+    // From its PSH: the first position that pushes as hard.
+    const int start = loud_start(master);
+    CHECK(loud_curve(start).push >= master[kLoudPushField]);
+    CHECK(start == 0 || loud_curve(start - 1).push < master[kLoudPushField]);
+    CHECK(start <= 64);
     // The other master bytes are LOUD's to leave alone.
     uint8_t other[kMasterFields];
     for (int i = 0; i < kMasterFields; i++) other[i] = uint8_t(10 + i);

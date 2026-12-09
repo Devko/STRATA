@@ -2034,6 +2034,12 @@ the project; the switches are a performance move and are not: a project always o
 band in. A knob turned to the bottom is saved, so a project saved that way reopens with the band
 out: look for `KILL` on the EQ page.
 
+**CMP** (MST page, B) is the master's glue compressor, before PSH: it listens to the mix's
+average level, not its peaks, and turning it up lowers its threshold (-12 dB to -22 dB) and
+raises its ratio (to 4:1) together, over a soft knee, with 10 ms attack and 250 ms release, and
+gives back what it takes on a typical mix. The factory's `38` takes about 1 dB on the beat, 1.5
+on the kicks; `127` about 4.5. The MST page shows what it takes as `GR`.
+
 **PSH** (EQ page, D: `+0DB` to `+12DB`) pushes the whole mix into the limiter. Commercial techno
 is mastered dense: about 8 dB between its peaks and its average, where a STRATA mix sits near
 12, and LVL stops at unity, so nothing else drives the limiter. A few dB (`+2DB` to `+4DB`) brings
@@ -2048,11 +2054,12 @@ older project opens, PSH adds nothing.
 master stages:
 
 - **CLP**, a soft clipper (A: `OFF`, `+1DB` to `+12DB`). It sits after PSH and before the
-  limiter, drives the mix into a smooth curve by that much and brings it back down by the same,
-  so the quiet parts pass untouched and only the peaks are rounded off. That is how mastered
-  techno gets its last couple of dB of density without the limiter pumping: turn CLP up until
-  the kick's front just starts to soften (`+4DB` to `+6DB`), then raise PSH to bring the level
-  back up. It is anti-aliased, so even at the top it does not fizz.
+  limiter and drives the mix into a smooth curve by that much; the curve's ceiling is full
+  scale, so the peaks are rounded off just under it and the rest comes out louder by the drive.
+  That is how mastered techno gets its last couple of dB of density without the limiter
+  pumping: turn CLP up until the kick's front just starts to soften (`+4DB` to `+6DB`), then
+  take PSH down until the level is where you want it. It is anti-aliased, so even at the top it
+  does not fizz.
 - **MNO**, mono lows (B: `OFF`, `40HZ` to `200HZ`). Below this the mix is mono: a wide pad, a
   chorus or a stereo sample keeps its width above the corner and folds to the middle under it.
   Clubs play their lows in mono, and stereo lows cancel there. `120HZ` suits most techno.
@@ -2062,10 +2069,11 @@ Both are `OFF` in a new project and in every older one, and cost nothing when of
 - **LUD**, LOUD (C: `OFF`, `1` to `127`), is the one knob for all of this. It turns PSH, CLP, MNO
   and the drum bus's GLU together along one curve, tuned on the factory beat so each click is
   about as much louder as the last: `OFF` is the master with none of them, `40` the factory
-  master (A01 at -13 LUFS), `127` about -7 LUFS with the peaks still under -2 dB. MNO comes in
-  first and stays near 85 Hz, CLP and GLU rise slower than PSH. Turn a stage on its own page and
-  LUD reads `OWN`: the next turn of LUD puts all four back on the curve, from where PSH is. LUD
-  stores nothing of its own, so a project sounds the same in any build.
+  master (A01 at -12.5 LUFS), `127` about -7 LUFS. MNO comes in first and stays near 85 Hz; PSH,
+  CLP and GLU climb together, CLP slowest. Turn a stage on its own page and LUD reads `OWN`: the
+  next turn of LUD puts all four back on the curve, near the level PSH had. LUD stores nothing of
+  its own: the four bytes are the setting. A project saved before CLP's ceiling was full scale
+  opens with its master moved to keep its loudness (on the curve, the same LUD).
 
 **DRUMS**, the page between CLIP and MST, is the drum bus. Every KICK, SNARE, HAT and PERC track's
 dry sound (after its own insert chain, before the master) is summed there and treated as one

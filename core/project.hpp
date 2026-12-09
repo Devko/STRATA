@@ -1045,6 +1045,10 @@ bool bank_file_name(int bank, char *out, int max);
 // goes away leaves its number burnt.
 
 constexpr uint16_t kProjectVersion = 1;
+// The mixer section's kill-switch byte, never saved, carries one flag in its top bit: the master
+// was saved with CLP's ceiling at full scale (2026-12-09). A file without it has the older CLP's
+// bytes, which the reader moves to keep their loudness (core/loud.hpp).
+constexpr uint8_t kMixerClipCeilingBit = 0x80;
 constexpr uint16_t kSectionProjectSettings = 1;
 constexpr uint16_t kSectionProjectChain = 2;
 // The sends and the master. OPTIONAL on read: a PROJECT.BIN written before it existed has two

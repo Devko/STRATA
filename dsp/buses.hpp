@@ -404,6 +404,8 @@ public:
 
     // Introspection for the UI and the tests.
     float compressor_gain() const { return compressor_gain_; }
+    // What CMP takes, without its makeup: the MST page's GR.
+    float compressor_reduction() const { return compressor_gain_ * compressor_inv_makeup_; }
     float peak() const { return peak_; }
     bool delay_running() const { return delay_tail_ > 0 || long_tail_ > 0; }
     bool reverb_running() const { return reverb_tail_ > 0 || hall_tail_ > 0; }
@@ -476,7 +478,11 @@ private:
     bool resolved_ = false;
     float delay_level_ = 1.0f, delay_to_reverb_ = 0.0f, reverb_level_ = 1.0f;
     bool compressor_on_ = false;
-    float compressor_slope_ = 0.0f, compressor_inv_threshold_ = 2.0f;
+    float compressor_slope_ = 0.0f, compressor_threshold_db_ = 0.0f, compressor_makeup_db_ = 0.0f;
+    float compressor_rms_rate_ = 1.0f, compressor_power_ = 0.0f;   // the detector's mean square
+    float compressor_inv_makeup_ = 1.0f;
+    // CMP's reduction in dB at a level in dB: the slope above the threshold, over a soft knee.
+    float compressor_curve_db(float level_db) const;
     float compressor_attack_ = 0.5f, compressor_release_ = 0.05f;
     float limit_threshold_ = 0.8f, limit_inv_headroom_ = 5.0f, limit_headroom_ = 0.2f;
     float out_level_ = 1.0f;
@@ -558,7 +564,7 @@ private:
     float drum_r_[kMaxFrames] = {};
     // CLP and MNO.
     bool clip_on_ = false;
-    float clip_drive_ = 1.0f, clip_inv_drive_ = 1.0f;
+    float clip_drive_ = 1.0f, clip_gain_ = 1.0f;   // the most CLP can raise a sample
     float clip_prev_[2] = {0.0f, 0.0f};
     bool mono_low_on_ = false;
     enaga::dsp::SvfCoefficients mono_low_coefficients_{};

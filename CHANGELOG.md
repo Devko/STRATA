@@ -58,6 +58,17 @@ the project file format or the controls.
   holds steady instead of wobbling (half the pitch movement at the same DEP) and the width is
   wider. RAT and DEP keep their ranges; DEP 64 at 0.5 Hz is the Juno's chorus I.
 
+- **CMP compresses.** The master's glue compressor listened to the block's peak against -6 dB
+  and moved a mix by 0.07 dB. It is now a bus compressor on the mix's average level: the knob
+  lowers the threshold (-12 to -22 dB) and raises the ratio (to 4:1) together, over a soft knee,
+  10 ms attack, 250 ms release, with makeup. The factory 38 takes about 1 dB on the beat.
+- **CLP's ceiling is full scale.** CLP brought its drive back down after the curve, so a harder
+  CLP lowered the ceiling (-3 dB at LUD 127) and the limiter had nothing to catch. CLP now adds
+  its drive and the peaks round off just under full scale; LUD's curve sets PSH lower for the
+  same loudness, with 1.5 to 2.8 dB more punch between the peaks and the average. A project saved
+  before opens with its master moved to keep its loudness: on the LUD curve, the same position;
+  off it, PSH less CLP's drive.
+
 ### Fixed
 
 - **KICK's choke let a held hit come back.** With HLD up (HEAVY, FAT), a hit cut by CHK returned

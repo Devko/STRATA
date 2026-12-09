@@ -9,10 +9,11 @@
 // The four bytes stay the truth, on their own pages, in PROJECT.BIN as they always were. LOUD
 // stores nothing: its position is read back from them (loud_position), and a byte moved by hand
 // takes the four off the curve, which MIXER shows as OWN until LOUD is turned again. So a file
-// from any build opens and sounds the same, and a project's own master is never overwritten
-// until the knob is touched.
+// opens as it was saved, and a project's own master is never overwritten until the knob is
+// touched; the one exception is a file from before CLP's fixed ceiling, whose four bytes are
+// moved once on load so it keeps its loudness (loud_migrate_clip_ceiling).
 //
-// The factory master (core/factory.cpp: PSH 40, CLP 16, MNO 60, GLU 40) is a point on the curve,
+// The factory master (core/factory.cpp: PSH 20, CLP 16, MNO 60, GLU 40) is a point on the curve,
 // LOUD 40, so the demo opens on it. A new project (all four 0) is LOUD 0, OFF.
 //
 // Here rather than in dsp/ so it is host-tested without Enaga (core/ never includes it).
@@ -47,8 +48,13 @@ void loud_apply(uint8_t *master, int position);
 // was turned on its own page).
 int loud_position(const uint8_t *master);
 
-// Where a turn of LOUD starts from: loud_position, or, off the curve, the position of the
-// master's own PSH, so the first click lands near the level the master already has.
+// Where a turn of LOUD starts from: loud_position, or, off the curve, the first position that
+// pushes as hard as the master's own PSH, so the first click lands near the level it already has.
 int loud_start(const uint8_t *master);
+
+// A master from a file written before CLP's fixed ceiling (2026-12-09, core/project.cpp reads
+// which): on the old curve, the same position on this one; off it, PSH less CLP's drive, so the
+// quiet parts keep their level and the peaks may now reach full scale.
+void loud_migrate_clip_ceiling(uint8_t *master);
 
 }  // namespace strata

@@ -235,12 +235,12 @@ void factory_mixer(ProjectSettings &s) {
     for (int i = kSendFieldsV1; i < kSendFields; i++) s.sends[i] = defaults.sends[i];
     // The master as ProjectSettings{} has it (flat DJ filter, gentle glue, the limiter, unity),
     // with the 2026-11-29 stages turned up as the showcase projects have them. Set by rendering
-    // A01-A05 and the chain before and after (tools/showcases): PSH +2.3 dB into the soft clip,
-    // which then holds the peaks at -1.5 dB (CLP 16), the lows in mono under 85 Hz (MNO 60), and
-    // the drum bus (the KICK, SNARE, HAT and PERC tracks) driven a little, glued under the kick
-    // and its tail lifted a little (OTT). The beat comes out 2.4 dB louder with 3.8 dB less
-    // crest. Each stage costs a fraction of a point (docs/BUDGET.md).
-    s.master[kFactoryPush] = 40;
+    // A01-A05 and the chain before and after (tools/showcases): PSH +1.9 dB into the soft clip,
+    // which drives it 1.5 dB more (CLP 16) with its ceiling at full scale, the lows in mono under
+    // 85 Hz (MNO 60), and the drum bus (the KICK, SNARE, HAT and PERC tracks) driven a little,
+    // glued under the kick and its tail lifted a little (OTT): LOUD 40 (core/loud.hpp), A01 at
+    // -12.3 LUFS. Each stage costs a fraction of a point (docs/BUDGET.md).
+    s.master[kFactoryPush] = 20;
     s.master[kFactoryClip] = 16;
     s.master[kFactoryMonoLow] = 60;
     s.master[kFactoryDrumDrive] = 24;

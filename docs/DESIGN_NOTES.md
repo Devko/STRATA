@@ -917,33 +917,41 @@ the result and leaves the detail where it was.
 - **On CLIP, knob C.** MST's four knobs are taken. CLIP had two free slots and shows two of the
   four stages LUD moves, so the player sees it work. Named `LUD` (knob names are three letters).
 - **Stores nothing.** The four bytes are the setting; LUD reads its position back from them
-  (`loud_position`), and PSH is the position itself, so the read is one comparison. A stage
-  turned by hand takes the master off the curve: LUD shows `OWN`, and its next turn starts from
-  PSH. No file change, and an older or newer build sounds the same.
-- **The curve** (core/loud.cpp), corners joined by straight lines, PSH = the position:
+  (`loud_position`, a search over the 128 positions). A stage turned by hand takes the master
+  off the curve: LUD shows `OWN`, and its next turn starts from the first position that pushes
+  as hard as PSH. Two neighbouring positions can round to the same four bytes; they read back
+  as the first, which is the same sound.
+- **The curve** (core/loud.cpp), corners joined by straight lines:
 
-  | LUD | CLP | MNO | GLU |
-  | --- | --- | --- | --- |
-  | 0 | 0 | 0 | 0 |
-  | 16 | 4 | 60 | 12 |
-  | 40 | 16 | 60 | 40 |
-  | 80 | 24 | 64 | 56 |
-  | 127 | 32 | 70 | 72 |
+  | LUD | PSH | CLP | MNO | GLU |
+  | --- | --- | --- | --- | --- |
+  | 0 | 0 | 0 | 0 | 0 |
+  | 16 | 16 | 4 | 60 | 12 |
+  | 40 | 20 | 16 | 60 | 40 |
+  | 80 | 48 | 24 | 64 | 56 |
+  | 127 | 77 | 32 | 70 | 72 |
 
   40 is core/factory.cpp's master, so the demo opens on the curve.
-- **Measured** on A01, 8 bars, host render (`make -C host render` writes A01_LOUD000.wav …),
-  integrated loudness and true peak by ffmpeg's ebur128:
+- **CLP's ceiling (2026-12-09).** Until then CLP brought its drive back down after the curve, so
+  its ceiling fell with the drive (-3 dB at LUD 127) and PSH was the position itself, climbing to
+  +12 dB to make up for it. CLP now keeps full scale as its ceiling and adds its drive, so PSH
+  climbs slower for the same loudness at every position, and the limiter catches the last peaks.
+  A file written before carries no flag in the mixer section's switch byte; on load its master
+  moves to the same position of the new curve, or, off the curve, its PSH gives back CLP's drive
+  (`loud_migrate_clip_ceiling`), so it keeps its loudness.
+- **Measured** on A01, 16 bars at 128 BPM, host render, integrated loudness (BS.1770 gating) and
+  sample peak, with CMP at the factory 38 (2026-12-09):
 
-  | LUD | 0 | 16 | 40 | 64 | 80 | 100 | 127 |
+  | LUD | 0 | 16 | 40 | 60 | 80 | 100 | 127 |
   | --- | --- | --- | --- | --- | --- | --- | --- |
-  | LUFS | -15.1 | -14.3 | -13.0 | -11.3 | -10.1 | -8.8 | -7.2 |
-  | true peak dB | -0.3 | -0.9 | -1.5 | -2.0 | -2.2 | -2.4 | -2.7 |
+  | LUFS | -14.6 | -13.3 | -12.5 | -11.0 | -9.6 | -8.5 | -6.9 |
+  | peak dB | -0.3 | -0.6 | -0.3 | -0.3 | -0.3 | -0.3 | -0.3 |
+  | crest dB | 16.0 | 14.3 | 13.9 | 12.5 | 11.1 | 10.0 | 8.5 |
+  | crest dB, old CLP | 15.1 | 13.8 | 12.4 | 10.6 | 9.0 | 7.5 | 5.7 |
 
-  About 0.065 LU a position all the way, so equal turns sound like equal steps. A first curve
-  with CLP rising to 72 gave only -9.0 LUFS at the top with the peaks at -6 dB: the clipper
-  brings its drive back down, so a hard CLP spends the headroom PSH made. Hence CLP climbs
-  slowest. Measured on one beat; a sparse or a sustained mix moves differently, which is what
-  OWN is for.
+  The same loudness as the old curve within 0.2 LU from 16 up, with 1.5 to 2.8 dB more between
+  the peaks and the average: the kick keeps its front. Measured on one beat; a sparse or a
+  sustained mix moves differently, which is what OWN is for.
 
 ## CATCH
 

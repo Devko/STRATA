@@ -1462,21 +1462,29 @@ StereoEnergy shaped(const SendSettings &sends, const MasterSettings &master, flo
 }
 }  // namespace
 
-TEST(mixer_clip_rounds_the_peaks_and_leaves_a_quiet_signal_alone) {
+// CLP drives the mix into a curve whose ceiling is full scale (2026-12-09): a quiet signal comes
+// out louder by the drive, a loud one is rounded under full scale with a lower crest factor. The
+// CLP before it brought the drive back down after the curve, so its ceiling fell to -12 dB at the
+// top and the limiter after it had nothing left to do (the engine review of 2026-12-09).
+TEST(mixer_clip_drives_into_a_full_scale_ceiling) {
     const SendSettings sends = silent_sends();
     MasterSettings off = transparent_master();
+    off.limit = 0.98f;   // the limiter out of the way
     MasterSettings on = off;
     on.clip = 4.0f;    // CLP at the top, +12 dB of drive
-    // Quiet (-26 dB): within 1% either way, the curve is nearly a line down there.
-    const StereoEnergy q_off = shaped(sends, off, 100.0f, 0.05f, kPanCentre, 40, 40, 20);
-    const StereoEnergy q_on = shaped(sends, on, 100.0f, 0.05f, kPanCentre, 40, 40, 20);
-    CHECK_NEAR(q_on.left / q_off.left, 1.0f, 0.02f);
-    // Loud: the peaks come down more than the energy does, which is a lower crest factor.
+    // Quiet (-40 dB): 16 times the energy, the curve nearly a line down there.
+    const StereoEnergy q_off = shaped(sends, off, 100.0f, 0.01f, kPanCentre, 40, 40, 20);
+    const StereoEnergy q_on = shaped(sends, on, 100.0f, 0.01f, kPanCentre, 40, 40, 20);
+    CHECK_NEAR(q_on.left / q_off.left, 16.0f, 0.5f);
+    // Loud (-6 dB, driven to +6 dB): the peaks stay under full scale and the crest falls.
     const StereoEnergy l_off = shaped(sends, off, 100.0f, 0.5f, kPanCentre, 40, 40, 20);
     const StereoEnergy l_on = shaped(sends, on, 100.0f, 0.5f, kPanCentre, 40, 40, 20);
-    CHECK(l_on.peak < 0.8f * l_off.peak);
+    CHECK(l_on.peak <= 1.0f);
+    CHECK(l_on.peak > 0.95f);
     const float crest_off = l_off.peak * l_off.peak * float(20 * kFrames) / l_off.left;
     const float crest_on = l_on.peak * l_on.peak * float(20 * kFrames) / l_on.left;
+    std::printf("    CLP top: quiet x%.2f, loud peak %.3f, crest %.2f against %.2f\n",
+                double(q_on.left / q_off.left), double(l_on.peak), double(crest_on), double(crest_off));
     CHECK(crest_on < 0.85f * crest_off);
     CHECK_NEAR(master_value_from_byte(uint8_t(MasterField::clip), 0), 1.0f, 1e-6);
     CHECK_NEAR(master_value_from_byte(uint8_t(MasterField::clip), 127), 4.0f, 1e-3);

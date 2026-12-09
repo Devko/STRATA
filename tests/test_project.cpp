@@ -23,6 +23,7 @@
 
 #include "generate.hpp"
 #include "pattern.hpp"
+#include "loud.hpp"
 #include "project.hpp"
 #include "serialize.hpp"
 
@@ -1609,7 +1610,7 @@ TEST(project_the_ambient_bytes_follow_the_kill_switches) {
     for (int i = 0; i < kSendFieldsV1; i++) {
         CHECK_EQ(int(g_project[mixer + uint32_t(i)]), int(g_source.settings.sends[i]));
     }
-    CHECK_EQ(int(g_project[mixer + uint32_t(kSendFieldsV1 + kMasterFieldsV2)]), 0);
+    CHECK_EQ(int(g_project[mixer + uint32_t(kSendFieldsV1 + kMasterFieldsV2)]), int(kMixerClipCeilingBit));
     for (int i = kSendFieldsV1; i < kSendFieldsV4; i++) {
         CHECK_EQ(int(g_project[mixer + uint32_t(kMasterFieldsV2 + 1 + i)]),
                  int(g_source.settings.sends[i]));
@@ -1624,6 +1625,55 @@ TEST(project_the_ambient_bytes_follow_the_kill_switches) {
         CHECK_EQ(int(g_project[tail + 1 + uint32_t(kSendFields - kSendFieldsV4 + i - kMasterFieldsV3)]),
                  int(g_source.settings.master[i]));
     }
+}
+
+// A master saved before CLP's ceiling became full scale (2026-12-09) has no flag in the switch
+// byte. On the old LOUD curve it opens on the same position of the new one; off it, its PSH gives
+// back CLP's drive, so its quiet parts keep their level. Saved again, it carries the flag and
+// opens as saved.
+TEST(project_a_master_from_before_the_clip_ceiling_keeps_its_loudness) {
+    const uint32_t switches_at = kSendFieldsV1 + kMasterFieldsV2;
+    // On the curve: the old factory master, LOUD 40 (PSH 40, CLP 16, MNO 60, GLU 40).
+    fill_project(g_source, 0);
+    g_source.settings.master[kLoudPushField] = 40;
+    g_source.settings.master[kLoudClipField] = 16;
+    g_source.settings.master[kLoudMonoField] = 60;
+    g_source.settings.master[kLoudGlueField] = 40;
+    uint32_t written = 0;
+    CHECK_EQ(int(project_write(g_source, g_project, uint32_t(sizeof(g_project)), &written)),
+             int(SerializeResult::ok));
+    const uint32_t mixer = section_at(g_project, kSectionProjectMixer);
+    g_project[mixer + switches_at] = 0;   // as an older build wrote it
+    refresh_crc(g_project);
+    project_init(g_loaded);
+    CHECK_EQ(int(project_read(g_loaded, g_project, written)), int(SerializeResult::ok));
+    CHECK_EQ(loud_position(g_loaded.settings.master), 40);
+    CHECK_EQ(int(g_loaded.settings.master[kLoudPushField]), int(loud_curve(40).push));
+
+    // Off it: PSH 50 with CLP 30 by hand is PSH 20; PSH 10 with CLP 30 stops at 0.
+    g_source.settings.master[kLoudPushField] = 50;
+    g_source.settings.master[kLoudClipField] = 30;
+    CHECK_EQ(int(project_write(g_source, g_project, uint32_t(sizeof(g_project)), &written)),
+             int(SerializeResult::ok));
+    g_project[mixer + switches_at] = 0;
+    refresh_crc(g_project);
+    CHECK_EQ(int(project_read(g_loaded, g_project, written)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_loaded.settings.master[kLoudPushField]), 20);
+    CHECK_EQ(int(g_loaded.settings.master[kLoudClipField]), 30);
+    g_source.settings.master[kLoudPushField] = 10;
+    CHECK_EQ(int(project_write(g_source, g_project, uint32_t(sizeof(g_project)), &written)),
+             int(SerializeResult::ok));
+    g_project[mixer + switches_at] = 0;
+    refresh_crc(g_project);
+    CHECK_EQ(int(project_read(g_loaded, g_project, written)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_loaded.settings.master[kLoudPushField]), 0);
+
+    // With the flag (any file this build writes), nothing moves.
+    CHECK_EQ(int(project_write(g_source, g_project, uint32_t(sizeof(g_project)), &written)),
+             int(SerializeResult::ok));
+    CHECK_EQ(int(project_read(g_loaded, g_project, written)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_loaded.settings.master[kLoudPushField]), 10);
+    CHECK_EQ(int(g_loaded.settings.master[kLoudClipField]), 30);
 }
 
 // The return's rumble stage, CLP and MNO (2026-11-29) are the section's last four bytes. A file

@@ -121,6 +121,7 @@
 
 #include "clamp.hpp"
 #include "generate.hpp"   // GenType: the saved GEN TYPE's domain
+#include "loud.hpp"       // a master from before CLP's fixed ceiling, moved on load
 
 namespace strata {
 const char *machine_name(uint8_t id) {
@@ -627,9 +628,10 @@ SerializeResult project_write(const Project &project, uint8_t *buffer, uint32_t 
     for (int i = 0; i < kSendFieldsV1; i++) w.u8(s.sends[i]);
     for (int i = 0; i < kMasterFieldsV2; i++) w.u8(s.master[i]);
     // The kill switches are a performance move and are NOT saved (Roland, 2026-11-22): a
-    // project saved or autosaved with LOW killed came back with no bass. The byte stays, as 0,
-    // so the layout an older build reads is unchanged.
-    w.u8(0);
+    // project saved or autosaved with LOW killed came back with no bass. The byte stays, so the
+    // layout an older build reads is unchanged; its top bit says the master is CLP's fixed
+    // ceiling's (2026-12-09), which an older build skips with the rest of the byte.
+    w.u8(kMixerClipCeilingBit);
     for (int i = kSendFieldsV1; i < kSendFieldsV4; i++) w.u8(s.sends[i]);
     for (int i = kMasterFieldsV2; i < kMasterFieldsV3; i++) w.u8(s.master[i]);
     for (int i = kSendFieldsV4; i < kSendFields; i++) w.u8(s.sends[i]);
@@ -850,9 +852,12 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
         const int master_fields = has_eq ? kMasterFieldsV2 : kMasterFieldsV1;
         for (int i = 0; i < master_fields; i++) s.master[i] = clamp_u8(r.u8(), 0, 127);
         for (int i = master_fields; i < kMasterFields; i++) s.master[i] = defaults.master[i];
-        // The switch byte is skipped: kills are not saved, and a file from before that decision
-        // may hold some. A project always opens with every band in.
-        if (has_eq) (void)r.u8();
+        // The switch byte: kills are not saved, and a file from before that decision may hold
+        // some, so a project always opens with every band in. Its top bit marks a master saved
+        // since CLP's ceiling became full scale; without it the master is moved to keep its
+        // loudness (core/loud.hpp), once all its bytes are read.
+        const uint8_t switches = has_eq ? r.u8() : uint8_t(0);
+        const bool clip_ceiling = (switches & kMixerClipCeilingBit) != 0;
         s.eq_kills = defaults.eq_kills;
         // The ambient modes, after the switches; an older file is classic on both sends.
         for (int i = kSendFieldsV1; i < kSendFieldsV2; i++) {
@@ -887,6 +892,7 @@ SerializeResult project_read(Project &project, const uint8_t *buffer, uint32_t s
             s.master[i] = has_drum_low ? clamp_u8(r.u8(), 0, 127) : defaults.master[i];
         }
         if (!r.ok()) return refuse(SerializeResult::truncated);
+        if (!clip_ceiling) loud_migrate_clip_ceiling(s.master);
     }
 
     // The live mutes and the A/B scenes, defaulted rather than left alone when absent, for the

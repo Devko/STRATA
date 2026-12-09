@@ -20,6 +20,13 @@ float strata_master_peak(const float *restrict left, const float *restrict right
     return peak;
 }
 
+float strata_master_power(const float *restrict left, const float *restrict right, int n) {
+    float sum = 0.0f;
+    int i;
+    for (i = 0; i < n; i++) sum += left[i] * left[i] + right[i] * right[i];
+    return sum;
+}
+
 void strata_master_ramp(float *restrict left, float *restrict right, int n, float gain,
                         float step) {
     int i;
@@ -185,7 +192,7 @@ void strata_duck_mix(float *restrict dst, const float *restrict src, const float
     } while (0)
 
 void strata_master_clip(float *restrict left, float *restrict right, int n, float drive,
-                        float inv_drive, float *restrict prev) {
+                        float *restrict prev) {
     float pl = drive * prev[0], pr = drive * prev[1];
     float xl = prev[0], xr = prev[1];
     float fpl, fpr;
@@ -211,8 +218,8 @@ void strata_master_clip(float *restrict left, float *restrict right, int n, floa
         STRATA_CLIP_AD(ur, ar, fr);
         xl = left[i];
         xr = right[i];
-        left[i] = inv_drive * (adl > 1.0e-4f ? (fl - fpl) * enaga_reciprocal(sdl) : ml);
-        right[i] = inv_drive * (adr > 1.0e-4f ? (fr - fpr) * enaga_reciprocal(sdr) : mr);
+        left[i] = adl > 1.0e-4f ? (fl - fpl) * enaga_reciprocal(sdl) : ml;
+        right[i] = adr > 1.0e-4f ? (fr - fpr) * enaga_reciprocal(sdr) : mr;
         pl = ul;
         pr = ur;
         fpl = fl;
