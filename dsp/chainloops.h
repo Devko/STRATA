@@ -24,6 +24,17 @@ extern "C" {
  * output) and `pole` its coefficient (chain.cpp, kDcPole). */
 void strata_chain_drive(float *mono, int n, float positive, float negative, float pole, float *dc);
 
+/* The insert chain's DRV and SAT, in place: the soft clip biased off zero, as a tube's grid is,
+ * out = scale (soft_clip(gain x + bias) - offset), offset = soft_clip(bias), then the same DC
+ * blocker and clamp. A quiet signal sits on the curve's straight middle and comes out nearly
+ * clean; a loud one reaches its bent shoulder on one side first, so the even harmonics grow with
+ * the level (-37 dB H2 at -25 dB in, -20 dB at -6 dB) instead of the fixed -22 dB at any level
+ * that a different gain on each half gave (the engine review of 2026-12-09). The positive side
+ * tops out at scale (1 - offset), the negative at -1. chain.cpp works out gain, scale and offset
+ * at control rate. */
+void strata_chain_drive_bias(float *mono, int n, float gain, float bias, float scale,
+                             float offset, float pole, float *dc);
+
 /* Lo-fi, in place: the sample-and-hold whose clock is a 32-bit phase wrap, then the bit crush,
  * in one pass. `levels` is the number of quantisation steps and `step` its reciprocal (both
  * control rate, so the loop does not divide); `ceiling` bounds the held sample before it goes

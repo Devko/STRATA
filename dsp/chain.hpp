@@ -218,7 +218,7 @@ private:
     // drive
     bool drive_on_ = false;
     float sat_makeup_ = 1.0f;          // SAT's gain back, on the fader (chain.cpp, kSatMakeup)
-    float drive_pos_ = 1.0f, drive_neg_ = 1.0f;
+    float drive_gain_ = 1.0f, drive_scale_ = 1.0f, drive_offset_ = 0.0f;   // chainloops.h
     float dc_[2] = {0.0f, 0.0f};   // the DC blocker after the clip: last input, last output
     float dc_r_[2] = {0.0f, 0.0f};  // and the right side's, for process_pair
 

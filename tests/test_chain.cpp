@@ -367,7 +367,9 @@ TEST(chain_drive_is_asymmetric) {
     }
     CHECK(high > 0.0f);
     CHECK(low < 0.0f);
-    CHECK(high > -low * 1.1f);     // the positive half is driven harder: even harmonics
+    // The clip is biased (chainloops.h): the positive side reaches its shoulder first and tops
+    // out lower, which is where the even harmonics come from.
+    CHECK(-low > high * 1.1f);
 }
 
 TEST(chain_drive_leaves_no_dc) {
@@ -2457,8 +2459,13 @@ TEST(chain_sat_drives_a_synth_track) {
         const float r = sat.l[i] - fit * off.l[i];
         residual += r * r;
     }
+    std::printf("    SAT 100: residual %.1f dB, level %.1f dB\n", 10.0 * __builtin_log10(double(residual / total)),
+                10.0 * __builtin_log10(double(total / clean)));
     CHECK(residual > 0.01f * total);                 // harmonics: more than -20 dB of them
-    CHECK(total > 0.5f * clean && total < 2.5f * clean);   // and within about 3-4 dB of the level
+    // And within about 4 dB of the level: this sine is hot (-14 dB), deep in the clip, where the
+    // biased curve's lower positive side costs a dB or two; a synth at its usual -25 dB into the
+    // chain keeps its level within half a dB.
+    CHECK(total > 0.4f * clean && total < 2.5f * clean);
 }
 
 TEST(chain_ton_is_flat_at_64_a_low_pass_below_and_a_high_pass_above) {

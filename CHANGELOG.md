@@ -69,6 +69,12 @@ the project file format or the controls.
   before opens with its master moved to keep its loudness: on the LUD curve, the same position;
   off it, PSH less CLP's drive.
 
+- **DRV and SAT warm up with the level.** The insert chain's drive was a different gain on each
+  half of the wave, which put the same even harmonics (-22 dB) on a whisper as on a full-level
+  hit. It is now a clip biased off zero, as a tube stage is: a quiet sound comes through nearly
+  clean (-37 dB), a loud or hard-driven one gets warmer (-20 dB). Light settings keep their
+  level; a hot signal driven hard comes out a dB or so quieter. The drum bus's DRV is unchanged.
+
 ### Fixed
 
 - **KICK's choke let a held hit come back.** With HLD up (HEAVY, FAT), a hit cut by CHK returned

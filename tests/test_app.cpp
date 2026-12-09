@@ -464,10 +464,12 @@ TEST(app_every_hit_of_a_ratchet_sounds) {
     //
     // Each hit that sounds adds its decay to the step's energy, so more hits is more energy, and
     // the figures below have to rise all the way to eight. Before the fix they stopped rising
-    // after two, because that is how many a KICK's two voices could hold.
-    const int counts[] = {1, 2, 3, 4, 8};
-    float energy[5] = {};
-    for (int i = 0; i < 5; i++) {
+    // after two, because that is how many a KICK's two voices could hold. Doubling each time:
+    // three and four hits land within a percent of each other (each hit chokes the one before,
+    // and a fourth's choke takes about what it adds), so which is louder says nothing.
+    const int counts[] = {1, 2, 4, 8};
+    float energy[4] = {};
+    for (int i = 0; i < 4; i++) {
         const int hits = counts[i];
         fresh();
         kick_blip();
@@ -485,10 +487,10 @@ TEST(app_every_hit_of_a_ratchet_sounds) {
         CHECK(first > 0.1f);                      // the hit ON the step, every time
     }
 
-    for (int i = 1; i < 5; i++) {
-        CHECK(energy[i] > energy[i - 1]);
+    for (int i = 1; i < 4; i++) {
+        CHECK(energy[i] > 1.2f * energy[i - 1]);
     }
-    CHECK(energy[4] > 2.0f * energy[0]);          // eight hits is not two hits' worth
+    CHECK(energy[3] > 2.0f * energy[0]);          // eight hits is not two hits' worth
 }
 
 // A third ratchet test is deliberately ABSENT: "the first hit lands on the tick's own frame".

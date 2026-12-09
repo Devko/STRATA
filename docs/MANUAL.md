@@ -112,7 +112,9 @@ SAMPLE track seven.
 - **SRC** and **AMP** belong to the machine and change meaning with it (section 3).
 - **FLTR** and **FX** belong to the insert chain: FLTR = DRV drive, CUT cutoff, RES resonance,
   MOD filter mode (OFF, LP12, LP24, BP12, BP24, HP12, HP24); FX = LOF lo-fi, PAN, SNA send A
-  (delay), SNB send B (reverb).
+  (delay), SNB send B (reverb). DRV (and SAT on the synths) is a soft clip that behaves like a
+  tube stage: a quiet sound comes through nearly clean, and the harder it is played or driven,
+  the more warmth (even harmonics) it gets.
 - **The synth machines (MNO, PLY, WMN, WPL) have one filter, their own.** On them FLTR shows the
   voice's filter: CUT, RES, ENV and FDE (its decay). The insert filter shrinks to one knob,
   **TON** on SRC: 64 is flat, lower darkens (a low-pass down to 250 Hz), higher thins (a
@@ -1018,7 +1020,7 @@ RES up squelches instead of ringing at one level. VA POLY and the WAVE machines 
 
 | Page | A | B | C | D |
 | --- | --- | --- | --- | --- |
-| SRC | **TUN** ±24 semitones | **MOD** voice filter: 0-63 LP24, 64-95 LP12, 96-111 BP12, 112-127 HP12 | **TON** tone: 64 flat, lower darker, higher thinner | **SAT** saturation after the filter: 0 off, up to +24 dB into an asymmetric clip |
+| SRC | **TUN** ±24 semitones | **MOD** voice filter: 0-63 LP24, 64-95 LP12, 96-111 BP12, 112-127 HP12 | **TON** tone: 64 flat, lower darker, higher thinner | **SAT** saturation after the filter: 0 off, up to +24 dB into a tube-like clip |
 | FLTR | **CUT** cutoff, 35 Hz-12 kHz | **RES** resonance | **ENV** filter envelope amount, up to +66 semitones | **FDE** filter decay: 0 follows DEC (0.55 x DEC), 1-127 its own, 15 ms-2.4 s |
 | AMP | **DEC** decay, 15 ms-2.4 s | **ACC** accent sweep: 0 off | **GLD** glide, 0-0.5 s | **LVL** |
 | ENV | **ATK** attack | **SUS** sustain: 0 = one-shot | **REL** release | **FSU** filter sustain |
