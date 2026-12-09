@@ -4,12 +4,32 @@
 // file; everything slow lives here, and the two meet only through the command ring and the
 // published Status, exactly as docs/SPEC.md's "Software architecture" requires.
 //
-// ## One job at a time, a slice per pass
+// ## One job at a time, a slice per pass (or the background job, below)
 //
 // `service()` is called from `App::update`, which runs at least 750 times a second, and it does
 // a bounded amount of work per call: one file, or one slice of a conversion. Nothing here spins,
 // waits on the audio side, or writes more than about 130 KiB in one go -- a bank, which
 // docs/SPEC.md budgets at "tens of milliseconds of the UI, never of the audio".
+//
+// ## The background job
+//
+// Four jobs run as Enaga's background job (enaga::worker, Enaga 0.6.0) instead of a slice per
+// pass: a project load, ADD STARTERS, a take's write (RESAMPLE, bounce, AUTO REC) and PREP's
+// WRITE. `service()` starts one (`start_worker`) and leaves it alone while it runs; the job goes
+// straight through and gives way (`job_yield`) between files, chunks and render slices. Enaga
+// runs it where its main loop would otherwise sleep and never during update(), draw() or an
+// event, so it shares this object with the UI with no locks, as a pass did: what they see of it
+// is what it left at its last yield. Two things it gains: the load reads with files::load and
+// waits, so the screen and the input stay live while the card works, where read_all held the
+// main loop for each 130 KiB bank; and PREP renders its 512 KiB parts a slice at a time.
+// Everything else (saves, sample loads, the kit library, collect, rename, delete) still goes a
+// slice per pass.
+//
+// Ending one: `on_card` abandons it as it abandons any job (job_ changes, and the job returns at
+// its next yield: after a read Enaga still has file_ for has answered, so nothing reuses the
+// buffer; service() starts nothing while a job runs). An app stopping makes the yield say so;
+// the job returns where it is, closes a file it was writing (PREP's half is removed), and a
+// half-done load stays `Job::load` so stop()'s autosave leaves the card alone.
 //
 // There is deliberately only ONE job in flight. Enaga allows 8 open files, but a second
 // concurrent load would double the staging memory and make the sample-swap protocol below race
@@ -724,7 +744,7 @@ public:
         rate[track] = file_rate;
     }
 
-    // True while a PROJECT load is in flight -- the job that rewrites pattern memory a pass at a
+    // True while a PROJECT load is in flight -- the job that rewrites pattern memory a file at a
     // time. The transport must not be started under one: the audio side would play a pattern
     // half of which belongs to the project being replaced. A SAMPLE load is deliberately NOT
     // included; running the transport through one is the whole point of loading in the
@@ -764,9 +784,40 @@ private:
     // --- saving and loading ---
     void begin_job(Job job);
     void finish_job(const char *error);
+
+    // --- the background jobs (enaga::worker; see the header comment) ---
+    //
+    // A project load, ADD STARTERS, a take's write (bounce) and PREP's WRITE run as Enaga's
+    // background job: straight through, giving way at job_yield() between files, chunks and
+    // render slices. service() only starts them (start_worker) and leaves them be while they run.
+    void start_worker(Job job);
+    static void worker_entry(void *self);
+    // Give way to Enaga's main loop. False when the job must return at once: the app is stopping
+    // (worker_stopping_), or on_card abandoned the job (job_ changed under it).
+    bool job_yield();
+    // Wait, giving way, until no command is on its way to the audio side: the protocol a load's
+    // every write to pattern memory keeps (the header comment). False as job_yield.
+    bool job_quiet();
+    // `path` into file_ through files::load, giving way while Enaga reads it: the main loop and
+    // the screen run meanwhile, where read_all held them. The byte count or an Enaga error, or
+    // kJobGone when the job must return.
+    static constexpr int32_t kJobGone = -1000;
+    int32_t job_read(const char *path);
+    void job_read_done(int32_t result);    // the files::load callback, main context
+    void run_load();
+    bool load_file(int index, int32_t got);   // false: the load finished (refused)
+    void run_starters();
+    bool starter_step();                   // one file; false: the job finished
+    void run_take_write();
+    void run_prep_write();
+    bool prep_write_setup();               // false: the job finished
+    Job worker_job_ = Job::idle;           // what the running background job is
+    uint32_t job_serial_ = 0;              // counts begin_job
+    uint32_t worker_serial_ = 0;           // job_serial_ when the background job began
+    bool worker_stopping_ = false;         // its yield said the app is stopping
+    bool job_read_done_ = false;
+    int32_t job_read_result_ = 0;
     void step_save();
-    void step_load();
-    void step_take_write();
     void step_kit_scan();
     bool sound_bank_path(char *out, uint32_t max, uint8_t machine, bool folder_only) const;
     void run_sound_read();
@@ -1005,10 +1056,10 @@ private:
     // --- PREP's WRITE (request_prep_write) ---
     // The render goes through raw_ (a job, like a copy, so it never meets a load) and copy_out_.
     static constexpr int kPrepWriteNames = 99;    // KICK-E1 ... KICK-E99
-    static constexpr uint32_t kPrepWriteChunkBytes = 512u << 10;   // a pass's render
-    void step_prep_write();
+    static constexpr uint32_t kPrepWriteChunkBytes = 512u << 10;   // one write's
+    static constexpr uint32_t kPrepRenderFrames = 8192;   // rendered between two yields
     void end_prep_write(const char *error);
-    bool prep_write_next();
+    int prep_write_next();
     bool prep_write_pending_ = false;
     int prep_write_track_ = -1;
     int prep_write_zone_ = 0;
@@ -1046,7 +1097,6 @@ private:
     mutable char busy_line_[24] = {};
 
     // --- the built-in starter projects (request_starters) ---
-    void step_starters();
     void end_starters(const char *error);
     bool starters_pending_ = false;
     int starters_added_ = 0;

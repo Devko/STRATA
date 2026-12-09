@@ -3116,7 +3116,7 @@ rather than the only check there will ever be.
       a hold could be stranded forever, and the next encoder move wrote a lock onto a phantom
       step.
 - [ ] **Press PLAY while a project is loading.** It should refuse and say `LOADING`, not start
-      the transport over pattern memory that `step_load` is halfway through rewriting.
+      the transport over pattern memory that the load is halfway through rewriting.
 - [ ] **The unsaved-changes `*`.** Six gestures — mutate, a live-recorded hit, a queued pattern,
       a macro assignment, a morph move and a mixer level — built their command by hand and so
       skipped `note_command` completely, leaving the screen claiming the project was saved. All
@@ -3974,7 +3974,19 @@ nothing else on the unit's second MIDI port. In WSL, in the worktree: `tools/pro
   with no options: it stops with `the unit's STRATA is not the build in app.elf` and samples
   nothing (unless the card holds this very build). `____`
 
-**W141. Enaga's load figures: the average, CLICKS and OVER (5 min).** A cl6x build from `main`
+**W141. Slow jobs in the background (5 min).** A cl6x build, Enaga 0.6.0 firmware, a card with
+a few projects.
+- Open a large project (PROJECT, PROJECTS, OK twice) and press the arrow keys while it loads:
+  the screen answers each press, with no stall at each file. The project then plays. `____`
+- ADD STARTERS on PROJECTS' file menu, on a card without the starters: `STARTERS n/m` counts up
+  smoothly and the screen answers keys meanwhile. `____`
+- RESAMPLE a 4-bar take TO FILE, and PREP's WRITE on a long sample: the screen stays live while
+  each is written; both files play back whole. `____`
+- Start an open of a large project and pick another app in the Enaga menu at once: STRATA stops
+  without `APP NOT RESPONDING`; restart it: the project that was open before is the one that
+  opens (no autosave of the half-loaded one). `____`
+
+**W142. Enaga's load figures: the average, CLICKS and OVER (5 min).** A cl6x build from `main`
 on Enaga 0.6.0.
 - A01, PLAY: the top line's `%` holds still enough to read (it is Enaga's average over about
   0.34 s), and sits near the STATUS page's average for the same beat (F1 + POWER while it

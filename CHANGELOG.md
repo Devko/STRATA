@@ -18,6 +18,12 @@ the project file format or the controls.
   highest single block.
 - **The CPU guard also answers a click.** An overrun raises it a level at once, as one block at
   90% does, even when the load figure did not show it.
+- **Project loads, ADD STARTERS, takes and PREP's WRITE run in the background.** They use Enaga
+  0.6.0's background job, which works while the main loop would otherwise wait. A project opens
+  with the screen and the keys live between its files, where each bank read held them for a
+  moment, and PREP's WRITE renders a long window in short pieces. Switching to another app
+  during one of them stops it cleanly: a half-written PREP file is removed, and a half-loaded
+  project is not autosaved over the card.
 
 ### Added
 
