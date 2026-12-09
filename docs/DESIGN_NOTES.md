@@ -1019,8 +1019,9 @@ records Main and Out 1-8 from the Multitrack device.
 
 Enaga's Apps page installs `APP.ENA` and nothing else, so the starter projects the card builder
 adds (`content/starter/projects`, web/README.md "Starter content") never reach a unit set up from
-it. Roland chose (2026-12-04) to build the projects into the app; the sample pack
-stays on the card builder. None of the ten projects uses a sample.
+it. Roland chose (2026-12-04) to build the projects into the app. None of the ten projects uses
+a sample. The sample pack, too big to build in, comes as Apps page data files from Enaga 0.6.0
+(below).
 
 - **Packed, not raw.** The ten projects are 8.1 MB on the card, almost all of it the banks' empty
   slots. `tools/starter_pack.py` packs each file on its own with a small LZ77
@@ -1042,6 +1043,39 @@ stays on the card builder. None of the ten projects uses a sample.
   deleting it is how to get the original back. The RAM project is not touched.
 - **Under Try it** Enaga's data folder is `/ENAGA/DATA/APP`; the projects go to its `PROJECTS/`
   like any other, through `files::data_folder()`.
+
+## The sample pack from the Apps page
+
+From Enaga 0.6.0 an app's `enaga-app.json` may list data files (`"files"`): release assets the
+Apps page writes at Install, those not on the card already. Two limits shape how STRATA uses
+it: the files land only in the app's data folder, `/ENAGA/DATA/STRATA`, and there are at most 64
+of them, 16 MiB each and 32 MiB in all. The sample pack is 201 WAVs (17.7 MB) that belong in
+`/SAMPLES/STRATA`, where the card builder puts them and the sample browser looks.
+
+- **Packs, not WAVs.** `tools/sample_pack.py` cuts the card builder's
+  `web/public/starter/samples.zip` into two packs of about 8.8 MB, each the WAVs' bytes one
+  after another with no header, and writes the table of what is where into the app
+  (`core/samplepackdata.cpp`, about 12 KB) and the packs into `enaga-app.json`. No compression:
+  WAVs gain little from the LZ77 the starters use, and a plain copy is one read and one write a
+  chunk. An index on the card instead of in the app would need a listing and a read before the
+  first copy; built in, the app knows the exact names and sizes to expect.
+- **Named by their content.** Install keeps a file already on the card, so a changed pack needs
+  a new name. Each name holds eight hex digits of a SHA-256 over the paths and bytes
+  (`SAMPLES-7D0568B1-1.PAK`). `sample_pack.py --check` (CI) fails while the zip, the table and the
+  manifest disagree; `tools/publish_release.sh` builds the packs, checks them and attaches them.
+  A pack of another size is another STRATA's, and ADD SAMPLES refuses it (`WRONG PACK`) rather
+  than cut the WAVs at the wrong offsets.
+- **Copied on demand.** ADD SAMPLES (the PROJECTS file menu) queues `Job::samples` like ADD
+  STARTERS. It checks every pack first (all there at their sizes, or `NO SAMPLE PACK` when none
+  is, `PACK MISSING` when some are), then copies each WAV through the chunked copy COLLECT uses
+  (`copy_begin` with an offset and a length: a 2 MiB read and a write in flight, the UI and audio
+  running between). Each counts once the card reports it whole; a failed copy removes its part.
+- **Never over the user's work, but over a cut one.** A WAV already at its full size is passed
+  over, up to sixteen a pass (an `info` each). One of another size, the remains of a pulled card,
+  is written again. The packs stay in `PACKS/`, so a later Install skips them and ADD SAMPLES can
+  restore a deleted WAV; together with the copies they take about 35 MB of the card.
+- **Not at boot, and not automatic.** Nothing starts by itself: a card set up by the card builder
+  has the samples already, and Try it writes no files at all.
 
 ## SAT and ACC on the synth tracks
 

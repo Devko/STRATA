@@ -267,9 +267,10 @@ private:
     // handle count gets a signed name rather than a cast at each of its six comparisons.
     static constexpr int kHandles = int(ENAGA_FILES_OPEN);
 
-    // 192: the ten built-in starter projects are 120 entries with their folders
-    // (tests/test_starterpack.cpp), with room for the project a test has open.
-    static constexpr int kMaxFiles = 192;
+    // 320: the sample pack is 201 WAVs, their folders and its packs (tests/test_samplepack.cpp);
+    // the ten built-in starter projects are 120 entries with their folders
+    // (tests/test_starterpack.cpp); and room for the project a test has open.
+    static constexpr int kMaxFiles = 320;
     // 48 MiB: a project or two, and the long WAVs the chunked loader is tested with (a file
     // bigger than the loader's 16.5 MiB staging buffer, and one past Cmd::set_sample's 24 bits).
     static constexpr uint32_t kArenaBytes = 48u << 20;
