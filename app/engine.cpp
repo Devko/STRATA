@@ -4478,15 +4478,21 @@ void Engine::span_start(int track, const StepEvent &event) {
     run.base = event;
     run.base.ratchet_index = 1;
     run.on = true;
+    span_live_ = uint8_t(span_live_ | 1u << track);
 }
 
 // On every tick: each roll whose next hit is due fires it on the tick's frame. A track that is
 // stuttering keeps counting silently, as its steps do.
 void Engine::span_tick(uint32_t tick, uint32_t frame) {
+    if (span_live_ == 0) return;
     const uint32_t silenced = stutter_step_ >= 0 ? uint32_t(stutter_tracks_) : 0u;
     for (int t = 0; t < kTracks; t++) {
+        if ((span_live_ >> t & 1u) == 0) continue;     // off (span_live_)
         SpanRun &run = span_[t];
-        if (!run.on) continue;
+        if (!run.on) {
+            span_live_ = uint8_t(span_live_ & ~(1u << t));
+            continue;
+        }
         if (tick < run.start_tick) {                // the transport went back: the roll is gone
             run.on = false;
             continue;
@@ -4737,9 +4743,16 @@ void Engine::arp_ratchets(uint32_t frames) {
 
 void Engine::arp_tick(uint32_t tick, uint32_t frame) {
     for (int t = 0; t < kTracks; t++) {
+        // Read afresh for each track: a hit may start a run on a later track (arp_live_).
+        if ((arp_live_ & (arp_bit(t, false) | arp_bit(t, true))) == 0) continue;
         ArpRun *runs[2] = {&seq_arp_[t], &held_arp_[t]};
         for (ArpRun *run : runs) {
-            if (!run->on) continue;
+            const uint16_t bit = arp_bit(t, run == &held_arp_[t]);
+            if ((arp_live_ & bit) == 0) continue;
+            if (!run->on) {
+                arp_live_ = uint16_t(arp_live_ & ~bit);
+                continue;
+            }
             if (run == &held_arp_[t]) arp_follow(t);
             if (!run->on) continue;
             // (Written as a sum: next_tick - rate would wrap below a run started near tick 0.)
@@ -4762,8 +4775,12 @@ void Engine::arp_tick(uint32_t tick, uint32_t frame) {
 // Held runs with the transport stopped: free from the first key, at the tempo's spacing.
 void Engine::arp_free(uint32_t frames) {
     for (int t = 0; t < kTracks; t++) {
+        if ((arp_live_ & arp_bit(t, true)) == 0) continue;      // off (arp_live_)
         ArpRun &run = held_arp_[t];
-        if (!run.on) continue;
+        if (!run.on) {
+            arp_live_ = uint16_t(arp_live_ & ~arp_bit(t, true));
+            continue;
+        }
         arp_follow(t);
         if (!run.on) continue;
         const float spacing = float(run.rate) * samples_per_tick_;
@@ -4818,6 +4835,7 @@ void Engine::arp_held_changed(int track) {
     run.end_tick = 0xFFFFFFFFu;
     if (run.on) return;
     run.on = true;
+    arp_live_ = uint16_t(arp_live_ | arp_bit(track, true));
     run.hit = 0;
     run.slot = 0;
     run.seed = arp_new_seed(track, 7);
@@ -5085,6 +5103,7 @@ void Engine::fire(const StepEvent &event) {
                 run.end_tick = tick_ + uint32_t(float(gate) * inv_samples_per_tick_ + 0.5f);
             }
             run.on = run.length > 0;
+            if (run.on) arp_live_ = uint16_t(arp_live_ | arp_bit(track, false));
             if (run.on) arp_hit(track, run, event.frame);
             if (track == duck_source_) mixer_.trigger_duck(event.frame);
             return;

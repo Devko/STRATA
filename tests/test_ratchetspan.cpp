@@ -205,6 +205,23 @@ TEST(span_a_roll_counts_its_hits_and_the_ramp_climbs) {
     pump();
 }
 
+TEST(span_a_roll_that_ended_plays_whole_again_on_the_next_pass) {
+    // span_tick walks only the rolls that may be on (Engine's span_live_): a roll's bit goes
+    // when the walk finds it over, and the next pass's roll sets it again, all four hits.
+    rolling(k16, kFourSteps);
+    const uint32_t pass = 64 * 24;
+    for (int p = 0; p < 3; p++) {
+        int hits = 0;
+        for (uint32_t t = 0; t < 4 * 24; t++) hits += fired(p * pass + t);
+        CHECK_EQ(hits, 4);
+        hits = 0;
+        for (uint32_t t = 4 * 24; t < pass; t++) hits += fired(p * pass + t);
+        CHECK_EQ(hits, 0);
+    }
+    FakeHost::the().set_running(false);
+    pump();
+}
+
 TEST(span_a_new_trig_on_the_track_ends_the_roll) {
     // 1/16 for a bar from step 1, and a plain trig on step 5: the roll stops there, and the
     // track plays step 5's one note.

@@ -1247,6 +1247,15 @@ private:
     };
     ArpRun seq_arp_[kTracks];
     ArpRun held_arp_[kTracks];
+    // The runs that may be on: bit t a track's sequenced run, bit 8 + t its held run. Set where
+    // a run starts (fire, arp_held_changed), cleared by arp_tick and arp_free when they find the
+    // run off, so a clear bit is always a run that is off. On every tick the walk then reads only
+    // the runs that may play, not sixteen runs of about 100 bytes: on the unit, a cache line each
+    // that the blocks between ticks let go.
+    uint16_t arp_live_ = 0;
+    static constexpr uint16_t arp_bit(int track, bool held) {
+        return uint16_t(1u << (held ? kTracks + track : track));
+    }
     uint8_t held_notes_[kTracks][kArpMaxInput] = {};
     uint8_t held_count_[kTracks] = {};
     // Set once `arp_ratchets` has run in this block, so a hit after it counts its ratchet from
@@ -1287,6 +1296,9 @@ private:
         StepEvent base{};
     };
     SpanRun span_[kTracks];
+    // The rolls that may be on, a bit a track: set by span_start, cleared by span_tick when it
+    // finds the roll off (as arp_live_).
+    uint8_t span_live_ = 0;
     void span_start(int track, const StepEvent &event);
     void span_tick(uint32_t tick, uint32_t frame);
     void span_clear() {

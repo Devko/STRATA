@@ -253,6 +253,32 @@ TEST(arpkit_every_slot_gets_its_ratchet_after_the_blocks_with_none_due) {
     CHECK_EQ(note_ons(nullptr, nullptr, 64), after);  // nothing once the key is up
 }
 
+TEST(arpkit_a_held_run_plays_again_after_its_keys_were_let_go) {
+    // arp_tick and arp_free walk only the runs that may be on (Engine's arp_live_): a run's bit
+    // goes once a walk finds it off, and the next keys set it again. Each hold plays its run
+    // whole, running and stopped, and nothing plays between.
+    start();
+    host().set_tempo(120.0f);
+    set_arp(1, 3);
+    int before = 0;
+    for (int round = 0; round < 3; round++) {
+        hold_and_run(kTwo, 2, 24 * 8);
+        const int held = note_ons(nullptr, nullptr, 256);
+        CHECK(held - before >= 8);
+        release(kTwo, 2);
+        pump(200);                                    // stopped, keys up: nothing more
+        const int after = note_ons(nullptr, nullptr, 256);
+        CHECK(after - held <= 1);
+        // Stopped: a held run plays free, from the first key.
+        post(Cmd::trigger_note, 0, 0, 60, 100, 1);
+        pump(200);
+        CHECK(note_ons(nullptr, nullptr, 256) - after >= 2);
+        post(Cmd::release_note, 0, 0, 60);
+        pump(4);
+        before = note_ons(nullptr, nullptr, 256);
+    }
+}
+
 TEST(arpkit_settings_are_the_kits_and_a_value_past_a_table_is_off) {
     start();
     set_ext(0, int(ArpVar::converge));
