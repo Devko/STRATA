@@ -20,6 +20,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      unit_bars:
+        description: "Unit model: measured bars a BENCH case (8 for a run to fit against the unit's BENCH.TXT)"
+        default: "1"
 
 permissions:
   contents: read
@@ -165,13 +169,15 @@ jobs:
   # model is fitted on cl6x: it is not part of the Scenarios check and its failure fails nothing.
   # About 15 minutes on a runner: the patched core compiles (the stock one's work/ is not shared),
   # the build mostly comes from main's cl6x cache, and the run itself is interpreted (the cache
-  # model sees every fetch, so no compiled blocks).
+  # model sees every fetch, so no compiled blocks). A manual run can ask for BENCH's own 8 bars
+  # (unit_bars), for a fit against the unit's readings: about an hour. Every block's counts are
+  # kept (unit-model.pickle) for tools/unit_predict.py --load and --fit.
   unit-model:
     name: Unit model (cl6x, report only)
     needs: plan
     if: needs.plan.outputs.shards != '[]'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 90
     continue-on-error: true
     env:
       STRATA_EMU_SLOTS: "0"
@@ -214,10 +220,10 @@ jobs:
       - name: Emulator with the unit model
         run: |
           rc=0
-          tools/fetch_emulator.sh --unit-model 2> fetch.err || rc=$?
-          cat fetch.err >&2
+          tools/fetch_emulator.sh --unit-model 2> "$RUNNER_TEMP/fetch.err" || rc=$?
+          cat "$RUNNER_TEMP/fetch.err" >&2
           if [ "$rc" -eq 3 ]; then
-            { echo '```'; cat fetch.err; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            { echo '```'; cat "$RUNNER_TEMP/fetch.err"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           elif [ "$rc" -ne 0 ]; then
             exit "$rc"
           fi
@@ -232,9 +238,12 @@ jobs:
             scen-cl6x-${{ steps.pins.outputs.emulator }}-${{ steps.pins.outputs.enaga }}-
 
       - name: Predict the unit's BENCH
+        env:
+          UNIT_BARS: ${{ inputs.unit_bars || '1' }}
         run: |
-          tools/unit_predict.sh --json unit-model.json --summary "$GITHUB_STEP_SUMMARY" \
-              --label "cl6x, ${GITHUB_SHA::7}" | tee unit-model.log
+          case "$UNIT_BARS" in [1-8]) ;; *) echo "unit_bars: 1 to 8, not $UNIT_BARS" >&2; exit 2 ;; esac
+          tools/unit_predict.sh --bars "$UNIT_BARS" --save unit-model.pickle \
+              --json unit-model.json --summary "$GITHUB_STEP_SUMMARY" --label "cl6x, ${GITHUB_SHA::7}" | tee unit-model.log
           if grep -q '^SKIP' unit-model.log; then
             { echo "### Unit model: skipped"; echo; grep '^SKIP' unit-model.log; echo; } >> "$GITHUB_STEP_SUMMARY"
           else
@@ -249,6 +258,7 @@ jobs:
           path: |
             unit-model.json
             unit-model.log
+            unit-model.pickle
           if-no-files-found: ignore
           retention-days: 30
 

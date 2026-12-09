@@ -121,11 +121,12 @@ def predict(saved, p, loop_ratio):
             return c - k + k / loop_ratio
 
         emu = sorted(emu_cycles(a) / BUDGET * 100 for a in blocks)
+        cl6x_code = mean(a["class_cycles"] for a in blocks) / BUDGET * 100
         unit = sorted((emu_cycles(a) + stall(a, p)) / BUDGET * 100 for a in blocks)
         share = lambda f: mean(f(a, p) for a in blocks) / BUDGET * 100   # noqa: E731
         total, code = share(stall), share(code_stall)
         out[name] = dict(blocks=len(blocks),
-                         emulator=dict(peak=emu[-1], p99=pct(emu, .99), mean=mean(emu)),
+                         emulator=dict(peak=emu[-1], p99=pct(emu, .99), mean=mean(emu), cl6x_code=cl6x_code),
                          unit=dict(peak=unit[-1], p99=pct(unit, .99), mean=mean(unit)),
                          stall=dict(code=code, data=total - code, main_evicted=share(main_evicted)))
     return out
@@ -141,14 +142,14 @@ def read_unit(path):
     return table
 
 
-def fit(runs, unit, p, loop_ratio):
+def fit(runs, units, p, loop_ratio):
     """The L2 penalty whose predictions come nearest the unit's means, with its peaks at a quarter of the
     weight. The other penalties and the loop ratio stay as given: five cases hold one free number
     well, and the loop ratio trades against the penalty (a GCC run fits a ratio of 1.8 as readily as
-    2.6), so it is measured instead, from a cl6x and a GCC run of one commit. Returns (penalties,
-    rms error on means, on peaks)."""
+    2.6), so it is measured instead, from a cl6x and a GCC run of one commit. units: the unit's
+    figures for each run, in order. Returns (penalties, rms error on means, on peaks)."""
     cases = []                                       # per case: (unit peak, unit mean, [(base, class, rest, l2)])
-    for saved in runs:
+    for saved, unit in zip(runs, units):
         for name, blocks in blocks_of(saved).items():
             if name in unit and blocks:
                 rows = []
@@ -203,7 +204,7 @@ def run(args):
                 yield f[3], int(f[0], 16), int(f[1], 16)
 
     firmware = {n: a for n, a, _ in symbols(emu.firmware["elf"])}
-    marked = cl6x_functions() if gcc_only else set()
+    marked = cl6x_functions()                       # counted on either build; divided on a GCC one only
     ranges = [(a, a + s) for n, a, s in symbols(emu.app_elf) if n in marked]
 
     log, events, records = [], [], []
@@ -277,6 +278,8 @@ def table(saved, figures, p, loop_ratio, unit):
         print(f"  {name:5} {e['peak']:5.1f} {e['p99']:5.1f} {e['mean']:5.1f} | {u['peak']:5.1f} {u['p99']:5.1f} "
               f"{u['mean']:5.1f} | {s['code']:5.1f} {s['data']:5.1f} {s['main_evicted']:8.1f} | {ref[0]:>5} {ref[1]:>5}")
     print("  main: the part of the stall on lines the main loop evicted (code and data, in the columns before)")
+    print("  code cl6x builds (*.ti.c, Enaga's DSP library), emulator cycles a block before any division: "
+          + ", ".join(f"{n} {f['emulator']['cl6x_code']:.1f}%" for n, f in figures.items()))
     for name, f in figures.items():
         u = f["unit"]
         print(f"UNIT {name} peak {u['peak']:.1f} p99 {u['p99']:.1f} mean {u['mean']:.1f}")
@@ -317,7 +320,8 @@ def main():
     ap.add_argument("--json", metavar="FILE", help="the figures as JSON ('-' for stdout)")
     ap.add_argument("--summary", metavar="FILE", help="append a Markdown table (CI: $GITHUB_STEP_SUMMARY)")
     ap.add_argument("--label", default="", help="a word for the summary's heading")
-    ap.add_argument("--unit", metavar="BENCH.TXT", help="the unit's figures to set beside (default v0.9.0's)")
+    ap.add_argument("--unit", metavar="BENCH.TXT", action="append", default=[],
+                    help="the unit's figures to set beside (default v0.9.0's); one, or one for each --load")
     ap.add_argument("--fit", action="store_true", help="search the L2 penalty against --unit")
     args = ap.parse_args()
 
@@ -327,7 +331,6 @@ def main():
         if name not in p:
             ap.error(f"--penalty: no count named {name!r} ({', '.join(p)})")
         p[name] = float(value)
-    unit = read_unit(args.unit) if args.unit else UNIT_V090
 
     if args.load:
         runs = [pickle.loads(Path(f).read_bytes()) for f in args.load]
@@ -346,21 +349,27 @@ def main():
         if args.save:
             Path(args.save).write_bytes(pickle.dumps(saved))
         runs = [saved]
+    units = [read_unit(f) for f in args.unit] or [UNIT_V090]
+    if len(units) == 1:
+        units *= len(runs)
+    elif len(units) != len(runs):
+        ap.error("--unit: one file, or one for each --load in the same order")
 
     if args.fit:
-        p, rms_mean, rms_peak = fit(runs, unit, p, args.loop_ratio)
+        p, rms_mean, rms_peak = fit(runs, units, p, args.loop_ratio)
         print(f"best fit: l2_line {p['l2_line']:g}; rms error {rms_mean:.1f} points on means, {rms_peak:.1f} on peaks")
 
-    for saved in runs:
+    out = []
+    for saved, unit in zip(runs, units):
         figures = predict(saved, p, args.loop_ratio)
         table(saved, figures, p, args.loop_ratio, unit)
         if args.summary:
             summary(args.summary, saved, figures, args.loop_ratio, unit, args.label)
-        if args.json:
-            text = json.dumps(dict(build="gcc-only" if saved["gcc_only"] else "cl6x", bars=saved["bars"],
-                                   loop_ratio=args.loop_ratio if saved["gcc_only"] else None, penalties=p,
-                                   cases=figures), indent=1)
-            print(text) if args.json == "-" else Path(args.json).write_text(text + "\n")
+        out.append(dict(build="gcc-only" if saved["gcc_only"] else "cl6x", bars=saved["bars"],
+                        loop_ratio=args.loop_ratio if saved["gcc_only"] else None, penalties=p, cases=figures))
+    if args.json:
+        text = json.dumps(out[0] if len(out) == 1 else out, indent=1)
+        print(text) if args.json == "-" else Path(args.json).write_text(text + "\n")
     return 0
 
 

@@ -635,9 +635,10 @@ def test_unit_predict():
     check(abs(got["A01"]["unit"]["peak"] - (74_400 + 200 * p["l2_line"]) / up.BUDGET * 100) < 1e-9
           and abs(got["A01"]["emulator"]["mean"] - 12.5) < 1e-9, "the unit's block is the emulator's plus its stall")
     cl6x = up.predict(dict(saved, gcc_only=False), p, 2.0)
-    check(abs(cl6x["A01"]["emulator"]["peak"] - 20.0) < 1e-9, "a cl6x run's cycles stand as they are")
+    check(abs(cl6x["A01"]["emulator"]["peak"] - 20.0) < 1e-9 and abs(cl6x["A01"]["emulator"]["cl6x_code"] - 5.0) < 1e-9,
+          "a cl6x run's cycles stand as they are, its cl6x code counted apart")
     truth = up.predict(saved, dict(p, l2_line=300.0), 2.0)
-    q, rms_mean, rms_peak = up.fit([saved], {n: (f["unit"]["peak"], f["unit"]["mean"]) for n, f in truth.items()}, p, 2.0)
+    q, rms_mean, rms_peak = up.fit([saved], [{n: (f["unit"]["peak"], f["unit"]["mean"]) for n, f in truth.items()}], p, 2.0)
     check(q["l2_line"] == 300.0 and rms_mean < 1e-9 and rms_peak < 1e-9, "--fit finds the L2 penalty that made the figures",
           f'{q["l2_line"]}')
 
