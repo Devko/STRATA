@@ -18,8 +18,8 @@ the project file format or the controls.
   left in it until written again (docs/BUDGET.md, "The sends' lines in 16 bits").
 - GEN and GEN ALL write their part in the main loop, on a copy of the pattern, and the audio side
   takes it in the block it landed in before; the same part, the same undo level. A step tap, a
-  recorded hit, a lock written (motion recording included), MUTATE, a Euclid rhythm and GEN no
-  longer make every track's sound prepare again in their block, and a knob's turn prepares only
+  recorded hit, a lock written (motion recording included), MUTATE, a Euclid rhythm, undo, redo
+  and GEN no longer make every track's sound prepare again in their block, and a knob's turn prepares only
   its own track again. A GEN ALL press's block drops from about 110% to 65% of a block under the
   unit model, a one-track GEN's from 65-100% to 50-70% (docs/BUDGET.md, "GEN off the audio
   path").

@@ -102,9 +102,9 @@ and the eight prepares (`Hat`, `Kick`, `Snare`, `Perc::prepare`, `InsertChain::p
   and the tracks' info with the copy (8 KiB a word at a time) and takes the written pattern if
   they match; if anything moved in between it writes the part itself, as before.
 - **Pattern edits keep the prepare memo** (`app/engine.cpp`, `leaves_prepares`): a mark, GEN, GEN
-  ALL, MUTATE, a Euclid rhythm, a step tap, a recorded hit and a lock written or cleared change
-  none of a prepare's inputs beyond its parameters, so the block after them prepares only what
-  changed. A knob's turn (`set_param`) forgets only its own track's memo.
+  ALL, MUTATE, a Euclid rhythm, a step tap, a recorded hit, a lock written or cleared, undo and
+  redo change none of a prepare's inputs beyond its parameters, so the block after them prepares
+  only what changed. A knob's turn (`set_param`) forgets only its own track's memo.
 
 The factory beat playing, the press's block (the heaviest of the three after the key) through
 the cache model, in percent of a block; in brackets the median block of the 40 M cycles before.
@@ -151,8 +151,8 @@ Still in the audio context and not moved: an EVOLVE turn (`evolve_turn`, MUTATE'
 `mutate_apply` on the pass boundary, about +17 points on its block; it would need the next turn
 written ahead and checked at the boundary as GEN's is), MUTATE's own press (the same code after
 an undo mark; a pad, which the emulator has none of, so not measured), undo and redo (an 8 KiB
-copy and the scheduler rebuilt; they still forget every prepare), and every other command, which
-still makes every track prepare again in its block: mutes, scenes and morph, the mixer, the
+copy and the scheduler rebuilt, the prepares kept), and every other command, which still makes
+every track prepare again in its block: mutes, scenes and morph, the mixer, the
 transport, the queue, sound presets (`apply_sound` 12 KB) and kit recalls. Turning that list
 round (forgetting only on the commands that change a prepare's hidden inputs: a sample, a
 machine, a kit, a project) is the next cut of the same kind.

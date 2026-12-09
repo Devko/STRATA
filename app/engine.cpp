@@ -391,13 +391,15 @@ void Engine::switch_machine(int track, uint8_t id) {
 // machine a track hosts, the kit, the line input's scale), so the memo stands. Forgetting it on
 // one of these re-prepared all eight machines and chains in the edit's block, about 60 KiB of
 // code the block otherwise does not run: on the unit, a GEN press or a step tap cost a block
-// most of the way to full (docs/BUDGET.md, "GEN off the audio path"). Undo and redo are not
-// here: they reconfigure the scheduler too.
+// most of the way to full (docs/BUDGET.md, "GEN off the audio path"). Undo and redo put a
+// pattern back and rebuild the scheduler's timing from it (reconfigure), which no prepare reads.
 namespace {
 
 bool leaves_prepares(Cmd cmd) {
     switch (cmd) {
         case Cmd::undo_mark:
+        case Cmd::undo:
+        case Cmd::redo:
         case Cmd::toggle_trig:
         // A lock written or cleared (and a motion-recorded knob is one each detent): the step's
         // bytes, and on the step playing the sounding copy, which the memo compares.

@@ -3852,6 +3852,8 @@ TEST(engine_skipping_an_unchanged_prepare_is_bit_exact) {
         if (b == 2420) post_both(Cmd::lock_delta, 1, 4, kDec, uint8_t(int8_t(25)));
         if (b == 2430) post_both(Cmd::step_field_delta, kMono, 6, 0, 2);
         if (b == 2440) post_both(Cmd::clear_lock, 0, 8, kDrv, 0);
+        if (b == 2460) post_both(Cmd::undo, 0, 0, 0, 0);             // the last edit goes
+        if (b == 2480) post_both(Cmd::redo, 0, 0, 0, 0);             // and comes back
         // Knobs, which forget only their own track's memo: a sound byte on a sounding track,
         // and DCK, which moves the mixer's duck depths for every chain.
         if (b == 2450) post_both(Cmd::set_param, 1, 0, kDec, 30);
