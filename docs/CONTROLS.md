@@ -90,7 +90,8 @@ HOME "system", PLAY "◀◀", STOP "▶▶", MIXER "fx", EDIT "rec src".
      RENAME, DELETE (then OK twice), COLLECT OPEN PROJECT (the open project's samples into its
      folder, then a save: `COLLECTING`) and ADD STARTERS (the starter projects built into the app
      onto the card, any already there passed over: `ADDING STARTERS`, then `ADDED 10 STARTERS`)
-     are a menu on OK held for kSlotMenuHoldMs on the list, also on an empty one (which says
+     and ADD SAMPLES (the sample pack the Apps page installed into /SAMPLES/STRATA: `ADDING
+     SAMPLES`, then `ADDED 201 SAMPLES`, or `NO SAMPLE PACK`) are a menu on OK held for kSlotMenuHoldMs on the list, also on an empty one (which says
      `HOLD OK: ADD STARTERS`; RENAME and DELETE there say `NO PROJECTS YET`),
      UP/DOWN to pick, OK to run, CLR to close; a tap of OK opens, on its release. Pushes B, C and
      D say `HOLD OK: MENU` (review 2026-11-30, proposal 8: DELETE sat one knob from NEXT, the live

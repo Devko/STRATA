@@ -2634,8 +2634,8 @@ of eight at a time.
   file menu (below) collects the open project without a new name (`COLLECTING`, then the count, or `NOTHING TO COLLECT`): for a project saved
   before it had a SAMPLES folder. The copies are under `PROJECT/` at the top of the sample
   browser.
-- **File menu:** hold OK on a project for its menu: RENAME, DELETE, COLLECT OPEN PROJECT and
-  ADD STARTERS. UP/DOWN pick, OK runs, CLR closes it (`PROJECTS`). A tap of OK still opens, as
+- **File menu:** hold OK on a project for its menu: RENAME, DELETE, COLLECT OPEN PROJECT,
+  ADD STARTERS and ADD SAMPLES. UP/DOWN pick, OK runs, CLR closes it (`PROJECTS`). A tap of OK still opens, as
   above, and pushes B, C and D say `HOLD OK: MENU`. The menu opens on an empty list too, which
   says `HOLD OK: ADD STARTERS`.
 - **Add starters:** ADD STARTERS in the file menu writes the ten starter projects (below), which
@@ -2643,6 +2643,13 @@ of eight at a time.
   STARTERS`). A starter already on the card is left as it is, your changes included (`ADDED 8 2
   THERE`, or `STARTERS ALL THERE`); delete one and ADD STARTERS brings it back as it came. They take
   about 8 MB of the card and a few seconds; the music plays on meanwhile.
+- **Add samples:** ADD SAMPLES in the file menu puts the sample pack (below) in `/SAMPLES/STRATA`
+  when STRATA was installed from Enaga's Apps page, which brings the pack along in STRATA's own
+  folder (`/ENAGA/DATA/STRATA/PACKS`). `ADDING SAMPLES`, `SAMPLES 12/201` as it goes, then `ADDED
+  201 SAMPLES`. A file already there at its full size is left as it is (`ADDED 3 198 THERE`, or
+  `SAMPLES ALL THERE`); one cut short is written again. Without the pack it says `NO SAMPLE PACK`:
+  a card made with the card builder has the samples in place already. The pack is about 18 MB and
+  takes a minute or so to copy; the music plays on meanwhile.
 - **Rename:** RENAME in the file menu opens the same name entry, titled RENAME and starting from
   that project's name. OK renames it (`RENAMING`), CLR leaves it (`NAME KEPT`); a name another
   project has is refused (`NAME TAKEN`). The open project can be renamed too: it carries on under
@@ -2676,7 +2683,8 @@ everything else and says `FOLDER NOT EMPTY`.
 
 Ten starter projects, each a short arrangement in its own style, built from the factory sounds
 and opening with the chain on. STRATA carries them: ADD STARTERS in the PROJECTS file menu writes
-them to the card (above), and the card builder can add them too.
+them to the card (above), and the card builder can add them too. The sample pack comes with the
+card builder's card, or with an install from Enaga's Apps page and ADD SAMPLES (above).
 
 | Project | Style | Tempo, key |
 | --- | --- | --- |

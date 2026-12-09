@@ -64,9 +64,10 @@ its source is [web/](../web/README.md). The steps below do the same by hand.
 
 With Enaga 0.5.0 already on the unit, [Enaga's Apps page](https://seawaffle.github.io/enaga/apps/)
 sends STRATA over USB from Chrome or Edge. **Try it** runs it from the unit's memory without
-installing it; **Install** puts it on the card as `/ENAGA/APPS/STRATA/APP.ENA`. The page carries
-the app alone: on PROJECTS, hold OK and pick **ADD STARTERS** for the ten starter projects. The
-sample pack and the quick start come from the card builder. Under Try it, Enaga gives STRATA
+installing it; **Install** puts it on the card as `/ENAGA/APPS/STRATA/APP.ENA`, with the sample
+pack in STRATA's folder. On PROJECTS, hold OK and pick **ADD STARTERS** for the ten starter
+projects and **ADD SAMPLES** to put the sample pack in `/SAMPLES/STRATA`. The quick start comes
+from the card builder. Under Try it, Enaga gives STRATA
 `/ENAGA/DATA/APP` as its folder, so the projects of an installed STRATA do not show there.
 
 ## Before you install

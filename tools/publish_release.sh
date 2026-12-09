@@ -29,8 +29,8 @@
 # The zip never carries firmware: tools/package_release.py takes only APP.ENA from the card.
 #
 # Then (5) it commits the filled notes and those files on a branch release/<tag>, tags that commit,
-# pushes both, creates the GitHub release (a pre-release, the zip, its .sha256 and STRATA.ENA
-# attached, the notes as its body) and opens a PR that brings them into main. The card builder offers the
+# pushes both, creates the GitHub release (a pre-release, the zip, its .sha256, STRATA.ENA and the
+# sample packs enaga-app.json lists attached, the notes as its body) and opens a PR that brings them into main. The card builder offers the
 # release from GitHub at once; deploying web/ after that PR merges pins it there too (Roland).
 #
 # --dry-run does 0-4 and stops: it shows the release body and the changes to compat.json, README.md
@@ -39,6 +39,9 @@
 # --latest makes it a full release, which GitHub marks Latest, instead of a pre-release. Enaga's
 # Apps page lists only that one: it reads enaga-app.json at the Latest release's tag and installs
 # the STRATA.ENA attached to it (the same APP.ENA as in the zip, under the name the page wants).
+# Install also writes the data files enaga-app.json lists ("files": the sample packs, built by
+# tools/sample_pack.py in step 4 and attached here) into STRATA's data folder; ADD SAMPLES on the
+# PROJECTS file menu copies them into /SAMPLES/STRATA.
 #
 # Needs: git, python3, gh (logged in, `gh auth status`), and the device toolchain for check 2.
 #
@@ -209,6 +212,17 @@ ZIP_SHA=$(cut -d' ' -f1 "$ZIP.sha256")
 # Written and checked by package_release.py: the card's APP.ENA, for Enaga's Apps page.
 LISTING="build/release/STRATA.ENA"
 cmp -s "$LISTING" "$CARD/ENAGA/APPS/STRATA/APP.ENA" || die "$LISTING is not the card's APP.ENA"
+# The sample pack as the Apps page's data files (tools/sample_pack.py): its packs, named as
+# enaga-app.json's "files" asks, built from the card builder's samples.zip. The page skips an app
+# whose release lacks one of them, so every asset listed there must be here.
+rm -rf build/release/packs
+python3 -B tools/sample_pack.py --check --out build/release/packs \
+    || die "tools/sample_pack.py --check failed: run python3 tools/sample_pack.py and commit"
+PACKS=()
+while IFS= read -r asset; do
+    [ -f "build/release/packs/$asset" ] || die "enaga-app.json lists $asset, which sample_pack.py did not make"
+    PACKS+=("build/release/packs/$asset")
+done < <(python3 -B -c 'import json; [print(f["asset"]) for a in json.load(open("enaga-app.json"))["apps"] for f in a.get("files", [])]')
 BODY="build/release/$TAG-notes.md"
 sed '1,/^---$/d' "$NOTES" | sed "s/{{ZIP_SHA256}}/$ZIP_SHA/g" > "$BODY"
 # The card builder (web/, strata.einblick.dev) reads which Enaga this release needs from here.
@@ -248,6 +262,7 @@ if [ "$DRY" -eq 1 ]; then
     "$GIT" --no-pager diff -- README.md docs/INSTALL.md web/public/compat.json
     echo "zip: $ZIP  sha256 $ZIP_SHA"
     echo "Apps page: $LISTING, attached too; $([ "$LATEST" -eq 1 ] && echo "a full release, listed" || echo "a pre-release, not listed (--latest lists it)")"
+    echo "Apps page data files, attached too: ${PACKS[*]:-none}"
     exit 0
 fi
 
@@ -269,7 +284,7 @@ trap 'rm -rf "$WORK"' EXIT          # the filled notes are committed now
 
 if [ "$LATEST" -eq 1 ]; then FLAGS=(--latest); else FLAGS=(--prerelease); fi
 [ "$DRAFT" -eq 1 ] && FLAGS+=(--draft)
-"$GH" release create "$TAG" "$ZIP" "$ZIP.sha256" "$LISTING" --verify-tag --title "STRATA $VERSION" \
+"$GH" release create "$TAG" "$ZIP" "$ZIP.sha256" "$LISTING" "${PACKS[@]}" --verify-tag --title "STRATA $VERSION" \
     --notes-file "$BODY" "${FLAGS[@]}"
 "$GH" pr create --base main --head "$BRANCH" --title "release: $TAG, the dated changelog" \
     --body "The release commit that $TAG points at: CHANGELOG.md dated and the release notes filled from the unit test, the release pinned in the card builder's web/public/compat.json, and README.md's status and the zip names in README.md and docs/INSTALL.md moved to $TAG. Merge it so main has them, deploy the card builder (\`cd web && npx wrangler pages deploy --branch main\`), then follow docs/release/RELEASING.md, \"After\"." || true

@@ -191,6 +191,9 @@ jobs:
       - name: Enaga pin (local checks, no upstream)
         run: tools/enaga_check.sh
 
+      - name: Sample pack for the Apps page (core/samplepackdata.cpp and enaga-app.json match samples.zip)
+        run: python3 -B tools/sample_pack.py --check
+
       - name: Release packaging script
         run: python3 -B tests/test_package_release.py
 
