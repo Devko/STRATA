@@ -360,7 +360,7 @@ int steps_firing_at(uint32_t tick, const TrackTiming &timing, const int8_t *micr
 // The same, with step i's micro-timing at micro[i * stride]: the column read in place from an
 // array of steps (Scheduler::tick passes &steps[0].micro and sizeof(Step)), so a tick reads only
 // its few candidates' bytes. Gathering the whole column first touched every step of every track
-// on every tick, 48 cache lines a tick for nothing (docs/BUDGET.md, "Per-block data").
+// on every tick, 48 cache lines a tick for nothing.
 int steps_firing_at(uint32_t tick, const TrackTiming &timing, const int8_t *micro, int stride,
                     Firing *out, int max);
 

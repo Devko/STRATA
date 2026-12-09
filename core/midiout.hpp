@@ -105,7 +105,7 @@ public:
 
     // False only when no slot is in use, so begin_block and end_block have nothing to walk.
     // Both run every audio block, MIDI out or not, and the 64 slots are six 128-byte cache lines
-    // the block need not touch while nothing is sounding (docs/BUDGET.md, "Per-block data").
+    // the block need not touch while nothing is sounding
     bool busy() const { return busy_; }
 
     // How many notes are sounding (sent, and their note-off not yet sent), all tracks or one.
