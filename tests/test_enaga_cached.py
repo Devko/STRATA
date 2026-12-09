@@ -105,14 +105,16 @@ def main(argv=None):
 
 
 def test_ti_flags(check, enaga):
-    """wrap_ti_flags adds STRATA_TI_FLAGS to STRATA's *.ti.c and leaves Enaga's sources alone."""
+    """wrap_ti_flags adds STRATA_TI_FLAGS to STRATA's *.ti.c and leaves Enaga's sources alone. The
+    fake compile_ti has Enaga 0.6.0's shape: extra flags after TIFLAGS, from enaga-app.json's
+    "build" and --loops."""
     import types
     os.environ["ENAGA_ROOT"] = str(enaga)
     sys.path.insert(0, str(STRATA / "tools"))
     import enaga_cached
     calls = []
     build_app = types.SimpleNamespace(TIFLAGS=["-O3"], run=lambda args, cwd: calls.append(list(map(str, args))))
-    build_app.compile_ti = lambda src, obj, cwd: build_app.run(["cl6x", *build_app.TIFLAGS, src], cwd)
+    build_app.compile_ti = lambda src, obj, cwd, extra=(): build_app.run(["cl6x", *build_app.TIFLAGS, *extra, src], cwd)
     paths = types.SimpleNamespace(TI_CGT="/ti")
     enaga_cached.wrap_ti_flags(build_app, paths)
     saved = os.environ.get("STRATA_TI_FLAGS")
@@ -125,13 +127,17 @@ def test_ti_flags(check, enaga):
         del os.environ["STRATA_TI_FLAGS_EXCEPT"]
         os.environ["STRATA_TI_FLAGS"] = ""
         build_app.compile_ti("/stage/valoops.ti.c", "/o/v.o", "/o")
+        os.environ["STRATA_TI_FLAGS"] = "-mh64"
+        build_app.compile_ti("/stage/valoops.ti.c", "/o/v.o", "/o", ["--keep_asm"])
     finally:
         os.environ.pop("STRATA_TI_FLAGS") if saved is None else os.environ.update(STRATA_TI_FLAGS=saved)
-    check(calls[0][:4] == ["/ti/bin/cl6x", "-O3", "--opt_for_speed=5", "-mh64"],
+    check(calls[0][:4] == ["cl6x", "-O3", "--opt_for_speed=5", "-mh64"],
           "STRATA_TI_FLAGS follow Enaga's TIFLAGS on STRATA's loops")
     check("--opt_for_speed=5" not in calls[1], "Enaga's DSP library keeps Enaga's flags")
     check(calls[2] == ["cl6x", "-O3", "/stage/sampleloops.ti.c"], "a file in STRATA_TI_FLAGS_EXCEPT keeps Enaga's flags")
     check(calls[3] == ["cl6x", "-O3", "/stage/valoops.ti.c"], "an empty STRATA_TI_FLAGS adds nothing")
+    check(calls[4] == ["cl6x", "-O3", "-mh64", "--keep_asm", "/stage/valoops.ti.c"],
+          "Enaga's own extra flags follow STRATA's")
 
 
 def main():

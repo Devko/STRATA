@@ -203,12 +203,21 @@ def wrap_compile(build_app, paths):
         h.update(_headers_digest(ENAGA / "include").encode())
         return h.hexdigest()
 
-    def compile_source(src, out, name=None, checks=False):
+    def compile_source(src, out, name=None, checks=False, include=(), flags=None, keep_asm=None):
+        # Enaga 0.6.0's build passes the app folder as `include` (STRATA's headers sit beside the
+        # sources, which the key covers), per-file `flags` from enaga-app.json's "build" (STRATA
+        # names none) and `keep_asm` for --loops. A compile with checks, flags or kept assembly is
+        # not cached.
         root = cache_root()
-        if checks:                                  # build_app --checks (Enaga 0.5.0): not cached
-            return real(src, out, name, checks=True)
+        more = {"include": include} if include else {}      # only Enaga 0.6.0 passes these
+        if checks or flags or keep_asm:
+            if flags:
+                more["flags"] = flags
+            if keep_asm:
+                more["keep_asm"] = keep_asm
+            return real(src, out, name, **({"checks": True} if checks else {}), **more)
         if root is None:
-            return real(src, out, name)
+            return real(src, out, name, **more)
         src, out = Path(src), Path(out)
         obj = out / f"{name or src.name}.o"
         ti = src.name.endswith(".ti.c") and paths.ti_present()
@@ -218,7 +227,7 @@ def wrap_compile(build_app, paths):
             out.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(entry, obj)
             return obj
-        result = real(src, out, name)
+        result = real(src, out, name, **more)
         entry.parent.mkdir(parents=True, exist_ok=True)
         tmp = entry.with_name(f".{key}.{os.getpid()}.{threading.get_ident()}")
         shutil.copyfile(obj, tmp)
@@ -231,12 +240,18 @@ def wrap_compile(build_app, paths):
         """Every object build() is about to ask for, compiled side by side (STRATA_BUILD_JOBS, by
         default every core up to 8). Errors are raised as build() would raise them."""
         app_dir, out = Path(app_dir).resolve(), Path(out).resolve()
-        work = [(src, None) for src in sorted(app_dir.glob("*.cpp")) + sorted(app_dir.glob("*.c"))]
+        # Enaga 0.6.0 names each object by its path from the app folder and passes that folder as
+        # an include path; an older build_app names it by the file and passes none.
+        named = getattr(build_app, "object_name", None)
+        more = {"include": [app_dir]} if named else {}
+        work = [(src, named(src.relative_to(app_dir)) if named else None)
+                for src in sorted(app_dir.glob("*.cpp")) + sorted(app_dir.glob("*.c"))]
         work.append((build_app.RUNTIME / "runtime.cpp", "enaga.runtime.cpp"))
         out.mkdir(parents=True, exist_ok=True)
         jobs = int(os.environ.get("STRATA_BUILD_JOBS", "0")) or min(os.cpu_count() or 2, 8)
         with ThreadPoolExecutor(max_workers=jobs) as pool:
-            for future in [pool.submit(compile_source, src, out, name) for src, name in work]:
+            for future in [pool.submit(compile_source, src, out, name, **more)
+                           for src, name in work]:
                 future.result()
 
     return precompile
@@ -250,14 +265,11 @@ def wrap_ti_flags(build_app, paths):
         return
     real = build_app.compile_ti
 
-    def compile_ti(src, obj, cwd):
-        extra = ti_flags(src)
-        if not extra or not is_strata_source(src):
-            return real(src, obj, cwd)
-        cl6x = Path(paths.TI_CGT) / "bin" / "cl6x"
-        build_app.run([cl6x, *build_app.TIFLAGS, *extra, f"-I{Path(paths.TI_CGT) / 'include'}",
-                       f"--output_file={obj}", "-c", src], cwd)
-        return obj
+    def compile_ti(src, obj, cwd, extra=()):
+        # Enaga 0.6.0's compile_ti takes the extra flags itself (after its TIFLAGS), and its
+        # object cache keys on the whole command, so STRATA's flags go in front of Enaga's extras.
+        mine = ti_flags(src) if is_strata_source(src) else []
+        return real(src, obj, cwd, [*mine, *extra])
 
     build_app.compile_ti = compile_ti
 
@@ -267,19 +279,21 @@ def wrap_build_app(build_app, paths):
     real = build_app.build
     precompile = wrap_compile(build_app, paths) if os.environ.get("STRATA_OBJ_CACHE", "on") != "off" else None
 
-    def build(app_dir, out, name=None, app_version=1, checks=False):
-        # checks: build_app --checks (Enaga 0.5.0), passed on only when set, so a build_app
-        # without it still works; part of the key, and its objects are never cached.
-        extra = {"checks": True} if checks else {}
-        if cache_root() is None:
+    def build(app_dir, out, name=None, app_version=1, checks=False, loops=False):
+        # checks: build_app --checks; loops: --loops (cl6x's notes on each loop, Enaga 0.6.0).
+        # Neither build is cached, and neither's objects are.
+        extra = {k: True for k, on in (("checks", checks), ("loops", loops)) if on}   # an older
+        # build_app takes neither (0.4.0) or only checks (0.5.0)
+        if cache_root() is None or checks or loops:
             return real(app_dir, out, name, app_version, **extra)
         h = hashlib.sha256(b"strata build_app cache v1\n")
-        h.update(f"args {name} {app_version}{' checks' if checks else ''}\n".encode())
+        h.update(f"args {name} {app_version}\n".encode())
         _hash_tree(h, app_dir, "app")
         _hash_tree(h, ENAGA / "include", "include")
         _hash_tree(h, ENAGA / "runtime", "runtime")
         _hash_tree(h, ENAGA / "tools" / "build_app.py", "build_app")
         _hash_tree(h, ENAGA / "tools" / "paths.py", "paths")
+        _hash_tree(h, ENAGA / "tools" / "objcache.py", "objcache")
         _toolchain(h, paths)
         key = h.hexdigest()
         entry = cache_root() / "app" / key
@@ -290,7 +304,7 @@ def wrap_build_app(build_app, paths):
             shutil.copyfile(entry / "app.elf", out / "app.elf")
             _say(f"app build cached ({key[:12]})")
             return {**meta, "package": (entry / "package.bin").read_bytes(), "elf": out / "app.elf"}
-        if precompile is not None and not checks:
+        if precompile is not None:
             precompile(app_dir, out)
         result = real(app_dir, out, name, app_version, **extra)
 
@@ -318,7 +332,7 @@ def wrap_firmware(firmware_build, paths):
         _hash_tree(h, ENAGA / "firmware", "firmware")
         _hash_tree(h, ENAGA / "loader", "loader")
         _hash_tree(h, ENAGA / "include", "include")
-        for tool in ("paths.py", "sysimage.py"):
+        for tool in ("paths.py", "sysimage.py", "objcache.py"):
             _hash_tree(h, ENAGA / "tools" / tool, tool)
         _toolchain(h, paths)
         key = h.hexdigest()

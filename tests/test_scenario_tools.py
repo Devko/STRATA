@@ -245,7 +245,7 @@ def test_compile():
 
 def test_build_checks():
     """build_app.main (Enaga 0.5.0) calls build() with a fifth argument, checks; the wrapper takes
-    it, keys the cache by it and never caches a checked build's objects."""
+    it and caches neither a checked build nor its objects."""
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp)
         os.environ["STRATA_ENAGA_CACHE"] = str(d / "cache")
@@ -286,7 +286,59 @@ def test_build_checks():
         calls.clear()
         again = ba.build(app, d / "out3", "STRATA", 1, True)
         check(again.get("checks") is True and (d / "out3" / "app.elf").read_bytes() == b"ELF checks",
-              "a checked build is cached apart from the plain one", str(again))
+              "a checked build is built again, not taken from the cache", str(again))
+        del os.environ["STRATA_ENAGA_CACHE"]
+
+
+def test_build_060():
+    """Enaga 0.6.0's build_app: build() takes loops too, compile_source() the app folder as an
+    include path, per-file flags and a folder for cl6x's assembly, and objects are named by their
+    path (object_name). Plain compiles are cached under those names; a --loops build and a
+    compile with flags or kept assembly go straight to Enaga."""
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        os.environ["STRATA_ENAGA_CACHE"] = str(d / "cache")
+        app = d / "app"
+        app.mkdir()
+        (app / "a.cpp").write_text("a1")
+        runtime = d / "runtime"
+        runtime.mkdir()
+        (runtime / "runtime.cpp").write_text("rt")
+        tool = d / "g++"
+        tool.write_text("compiler")
+        calls = []
+
+        def compile_source(src, out, name=None, checks=False, include=(), flags=None, keep_asm=None):
+            calls.append((Path(src).name, name, [Path(i).name for i in include], flags, keep_asm))
+            obj = Path(out) / f"{name or Path(src).name}.o"
+            obj.write_bytes(b"OBJ")
+            return obj
+
+        def build(app_dir, out, name=None, app_version=1, checks=False, loops=False):
+            Path(out).mkdir(parents=True, exist_ok=True)
+            for src in sorted(Path(app_dir).glob("*.cpp")):
+                ba.compile_source(src, out, ba.object_name(src.relative_to(app_dir)), include=[app_dir],
+                                  flags={}, keep_asm=Path(out) / "asm" if loops else None)
+            Path(out, "app.elf").write_bytes(b"ELF")
+            return {"package": b"PKG", "elf": Path(out) / "app.elf", "loops": ["x"] if loops else []}
+
+        ba = types.SimpleNamespace(compile_source=compile_source, build=build, RUNTIME=runtime, CFLAGS=["-c"],
+                                   CXXFLAGS=["-x"], TIFLAGS=["-O3"], GCC=tool, GXX=tool,
+                                   object_name=lambda rel: rel.as_posix().replace("/", "__"))
+        paths = types.SimpleNamespace(ti_present=lambda: False, TI_CGT=None, TOOLCHAIN=d,
+                                      tool=lambda name: d / name)
+        enaga_cached._header_digests.clear()
+        enaga_cached.wrap_build_app(ba, paths)
+        ba.build(app, d / "out", "STRATA", 1, False, False)
+        check(("a.cpp", "a.cpp", ["app"], None, None) in calls,
+              "the first build compiles with the app folder as an include path", str(calls))
+        calls.clear()
+        looped = ba.build(app, d / "out2", "STRATA", 1, False, True)
+        check(looped["loops"] == ["x"] and any(c[4] is not None for c in calls),
+              "six positional arguments reach build(), and a --loops build keeps its assembly", str(calls))
+        calls.clear()
+        ba.build(app, d / "out3", "STRATA", 2, False, False)
+        check(all(c[0] != "a.cpp" for c in calls), "a plain build after it finds a.cpp cached", str(calls))
         del os.environ["STRATA_ENAGA_CACHE"]
 
 
@@ -342,7 +394,7 @@ def test_load_baseline():
     check(all(len(row) >= 1 for row in load_baseline.read().values()), "tests/load_baselines.txt parses")
 
 
-for test in (test_full_log, test_turn, test_compile, test_build_checks, test_pick, test_menu_rows, test_load_baseline):
+for test in (test_full_log, test_turn, test_compile, test_build_checks, test_build_060, test_pick, test_menu_rows, test_load_baseline):
     print(test.__name__)
     test()
 print("all pass" if not failures else f"FAILED: {failures}")
