@@ -333,6 +333,7 @@ private:
     void recompute_step();
     void start_voice();
     void spawn();
+    int32_t pool_hop() const;
     void advance_scan(int n);
     void render(float *out, float *right, int frames);
     // `right` is nullptr for the mono cloud; otherwise out is the left side.

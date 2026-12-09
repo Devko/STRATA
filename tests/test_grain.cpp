@@ -2154,6 +2154,66 @@ TEST(grain_the_guard_limit_at_the_full_pool_changes_nothing) {
     CHECK(__builtin_memcmp(g_out, g_other, sizeof(float) * 100 * kBlk) == 0);
 }
 
+// 10 ms mean squares of x[from, to): the quietest and the loudest, for a held cloud's steadiness.
+void window_levels(const float *x, int from, int to, float &quietest, float &loudest) {
+    quietest = 1e30f;
+    loudest = 0.0f;
+    for (int w = from; w + 480 <= to; w += 480) {
+        float e = 0.0f;
+        for (int i = w; i < w + 480; i++) e += x[i] * x[i];
+        quietest = e < quietest ? e : quietest;
+        loudest = e > loudest ? e : loudest;
+    }
+}
+
+TEST(grain_a_smaller_pool_thins_a_held_cloud_without_holes) {
+    // CLOUD's SIZ and DEN (150 ms grains, four in the air) held over a constant, so the output is
+    // the sum of the windows. Under the guard's pools of 3 and 2 the grains are spread a pool's
+    // worth a grain length: evenly spaced Hann grains sum to a steady level. Left at DEN's hop,
+    // the pool filled at once and every spawn after it was skipped until a slot freed, so the
+    // grains came in pairs with a hole after them: 10 ms windows 60 dB under the loudest.
+    fill_const(g_mono, kSrcFrames, 1, 16000);
+    for (int limit : {3, 2}) {
+        Granular g;
+        g.init(kRate);
+        g.set_sample(g_mono, uint32_t(kSrcFrames), 1, kRate);
+        g.set_grain_limit(limit);
+        TrackParams p = plain();
+        p.set(1, 84);
+        p.set(2, 104);
+        g.prepare(p);
+        g.trigger(hit());
+        clear(g_out, kCapture);
+        render_blocks(g, p, g_out, kCapture / kBlk);
+        float quietest = 0.0f, loudest = 0.0f;
+        window_levels(g_out, kCapture / 4, kCapture, quietest, loudest);
+        CHECK(loudest > 0.0f);
+        CHECK(quietest > 0.25f * loudest);     // within 6 dB, where it was 60 dB
+        CHECK(g.live_grains() <= limit);
+    }
+}
+
+TEST(grain_a_skipped_spawn_under_the_pool_asks_again_when_a_grain_ends) {
+    // With SPR's onset jitter an onset can still come while the pool is full. It is asked for
+    // again when the oldest grain ends, so the level stays steady with the jitter at its widest.
+    fill_const(g_mono, kSrcFrames, 1, 16000);
+    Granular g;
+    g.init(kRate);
+    g.set_sample(g_mono, uint32_t(kSrcFrames), 1, kRate);
+    g.set_grain_limit(2);
+    TrackParams p = plain();
+    p.set(1, 84);
+    p.set(2, 104);
+    p.set(3, 127);
+    g.prepare(p);
+    g.trigger(hit());
+    clear(g_out, kCapture);
+    render_blocks(g, p, g_out, kCapture / kBlk);
+    float quietest = 0.0f, loudest = 0.0f;
+    window_levels(g_out, kCapture / 4, kCapture, quietest, loudest);
+    CHECK(quietest > 0.02f * loudest);         // within 17 dB at the widest jitter, where it was 33
+}
+
 TEST(grain_the_guard_limit_is_clamped_to_the_pool) {
     Granular g;
     g.init(kRate);

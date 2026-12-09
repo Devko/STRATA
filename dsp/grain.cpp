@@ -543,6 +543,16 @@ void Granular::start_voice() {
     }
 }
 
+// The hop under a pool of grain_limit_ < kGrains: DEN's, or a grain's length over the pool when
+// DEN asks for more grains in the air than the pool holds. Control rate, once a spawn.
+int32_t Granular::pool_hop() const {
+    static constexpr float kInvPool[kGrains + 1] = {1.0f,        1.0f,        1.0f / 2.0f,
+                                                    1.0f / 3.0f, 1.0f / 4.0f, 1.0f / 5.0f,
+                                                    1.0f / 6.0f, 1.0f / 7.0f, 1.0f / 8.0f};
+    const int32_t spaced = int32_t(float(grain_len_) * kInvPool[grain_limit_] + 0.999f);
+    return clampi(spaced > hop_ ? spaced : hop_, kHopMin, kHopMax);
+}
+
 // SCN: the read head moves on by n output samples' worth. Control rate, once per sub-slice; the
 // modulo is an integer division at control rate, never in the loop.
 void Granular::advance_scan(int n) {
@@ -561,8 +571,16 @@ void Granular::spawn() {
     //
     // The jitter is SPR's: a perfectly regular hop comb-filters, and the regularity rather than
     // the grain is what makes an unsprayed cloud sound metallic.
-    const float jitter = spray_unit_ * 0.5f * float(hop_) * random_.bipolar();
-    hop_countdown_ = clampi(hop_ + int32_t(jitter), 2, kHopMax);
+    //
+    // Under the CPU guard's smaller pool the hop is spread so that no more grains are asked for
+    // than the pool holds: `limit` grains a grain's length, evenly spaced. Left at DEN's hop, the
+    // pool fills in the first hops of each grain's length and every spawn after that is skipped
+    // until a slot frees, so the grains bunch in pairs with a gap after them -- at a pool of 2 a
+    // held CLOUD fell to silence every five hops (10 ms windows 60 dB down). Evenly spaced Hann
+    // grains at an overlap of 2 or more sum to a steady level. At the full pool nothing changes.
+    const int32_t hop = grain_limit_ < kGrains ? pool_hop() : hop_;
+    const float jitter = spray_unit_ * 0.5f * float(hop) * random_.bipolar();
+    hop_countdown_ = clampi(hop + int32_t(jitter), 2, kHopMax);
 
     if (!playable_) return;
 
@@ -634,7 +652,16 @@ void Granular::spawn() {
     }
     // The CPU guard: a smaller pool skips the spawn instead of stealing (set_grain_limit). The
     // hop countdown was reset above, so the next onset comes on time and asks again.
-    if (grain_limit_ < kGrains && in_air >= grain_limit_) return;
+    if (grain_limit_ < kGrains && in_air >= grain_limit_) {
+        // SPR's jitter can still bring an onset early. Ask again when the oldest grain ends,
+        // not a whole hop later, so a skip is a late grain rather than a hole.
+        int32_t soonest = hop_countdown_;
+        for (const Grain &g : grains_) {
+            if (g.live && g.left < soonest) soonest = g.left;
+        }
+        hop_countdown_ = clampi(soonest, 2, kHopMax);
+        return;
+    }
     if (pick < 0) {
         static_assert((kGrains & (kGrains - 1)) == 0, "the steal cursor masks instead of dividing");
         pick = steal_cursor_;
