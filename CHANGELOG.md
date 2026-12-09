@@ -6,6 +6,13 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Changed
+
+- The main loop sweeps its services, notices and LEDs on the passes after an input or an engine
+  event and otherwise every 4 ms, instead of after every audio block: about a third of the code
+  per pass on the beat (docs/BUDGET.md, "The main loop"). The playhead and other changes the
+  audio side makes on its own show at most 4 ms later.
+
 ## [0.9.0] - 2026-12-09
 
 STRATA on **Enaga 0.6.0** (#341 to #362): the engine review's fixes and sound picks, eleven

@@ -53,6 +53,41 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### The main loop (2026-12-09, emulator, GCC-only, Enaga v0.6.0)
+
+On the unit, A01's PC profile put `Strata::update` first of all functions (8.2% of all samples,
+self time). The emulator splits the window at each audio interrupt's entry and at Enaga's
+`account()` (the ISR's last call), so the main loop's cycles and its code are counted apart from
+the audio path's (`mlprof.py` in the team's scratch folder: `run_until` on interrupt 8, a
+breakpoint on `account`, the PC sampler per segment, the megamodule's sleep cycles as idle).
+750 blocks from 900 M cycles, PLAY on the factory beat:
+
+| A01, GCC-only | before (`d46c758`) | sweep every 4 ms |
+| --- | --- | --- |
+| main-context cycles a block (passes 1.05 a block) | 32,239 | **26,638** |
+| a pass with no draw, median | 12,251 | **4,287** (a light pass) |
+| a pass with a draw (every 50 ms), median | 315,873 | 314,136 |
+| code a non-draw pass executes (32-byte L1P lines) | 835 (26.1 KiB) | **518 (16.2 KiB)** |
+| of it STRATA's | 17.3 KiB | **7.4 KiB** |
+| `Strata::update`'s own lines a pass | 350 | 137 (a sweep every third pass) |
+
+GEN (GEN ALL, menu closed): 32,326 -> 26,717 cycles a block. The audio side's cycles are the
+same to the cycle in both builds (142,508,683 over the GEN window). The audio path itself
+executes about 68 KiB of code a block (2,187 lines; 82 KiB over the window), more than L1P's
+32 KiB, so the main loop costs it L2 room rather than L1P. The data side is small: through the
+emulator's cache model the main loop takes about 2.4 L2 misses a pass, `update` 0.3. So the
+unit's 8.2% (about 40,000 cycles a pass, against 6,400 in the emulator) is mostly code fetched
+from DDR, about 100 cycles a line: the sweep's lines are what a light pass no longer fetches.
+
+What stays in every pass is Enaga's: the key matrix scan (six rows, `delay_us(20)` each, every
+6 ms: about 45,000 cycles, the p90 pass, 2% of the CPU spent spinning, interrupts on),
+`files_service` and `stream_need` (about 1,800 cycles a pass with nothing loading), the USB,
+MIDI and panel polls. A changed LED is five blocking UART1 bytes at 465 kbaud (about 65 us,
+interrupts on). The critical sections the main loop reaches (`timer_ms`, `clock_state`,
+`log_line`) are tens of cycles each. The draw is the other cost: about 315,000 cycles every
+50 ms, 44-53 KiB of code (`Strata::draw` 33% of its samples, Enaga's `convert` 21%,
+`paint::small_glyphs` 18%, `draw_grid` 9%), unchanged here.
+
 ### The engine review's picks, #355 (2026-12-09, emulator, Enaga v0.6.0)
 
 After the merge onto Enaga 0.6.0 (emulator `d1941f3`), cl6x: `--changed` picked every scenario
