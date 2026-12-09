@@ -171,6 +171,9 @@ private:
     int choke_left_ = 0;
     float choke_step_ = 0.0f;
     float choke_gain_ = 1.0f;
+    // The output level the last slice ended on (LVL, velocity, accent), so a change of it ramps
+    // across the next slice instead of stepping: -1 when the voice starts from silence.
+    float level_ = -1.0f;
 };
 
 }  // namespace strata

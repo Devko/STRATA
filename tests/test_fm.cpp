@@ -746,3 +746,44 @@ TEST(fm_a_note_re_struck_while_it_sounds_does_not_step_its_index) {
     CHECK(before > 0.0f);
     CHECK(at < 1.5f * before);
 }
+
+TEST(fm_a_level_change_under_a_sounding_note_ramps_across_a_slice) {
+    // LVL moved between two slices of a held note (a knob turn, a scene, or the track LFO, which
+    // moves the byte once a block): the voice's level must ramp there across the next slice, as
+    // the VA voice's gain does, not step. A step under a sounding note is a click, and the LFO's
+    // run of them a zipper at the block rate (-37 to -47 dB under a tremolo; engine review
+    // 2026-12-09).
+    TrackParams p = fm_params();
+    p.set(8, 127);                       // DEC long: the envelope all but still over the test
+    p.set(kAsrFirst + 1, 127);           // SUS: held
+    const FmSettings loud = FmSettings::make(p, kRate, 1.0f / kRate);
+    p.set(11, 40);
+    const FmSettings quiet = FmSettings::make(p, kRate, 1.0f / kRate);
+    const int n = FmVoice::kControl;
+    static float a[4 * FmVoice::kControl], b[4 * FmVoice::kControl];
+    float env[FmVoice::kControl];
+    // `a` holds LVL 127 throughout; `b` drops to 40 after two slices.
+    FmVoice va, vb;
+    for (FmVoice *v : {&va, &vb}) {
+        v->reset();
+        v->set_note(57.0f, 100.0f / 127.0f);
+        v->gate_on();
+    }
+    for (float &x : a) x = 0.0f;
+    for (float &x : b) x = 0.0f;
+    for (int k = 0; k < 4; k++) {
+        va.run(loud, a + k * n, n, env);
+        vb.run(k < 2 ? loud : quiet, b + k * n, n, env);
+    }
+    for (int i = 0; i < 2 * n; i++) CHECK(a[i] == b[i]);   // the same note until the turn
+    const float drop = quiet.out_gain / loud.out_gain;      // about 0.1
+    // The first sample after the turn is still near the old level, the slice's last at the new.
+    const int first = 2 * n, last = 3 * n - 1;
+    CHECK(std::fabs(a[first]) > 1e-3f && std::fabs(a[last]) > 1e-3f);
+    CHECK(b[first] / a[first] > 1.0f - 0.15f * (1.0f - drop));
+    CHECK_NEAR(b[last] / a[last], drop, 1e-3f);
+    // And it stays there.
+    for (int i = 3 * n; i < 4 * n; i++) {
+        if (std::fabs(a[i]) > 1e-3f) CHECK_NEAR(b[i] / a[i], drop, 1e-3f);
+    }
+}

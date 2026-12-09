@@ -224,6 +224,7 @@ void FmVoice::reset() {
     state_ = strata_fm_state{};
     for (float &i : index_) i = 0.0f;
     fb_ = 0.0f;
+    level_ = -1.0f;
     fresh_ = true;
     new_note_ = true;
     choke_left_ = 0;
@@ -241,7 +242,10 @@ void FmVoice::gate_on() {
     // A voice taken while silent starts its operators from zero, so every note of a patch has
     // the same attack; one retriggered while sounding keeps its phases, since a jump there clicks.
     const bool sounding_now = sounding();
-    if (!sounding_now) state_ = strata_fm_state{};
+    if (!sounding_now) {
+        state_ = strata_fm_state{};
+        level_ = -1.0f;
+    }
     amp_.gate_on();
     // The index envelope starts from nothing on a note from silence, and from where it is on a
     // voice re-struck while it sounds (a repeated note, a common tone held across chords), as
@@ -352,8 +356,16 @@ void FmVoice::run(const FmSettings &s, float *out, int n, float *env) {
     amp_.render(env, n, s.amp_shape);
     const float level = s.out_gain * (1.0f + kVelocityLevel * (velocity_ - kVelocityRef)) *
                         (accent_ ? kAccentGain : 1.0f);
-    if (choke_left_ <= 0) {
+    // A level that moved since the last slice (LVL turned or swept by the LFO, a scene, a
+    // retrigger at another velocity) ramps there across this one, as the VA voice's gain does:
+    // a step of it under a sounding note is a click, and a run of them a zipper.
+    const float from = level_ < 0.0f ? level : level_;
+    level_ = level;
+    if (choke_left_ <= 0 && from == level) {
         for (int i = 0; i < n; i++) env[i] *= level;
+    } else if (choke_left_ <= 0) {
+        const float step = (level - from) * inv_n;
+        for (int i = 0; i < n; i++) env[i] *= from + step * float(i + 1);
     } else {
         // A choke (the shared voice budget taking this voice): a straight fade to silence over
         // kChokeFrames, then the voice is free. Rare, so it can afford its branches.
