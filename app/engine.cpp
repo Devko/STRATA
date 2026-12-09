@@ -212,6 +212,15 @@ bool Engine::step_waves() {
         const uint8_t table = status_.heard_table[t].load(std::memory_order_relaxed);
         if (table != Status::kNotHeard) wanted |= 1u << (table & (kWaveTables - 1));
     }
+    // The tables the tracks sound first; once they are all in, the rest of the library, a piece
+    // at a time in the same 2 ms of a pass (engine review, 2026-12-09: a table took 0.3 s or more
+    // to build while its track played the sub alone, at every TBL lock, scene or LFO on TBL that
+    // reached one not yet built). A project with no WAVE track still builds nothing.
+    bool heard_in = true;
+    for (int t = 0; t < kWaveTables; t++) {
+        if (((wanted >> t) & 1u) && !waves_.resident(t)) heard_in = false;
+    }
+    if (wanted != 0 && heard_in) wanted = (1u << kWaveTables) - 1u;
     waves_.want(wanted);
     return waves_.step();
 }

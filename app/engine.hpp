@@ -372,8 +372,11 @@ public:
     // nothing to do. A WAVE voice plays its sub alone until its table is in.
     bool step_waves();
     const WaveLibrary &waves() const { return waves_; }
-    // Slots for tables: one per track, so eight WAVE tracks on eight tables all play.
-    static constexpr int kWaveSlots = kTracks;
+    // Slots for tables: one for every table (2.5 MiB; one per track was 1.25), so once a WAVE
+    // track is in the project every table is built in the background and none is ever evicted:
+    // a TBL lock, an LFO on TBL or a turn of the knob never plays the sub alone while a table
+    // builds (step_waves).
+    static constexpr int kWaveSlots = kWaveTables;
 
     // --- streaming (app/storage.hpp, "Streaming") ---
 

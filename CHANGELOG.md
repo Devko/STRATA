@@ -68,6 +68,10 @@ the project file format or the controls.
 
 ### Changed
 
+- **WAVE builds every table in the background.** Once a WAVE track's own tables are ready the
+  rest of the library follows, a little each pass, and stays: a TBL lock, a scene or an LFO on TBL
+  no longer plays the sub alone while a table builds. 1.25 MiB more memory; nothing in a project
+  with no WAVE track.
 - **KICK's knock reaches twice as far.** KNK at the top now starts the knock about five octaves
   over the body (near 1.5 kHz on a 49 Hz kick), where sample-library techno kicks put their
   pitched click; the techno presets that use it hit harder in the 1-2 kHz range. A project, user

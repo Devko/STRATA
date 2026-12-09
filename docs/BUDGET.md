@@ -2216,6 +2216,14 @@ and the looper no longer wait for it: the build has its own 0.18 MiB of scratch.
 if they come, would be loaded into the same slots.
 FM and STRING, which follow, allocate under 0.1 MiB.
 
+**Prefetch (2026-12-09, engine review):** 16 slots, one for every table (2.5 MiB, 1.25 more).
+`Engine::step_waves` builds the tables the WAVE tracks sound first; once those are in, the rest of
+the library follows a piece at a time in the same 2 ms of a pass, and no slot is ever emptied, so
+a TBL lock, a scene or an LFO on TBL never lands on a table still building (the sub alone, 0.3 s
+or more by the review's estimate). No audio cost. A project with no WAVE track builds nothing.
+init asks for **105.17 MiB, 14.83 MiB spare**. E14's third row decides it: under about 50 ms to
+the first table, the prefetch buys too little for its 1.25 MiB and goes.
+
 **E14, to measure on Roland's PC (emulator):**
 
 | Build | cl6x | GCC only |

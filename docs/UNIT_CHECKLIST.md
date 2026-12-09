@@ -3999,3 +3999,6 @@ edit not saved yet (note which).
 - A VA MONO track, OSC page OS2 in its sync half (64 and up), short notes: no thump at each
   note's start and end. SOUNDS DARKLD and ACIDSQ sound as they did, with no low rumble under a
   held note. `____`
+- A project with a WAVE track, played for ten seconds, then TBL locked to a different table on
+  each of four steps (or an LFO on TBL): every step plays its table at once, none only the sub
+  for a moment. A project without a WAVE track loads and plays as before. `____`
