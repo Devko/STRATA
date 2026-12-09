@@ -53,7 +53,7 @@ PROJECT_DIR="$ENAGA_BUILD/perflane_project"
 mkdir -p "$PROJECT_DIR"
 make -C host build -j"$(nproc)" > "$ENAGA_BUILD/perflane_hostbuild.log" 2>&1 || {
     echo "FAIL: host build" >&2; tail -20 "$ENAGA_BUILD/perflane_hostbuild.log" >&2; exit 1; }
-STRATA_PERFLANE_DIR="$PROJECT_DIR" build/host/strata-tests \
+STRATA_PERFLANE_DIR="$PROJECT_DIR" "$ENAGA_BUILD/host/strata-tests" \
     --only storage_the_perflane_scenario_project_reads_back > /dev/null
 files=()
 for f in PROJECT.BIN KIT.BIN PERFORM.BIN BANK_A.BIN; do
