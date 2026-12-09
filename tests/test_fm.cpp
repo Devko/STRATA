@@ -787,3 +787,42 @@ TEST(fm_a_level_change_under_a_sounding_note_ramps_across_a_slice) {
         if (std::fabs(a[i]) > 1e-3f) CHECK_NEAR(b[i] / a[i], drop, 1e-3f);
     }
 }
+
+TEST(fm_detune_spreads_either_side_of_the_note_on_the_algorithms_with_two_carrier_halves) {
+    // DET pulls operators 3 and 4 sharp. On the two pairs (5), and on 6 to 8 where operator 3
+    // or 4 is a carrier beside 1 or 2, the ear hears the beating mix at its mean, so a voice
+    // that only pulls one side sharp sits sharp of the note: 12.5 cents at DET 127 on the
+    // pairs, enough to beat against an in-tune bass (engine review 2026-12-09). The note's
+    // power-weighted mean frequency is the note, within a cent, on every algorithm.
+    constexpr int det = kAsrFirst + kAsrParams;   // the OSC page's first byte, DET
+    for (int alg = 0; alg < kFmAlgorithms; alg++) {
+      for (uint8_t rat : {uint8_t(16), uint8_t(40)}) {   // RAT 1, and 2: off the note
+        TrackParams p = fm_params();
+        p.set(0, uint8_t(alg * 16 + 8));
+        p.set(8, 127);                  // DEC long
+        p.set(kAsrFirst + 1, 127);      // SUS: held
+        p.v[det] = 127;
+        p.v[det + 1] = 64;              // FIN 0
+        p.set(1, rat);                  // RAT 1: on 6 to 8 operators 2 and 4 sound at the note too
+        const FmSettings s = FmSettings::make(p, kRate, 1.0f / kRate);
+        FmVoice v;
+        v.reset();
+        v.set_note(69.0f, 100.0f / 127.0f);
+        v.gate_on();
+        static float out[96000];
+        for (float &x : out) x = 0.0f;
+        render(v, s, out, 96000);
+        // Power over 420-460 Hz in quarter-hertz bins, from 0.5 s on (past the attack).
+        double sum = 0.0, weighted = 0.0;
+        for (int k = 0; k <= 160; k++) {
+            const double hz = 420.0 + 0.25 * k;
+            const double a = harmonic(out + 24000, 72000, hz);
+            sum += a * a;
+            weighted += a * a * hz;
+        }
+        const double cents = 1200.0 * std::log2(weighted / sum / 440.0);
+        if (std::fabs(cents) >= 1.0) std::printf("    alg %d rat %d: %.2f cents\n", alg + 1, rat, cents);
+        CHECK(std::fabs(cents) < 1.0);
+      }
+    }
+}

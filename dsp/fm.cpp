@@ -189,11 +189,28 @@ FmSettings FmSettings::make(const TrackParams &params, float rate, float inv_rat
 
     const float mod = fm_ratio(params.get(1)) + fm_fine(osc_byte(params.v, 1));
     const float car = fm_carrier_ratio(osc_byte(params.v, 3));
-    const float spread = semitones(fm_detune_cents(osc_byte(params.v, 0)) * 0.01f);
+    const float cents = fm_detune_cents(osc_byte(params.v, 0));
+    const float spread = semitones(cents * 0.01f);
     s.ratio[0] = car;
     s.ratio[1] = mod > 0.05f ? mod : 0.05f;
     s.ratio[2] = car * spread;
     s.ratio[3] = s.ratio[1] * spread;
+    // DET pulls operators 3 and 4 sharp. Where 3 or 4 is a carrier beside 1 or 2 (algorithms 5
+    // to 8), the ear hears the beating mix at its power-weighted mean, so the whole voice would
+    // sit sharp of the note: 12.5 cents at DET 127 on the two pairs. The voice moves down by the
+    // sharp carriers' share of the power at the note, so the detune spreads either side of it.
+    // On the pairs (5) and the organ (8) that is half: 1 against 3, 2 against 4. On 6 and 7 it
+    // is 3 against 1, and against 2 as well where RAT puts it on 1 (the two then add in phase,
+    // twice the amplitude, so 3 has a fifth of the power). The stacks (1 to 4) have one
+    // carrier, operator 1, which DET never moves.
+    const float sharp_share = s.algorithm == 4 || s.algorithm == 7 ? 0.5f
+                              : s.algorithm == 5 || s.algorithm == 6
+                                  ? (s.ratio[1] == s.ratio[0] ? 0.2f : 0.5f)
+                                  : 0.0f;
+    if (sharp_share > 0.0f && cents > 0.0f) {
+        const float centre = semitones(-sharp_share * cents * 0.01f);
+        for (float &r : s.ratio) r *= centre;
+    }
 
     const float idx = params.unit(2);
     s.index = kIndexMaxTurns * idx * idx;
