@@ -423,8 +423,15 @@ void Engine::apply_commands() {
         // switch), and that prepare must not be mistaken for one made with today's inputs.
         // Any command but the pattern edits above, because the inputs a prepare() reads beyond
         // its parameters -- the resident sample, which machine the track hosts, the kit --
-        // change only here.
-        if (!leaves_prepares(command.cmd)) forget_prepared();
+        // change only here. A knob's turn (set_param) writes one track's parameter and, on a
+        // MIX byte, that track's kit field and the mixer's duck depths, which the chains' memo
+        // compares: it forgets that track's memo alone, not all eight. Forgetting all of them
+        // made every detent's block prepare every track again, about 60 KiB of cold code.
+        if (command.cmd == Cmd::set_param) {
+            forget_prepared(int(command.track));
+        } else if (!leaves_prepares(command.cmd)) {
+            forget_prepared();
+        }
         apply(command);
         gen_hand_back(command);
     }
@@ -572,11 +579,14 @@ void Engine::shed_poly_voices() {
 }
 
 void Engine::forget_prepared() {
-    for (int t = 0; t < kTracks; t++) {
-        machine_prepared_for_[t] = nullptr;
-        chain_prepared_valid_[t] = false;
-    }
+    for (int t = 0; t < kTracks; t++) forget_prepared(t);
     input_prepared_scale_ = -1.0f;
+}
+
+void Engine::forget_prepared(int track) {
+    if (track < 0 || track >= kTracks) return;
+    machine_prepared_for_[track] = nullptr;
+    chain_prepared_valid_[track] = false;
 }
 
 void Engine::prepare_machine(int track) {

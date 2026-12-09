@@ -3849,6 +3849,11 @@ TEST(engine_skipping_an_unchanged_prepare_is_bit_exact) {
         if (b == 2100) post_both(Cmd::mutate, 1, 0, uint8_t(Mutation::velocity), 80);
         if (b == 2300) post_both(Cmd::euclid, 3, 0, 5, 16);
         if (b == 2400) post_both(Cmd::generate, kMono, 0, 70, 3);
+        // Knobs, which forget only their own track's memo: a sound byte on a sounding track,
+        // and DCK, which moves the mixer's duck depths for every chain.
+        if (b == 2450) post_both(Cmd::set_param, 1, 0, kDec, 30);
+        if (b == 2500) post_both(Cmd::set_param, 2, 0, uint8_t(kMixDuck), 60);
+        if (b == 2550) post_both(Cmd::set_param, 0, 0, uint8_t(kMixDuck), 20);
         if (b == 3400) post_both(Cmd::set_mute, 3, 0, 1, 0);
         if (b == 3600) {
             stage_recall();

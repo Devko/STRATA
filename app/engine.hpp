@@ -1115,6 +1115,7 @@ private:
     float input_prepared_scale_ = -1.0f;         // the MUTE BUS's fader scale it was prepared at
     bool input_prepared_on_ = false;
     void forget_prepared();
+    void forget_prepared(int track);   // one track's machine and chain only
     TrackParams machine_prepared_[kTracks] = {};
     const Machine *machine_prepared_for_[kTracks] = {};
     TrackParams chain_prepared_[kTracks] = {};
