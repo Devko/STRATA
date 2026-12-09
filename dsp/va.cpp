@@ -375,6 +375,13 @@ float va_resonance_k(uint8_t value) {
 
 int va_wave_table(uint8_t value) { return int(value) >> 3; }
 
+// SFM: up to 0.35 turns, on a square law so the low half of the knob is the weight under a note
+// (0.09 at 64) and the top the growl (an octave-down partial as loud as the note from about 0.3).
+float va_wave_sub_fm(uint8_t value) {
+    const float u = float(value) * (1.0f / 127.0f);
+    return 0.35f * u * u;
+}
+
 float va_wave_position(uint8_t value) {
     return float(value) * (float(kWaveFrames - 1) / 127.0f);
 }
@@ -564,6 +571,8 @@ VaSettings VaSettings::make_wave(const TrackParams &params, float rate, float in
     s.table = va_wave_table(params.get(0));
     s.position = va_wave_position(params.get(1));
     s.motion = va_wave_motion(params.get(10));
+    // SFM on WAVE POLY's free FLTR byte; WAVE MONO spends it on ACC.
+    s.sub_fm = mono ? 0.0f : va_wave_sub_fm(params.get(kSlotSweep));
 
     // WRP: the phase bend's knee moves from the middle (none) to 2% of the cycle.
     const float wrp = params.unit(Page::osc, 0);
@@ -603,6 +612,8 @@ VaSettings VaSettings::make_wave(const TrackParams &params, float rate, float in
 void VaVoice::reset_phases() {
     wave_phase1_ = 0;
     wave_phase2_ = 0;
+    wave_sub1_ = 0;
+    wave_sub2_ = 0;
     wave_pos_ = -1.0f;
     scan_phase_ = 0.0f;
     scan_u_ = 0.0f;
@@ -1053,6 +1064,7 @@ void VaVoice::render_wave(const VaSettings &s, float *work, int n, float fenv, f
     const float invs[2] = {inv1_, inv2_};
     const float levels[2] = {s.level_osc1, level2};
     uint32_t *phases[2] = {&wave_phase1_, &wave_phase2_};
+    uint32_t *subs[2] = {&wave_sub1_, &wave_sub2_};
     const int readers = s.osc2 == VaOsc2::detune ? 2 : 1;
     for (int r = 0; r < readers; r++) {
         // The mip level for the fastest the cycle is read: WRP's squeezed half, not the note
@@ -1072,14 +1084,18 @@ void VaVoice::render_wave(const VaSettings &s, float *work, int n, float fenv, f
                 warp.k2 = 0.5f * reciprocal(1.0f - warp.knee);
             }
         }
-        const int mip = wave_mip_for(dts[r] * speed);
+        // SFM reads the cycle up to 1 + 2 x its depth as fast, at the triangle's steepest.
+        const int mip = wave_mip_for(dts[r] * speed * (1.0f + 2.0f * s.sub_fm));
         const int16_t *a = lib->frame_at(slot, base, mip);
         const int16_t *b = lib->frame_at(slot, base + 1, mip);
         const uint32_t inc = uint32_t(dts[r] * 4294967296.0f);
         const float ga0 = levels[r] * sa * (1.0f - f0), gb0 = levels[r] * sb * f0;
         const float ga1 = levels[r] * sa * (1.0f - f1), gb1 = levels[r] * sb * f1;
         const float dga = (ga1 - ga0) * inv_n_, dgb = (gb1 - gb0) * inv_n_;
-        if (s.warped) {
+        if (s.sub_fm > 0.0f) {
+            strata_wave_add_pm(work, n, a, b, kWaveMipBits[mip], phases[r], inc, ga0, gb0, dga, dgb,
+                               subs[r], inc >> 1, s.sub_fm, &warp);
+        } else if (s.warped) {
             strata_wave_add_warp(work, n, a, b, kWaveMipBits[mip], phases[r], inc, ga0, gb0, dga, dgb,
                                  &warp);
         } else {

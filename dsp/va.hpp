@@ -103,6 +103,7 @@ float va_wave_position(uint8_t value);       // POS: the frame, 0-15, fractional
 constexpr float va_wave_position_per_count() { return 15.0f / 127.0f; }
 float va_wave_motion(uint8_t value);         // MOT: frames the filter envelope adds, -15 to +15
 float va_wave_detune_cents(uint8_t value);   // DET: the spread between the two readers, 0 is OFF
+float va_wave_sub_fm(uint8_t value);         // SFM: turns of FM from the sub, 0 to 0.35
 
 // SCN, the WAVE pair's wavetable scan (va.cpp, "SCN"): each note moves its position from POS to
 // END by itself, in one of these modes. The numbers are what MOD stores (format decision C), so
@@ -209,6 +210,9 @@ struct VaSettings {
     // POS, in frames. The machine adds the LFO's and the mod slots' fraction of a count to it
     // (Machine::set_pos_mod), after make; at rest it is the byte's position to the bit.
     float position = 0.0f;
+    // SFM (WAVE POLY, slot 7): turns of phase modulation from a triangle an octave under each
+    // reader, 0 for none (bit for bit: the plain loops).
+    float sub_fm = 0.0f;
     float motion = 0.0f;               // MOT: frames added at filter envelope 1
     bool warped = false;               // WRP above 0
     strata_wave_warp warp{0.5f, 1.0f, 1.0f};
@@ -456,6 +460,7 @@ private:
     // position ramps across the slice instead of stepping (-1: a new note, no ramp).
     void render_wave(const VaSettings &s, float *work, int n, float fenv, float level2);
     uint32_t wave_phase1_ = 0, wave_phase2_ = 0;
+    uint32_t wave_sub1_ = 0, wave_sub2_ = 0;   // SFM: the two readers' modulators' phases
     float wave_pos_ = -1.0f;
 
     // SCN: the cycles run since the note started (gate_on restarts it unless the note slid), the

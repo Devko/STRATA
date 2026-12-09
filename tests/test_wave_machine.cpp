@@ -13,10 +13,12 @@
 
 #include <enaga/abi.h>
 
+#include "project.hpp"
 #include "sounds.hpp"
 #include "va.hpp"
 #include "vapoly.hpp"
 #include "wavetable.hpp"
+#include "waveloops.h"
 
 #include <cmath>
 #include <string_view>
@@ -308,4 +310,65 @@ TEST(wave_warp_picks_a_mip_level_that_does_not_alias) {
         else off += mag * mag;
     }
     CHECK(off < 1e-3 * on);   // aliases at least 30 dB down
+}
+
+// SFM, FM from the sub (WAVE POLY, slot 7): a triangle an octave under each reader moves its
+// phase, which puts partials at the odd multiples of half the note -- weight and growl an octave
+// down -- without much changing the level. WAVE MONO spends the slot on ACC and never reads it.
+TEST(wave_sfm_adds_the_octave_down_on_wave_poly_alone) {
+    library();
+    CHECK(va_wave_sub_fm(0) == 0.0f);
+    CHECK(std::fabs(va_wave_sub_fm(127) - 0.35f) < 1e-6f);
+    CHECK(va_wave_sub_fm(64) > 0.08f && va_wave_sub_fm(64) < 0.095f);
+
+    static VaPoly poly;
+    poly.set_wave(true);
+    poly.init(kRate);
+    CHECK_EQ(poly.param_name(kSlotSweep), "SFM");
+    TrackParams p = patch(0, 40);     // CLASSIC near its sine end: little of its own above f0
+    p.set(kSlotSweep, 0);
+    play(poly, p);
+    const float *x = g_out + kLen - 9600;
+    const double plain_f0 = magnitude(x, 9600, 220.0);
+    const double plain_half = magnitude(x, 9600, 110.0);
+    const double plain_rms = rms(x, 9600);
+    CHECK(plain_half < 1e-3 * plain_f0);         // nothing an octave down without it
+
+    p.set(kSlotSweep, 110);
+    play(poly, p);
+    CHECK(poly.settings().sub_fm > 0.25f);
+    const double fm_half = magnitude(x, 9600, 110.0);
+    const double fm_three = magnitude(x, 9600, 330.0);
+    CHECK(fm_half > 0.1 * plain_f0);              // the octave down, within 20 dB of the note
+    CHECK(fm_three > 0.05 * plain_f0);            // and its odd partner above
+    const double ratio = rms(x, 9600) / plain_rms;
+    CHECK(ratio > 0.7 && ratio < 1.4);           // about as loud
+
+    static VaMono mono;
+    mono.set_wave(true);
+    mono.init(kRate);
+    mono.prepare(p);
+    CHECK(mono.settings().sub_fm == 0.0f);
+    CHECK_EQ(mono.param_name(kSlotSweep), "ACC");
+}
+
+// The PM loop at depth 0 reads exactly where the warped loop does: the same bend, the same
+// samples, bit for bit. (The machine never calls it at 0: SFM 0 takes the plain loops.)
+TEST(wave_sfm_loop_at_depth_0_is_the_warped_loop) {
+    const WaveLibrary &lib = library();   // init(): every table built now
+    CHECK(lib.resident(0));
+    const int mip = 2;
+    const int16_t *a = lib.frame(0, 3, mip);
+    const int16_t *b = lib.frame(0, 4, mip);
+    static float x[256], y[256];
+    for (int i = 0; i < 256; i++) x[i] = y[i] = 0.0f;
+    strata_wave_warp warp{0.3f, 0.5f / 0.3f, 0.5f / 0.7f};
+    uint32_t pa = 12345u, pb = 12345u, sub = 777u;
+    const uint32_t inc = 40000000u;
+    strata_wave_add_warp(x, 256, a, b, kWaveMipBits[mip], &pa, inc, 0.3f, 0.2f, 1e-4f, -1e-4f, &warp);
+    strata_wave_add_pm(y, 256, a, b, kWaveMipBits[mip], &pb, inc, 0.3f, 0.2f, 1e-4f, -1e-4f, &sub,
+                       inc >> 1, 0.0f, &warp);
+    for (int i = 0; i < 256; i++) CHECK(x[i] == y[i]);
+    CHECK_EQ(pa, pb);
+    CHECK_EQ(sub, 777u + 256u * (inc >> 1));
 }

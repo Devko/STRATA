@@ -3969,3 +3969,6 @@ edit not saved yet (note which).
 - Track 7 (VA POLY), EDIT past OSC to ANLG: DRF reads 40. A held MIN7 chord, DRF 0 then 100: the
   chord starts to breathe and the voices differ a little in brightness; 0 is still and even.
   Track 6 (VA MONO) DRF 100 on a held note: a slow, gentle wander, no vibrato. `____`
+- Track 7 to WAVE POLY (MACHINE), SOUNDS GRLSTB on a MIN chord: a dark stab with a growl under
+  it. AMP knob B, SFM, from 0 to 127: weight an octave down first, then a chewing growl; it does
+  not get brighter. SETUP MAX against SFM 0: `____ %` `____`

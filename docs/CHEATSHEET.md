@@ -407,7 +407,7 @@ MNO VA mono · PLY VA poly · WMN wavetable mono · WPL wavetable poly · FM4 fo
 | MNO | TUN, MOD filter mode, TON tone, SAT saturation; FLTR: CUT cutoff, RES resonance, ENV filter env amount, FDE filter decay | DEC, ACC accent sweep, GLD glide, LVL (ENV page: ATK SUS REL FSU) |
 | PLY | TUN, MOD, TON, SAT; FLTR: CUT, RES, ENV, FDE | DEC, -, DET detune, LVL (ENV page: ATK SUS REL FSU) |
 | WMN | TBL table (CLS PWM SYN FMT RSW HRM FLD PHD FM1 TIN DGT VOW GRL EPN PLK MLT), POS position, TON, SAT; FLTR: CUT (LP24), RES, ENV, FDE | DEC, ACC, MOT envelope to position (`OFF` at 64, `+15`/`-15`), LVL (ENV, OSC and SCAN pages) |
-| WPL | TBL, POS, TON, SAT; FLTR: CUT, RES, ENV, FDE | DEC, -, MOT, LVL (ENV, OSC and SCAN pages; chords, shares the 12 POLY voices) |
+| WPL | TBL, POS, TON, SAT; FLTR: CUT, RES, ENV, FDE | DEC, SFM FM from the sub (0 off: weight, then growl, an octave down), MOT, LVL (ENV, OSC and SCAN pages; chords, shares the 12 POLY voices) |
 | FM4 | ALG algorithm `A1`-`A8`, RAT modulator ratio, IDX index, FBK feedback | DEC, IEN index envelope, VEL velocity to index, LVL (ENV, OSC and OPS pages; chords, shares the 12 POLY voices) |
 
 **Insert chain (every track):** FLTR = DRV drive, CUT cutoff, RES resonance, MOD filter mode

@@ -555,6 +555,14 @@ constexpr SoundPreset kWavePolyPresets[] = {
     // resonance and an envelope that brightens the swell and holds (FSU), driven a little.
     // The fit chose PWM over HARMONICS on its own. 17 -> 11.
     {"AIRPAD", {12, 82, 92, 50}, VOICE, {120, 71, 55, 60}, {63, 103, 91, 114}, {15, 48, 0, 79}},
+    // The engine review (2026-12-09). A dark pad: the vowel table low and slow, its 1-4 kHz about
+    // 12 dB under CHOIR's, drifting through the vowel frames by itself (SCN DRFT to the top
+    // frame, a slow free SPD), LVL at the held sounds' 72. Put WID about 40 on it.
+    {"DRKPAD", {92, 100, 58, 20}, VOICE, {100, 15, 64, 72}, {90, 100, 100, 40}, {0, 50, 30, 0},
+     {9, 8, 127, 64}},
+    // A growl stab: STAB's warm saw frames with SFM 80, FM from a triangle an octave under each
+    // voice, for weight and a chewing low end under a dark chord rather than a brighter top.
+    {"GRLSTB", {44, 50, 84, 30}, {0, 78, 0, 80}, {64, 50, 80, 88}, NO_ASR, {0, 20, 0, 0}},
 };
 
 // --- FM4: ALG RAT IDX FBK / DEC IEN VEL LVL, ASR ATK SUS REL ISU, OSC DET FIN BRT CAR ----------

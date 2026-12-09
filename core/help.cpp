@@ -874,6 +874,9 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
     }
     if (page == 0 && machine_is_wave(place.machine)) add_row(rows, count, "TBL 16 TABLES  8 EACH");
     if (page == 2 && machine_is_wave(place.machine)) add_row(rows, count, "MOT 64 OFF  +UP -DOWN");
+    if (page == 2 && place.machine == uint8_t(MachineId::wave_poly)) {
+        add_row(rows, count, "SFM  SUB-OCTAVE FM");
+    }
     if (page == 0 && machine_is_fm(place.machine)) add_row(rows, count, "ALG 8 IS AN ORGAN");
     if (page == 2 && machine_is_fm(place.machine)) add_row(rows, count, "IEN 0  STEADY INDEX");
     if (page == 2 && machine_is_grain(place.machine)) add_row(rows, count, "DEC 127  HOLDS");
@@ -1136,10 +1139,11 @@ const char *help_param_words(uint8_t machine, int index) {
         case 1:
             // A VA's or WAVE's slots 4-7 are FDE TON SAT ACC (D8); its FLTR page shows FDE with
             // CUT RES ENV (edit_slot), and the words follow the slot, not the page. ACC is the
-            // monos' alone.
+            // monos' alone; WAVE POLY's fourth is SFM, FM from the sub.
             if (machine_has_voice_filter(machine)) {
                 const bool mono = machine == uint8_t(MachineId::va_mono) ||
                                   machine == uint8_t(MachineId::wave_mono);
+                if (slot == 3 && machine == uint8_t(MachineId::wave_poly)) return "FM FROM THE SUB";
                 return slot == 3 && !mono ? "" : kVoiceFilterWords[slot];
             }
             return kFltrWords[slot];

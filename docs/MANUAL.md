@@ -1105,7 +1105,7 @@ slide and glide on WMN, chords and the shared 12-voice budget on WPL.
 | --- | --- | --- | --- | --- |
 | SRC | **TBL** the table, eight counts each (shown by name) | **POS** position, frame 0-15 | **TON** as MNO | **SAT** as MNO |
 | FLTR | **CUT** cutoff, LP24 | **RES** resonance | **ENV** filter envelope amount | **FDE** as MNO |
-| AMP | **DEC** as MNO | WMN: **ACC** as MNO | **MOT** envelope to position: 64 off, up to +15 or -15 frames | **LVL** |
+| AMP | **DEC** as MNO | WMN: **ACC** as MNO; WPL: **SFM** FM from the sub, below | **MOT** envelope to position: 64 off, up to +15 or -15 frames | **LVL** |
 | ENV | **ATK** | **SUS** | **REL** | **FSU** as MNO |
 | OSC | **WRP** bends the cycle (0 = none; high notes bend less, to stay clean) | **DET** a second, detuned copy: OFF, up to 60 cents | **SUB** sub level | WMN: **GLD** glide; WPL: **DRV** drive |
 | SCAN | **MOD** scan mode (OFF and nine more, below) | **SPD** speed: 0-63 free (0.06-32 Hz, 28 = 1 Hz), 64-127 synced to the tempo, as the LFO's RAT | **END** where the scan heads, frame 0-15 as POS | **CRV** the curve: 64 LIN, above it slow to start, below it fast |
@@ -1133,7 +1133,12 @@ The tables, from TBL 0 up:
 
 MOT above 64 moves the position up as the filter envelope rises and back as it falls; below 64 it
 moves it down. With PLK at POS 127 and MOT 0, each note starts bright and dulls like a string.
-The SOUNDS list (OK on MACHINE) has 14 WMN and 14 WPL starting points.
+The SOUNDS list (OK on MACHINE) has 14 WMN and 18 WPL starting points.
+
+**SFM** (WPL, AMP knob B) frequency-modulates the wavetable from a triangle an octave below each
+voice, as "FM from sub" does on a software wavetable synth. Low settings add weight an octave
+under the note without brightening it; from about 90 it growls and chews, with the octave below as
+loud as the note. 0 is off. GRLSTB in SOUNDS is a dark stab built on it.
 
 <p><img src="screens/edit_scan.png" width="256" alt="EDIT, the SCAN page on WAVE MONO: PING between POS and END"></p>
 

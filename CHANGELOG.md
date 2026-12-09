@@ -43,6 +43,10 @@ the project file format or the controls.
   cutoff, as an old polysynth's voice cards did. A held chord breathes and detuned saws beat
   unevenly. Each note starts its wander from the same place, so a pattern repeats exactly. The
   SOUNDS presets and the factory bass and chord set it; existing projects load it off.
+- **SFM, FM from the sub on WAVE POLY** (AMP, knob B): a triangle an octave under each voice
+  frequency-modulates the wavetable, for weight and growl an octave down rather than more top.
+  New SOUNDS for WAVE POLY: GRLSTB, a dark stab built on it, and DRKPAD, a dark pad drifting
+  through the vowel table.
 
 ### Changed
 

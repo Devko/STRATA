@@ -39,6 +39,16 @@ void strata_wave_add_warp(float *out, int n, const int16_t *a,
                           const int16_t *b, int bits, uint32_t *phase, uint32_t inc,
                           float ga, float gb, float dga, float dgb, const strata_wave_warp *warp);
 
+/* SFM, FM from the sub (WAVE POLY): the read's phase moved by a triangle an octave below the
+ * reader, `depth` turns at the triangle's peaks (0 < depth < 0.5), then bent by `warp` as
+ * strata_wave_add_warp bends it (knee 0.5 and k1 = k2 = 1 is no bend). `sub` is the triangle's
+ * own phase, running at sub_inc (inc / 2), left where the block ends. The octave-down sidebands
+ * it adds give a note weight and growl under it rather than brightness over it (a synth's "FM
+ * from sub"). Its own loop: the plain and warped ones stay as cheap as they were. */
+void strata_wave_add_pm(float *out, int n, const int16_t *a, const int16_t *b, int bits,
+                        uint32_t *phase, uint32_t inc, float ga, float gb, float dga, float dgb,
+                        uint32_t *sub, uint32_t sub_inc, float depth, const strata_wave_warp *warp);
+
 #ifdef __cplusplus
 }
 #endif
