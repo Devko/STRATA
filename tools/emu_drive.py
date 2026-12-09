@@ -1,6 +1,7 @@
 """Drive the emulator from Python, for scenarios that hold a key longer than --key does.
 
-emulate.py's --key holds a key for 20 M cycles (54 ms). GRID's track menu (app/ui_trackmenu.hpp)
+Keys and turns go to the app at audio block boundaries (enaga_cached.wrap_block_inputs), as in
+every scenario. emulate.py's --key holds a key for 20 M cycles (54 ms). GRID's track menu (app/ui_trackmenu.hpp)
 opens on OK held 500 ms, so a scenario that reaches it runs the emulator here instead, as
 tests/scenario_gen.sh does inline, and collects the log as it goes (the report keeps only its
 last 16 lines). The firmware and app builds go through tools/enaga_cached.py like every other
@@ -83,15 +84,17 @@ class Drive:
             left -= step
 
     def boot(self, limit=1500 * M):
-        """On until the app has started ("strata ready"), then 20 M cycles more: a key pressed
-        before the app listens is lost. Boot time moves with the factory project (about 320 M
-        cycles since the drum bus, #273), so a fixed 300 M once broke six scenarios at once."""
+        """On until the app has started ("strata ready"), then on to enaga_cached's
+        first_input_cycle: a key pressed before the app listens is lost. Boot time moves with the
+        factory project (about 320 M cycles since the drum bus, #273), so a fixed 300 M once
+        broke six scenarios at once; and it differs by compiler, so the first key waits for a
+        fixed cycle past both rather than for this build's own boot."""
         while "strata ready" not in self.log and self.cycle < limit:
             self.go(10 * M)
         if "strata ready" not in self.log:
             print(f"  FAIL the app never said strata ready in {limit // M} M cycles")
             sys.exit(1)
-        self.go(20 * M)
+        self.go_to(enaga_cached.first_input_cycle(self.cycle))
 
     def go_to(self, cycle):
         """On to an absolute cycle; nothing if it is already past."""

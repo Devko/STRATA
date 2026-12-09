@@ -62,6 +62,7 @@ build_app = importlib.import_module("build_app")
 enaga_cached.wrap_build_app(build_app, paths)
 emulate = importlib.import_module("emulate")
 enaga_cached.wrap_firmware(emulate.firmware_build, paths)
+enaga_cached.wrap_block_inputs(emulate)     # keys at block boundaries, as every scenario's
 
 M = 1_000_000
 CYCLES_PER_BLOCK = 496_000
@@ -105,7 +106,7 @@ def boot(limit=1500 * M):
     if "strata ready" not in log:
         print(f"  FAIL the app never said strata ready in {limit // M} M cycles")
         sys.exit(1)
-    go(20 * M)
+    go(enaga_cached.first_input_cycle(done[0]) - done[0])
 
 def tap(key, hold=12 * M):
     emu.key(key, True); go(hold); emu.key(key, False); go(28 * M)
