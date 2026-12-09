@@ -523,6 +523,21 @@ void Granular::start_voice() {
     level_ = clamp(velocity * (t.accent ? 1.25f : 1.0f), 0.0f, 1.0f);
     // From zero, as it always was -- unless ATK is up, where a retrigger rising from zero under
     // a sounding pad would be a dip and a click; it rises from where the cloud is instead.
+    //
+    // At ATK 0 the envelope jumps to full on the trig's frame, and every grain still in the air
+    // would jump with it: under a decayed cloud (CHOPS, STUTTR or GLITCH on every step) that was
+    // a step of up to 18 dB in the middle of a grain's window, a click on every retrigger. So
+    // those grains are let go first: each takes the cloud's level now into its own gain and
+    // finishes its window outside the envelope, as a voice a sampler retriggers past would. At
+    // full level (DEC at the top) nothing would jump, and nothing changes.
+    if (!soft_attack_ && voice_on_ && amp_.level() < 1.0f) {
+        const float now = amp_.level();
+        for (Grain &g : grains_) {
+            if (!g.live || g.free) continue;
+            g.s.gain *= now;
+            g.free = true;
+        }
+    }
     amp_.gate_on(!soft_attack_);
     voice_on_ = true;
     hop_countdown_ = 0;    // the first grain starts on the trig's own frame: sample accurate
@@ -698,6 +713,7 @@ void Granular::spawn() {
     g.s.gain = level_ * kCrowdGain[in_air < kGrains ? in_air : kGrains - 1];
     g.left = len;
     g.live = true;
+    g.free = false;
     // Its place (WID): sides in turn, the distance drawn. At WID 0 nothing is drawn and the
     // gains are never read (run).
     if (width_stereo(width_)) {
@@ -756,30 +772,37 @@ void Granular::run(float *out, float *right, int n) {
     // cloud (DEN at the bottom) has gaps between grains, and a decay must not pause in them.
     amp_.render(env_, n, amp_shape_);
 
-    bool any = false;
-    for (const Grain &g : grains_) any = any || g.live;
-    if (any) {
+    bool any = false, any_free = false;
+    for (const Grain &g : grains_) {
+        any = any || (g.live && !g.free);
+        any_free = any_free || (g.live && g.free);
+    }
+    if (any || any_free) {
         enaga_clear(scratch_, n);
         if (right != nullptr) enaga_clear(scratch_right_, n);
+        if (any_free) {
+            enaga_clear(free_, n);
+            if (right != nullptr) enaga_clear(free_right_, n);
+        }
         for (Grain &g : grains_) {
             if (!g.live) continue;
             // A grain that ends inside this slice renders only what it has left; the rest of the
             // scratch buffer is the zeros enaga_clear left there.
             const int m = g.left < n ? int(g.left) : n;
+            float *const l = g.free ? free_ : scratch_;
+            float *const r = g.free ? free_right_ : scratch_right_;
             if (right != nullptr) {
                 // The pair: each grain to both sides at its own gains. A grain born while the
                 // track was mono has 1 and 1, the middle.
                 if (channels_ == 2) {
-                    strata_grain_add_stereo_pair(scratch_, scratch_right_, m, data_, window_, &g.s,
-                                                 g.gl, g.gr);
+                    strata_grain_add_stereo_pair(l, r, m, data_, window_, &g.s, g.gl, g.gr);
                 } else {
-                    strata_grain_add_mono_pair(scratch_, scratch_right_, m, data_, window_, &g.s,
-                                               g.gl, g.gr);
+                    strata_grain_add_mono_pair(l, r, m, data_, window_, &g.s, g.gl, g.gr);
                 }
             } else if (channels_ == 2) {
-                strata_grain_add_stereo(scratch_, m, data_, window_, &g.s);
+                strata_grain_add_stereo(l, m, data_, window_, &g.s);
             } else {
-                strata_grain_add_mono(scratch_, m, data_, window_, &g.s);
+                strata_grain_add_mono(l, m, data_, window_, &g.s);
             }
             g.left -= m;
             g.live = g.left > 0;
@@ -788,8 +811,17 @@ void Granular::run(float *out, float *right, int n) {
         // one pass: out += gain * scratch * env. This ADDS into the track buffer and never clears
         // it (dsp/track.hpp). The crowd compensation is not here -- it is latched into each
         // grain's own gain at its onset, so that it never steps mid-block.
-        enaga_mix_product(out, scratch_, env_, n, out_gain_ * src_scale_);
-        if (right != nullptr) enaga_mix_product(right, scratch_right_, env_, n, out_gain_ * src_scale_);
+        if (any) {
+            enaga_mix_product(out, scratch_, env_, n, out_gain_ * src_scale_);
+            if (right != nullptr) {
+                enaga_mix_product(right, scratch_right_, env_, n, out_gain_ * src_scale_);
+            }
+        }
+        // The let-go grains carry their envelope level in their gain: LVL and the scale only.
+        if (any_free) {
+            enaga_mix(out, free_, n, out_gain_ * src_scale_);
+            if (right != nullptr) enaga_mix(right, free_right_, n, out_gain_ * src_scale_);
+        }
     }
 
     // The envelope reaching zero is what says the voice has finished (docs/ENAGA_API.md,
@@ -799,6 +831,7 @@ void Granular::run(float *out, float *right, int n) {
     if (voice_on_ && done(amp_)) {
         voice_on_ = false;
         for (Grain &g : grains_) {
+            if (g.free) continue;     // outside the envelope: it ends with its window
             g.live = false;
             g.left = 0;
         }

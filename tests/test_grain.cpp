@@ -2065,6 +2065,42 @@ TEST(grain_a_spawn_takes_a_free_grain_and_steals_only_the_one_furthest_through) 
     CHECK_EQ(wrong, 0);
 }
 
+TEST(grain_a_retrigger_at_atk_0_leaves_the_grains_in_the_air_where_they_were) {
+    // A decaying cloud (ATK 0) retriggered while grains are still in the air: the envelope jumps
+    // back to full on each trig, and the grains already sounding finish at the level they had,
+    // so the output has no step -- a 220 Hz cloud moves a few per cent of its peak a sample.
+    // Before, every grain in the air jumped with the envelope: a step of half the cloud's peak
+    // on each trig of CLOUD at DEC 80 on eighths, and of 15% on STUTTR's on sixteenths.
+    fill_sine(g_mono, kSrcFrames, 1, 220.0f, kRate, 0.5f);
+    struct Shape { uint8_t siz, den, shp, dec; int every; };
+    for (const Shape &k : {Shape{84, 104, 0, 80, ENAGA_SAMPLE_RATE / 8},
+                           Shape{70, 20, 90, 74, ENAGA_SAMPLE_RATE / 16}}) {
+        Granular g;
+        g.init(kRate);
+        g.set_sample(g_mono, uint32_t(kSrcFrames), 1, kRate);
+        TrackParams p = plain();
+        p.set(1, k.siz);
+        p.set(2, k.den);
+        p.set(9, k.shp);
+        p.set(10, k.dec);
+        clear(g_out, kCapture);
+        for (int b = 0; b < kCapture / kBlk; b++) {
+            const int at = ((b * kBlk + k.every - 1) / k.every) * k.every - b * kBlk;
+            if (at < kBlk) g.trigger(hit(Granular::kRootNote, 127, uint32_t(at)));
+            g.prepare(p);
+            g.render_add(g_out + b * kBlk, kBlk);
+        }
+        const float top = peak(g_out, kCapture);
+        float step = 0.0f;
+        for (int i = 1; i < kCapture; i++) {
+            const float d = g_out[i] - g_out[i - 1];
+            step = d > step ? d : (-d > step ? -d : step);
+        }
+        CHECK(top > 0.01f);
+        CHECK(step < 0.06f * top);
+    }
+}
+
 // --- the CPU guard's pool (set_grain_limit, core/cpuguard.hpp) --------------------------------
 
 TEST(grain_the_guard_limit_thins_the_cloud_and_never_steals) {

@@ -327,6 +327,10 @@ private:
         bool live = false;
         float pan = 0.0f;   // its place, and the two gains of it (width_gains), latched at onset
         float gl = 1.0f, gr = 1.0f;
+        // Let go by an ATK-0 retrigger under a cloud below full level: its gain has the cloud's
+        // envelope at that moment folded in, and it finishes its window outside the envelope
+        // (start_voice). Every other grain rides the voice's envelope.
+        bool free = false;
     };
 
     void recompute_position();
@@ -421,6 +425,8 @@ private:
     float window_[kWindowSize + kWindowGuard] = {};
     float scratch_[kBlock] = {};
     float scratch_right_[kBlock] = {};
+    float free_[kBlock] = {};          // the let-go grains (Grain::free), mixed without the envelope
+    float free_right_[kBlock] = {};
     float env_[kBlock] = {};
 };
 
