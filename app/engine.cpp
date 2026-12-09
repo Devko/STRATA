@@ -5075,15 +5075,21 @@ void Engine::fire(const StepEvent &event) {
             // here, and gets the fold the comment above says a MONO part does not.
             const uint8_t packed = folding.tracks[track].steps[event.step].chord;
             uint8_t notes[kChordMaxNotes];
+            // In unison (WID 64-127, core/width.hpp) every note takes two voices, so the machine
+            // holds half as many notes, and the cap halves with it. Capped at six, a MIN7 in
+            // unison reached the machine as four notes, and its fourth took the root's pair: the
+            // bottom note went, where the cap exists to keep the bottom notes.
+            polys_[track]->set_width(width_sanitized(sounding(track).v[kMixWidth]));
+            const int note_cap = PolyMachine::kVoices / polys_[track]->voices_per_note();
             // `event.note` and not `note`: `chord_expand` folds the root itself, so handing it
             // an already-folded note would be a second fold -- harmless, since folding a note
             // that is in the scale returns it, but it would hide which side owns the rule.
             int voiced = chord_expand(event.note, packed, key_root_now, key_scale_now, notes,
-                                      PolyMachine::kVoices);
+                                      note_cap);
             // And the notes that were played into the step beside its own (core/stepnotes.hpp),
             // folded like the rest of the chord, within the same six voices.
             voiced = with_extra_notes(folding, track, event.step, notes, voiced, key_root_now,
-                                      key_scale_now, true, PolyMachine::kVoices);
+                                      key_scale_now, true, note_cap);
             for (int i = 0; i < voiced && moves; i++) {
                 notes[i] = transpose_apply(notes[i], transpose_, transpose_semis_, key_root_now,
                                            key_scale_now);

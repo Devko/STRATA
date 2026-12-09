@@ -561,6 +561,34 @@ TEST(engine_a_chord_type_of_none_is_one_note) {
     CHECK_EQ(poly().voice_note(5), 60 + 17);
 }
 
+// In unison (WID 64-127) each note takes two voices, so a chord gets three notes, and they are its
+// bottom three, as a six-note cap keeps a chord's bottom six. Capped at six, a MIN7 reached the
+// machine as four notes and the fourth stole the root's pair: the chord lost its bass.
+TEST(engine_a_unison_chord_keeps_its_bottom_notes) {
+    Engine &engine = clean();
+    (void)engine;
+    post(Cmd::set_root, 0, 0, 0);                        // C
+    post(Cmd::set_scale, 0, 0, uint8_t(Scale::minor));
+    strata::test::post_delta(Cmd::set_width, kPoly, 0, 0, 100);
+    put_trig(kPoly, 0);
+    set_chord(kPoly, 0, ChordType::min7);                // 60 63 67 70
+    FakeHost::the().set_running(true);
+    FakeHost::the().deliver_tick(0, 0);
+    pump();
+    CHECK_EQ(poly().busy_voices(), 6);
+    int held[4] = {0, 0, 0, 0};
+    const uint8_t notes[4] = {60, 63, 67, 70};
+    for (int v = 0; v < 6; v++) {
+        for (int i = 0; i < 4; i++) held[i] += poly().voice_note(v) == notes[i] ? 1 : 0;
+    }
+    CHECK_EQ(held[0], 2);                                // the root, as a unison pair
+    CHECK_EQ(held[1], 2);
+    CHECK_EQ(held[2], 2);
+    CHECK_EQ(held[3], 0);                                // the seventh is what does not fit
+    strata::test::post_delta(Cmd::set_width, kPoly, 0, 0, -127);
+    pump();
+}
+
 TEST(engine_a_chords_notes_are_folded_into_the_scale) {
     Engine &engine = clean();
     (void)engine;
