@@ -38,10 +38,11 @@
 // stereo sends would triple a track's bus traffic, the reverb sums its inputs to mono anyway,
 // and the delay's ping-pong makes its own stereo out of a mono feed.
 //
-// Allocation: StereoDelay::init and Reverb::init take memory from the pool, so Mixer::init()
+// Allocation: StereoDelay::init and the reverbs' rings take memory from the pool, so Mixer::init()
 // belongs in App::init() and nowhere else. Nothing below it allocates.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #include <enaga/abi.h>
@@ -416,6 +417,8 @@ public:
     bool classic_reverb_running() const { return reverb_tail_ > 0; }
     bool hall_running() const { return hall_tail_ > 0; }
     const LongDelay &long_delay() const { return long_delay_; }
+    // The classic reverb's twelve rings, for the memory test; 0 if they could not be had.
+    std::size_t reverb_bytes() const { return reverb_bytes_; }
     // Is the kill EQ running this block, and how far in it is faded (0 bypassed ... 1 in)?
     bool kill_eq_running() const { return eq_wet_ > 0.0f; }
     float kill_eq_wet() const { return eq_wet_; }
@@ -452,7 +455,11 @@ private:
     enaga::dsp::StereoDelay delay_;
     DelayFreeze freeze_;
     int delay_loop_frames_ = 2;   // one echo period, for a freeze pressed now
-    enaga::dsp::Reverb reverb_;
+    // Send B's classic reverb: Enaga's design on rings of 16-bit samples (sendloops.h).
+    strata_reverb reverb_{};
+    void init_reverb(float sample_rate);
+    void set_reverb(float decay_s, float damping);
+    std::size_t reverb_bytes_ = 0;
     LongDelay long_delay_;
     HallReverb hall_;
     float delay_hp_[2] = {};       // the classic delay's feedback low-cut (sendloops.h)
@@ -472,7 +479,7 @@ private:
     enaga::dsp::Svf::Output dj_output_ = enaga::dsp::Svf::low_pass;
 
     // Settings resolved at control rate, and the inputs they were resolved from: nothing below
-    // is recomputed while a knob is still. Reverb::set alone is eight exp2 calls.
+    // is recomputed while a knob is still. set_reverb alone is eight exp2 calls.
     SendSettings last_sends_{};
     MasterSettings last_master_{};
     bool resolved_ = false;

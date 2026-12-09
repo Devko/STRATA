@@ -207,6 +207,9 @@ TEST(memory_init_is_what_the_budget_says) {
                           sizeof(strata_ring16);
     CHECK(sizeof(strata_ring16) == 2u);
     CHECK(uint64_t(g_engine.mixer().long_delay().bytes()) == long_delay);
+    // Send B's classic reverb: Enaga's twelve rings, in 16-bit samples (dsp/sendloops.h).
+    const uint64_t reverb = uint64_t(strata_reverb_frames(48000.0f)) * sizeof(strata_ring16);
+    CHECK(uint64_t(g_engine.mixer().reverb_bytes()) == reverb);
 
     // The WAVE pair's table slots (dsp/wavetable.hpp), reserved at init and filled on demand,
     // and the builder's scratch.
@@ -222,22 +225,23 @@ TEST(memory_init_is_what_the_budget_says) {
     CHECK(chain_lines >= uint64_t(kTracks) * 0.66 * 48000.0 * 4.0);
 
     const uint64_t itemised = region + raw + src + file + rings + audition + jam + stems + repeat + capture + freeze + tape +
-                              long_delay + hall + waves + locks + chain_lines;
+                              long_delay + hall + reverb + waves + locks + chain_lines;
     CHECK(f.requested >= itemised);
 
-    // The rest is Enaga's master delay and reverb lines, sized inside Enaga. docs/SPEC.md budgets
-    // them at 2 MiB, which is the bound here.
+    // The rest is Enaga's delay lines (send A's classic delay), sized inside Enaga. docs/SPEC.md
+    // budgets the delay and reverb at 2 MiB, which is the bound here.
     const uint64_t buses = f.requested - itemised;
     std::printf("    region %.2f, loader staging %.2f, file %.2f, stream rings %.2f, repeat %.2f, "
                 "audition %.2f, jam %.2f, stems %.2f, capture %.2f, freeze %.2f, tape stop %.2f, long delay %.2f, "
-                "hall %.2f, "
-                "wavetables %.2f, locks %.2f, chain lines %.2f, delay+reverb %.2f MiB\n",
+                "hall %.2f, reverb %.2f, "
+                "wavetables %.2f, locks %.2f, chain lines %.2f, delay %.2f MiB\n",
                 double(region) / double(kMiB), double(raw + src) / double(kMiB),
                 double(file) / double(kMiB), double(rings) / double(kMiB),
                 double(repeat) / double(kMiB), double(audition) / double(kMiB),
                 double(jam) / double(kMiB), double(stems) / double(kMiB), double(capture) / double(kMiB),
                 double(freeze) / double(kMiB), double(tape) / double(kMiB),
                 double(long_delay) / double(kMiB), double(hall) / double(kMiB),
+                double(reverb) / double(kMiB),
                 double(waves) / double(kMiB), double(locks) / double(kMiB),
                 double(chain_lines) / double(kMiB), double(buses) / double(kMiB));
     CHECK(buses > 0);
