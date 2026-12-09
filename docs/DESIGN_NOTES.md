@@ -1033,9 +1033,10 @@ stays on the card builder. None of the ten projects uses a sample.
   `tools/starter_pack.py` fails the suite. `tools/starter_pack.py --check` says the same without a
   build.
 - **Written on demand, never at boot.** ADD STARTERS (the PROJECTS file menu) queues
-  `Job::starters` behind any save, like a rename. One file a `service()` pass: unpack (about a
-  millisecond) and a blocking `files::save` of at most 100 KB, well inside the 1 s watchdog, with
-  the UI and the audio running between. PROJECT.BIN goes last in each project, so a pulled card
+  `Job::starters` behind any save, like a rename, and runs it as the background job (below, "The
+  background job"). One file between yields: unpack (about a millisecond) and a blocking
+  `files::save` of at most 100 KB, well inside the 1 s watchdog, with the UI and the audio running
+  between. PROJECT.BIN goes last in each project, so a pulled card
   leaves a folder that opens as NOT FOUND, and the next ADD STARTERS writes it over.
 - **Never over the user's work.** A project whose PROJECT.BIN (or the .TMP an interrupted save
   leaves) is on the card is passed over whole: a starter changed and saved keeps its changes, and
@@ -1110,3 +1111,33 @@ the format and the pure logic, `Engine::perf_lane_*` the playing.
 - **Found on the way**: a project opened with its chain on, its live pattern the first entry,
   never started that entry (chain_resume follows at once), so its section fields waited a whole
   round of the chain. `Engine::entry_start_due_` starts it on the first tick played.
+
+## The background job
+
+Enaga 0.6.0 gives an app one background job (`enaga::worker`, docs/ENAGA_API.md): it runs where
+the main loop would otherwise sleep, in slices of about 1 ms, and never during `update()`,
+`draw()` or an event. STRATA runs four of `Storage`'s jobs on it (app/storage.hpp, "The background
+job"): a project load, ADD STARTERS, a take's write and PREP's WRITE. The rest stay a slice per
+`service()` pass.
+
+- **Why these four.** They are the long ones a person waits through. The load gains most: it reads
+  each file with `files::load` and yields until the callback, so Enaga's main loop keeps the screen
+  and the keys live while the card works, where `read_all` held them for each 130 KiB bank. PREP's
+  WRITE renders its 512 KiB parts 8,192 frames at a time. The take and the starters were already
+  short steps; they move for the same shape of code and to run in the main loop's idle time.
+- **Why not the rest.** A save writes with `files::save` (the .TMP-then-replace that a pulled card
+  relies on), which is blocking whichever context calls it, and its protocol with the ring is the
+  most tested code in the file. Sample loads are a chain of jobs with the epoch handshake between
+  them. Neither gains enough to be worth the risk now.
+- **The ring protocol is kept per file.** The load's job puts a file into RAM only after
+  `job_quiet()` has seen the command ring and the backlog empty, with no yield between: the same
+  guarantee the passes gave ("Saving must not read a torn step", app/storage.hpp).
+- **Ending one.** `on_card` abandons it by changing `job_`; the job notices at its next yield. A
+  read in flight is waited for first, because `file_` is Enaga's until its callback, and
+  `service()` starts nothing while `worker::running()`. When the app stops, the yield returns
+  false: the job returns at once, closes a file it was writing (removing PREP's half), and leaves
+  a load as `Job::load`, so `save_for_shutdown` writes nothing over the card.
+- **Host tests.** Enaga's own PC host runs a job to its end inside `start()`, which would hide every
+  interleaving. `tests/fakehost.cpp` runs it on a thread handed control by hand: the rig calls
+  `worker_slice()` after each pass, every yield gives way, and `worker_wind_up()` is an app
+  stopping.

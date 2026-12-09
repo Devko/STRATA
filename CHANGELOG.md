@@ -13,6 +13,12 @@ the project file format or the controls.
   0.6.0. Projects and kits are unchanged. Drum and synth voices with no sustain now end once they
   have faded below -80 dB instead of idling on, which frees them a little sooner; the sound is
   the same.
+- **Project loads, ADD STARTERS, takes and PREP's WRITE run in the background.** They use Enaga
+  0.6.0's background job, which works while the main loop would otherwise wait. A project opens
+  with the screen and the keys live between its files, where each bank read held them for a
+  moment, and PREP's WRITE renders a long window in short pieces. Switching to another app
+  during one of them stops it cleanly: a half-written PREP file is removed, and a half-loaded
+  project is not autosaved over the card.
 
 ### Added
 
