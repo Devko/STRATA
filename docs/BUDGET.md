@@ -88,6 +88,41 @@ interrupts on). The critical sections the main loop reaches (`timer_ms`, `clock_
 50 ms, 44-53 KiB of code (`Strata::draw` 33% of its samples, Enaga's `convert` 21%,
 `paint::small_glyphs` 18%, `draw_grid` 9%), unchanged here.
 
+### Hot code first (2026-12-09, cache model, GCC-only, Enaga v0.6.0)
+
+Enaga's `app.ld` places `.text` file by file, so the ~150 functions an audio block runs lie
+spread over the 2.4 MB image, and on the unit they evict each other in L1P (32 KiB,
+direct-mapped) and crowd some of L2's sets. `tools/hot_text.txt` names them in the order a block
+first runs them (`tools/hot_text.py`, from a single-stepped trace of ten blocks a BENCH case), and
+`tools/enaga_cached.py` links them first in `.text`, together and in that order: 152 sections,
+186 KB of whole functions, of which about 70 KB runs in a block. Nothing else in the image moves
+and the emulator's cycles do not change. `STRATA_HOT_TEXT=off` links as Enaga does.
+
+BENCH, one bar a case, through the cache model (an emulator whose cache observer also models L1P,
+penalties fitted on the unit's v0.9.0 BENCH; GCC build with cl6x's code at 1/2.6). Per block,
+mean; "predicted unit" in percent:
+
+| case | L1P misses | conflict misses | L2 code misses | predicted peak | p99 | mean |
+| --- | --- | --- | --- | --- | --- | --- |
+| A01 | 2632 → 2253 | 381 → 2 | 163 → 116 | 82.5 → 81.2 | 58.9 → 55.0 | 36.7 → 33.9 |
+| A04 | 2788 → 2357 | 487 → 56 | 170 → 121 | 83.3 → 78.3 | 60.3 → 56.9 | 38.4 → 35.5 |
+| A05 | 2970 → 2030 | 864 → 0 | 145 → 82 | 79.0 → 77.1 | 57.5 → 50.2 | 40.1 → 35.2 |
+| AMB | 2803 → 2455 | 386 → 39 | 217 → 201 | 99.1 → 99.7 | 76.5 → 74.0 | 49.0 → 48.1 |
+| GEN | 3137 → 2641 | 588 → 91 | 251 → 232 | 102.2 → 101.8 | 82.6 → 80.3 | 54.3 → 53.0 |
+
+(Conflict misses: misses over the distinct lines a block fetches. Emulator cycles: the same in
+every block.) What is left in L1P is capacity: a block runs more than twice L1P's size. AMB and GEN gain least because their L2 code misses come
+from the HALL's and LONG delay's lines evicting code, which no placement of the code avoids.
+Run-to-run noise in this model is about half a point of mean (the main loop's timing moves data
+misses by a few percent). The unit has the final word: BENCH on a cl6x build, against v0.9.0's.
+
+Two things measured and left out. Moving `Engine::process`'s mode-only paths (JAM REC, STEMS, a
+bounce's tap, the not-ready block) out of line shrank it from 16.6 to 13.0 KB and moved the
+predicted mean by -0.7 to +0.1 points in one run and 0.0 to +0.5 in another (with and without
+`[[unlikely]]` on its branches), within the noise, for about 100 emulator cycles a block more. GEN ALL (`Engine::apply_commands`, Cmd::generate_all) runs in the audio
+context: its block reads 65% in the emulator (GCC) and 139% under the model, so a press on the
+unit most likely loses a block. BENCH does not see it (GEN arms its meter a bar later).
+
 ### The engine review's picks, #355 (2026-12-09, emulator, Enaga v0.6.0)
 
 After the merge onto Enaga 0.6.0 (emulator `d1941f3`), cl6x: `--changed` picked every scenario
