@@ -310,13 +310,35 @@ TEST(storage_add_starters_says_why_it_stopped) {
     CHECK(test::settle());
 }
 
-TEST(storage_add_starters_writes_one_file_a_pass) {
+TEST(storage_add_starters_stops_with_the_app) {
+    // Another app chosen half way: the background job returns at its next yield, writing
+    // nothing more, and the starters already there are kept.
+    test::fresh();
+    FakeHost &host = FakeHost::the();
+    CHECK(test::storage().request_starters());
+    for (int i = 0; i < 4; i++) {
+        test::storage().service();
+        host.worker_slice();
+    }
+    CHECK(host.worker_active());
+    const int saves = host.saves();
+    CHECK(host.worker_wind_up());
+    CHECK(!host.worker_active());
+    CHECK_EQ(host.saves(), saves);
+}
+
+TEST(storage_add_starters_writes_one_file_between_yields) {
     test::fresh();
     FakeHost &host = FakeHost::the();
     const int before = host.saves();
     CHECK(test::storage().request_starters());
-    for (int i = 0; i < 6; i++) test::storage().service();
-    // A pass to start the job, then one file a pass: never the whole set in one main-loop pass.
+    for (int i = 0; i < 6; i++) {
+        test::storage().service();
+        host.worker_slice();
+    }
+    // A pass to start the background job, then one file a slice: it gives way after every file,
+    // never holding Enaga's main loop for the whole set.
+    CHECK_EQ(host.worker_starts(), 1);
     CHECK(host.saves() - before <= 6);
     CHECK(host.saves() - before >= 4);
     CHECK(test::storage().busy_text() != nullptr);

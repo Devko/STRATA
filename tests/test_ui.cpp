@@ -399,6 +399,7 @@ float pump(int blocks = 1) {
         app.update(g_ms);
         g_ms += 1;
         FakeHost::the().complete_loads();
+        FakeHost::the().worker_slice();
     }
     return peak;
 }
@@ -408,11 +409,17 @@ float pump(int blocks = 1) {
 // ring drained.
 bool pump_until_idle(int limit = 4000) {
     bool started = false;
+    // A background job that starts and ends inside one pump (a load whose first file is not
+    // there) counts as started: the screen never saw it busy, but it ran.
+    const int starts = FakeHost::the().worker_starts();
     for (int i = 0; i < limit; i++) {
         pump();
-        if (app_storage().busy_text() != nullptr) {
+        if (app_storage().busy_text() != nullptr || FakeHost::the().worker_starts() != starts) {
             started = true;
-        } else if (started && FakeHost::the().pending_loads() == 0) {
+        }
+        if (app_storage().busy_text() != nullptr) {
+        } else if (started && FakeHost::the().pending_loads() == 0 &&
+                   !FakeHost::the().worker_active()) {
             return true;
         }
     }
@@ -2635,9 +2642,10 @@ TEST(ui_with_sus_up_a_track_pad_holds_its_note_until_it_comes_up) {
 
 TEST(ui_play_is_refused_while_a_project_is_loading) {
     // docs/UNIT_CHECKLIST.md: "Press PLAY while a project is loading. It should refuse and say
-    // LOADING, not start the transport over pattern memory that `step_load` is halfway through
-    // rewriting." `step_load` reads one file per pass, so a load is in flight for ten passes --
-    // which is the window this test sits in, and which the emulator cannot produce on purpose.
+    // LOADING, not start the transport over pattern memory that the load is halfway through
+    // rewriting." The load is a background job that reads a file at a time and waits for each
+    // read, so it is in flight for many passes -- the window this test sits in, and which the
+    // emulator cannot produce on purpose.
     Strata &app = fresh();
     FakeHost &host = FakeHost::the();
 

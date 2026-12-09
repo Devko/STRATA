@@ -627,11 +627,19 @@ void Storage::end_starters(const char *error) {
     finish_job(error);
 }
 
-void Storage::step_starters() {
+// The background job: a file at a time, giving way between them. Each file is unpacked and saved
+// with no yield between, so file_ is the job's only while nothing else can run.
+void Storage::run_starters() {
+    while (starter_step()) {
+        if (!job_yield()) return;
+    }
+}
+
+bool Storage::starter_step() {
     const int index = step_;
     if (index >= starter_file_count()) {
         end_starters(nullptr);
-        return;
+        return false;
     }
     int p = 0;
     while (p + 1 < starter_project_count() && starter_project(p + 1).first_file <= index) p++;
@@ -646,50 +654,51 @@ void Storage::step_starters() {
         for (const char *leaf : leaves) {
             if (!named_path(path, sizeof path, project.name, leaf)) {
                 end_starters("BAD PATH");
-                return;
+                return false;
             }
             const int32_t got = enaga::files::info(path, info);
             if (got == ENAGA_FILE_OK) {
                 there = true;
             } else if (got != ENAGA_FILE_NOT_FOUND) {
                 end_starters(enaga::files::error_name(got));
-                return;
+                return false;
             }
         }
         if (there) {
             starters_there_++;
             step_ = project.first_file + project.file_count;
-            return;
+            return true;
         }
         if (!named_path(path, sizeof path, project.name, nullptr)) {
             end_starters("BAD PATH");
-            return;
+            return false;
         }
         const int32_t made = enaga::files::make_folder(path);
         if (made < 0) {
             end_starters(enaga::files::error_name(made));
-            return;
+            return false;
         }
     }
 
-    // One file this pass: unpacked into file_ (the largest is a bank, which file_ is sized for)
+    // One file: unpacked into file_ (the largest is a bank, which file_ is sized for)
     // and saved. A save is blocking, about 100 KB at a time.
     const int32_t bytes = starter_unpack(file, file_, kFileBytes);
     if (bytes < 0) {
         end_starters("DAMAGED");
-        return;
+        return false;
     }
     if (!named_path(path, sizeof path, project.name, file.leaf)) {
         end_starters("BAD PATH");
-        return;
+        return false;
     }
     const int32_t wrote = enaga::files::save(path, file_, uint32_t(bytes));
     if (wrote < 0) {
         end_starters(enaga::files::error_name(wrote));
-        return;
+        return false;
     }
     if (index + 1 == project.first_file + project.file_count) starters_added_++;
     step_ = index + 1;
+    return true;
 }
 
 void Storage::start_op() {
@@ -796,7 +805,7 @@ void Storage::step_rename() {
         const int32_t got = enaga::files::read_all(from, file_, kFileBytes);
         if (got == ENAGA_FILE_NOT_FOUND && file != kFileProject) {
             // A bank never written, or a project from before PERFORM.BIN: absent there, absent
-            // here, and it loads the same (step_load treats both as empty).
+            // here, and it loads the same (load_file treats both as empty).
             return;
         }
         if (got < 0) {
@@ -1235,10 +1244,13 @@ void Storage::end_prep_write(const char *error) {
     finish_job(error);
 }
 
-// The next part of the window rendered into raw_ (after the header on the first) and queued.
-bool Storage::prep_write_next() {
+// The next part of the window rendered into raw_ (after the header on the first) and queued: a
+// slice of kPrepRenderFrames at a time, giving way between them, so a 512 KiB render never holds
+// the main loop. raw_ is the job's: nothing outside a job uses it. 1 queued, 0 failed (the caller
+// ends the job), -1 the job must return now.
+int Storage::prep_write_next() {
     PrepPcm pcm;
-    if (!zone_pcm(prep_write_track_, prep_write_zone_, pcm)) return false;
+    if (!zone_pcm(prep_write_track_, prep_write_zone_, pcm)) return 0;
     const uint32_t frame_bytes = uint32_t(pcm.channels) * 2u;
     uint32_t at = 0;
     if (prep_write_done_ == 0) {
@@ -1253,8 +1265,17 @@ bool Storage::prep_write_next() {
     uint32_t frames = (kPrepWriteChunkBytes - at) / frame_bytes;
     const uint32_t left = prep_write_frames_ - prep_write_done_;
     if (frames > left) frames = left;
-    at += prep_render(pcm, prep_write_from_ + prep_write_done_, frames, prep_write_gain_,
-                      raw_ + at);
+    for (uint32_t done = 0; done < frames;) {
+        if (done > 0) {
+            if (!job_yield()) return -1;
+            // The PCM again: nothing replaces it while this job runs, but the pointer is cheap.
+            if (!zone_pcm(prep_write_track_, prep_write_zone_, pcm)) return 0;
+        }
+        const uint32_t n = frames - done < kPrepRenderFrames ? frames - done : kPrepRenderFrames;
+        at += prep_render(pcm, prep_write_from_ + prep_write_done_ + done, n, prep_write_gain_,
+                          raw_ + at);
+        done += n;
+    }
     prep_write_done_ += frames;
     prep_write_chunk_ = at;
     copy_io_done_ = false;
@@ -1262,92 +1283,102 @@ bool Storage::prep_write_next() {
     const int32_t queued = copy_out_.write<&Storage::copy_io_done>(raw_, at, this);
     if (queued < 0) {
         read_in_flight_ = false;
+        return 0;
+    }
+    return 1;
+}
+
+// The file named and opened. False when the job ended here.
+bool Storage::prep_write_setup() {
+    const int track = prep_write_track_;
+    PrepPcm pcm;
+    if (track < 0 || !zone_pcm(track, prep_write_zone_, pcm)) {
+        end_prep_write("NOT LOADED");
+        return false;
+    }
+    const KitZone &zone = engine_->project().kit.tracks[track].zones[prep_write_zone_];
+    const uint32_t end = zone.end == 0 || zone.end > pcm.frames ? pcm.frames : zone.end;
+    const uint32_t start = zone.start < end ? zone.start : 0u;
+    prep_write_from_ = start;
+    prep_write_frames_ = end - start;
+    prep_write_done_ = 0;
+    const float db = 0.5f * float(zone_gain_sanitized(zone.gain));
+    prep_write_gain_ = db == 0.0f ? 1.0f : enaga::dsp::exp2(db * (1.0f / 6.0206f));
+    if (prep_write_frames_ < 4u) {
+        end_prep_write("TOO SHORT");
+        return false;
+    }
+
+    // Where: the project's SAMPLES once the project is on the card, /RECORD otherwise.
+    char folder[kSamplePathBytes];
+    prep_write_local_ = prep_write_to_project();
+    if (prep_write_local_) {
+        if (!samples_folder(folder, sizeof folder)) {
+            end_prep_write("BAD PATH");
+            return false;
+        }
+        const int32_t made = enaga::files::make_folder(folder);
+        if (made < 0) {
+            end_prep_write(enaga::files::error_name(made));
+            return false;
+        }
+    } else {
+        // /RECORD's parents are made by the open (run_take_write says why not here).
+        char *out = folder;
+        append_text(out, "/RECORD", folder + sizeof folder - 1);
+        *out = '\0';
+    }
+    int folder_length = 0;
+    while (folder[folder_length] != '\0') folder_length++;
+    const int room = kSamplePathBytes - 1 - (folder_length + 1);
+    char dest[kSamplePathBytes];
+    bool named = false;
+    for (int n = 1; n <= kPrepWriteNames && !named; n++) {
+        char leaf[kSamplePathBytes];
+        if (!prep_write_name(zone.path, n, room, leaf, int(sizeof leaf))) break;
+        if (!collect_join(folder, leaf, dest)) break;
+        enaga::files::Info info{};
+        named = enaga::files::info(dest, info) == ENAGA_FILE_NOT_FOUND;
+    }
+    if (!named) {
+        end_prep_write("NO NAME LEFT");
+        return false;
+    }
+    int i = 0;
+    for (; i < kSamplePathBytes - 1 && dest[i] != '\0'; i++) copy_dest_[i] = dest[i];
+    copy_dest_[i] = '\0';
+    const uint32_t frame_bytes = uint32_t(pcm.channels) * 2u;
+    prep_write_bytes_ = 44u + prep_write_frames_ * frame_bytes;
+    const int32_t opened = copy_out_.open(copy_dest_, ENAGA_FILE_WRITE);
+    if (opened < 0) {
+        prep_write_track_ = -1;
+        end_prep_write(enaga::files::error_name(opened));
         return false;
     }
     return true;
 }
 
-void Storage::step_prep_write() {
-    if (step_ == 0) {
-        step_ = 1;
-        const int track = prep_write_track_;
-        PrepPcm pcm;
-        if (track < 0 || !zone_pcm(track, prep_write_zone_, pcm)) {
-            end_prep_write("NOT LOADED");
+// The background job: the file named and opened, then a part rendered and written at a time,
+// one write in flight, giving way while Enaga writes it.
+void Storage::run_prep_write() {
+    if (!prep_write_setup()) return;
+    for (;;) {
+        const int next = prep_write_next();
+        if (next < 0) return;
+        if (next == 0) {
+            end_prep_write("WRITE FAILED");
             return;
         }
-        const KitZone &zone = engine_->project().kit.tracks[track].zones[prep_write_zone_];
-        const uint32_t end = zone.end == 0 || zone.end > pcm.frames ? pcm.frames : zone.end;
-        const uint32_t start = zone.start < end ? zone.start : 0u;
-        prep_write_from_ = start;
-        prep_write_frames_ = end - start;
-        prep_write_done_ = 0;
-        const float db = 0.5f * float(zone_gain_sanitized(zone.gain));
-        prep_write_gain_ = db == 0.0f ? 1.0f : enaga::dsp::exp2(db * (1.0f / 6.0206f));
-        if (prep_write_frames_ < 4u) {
-            end_prep_write("TOO SHORT");
+        while (!copy_io_done_) {                     // Enaga is writing that part
+            if (!job_yield()) return;
+        }
+        copy_io_done_ = false;
+        if (copy_io_result_ < 0 || uint32_t(copy_io_result_) != prep_write_chunk_) {
+            end_prep_write(copy_io_result_ < 0 ? enaga::files::error_name(copy_io_result_)
+                                               : "CARD FULL");
             return;
         }
-
-        // Where: the project's SAMPLES once the project is on the card, /RECORD otherwise.
-        char folder[kSamplePathBytes];
-        prep_write_local_ = prep_write_to_project();
-        if (prep_write_local_) {
-            if (!samples_folder(folder, sizeof folder)) {
-                end_prep_write("BAD PATH");
-                return;
-            }
-            const int32_t made = enaga::files::make_folder(folder);
-            if (made < 0) {
-                end_prep_write(enaga::files::error_name(made));
-                return;
-            }
-        } else {
-            // /RECORD's parents are made by the open (step_take_write says why not here).
-            char *out = folder;
-            append_text(out, "/RECORD", folder + sizeof folder - 1);
-            *out = '\0';
-        }
-        int folder_length = 0;
-        while (folder[folder_length] != '\0') folder_length++;
-        const int room = kSamplePathBytes - 1 - (folder_length + 1);
-        char dest[kSamplePathBytes];
-        bool named = false;
-        for (int n = 1; n <= kPrepWriteNames && !named; n++) {
-            char leaf[kSamplePathBytes];
-            if (!prep_write_name(zone.path, n, room, leaf, int(sizeof leaf))) break;
-            if (!collect_join(folder, leaf, dest)) break;
-            enaga::files::Info info{};
-            named = enaga::files::info(dest, info) == ENAGA_FILE_NOT_FOUND;
-        }
-        if (!named) {
-            end_prep_write("NO NAME LEFT");
-            return;
-        }
-        int i = 0;
-        for (; i < kSamplePathBytes - 1 && dest[i] != '\0'; i++) copy_dest_[i] = dest[i];
-        copy_dest_[i] = '\0';
-        const uint32_t frame_bytes = uint32_t(pcm.channels) * 2u;
-        prep_write_bytes_ = 44u + prep_write_frames_ * frame_bytes;
-        const int32_t opened = copy_out_.open(copy_dest_, ENAGA_FILE_WRITE);
-        if (opened < 0) {
-            prep_write_track_ = -1;
-            end_prep_write(enaga::files::error_name(opened));
-            return;
-        }
-        if (!prep_write_next()) end_prep_write("WRITE FAILED");
-        return;
-    }
-
-    if (!copy_io_done_) return;                      // Enaga is still writing that part
-    copy_io_done_ = false;
-    if (copy_io_result_ < 0 || uint32_t(copy_io_result_) != prep_write_chunk_) {
-        end_prep_write(copy_io_result_ < 0 ? enaga::files::error_name(copy_io_result_) : "CARD FULL");
-        return;
-    }
-    if (prep_write_done_ < prep_write_frames_) {
-        if (!prep_write_next()) end_prep_write("WRITE FAILED");
-        return;
+        if (prep_write_done_ >= prep_write_frames_) break;
     }
     const int32_t closed = copy_out_.close();
     enaga::files::Info info{};
@@ -1673,7 +1704,7 @@ void Storage::start_new() {
 
         // Every track goes through the swap, so the previous project's samples come off their
         // tracks without anything writing over memory a voice is reading. Not pool_.reset(),
-        // for the reason step_load gives.
+        // for the reason run_load gives.
         unfreeze_all();         // a frozen loop is the old project's sound
         sample_queue_ = 0xFFu;
         wanted_budget_ = uint32_t(kSampleBudgetDefaultMib) << 20;
@@ -1855,13 +1886,14 @@ void Storage::on_card(bool usable) {
 
 void Storage::begin_job(Job job) {
     job_ = job;
+    job_serial_++;
     step_ = 0;      // finish_job zeroes it too; either alone suffices, and each survives deletion
 
     error_ = nullptr;
 
     // A SAVE or a LOAD also clears the PROJECT error, which the sample jobs do not.
     //
-    // Why there are two. `step_load` ends by queueing the sample swaps, so the very next
+    // Why there are two. `run_load` ends by queueing the sample swaps, so the very next
     // `service()` pass used to start one and wipe the reason the load had just refused a file --
     // and `update()` runs over 750 times a second against a screen that draws at 20 fps, so a
     // damaged file was SILENT, against docs/SPEC.md's "refused with a message on screen".
@@ -1918,7 +1950,7 @@ void Storage::finish_job(const char *error) {
         }
     }
 
-    // An open that could not read the project's PROJECT.BIN changed nothing in RAM (step_load
+    // An open that could not read the project's PROJECT.BIN changed nothing in RAM (load_file
     // stops there), so the project keeps its own name. One that got through is now the project
     // the next start opens: named in the settings and counted newer than any autosave, which
     // still holds the project that was left.
@@ -1988,11 +2020,93 @@ void Storage::finish_job(const char *error) {
     step_ = 0;
     if (error != nullptr) error_ = error;
     // And kept where the sample swaps that follow a load cannot reach it. From `error_`, not only
-    // from `error`: a load that refuses one file carries on with the rest -- step_load records
+    // from `error`: a load that refuses one file carries on with the rest -- load_file records
     // the reason in `error_` and finishes with nullptr -- and that reason is the one the screen
     // most needs. Taking it from `error` alone left it in the slot the very next sample job
     // clears, which is the bug `project_error_` was added to fix.
     if (project_job && error_ != nullptr) project_error_ = error_;
+}
+
+// --- the background jobs ----------------------------------------------------
+//
+// app/storage.hpp's header comment has the design. Each runs as enaga::worker's job: in the main
+// context, between Enaga's passes, never during update(), draw() or an event, so it shares this
+// object with service() and the UI with no locks. It gives way at job_yield() often (Enaga stops
+// an app whose job holds on for a second), and between two yields nothing else of the app runs.
+
+void Storage::start_worker(Job job) {
+    begin_job(job);
+    worker_job_ = job;
+    worker_serial_ = job_serial_;
+    worker_stopping_ = false;
+    if (enaga::worker::start(this, &Storage::worker_entry)) return;
+    // Refused only while another job runs, and service() starts none then: not expected. Each
+    // job's own ending, so whatever it holds goes back.
+    switch (job) {
+        case Job::take_write: end_take_write("BUSY"); return;
+        case Job::prep_write: end_prep_write("BUSY"); return;
+        case Job::starters: end_starters("BUSY"); return;
+        default: finish_job("BUSY"); return;
+    }
+}
+
+void Storage::worker_entry(void *self) {
+    Storage &s = *static_cast<Storage *>(self);
+    switch (s.worker_job_) {
+        case Job::load: s.run_load(); break;
+        case Job::starters: s.run_starters(); break;
+        case Job::take_write: s.run_take_write(); break;
+        case Job::prep_write: s.run_prep_write(); break;
+        default: break;
+    }
+    // The app is stopping (another app chosen, or power off), and the job stopped where it was.
+    // A file being written is closed: stop() runs next and nothing else will. A load is left as
+    // it is: save_for_shutdown sees job_ == load and leaves the card alone (RAM is half one
+    // project, half the other), and the next start opens the project again.
+    if (s.worker_stopping_ && s.job_ == s.worker_job_ && s.job_serial_ == s.worker_serial_) {
+        if (s.job_ == Job::take_write && s.take_file_.is_open()) s.take_file_.close();
+        if (s.job_ == Job::prep_write && s.copy_out_.is_open()) {
+            s.copy_out_.close();
+            enaga::files::remove(s.copy_dest_);      // cut short: no use to anyone
+        }
+    }
+}
+
+bool Storage::job_yield() {
+    if (!enaga::worker::yield()) {
+        worker_stopping_ = true;
+        return false;
+    }
+    // on_card abandoned it (job_ idle), or anything since began another.
+    return job_ == worker_job_ && job_serial_ == worker_serial_;
+}
+
+bool Storage::job_quiet() {
+    while (backlog_n_ != 0 || !engine_->commands().empty()) {
+        if (!job_yield()) return false;
+    }
+    return true;
+}
+
+void Storage::job_read_done(int32_t result) {
+    job_read_result_ = result;
+    job_read_done_ = true;
+}
+
+int32_t Storage::job_read(const char *path) {
+    job_read_done_ = false;
+    const int32_t queued = enaga::files::load<&Storage::job_read_done>(path, file_, kFileBytes, this);
+    if (queued < 0) return queued;
+    while (!job_read_done_) {
+        if (job_yield()) continue;
+        // file_ is Enaga's until the callback. An abandoned job waits for it (after a removal it
+        // comes at once, with an error), so nothing reuses the buffer meanwhile: service() starts
+        // nothing while a job runs. A stopping app's does not wait.
+        while (!job_read_done_ && !worker_stopping_ && enaga::worker::yield()) {
+        }
+        return kJobGone;
+    }
+    return job_read_result_;
 }
 
 const char *Storage::busy_text() const {
@@ -2124,7 +2238,11 @@ void Storage::service() {
 
     switch (job_) {
         case Job::save: step_save(); return;
-        case Job::load: step_load(); return;
+        // The background job runs these (start_worker).
+        case Job::load:
+        case Job::take_write:
+        case Job::prep_write:
+        case Job::starters: return;
         case Job::sample_epoch: step_sample_epoch(); return;
         case Job::sample_read: 
             // Nothing to do but wait: Enaga works the load in the main loop between callbacks.
@@ -2151,18 +2269,19 @@ void Storage::service() {
         case Job::sample_resample: step_sample_resample(); return;
         case Job::sample_chunk: step_sample_chunk(); return;
         case Job::sample_widen: step_sample_widen(); return;
-        case Job::take_write: step_take_write(); return;
         case Job::kit_scan: step_kit_scan(); return;
         case Job::project_rename: step_rename(); return;
         case Job::project_delete: step_delete(); return;
         case Job::collect: step_collect(); return;
-        case Job::prep_write: step_prep_write(); return;
-        case Job::starters: step_starters(); return;
         // Both run start to finish in the pass that begins them, so neither is ever found here.
         case Job::kit_save:
         case Job::kit_load:
         case Job::idle: break;
     }
+
+    // A background job abandoned by on_card returns at its next yield, which may wait for a read
+    // Enaga still has file_ for. Nothing starts until it has: one job at a time, and file_ free.
+    if (enaga::worker::running()) return;
 
     // Your own sounds: one small file, no engine state, so the ring need not be empty. Not while
     // a sample read is in flight, which owns the card until its callback.
@@ -2202,7 +2321,7 @@ void Storage::service() {
         song_kits_from_[0] = '\0';     // a SAVE AS not yet saved is dropped with the project
         // A SAVE AS's copy not yet done belongs to the project being left.
         collect_wanted_ = false;
-        begin_job(Job::load);
+        start_worker(Job::load);
         return;
     }
     if (save_pending_ || autosave_pending_) {
@@ -2239,7 +2358,7 @@ void Storage::service() {
     if (starters_pending_) {
         starters_pending_ = false;
         starters_added_ = starters_there_ = 0;
-        begin_job(Job::starters);
+        start_worker(Job::starters);
         return;
     }
     // The kit library. After a project save or load -- which may be about to replace the kit a
@@ -2265,14 +2384,14 @@ void Storage::service() {
     if (take_pending_ &&
         engine_->status().resample_state.load(std::memory_order_relaxed) == 3u) {
         take_pending_ = false;
-        begin_job(Job::take_write);
+        start_worker(Job::take_write);
         return;
     }
 
     // PREP's WRITE, before the sample queue: the track's PCM must be the one PREP showed.
     if (prep_write_pending_ && !read_in_flight_) {
         prep_write_pending_ = false;
-        begin_job(Job::prep_write);
+        start_worker(Job::prep_write);
         return;
     }
 
@@ -2436,70 +2555,53 @@ void Storage::step_save() {
 
 // --- loading --------------------------------------------------------------
 
-void Storage::step_load() {
-    char path[ENAGA_FILE_PATH_MAX + 1];
-    const int index = step_;
-    step_++;
-
-    // The transport was stopped before this job began, so writing here is safe: with the clock
-    // still, `clock::ticks()` yields nothing and the scheduler never reads the pattern.
+// One file of a load, read into file_ (`got` bytes, or Enaga's error), into RAM. False when the
+// load ended here: a PROJECT.BIN that could not be read.
+bool Storage::load_file(int index, int32_t got) {
     Project &project = engine_->project_for_load();
 
     if (index == kFileProject) {
-        if (!project_path(path, sizeof path, autosave_, kProjectFile)) {
-            finish_job("BAD PATH");
-            return;
-        }
-        const int32_t got = enaga::files::read_all(path, file_, kFileBytes);
         if (got < 0) {
             finish_job(enaga::files::error_name(got));
-            return;
+            return false;
         }
         const SerializeResult res = project_read(project, file_, uint32_t(got));
         // A refused PROJECT.BIN is reported but does not stop the load: core/project.cpp leaves
         // the settings at their defaults and deliberately does not touch a pattern, so the banks
         // that follow still load. One damaged PROJECT.BIN must not cost 128 patterns.
         if (res != SerializeResult::ok) error_ = serialize_result_name(res);
-        return;
+        return true;
     }
 
     if (index == kFileKit) {
-        if (!project_path(path, sizeof path, autosave_, kKitFile)) return;
-        const int32_t got = enaga::files::read_all(path, file_, kFileBytes);
         if (got < 0) {
             error_ = enaga::files::error_name(got);
-            return;
+            return true;
         }
         const SerializeResult res = kit_read(project.kit, file_, uint32_t(got));
         if (res != SerializeResult::ok) error_ = serialize_result_name(res);
-        return;
+        return true;
     }
 
     if (index == kFilePerform) {
-        if (!project_path(path, sizeof path, autosave_, kPerformFile)) return;
-        const int32_t got = enaga::files::read_all(path, file_, kFileBytes);
         if (got < 0) {
             // A project saved by an M4 build has no PERFORM.BIN. That is not damage: it means no
             // scenes and no macros, which is what an empty set is.
             if (got != ENAGA_FILE_NOT_FOUND) error_ = enaga::files::error_name(got);
             perform_init(engine_->scenes_for_load(), engine_->macros_for_load());
             engine_->performance_changed();
-            return;
+            return true;
         }
         const SerializeResult res = perform_read(engine_->scenes_for_load(),
                                                  engine_->macros_for_load(), file_,
                                                  uint32_t(got));
         if (res != SerializeResult::ok) error_ = serialize_result_name(res);
         engine_->performance_changed();
-        return;
+        return true;
     }
 
-    if (index < kFileCount) {
+    {
         const int bank = index - kFileFirstBank;
-        char name[12];
-        if (!bank_file_name(bank, name, int(sizeof name))) return;
-        if (!project_path(path, sizeof path, autosave_, name)) return;
-        const int32_t got = enaga::files::read_all(path, file_, kFileBytes);
         if (got < 0) {
             // A missing bank file is an empty bank, not a failure: a project saved before a bank
             // was ever touched has no file for it.
@@ -2507,7 +2609,7 @@ void Storage::step_load() {
             for (int slot = 0; slot < kPatternsPerBank; slot++) {
                 pattern_init(project.patterns[bank][slot]);
             }
-            return;
+            return true;
         }
         int refused = 0;
         const SerializeResult res = bank_read(project, bank, file_, uint32_t(got), &refused);
@@ -2518,8 +2620,46 @@ void Storage::step_load() {
             // the bank loaded cleanly (core/project.hpp).
             error_ = "PATTERN LOST";
         }
-        return;
+        return true;
     }
+}
+
+// The background job: a file at a time through job_read, so the main loop and the screen run
+// while the card works. The transport was stopped before this job began (service), so writing
+// pattern memory here is safe: with the clock still, `clock::ticks()` yields nothing and the
+// scheduler never reads the pattern. And each file goes into RAM only once job_quiet has seen
+// the ring empty, with no yield between: the protocol in app/storage.hpp, kept per file as the
+// passes kept it.
+void Storage::run_load() {
+    char path[ENAGA_FILE_PATH_MAX + 1];
+    for (int index = 0; index < kFileCount; index++) {
+        step_ = index + 1;
+        char name[12];
+        const char *leaf = nullptr;
+        if (index == kFileProject) {
+            leaf = kProjectFile;
+        } else if (index == kFileKit) {
+            leaf = kKitFile;
+        } else if (index == kFilePerform) {
+            leaf = kPerformFile;
+        } else if (bank_file_name(index - kFileFirstBank, name, int(sizeof name))) {
+            leaf = name;
+        }
+        if (leaf == nullptr) continue;
+        if (!project_path(path, sizeof path, autosave_, leaf)) {
+            if (index == kFileProject) {
+                finish_job("BAD PATH");
+                return;
+            }
+            continue;
+        }
+        const int32_t got = job_read(path);
+        if (got == kJobGone || !job_quiet()) return;
+        if (!load_file(index, got)) return;
+        if (!job_yield()) return;
+    }
+    if (!job_quiet()) return;
+    Project &project = engine_->project_for_load();
 
     // Everything in. Hand it to the audio side, which re-derives the kit, the scheduler and the
     // undo history from what just arrived.
@@ -3826,32 +3966,9 @@ void Storage::step_sample_chunk() {
     begin_job(Job::sample_read);
 }
 
-void Storage::step_take_write() {
-    // In chunks, one write in flight: the first pass names the file, puts the header in front
-    // and queues the first chunk; each later pass waits for the last write and queues the next.
-    if (take_file_.is_open()) {
-        if (!take_write_done_) return;             // Enaga is still working that chunk
-        take_write_done_ = false;
-        if (take_write_result_ < 0) {
-            end_take_write(enaga::files::error_name(take_write_result_));
-            return;
-        }
-        take_written_ += uint32_t(take_write_result_);
-        if (take_written_ < take_bytes_) {
-            if (!write_next_take_chunk()) end_take_write("WRITE FAILED");
-            return;
-        }
-        const int32_t closed = take_file_.close();
-        if (closed < 0) {
-            end_take_write(enaga::files::error_name(closed));
-            return;
-        }
-        // The buffer goes back to the audio side only now, with the last byte on the card.
-        post(Cmd::resample_release);
-        finish_take_write();
-        return;
-    }
-
+// The background job. The file named, the header put in front, then a chunk at a time, one
+// write in flight, giving way while Enaga writes it.
+void Storage::run_take_write() {
     const Capture &take = engine_->capture();
     const uint32_t frames = take.frames();
     if (frames == 0u || take.data() == nullptr) {
@@ -3903,7 +4020,30 @@ void Storage::step_take_write() {
         end_take_write(enaga::files::error_name(opened));
         return;
     }
-    if (!write_next_take_chunk()) end_take_write("WRITE FAILED");
+    for (;;) {
+        if (!write_next_take_chunk()) {
+            end_take_write("WRITE FAILED");
+            return;
+        }
+        while (!take_write_done_) {               // Enaga is working that chunk
+            if (!job_yield()) return;
+        }
+        take_write_done_ = false;
+        if (take_write_result_ < 0) {
+            end_take_write(enaga::files::error_name(take_write_result_));
+            return;
+        }
+        take_written_ += uint32_t(take_write_result_);
+        if (take_written_ >= take_bytes_) break;
+    }
+    const int32_t closed = take_file_.close();
+    if (closed < 0) {
+        end_take_write(enaga::files::error_name(closed));
+        return;
+    }
+    // The buffer goes back to the audio side only now, with the last byte on the card.
+    post(Cmd::resample_release);
+    finish_take_write();
 }
 
 bool Storage::write_next_take_chunk() {
