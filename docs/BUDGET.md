@@ -123,6 +123,35 @@ predicted mean by -0.7 to +0.1 points in one run and 0.0 to +0.5 in another (wit
 context: its block reads 65% in the emulator (GCC) and 139% under the model, so a press on the
 unit most likely loses a block. BENCH does not see it (GEN arms its meter a bar later).
 
+### The draw (2026-12-09, emulator, GCC-only, Enaga v0.6.0)
+
+Per frame, from `Strata::draw`'s entry to the end of Enaga's `convert` (breakpoints, audio
+interrupts inside taken out), 20 frames, the factory beat playing; code in 32-byte lines run a
+frame. Every screen is pixel-identical (the 54 `ui_screenshots` dumps match byte for byte):
+
+| screen | draw() before | after | code a frame before | after |
+| --- | --- | --- | --- | --- |
+| GRID | 269,000 | **82,900** | 28.3 KiB | 24.7 KiB |
+| PERFORM | 602,000 | **232,000** | 26.7 KiB | 22.3 KiB |
+| MIXER MST | 513,000 | **328,000** | 27.5 KiB | 24.6 KiB |
+| EDIT SRC (kick) | 406,000 | **215,000** | 30.3 KiB | 27.1 KiB |
+| BENCH (SETUP) | 221,000 | **48,400** | 16.3 KiB | 14.3 KiB |
+
+Enaga's `convert` is 42,300 more on every frame. What went: Enaga's `Canvas::clear` and `rect`
+reload the canvas pointer before every byte (about six cycles a pixel: the clear alone was
+100,000 of GRID's frame), replaced by `paint::clear` and `paint::fill`; the small font's search
+of its character list and per-pixel clipping; `paint::line`'s 64-bit divide (`__c6xabi_divlli`,
+36% of PERFORM's frame); and the scope history's copy on screens that show no scope.
+
+Through the cache model (`unit_predict.py`, BENCH, one bar a case) none of this moves the
+predicted unit load past the noise of a new code layout (about 1.5 points either way): A01 peak,
+p99, mean 82.5 / 58.9 / 36.7 before, 82.8 / 58.7 / 35.6 after; AMB 99.1 / 76.5 / 49.0 and
+99.8 / 77.0 / 50.0. The audio block after a draw carries about 12 points more than the others;
+with the app drawing nothing at all, Enaga's `convert` alone (the 16 KiB canvas read, the 8 KiB
+frame written: 192 L2 lines, every frame) leaves 8 to 9.5 of them. So the app's draw is about 4
+points on one block in 37, and what the cache sees of it is its code (about 25 KiB a frame on
+GRID, 250 L2 misses), not its cycles.
+
 ### The engine review's picks, #355 (2026-12-09, emulator, Enaga v0.6.0)
 
 After the merge onto Enaga 0.6.0 (emulator `d1941f3`), cl6x: `--changed` picked every scenario
