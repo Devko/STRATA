@@ -77,7 +77,8 @@
 //         machine pages' generation: 1 (kKitDrumPagesPerc) PERC's NOIS page is real, 2
 //         (kKitPagesFmWave) FM4's WAV too, 3 (kKitPagesFmAccent) FM4's ACC too, 4
 //         (kKitPagesVaDrift) the VAs' DRF too, 5 (kKitPagesFmOp4) FM4's RT4 and DC4 too, 6
-//         (kKitPagesGrainInt) GRAIN's INT too. A
+//         (kKitPagesGrainInt) GRAIN's INT too, 7 (kKitPagesKnockWide) KICK's KNK at twice the
+//         reach. A
 //         section that stops before it is a kit from before NOIS; a kit below a page's
 //         generation opens with that page at 0
 //     zones (id 19), only in a kit that has zones, variable length: the track count (8), the
@@ -466,26 +467,8 @@ constexpr uint32_t kKitLfoSlowBytes = uint32_t(kTracks);
 // before the page can hold anything there (a synth's envelope, left by a machine switch); a
 // writer that knows NOIS says so here, and a reader zeroes the three on a kit that does not.
 constexpr uint32_t kKitDrumPagesBytes = 1;
-constexpr uint8_t kKitDrumPagesPerc = 1;
-// 2: FM4 reads the SCN page's first slot as WAV (2026-11-30). The same story: an FM4 track that
-// was once a WAVE track can hold a scan mode there, which would now pick a wave.
-constexpr uint8_t kKitPagesFmWave = 2;
-// 3: FM4 reads the page's second slot as ACC, the accent's lift of the index (2026-11-30). Every
-// FM4 track from before it holds SCN's default SPD there (28), which would now brighten its accents.
-constexpr uint8_t kKitPagesFmAccent = 3;
-// 4: VA MONO and VA POLY read the page's first slot as DRF, the ANLG page's drift (2026-12-09). A
-// VA track from before it holds SCN's default MOD there (0), or the scan mode a WAVE machine
-// left on the track, which would now drift its oscillators a little.
-constexpr uint8_t kKitPagesVaDrift = 4;
-// 5: FM4 reads the page's last two slots as RT4 and DC4, operator 4's own ratio and index decay
-// (2026-12-09). An FM4 track from before it holds SCN's default END and CRV there (127, 64),
-// which would now put operator 4 at 14:1 with a fast decay.
-constexpr uint8_t kKitPagesFmOp4 = 5;
-// 6: GRAIN reads its OSC page's third slot as INT, where PSP's octave share goes (2026-12-09). The
-// slot was free, so a GRAIN track from before it can hold what another machine left there,
-// which would now send its shimmer down.
-constexpr uint8_t kKitPagesGrainInt = 6;
-constexpr uint8_t kKitPagesWritten = kKitPagesGrainInt;
+// The generations themselves are in core/project.hpp (kKitDrumPagesPerc to kKitPagesWritten),
+// with kit_page_upgrade, which scenes, locks, macros and user sounds share.
 constexpr uint32_t kKitLfoSlowWritten = kKitLfoSlowBytes + kKitDrumPagesBytes;
 constexpr uint32_t kKitLfoSlowOffset = kKitSlapOffset + kKitSlapBytes;
 constexpr uint32_t kKitTotalBytes = kHeaderBytes + kKitLfoSlowOffset + kKitLfoSlowWritten;
@@ -1275,7 +1258,39 @@ SerializeResult kit_write(const Kit &kit, uint8_t *buffer, uint32_t capacity, ui
     return finish_container(w, buffer, total, written);
 }
 
-SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
+uint8_t kit_page_upgrade(uint8_t machine, int param, uint8_t value, uint8_t generation) {
+    // PERC's NOIS page: the ASR bytes were never read, so whatever they hold is not a noise
+    // layer. 0 is the machine as that kit played it.
+    if (generation < kKitDrumPagesPerc && machine_is_perc(machine) && param >= kKitArpEnd &&
+        param < kKitAsrEnd) {
+        return 0;
+    }
+    if (machine_is_fm(machine)) {
+        // FM4's WAV: the sine. Its ACC: an accent is louder and nothing else. RT4 and DC4:
+        // operator 4 at RAT's ratio, its index the others'.
+        if (generation < kKitPagesFmWave && param == kKitScnFirst) return 0;
+        if (generation < kKitPagesFmAccent && param == kKitScnFirst + 1) return 0;
+        if (generation < kKitPagesFmOp4 && (param == kKitScnFirst + 2 || param == kKitScnFirst + 3)) {
+            return 0;
+        }
+    }
+    // The VAs' DRF: oscillators that hold their pitch.
+    if (generation < kKitPagesVaDrift && machine_reads_drift(machine) && param == kKitScnFirst) {
+        return 0;
+    }
+    // GRAIN's INT: the shimmer goes up, as PSP always sent it.
+    if (generation < kKitPagesGrainInt && machine_is_grain(machine) && param == kKitAsrEnd + 2) {
+        return 0;
+    }
+    // KICK's KNK, whose reach doubled: half the byte is the knock it was (rounded up, so 1
+    // stays a knock and 127 is 64, 0.8% further than it reached).
+    if (generation < kKitPagesKnockWide && machine_is_kick(machine) && param == kKitArpEnd) {
+        return uint8_t((int(value) + 1) >> 1);
+    }
+    return value;
+}
+
+SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size, uint8_t *pages) {
     const auto refuse = [&kit](SerializeResult why) {
         kit_clear(kit);
         return why;
@@ -1671,54 +1686,17 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
             if (!machine_is_poly(m)) track.width = 0;
         }
     }
-    // A kit from before PERC's NOIS page (no generation byte, or one below it): a PERC track's
-    // ASR bytes were never read, so whatever they hold is not a noise layer. 0 is the machine
-    // as that kit played it.
-    if (drum_pages < kKitDrumPagesPerc) {
+    // A kit from before a machine page's generation: each byte that page now reads goes back to
+    // what the kit played (kit_page_upgrade).
+    if (drum_pages < kKitPagesWritten) {
         for (int t = 0; t < kTracks; t++) {
             KitTrack &track = kit.tracks[t];
-            if (!machine_is_perc(track.machine)) continue;
-            for (int p = kKitArpEnd; p < kKitAsrEnd; p++) track.params[p] = 0;
-        }
-    }
-    // And one from before FM4's WAV: the sine, the machine as that kit played it.
-    if (drum_pages < kKitPagesFmWave) {
-        for (int t = 0; t < kTracks; t++) {
-            KitTrack &track = kit.tracks[t];
-            if (machine_is_fm(track.machine)) track.params[kKitScnFirst] = 0;
-        }
-    }
-    // And from before its ACC: an accent is louder and nothing else.
-    if (drum_pages < kKitPagesFmAccent) {
-        for (int t = 0; t < kTracks; t++) {
-            KitTrack &track = kit.tracks[t];
-            if (machine_is_fm(track.machine)) track.params[kKitScnFirst + 1] = 0;
-        }
-    }
-    // And from before FM4's RT4 and DC4: operator 4 at RAT's ratio, its index the others'.
-    if (drum_pages < kKitPagesFmOp4) {
-        for (int t = 0; t < kTracks; t++) {
-            KitTrack &track = kit.tracks[t];
-            if (machine_is_fm(track.machine)) {
-                track.params[kKitScnFirst + 2] = 0;
-                track.params[kKitScnFirst + 3] = 0;
+            for (int p = 0; p < kKitParams; p++) {
+                track.params[p] = kit_page_upgrade(track.machine, p, track.params[p], drum_pages);
             }
         }
     }
-    // And from before GRAIN's INT: the shimmer goes up, as PSP always sent it.
-    if (drum_pages < kKitPagesGrainInt) {
-        for (int t = 0; t < kTracks; t++) {
-            KitTrack &track = kit.tracks[t];
-            if (machine_is_grain(track.machine)) track.params[kKitAsrEnd + 2] = 0;
-        }
-    }
-    // And from before the VAs' DRF: oscillators that hold their pitch.
-    if (drum_pages < kKitPagesVaDrift) {
-        for (int t = 0; t < kTracks; t++) {
-            KitTrack &track = kit.tracks[t];
-            if (machine_reads_drift(track.machine)) track.params[kKitScnFirst] = 0;
-        }
-    }
+    if (pages != nullptr) *pages = drum_pages;
     // MIX's four parameter bytes are the fields read above (no section of their own).
     for (int t = 0; t < kTracks; t++) kit_mix_to_params(kit.tracks[t]);
     return SerializeResult::ok;
@@ -1771,6 +1749,32 @@ SerializeResult bank_write(const Project &project, int bank, uint8_t *buffer, ui
     if (at != total) return SerializeResult::buffer_too_small;
 
     return finish_container(w, buffer, total, written);
+}
+
+void bank_pages_upgrade(Project &project, int bank, uint8_t generation) {
+    if (generation >= kKitPagesWritten || !project_index_valid(bank, 0)) return;
+    for (int slot = 0; slot < kPatternsPerBank; slot++) {
+        Pattern &pattern = project.patterns[bank][slot];
+        for (int t = 0; t < kTracks; t++) {
+            const uint8_t machine = project.kit.tracks[t].machine;
+            for (const Step &step : pattern.tracks[t].steps) {
+                if (step.lock_count == 0 || step.lock_first == kNoLock) continue;
+                for (int k = 0; k < int(step.lock_count); k++) {
+                    const int at = int(step.lock_first) + k;
+                    if (at >= kLockPool) break;
+                    Lock &lock = pattern.locks[at];
+                    const int param = int(lock_param(lock.param));
+                    if (!lock_is_range(lock.param)) {
+                        lock.value = kit_page_upgrade(machine, param, lock.value, generation);
+                    } else if (machine_is_kick(machine) && param == kKitArpEnd) {
+                        // A width: half of it, and never 0, which is no range at all.
+                        const uint8_t half = kit_page_upgrade(machine, param, lock.value, generation);
+                        lock.value = half > 0 ? half : lock.value;
+                    }
+                }
+            }
+        }
+    }
 }
 
 SerializeResult bank_read(Project &project, int bank, const uint8_t *buffer, uint32_t size,

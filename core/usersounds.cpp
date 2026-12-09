@@ -22,9 +22,11 @@ constexpr uint32_t kExtrasFixedBytes = 2;
 constexpr uint32_t kExtrasBytes =
     kExtrasFixedBytes + uint32_t(kUserSoundSlots) * uint32_t(kUserSoundExtraBytes);
 static_assert(kUserSoundExtraBytes <= 255, "E is one byte on disk");
-constexpr uint32_t kSections = 2;
+constexpr uint32_t kPagesBytes = 1;   // the machine pages' generation (core/project.hpp)
+constexpr uint32_t kSections = 3;
 constexpr uint32_t kTableBytes = kSections * kSectionEntryBytes;
-constexpr uint32_t kTotalBytes = kHeaderBytes + kTableBytes + kSectionBytes + kExtrasBytes;
+constexpr uint32_t kTotalBytes =
+    kHeaderBytes + kTableBytes + kSectionBytes + kExtrasBytes + kPagesBytes;
 
 bool name_char(char c) {
     return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '-' ||
@@ -244,6 +246,10 @@ SerializeResult user_bank_write(const UserSoundBank &bank, uint8_t *buffer, uint
     w.u16(0);
     w.u32(kTableBytes + kSectionBytes);
     w.u32(kExtrasBytes);
+    w.u16(kSectionUserSoundPages);
+    w.u16(0);
+    w.u32(kTableBytes + kSectionBytes + kExtrasBytes);
+    w.u32(kPagesBytes);
 
     w.u8(bank.machine);
     w.u8(kKitFilterLayout);
@@ -269,6 +275,7 @@ SerializeResult user_bank_write(const UserSoundBank &bank, uint8_t *buffer, uint
         }
         for (int f = 0; f < kArpExtFields; f++) w.u8(arp_ext_get(e.arp, f));
     }
+    w.u8(kKitPagesWritten);
 
     if (!w.ok() || w.size() != kTotalBytes) return SerializeResult::buffer_too_small;
     w.patch_u32(kCrcOffset, crc32(buffer + kHeaderBytes, kTotalBytes - kHeaderBytes));
@@ -297,7 +304,7 @@ SerializeResult user_bank_read(UserSoundBank &bank, uint8_t machine, const uint8
     if (table > payload) return SerializeResult::malformed;
 
     // Find the bank section and the extras; skip any this build does not know.
-    uint32_t at = 0, len = 0, ext_at = 0, ext_len = 0;
+    uint32_t at = 0, len = 0, ext_at = 0, ext_len = 0, pages_at = 0, pages_len = 0;
     for (uint32_t i = 0; i < sections; i++) {
         if (!r.seek(kHeaderBytes + i * kSectionEntryBytes)) return SerializeResult::malformed;
         const uint16_t id = r.u16();
@@ -310,6 +317,12 @@ SerializeResult user_bank_read(UserSoundBank &bank, uint8_t machine, const uint8
             if (ext_at != 0) return SerializeResult::malformed;
             ext_at = off;
             ext_len = bytes;
+            continue;
+        }
+        if (id == kSectionUserSoundPages) {
+            if (pages_at != 0) return SerializeResult::malformed;
+            pages_at = off;
+            pages_len = bytes;
             continue;
         }
         if (id != kSectionUserSounds) continue;
@@ -377,6 +390,15 @@ SerializeResult user_bank_read(UserSoundBank &bank, uint8_t machine, const uint8
         }
     }
 
+    // The machine pages' generation: a bank from before the section was written at 3, and its
+    // bytes on a page a machine reads since go back to what the sound played (kit_page_upgrade).
+    uint8_t pages = kKitPagesUnmarkedSounds;
+    if (pages_at != 0 && pages_len >= kPagesBytes) {
+        Reader g(buffer + kHeaderBytes + pages_at, pages_len);
+        pages = g.u8();
+        if (!g.ok()) return SerializeResult::truncated;
+    }
+
     UserSoundBank read;
     user_bank_init(read, machine);
     const uint32_t take = records < uint32_t(kUserSoundSlots) ? records : uint32_t(kUserSoundSlots);
@@ -392,6 +414,10 @@ SerializeResult user_bank_read(UserSoundBank &bank, uint8_t machine, const uint8
         }
         if (!s.ok()) return SerializeResult::truncated;
         if (used == 0) continue;
+        // Only what the file carried: the defaults under the rest are this build's own.
+        for (int p = 0; p < kKitParams && uint32_t(p) < params; p++) {
+            bytes[p] = kit_page_upgrade(machine, p, bytes[p], pages);
+        }
         // A damaged name is still the user's sound: keep the sound, mend the name.
         for (int i = 0; i < kUserSoundNameChars; i++) {
             if (name[i] != '\0' && !name_char(name[i])) name[i] = '-';

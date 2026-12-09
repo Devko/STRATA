@@ -27,6 +27,7 @@ namespace {
 
 constexpr uint8_t kKick = uint8_t(MachineId::kick);
 constexpr uint8_t kMono = uint8_t(MachineId::va_mono);
+constexpr uint8_t kFm4 = uint8_t(MachineId::fm);
 
 uint8_t g_file[4096];
 
@@ -81,14 +82,18 @@ void reseal(uint8_t *file, uint32_t bytes) {
 }
 
 // A version 1 file built by hand, with `params` bytes a record and `extra` bytes after them, so
-// an older and a newer build's records can be made without either build.
-uint32_t hand_built(uint8_t machine, int params, int extra, int records, bool unknown_section) {
+// an older and a newer build's records can be made without either build. `pages` 0 and up adds
+// the machine pages' section with that generation after the bank; below 0, none (a file from
+// before it).
+uint32_t hand_built(uint8_t machine, int params, int extra, int records, bool unknown_section,
+                    int pages = -1) {
     const int record = 10 + params + extra;
     const uint32_t section = 6 + uint32_t(records * record);
-    const uint32_t sections = unknown_section ? 2 : 1;
+    const uint32_t sections = (unknown_section ? 2 : 1) + (pages >= 0 ? 1 : 0);
     const uint32_t table = sections * kSectionEntryBytes;
     const uint32_t junk = unknown_section ? 5 : 0;
-    const uint32_t total = kHeaderBytes + table + junk + section;
+    const uint32_t pages_bytes = pages >= 0 ? 1 : 0;
+    const uint32_t total = kHeaderBytes + table + junk + section + pages_bytes;
     Writer w(g_file, sizeof g_file);
     w.u8('S'); w.u8('T'); w.u8('R'); w.u8('A');
     w.u16(kUserSoundVersion);
@@ -105,6 +110,12 @@ uint32_t hand_built(uint8_t machine, int params, int extra, int records, bool un
     w.u16(0);
     w.u32(table + junk);
     w.u32(section);
+    if (pages >= 0) {
+        w.u16(kSectionUserSoundPages);
+        w.u16(0);
+        w.u32(table + junk + section);
+        w.u32(1);
+    }
     for (uint32_t i = 0; i < junk; i++) w.u8(0xEE);
     w.u8(machine);
     w.u8(kKitFilterLayout);
@@ -122,6 +133,7 @@ uint32_t hand_built(uint8_t machine, int params, int extra, int records, bool un
         for (int p = 0; p < params; p++) w.u8(uint8_t(40 + (p % 50)));
         for (int i = 0; i < extra; i++) w.u8(0xAB);
     }
+    if (pages >= 0) w.u8(uint8_t(pages));
     CHECK(w.ok());
     CHECK_EQ(w.size(), total);
     reseal(g_file, total);
@@ -335,7 +347,7 @@ TEST(usersounds_damage_is_refused_and_leaves_the_bank_alone) {
     g_file[kVersionOffset] = 2;
     CHECK(user_bank_read(held, kKick, g_file, bytes) == SerializeResult::bad_version);
     g_file[kVersionOffset] = 1;
-    const uint32_t bank_at = kHeaderBytes + 2 * kSectionEntryBytes;   // after the two entries
+    const uint32_t bank_at = kHeaderBytes + 3 * kSectionEntryBytes;   // after the three entries
     g_file[bank_at + 1] = uint8_t(kKitFilterLayout + 1);
     reseal(g_file, bytes);
     CHECK(user_bank_read(held, kKick, g_file, bytes) == SerializeResult::bad_version);
@@ -368,8 +380,9 @@ TEST(usersounds_a_shorter_or_longer_kit_settings_record_reads_what_it_has) {
     UserSoundBank bank = bank_with_two(kKick);
     uint32_t bytes = 0;
     CHECK(user_bank_write(bank, g_file, sizeof g_file, &bytes) == SerializeResult::ok);
-    // The extras section is the file's last: S, E, then sixteen records of E bytes.
-    const uint32_t ext_at = bytes - (2 + uint32_t(kUserSoundSlots * kUserSoundExtraBytes));
+    // The extras section comes before the last, the pages' one byte: S, E, then sixteen records
+    // of E bytes.
+    const uint32_t ext_at = bytes - 1 - (2 + uint32_t(kUserSoundSlots * kUserSoundExtraBytes));
     CHECK_EQ(int(g_file[ext_at]), kUserSoundSlots);
     CHECK_EQ(int(g_file[ext_at + 1]), kUserSoundExtraBytes);
     // Read as if each record were one byte long (TRIG only): the rest is a fresh track's. Only
@@ -388,14 +401,43 @@ TEST(usersounds_a_shorter_or_longer_kit_settings_record_reads_what_it_has) {
 }
 
 TEST(usersounds_a_newer_record_and_section_are_read_for_what_this_build_knows) {
-    // A build with 40 parameters, two bytes more a record after them, seventeen records, and a
-    // section this build has never heard of in front of the bank.
-    const uint32_t bytes = hand_built(kKick, kKitParams + 8, 2, 17, true);
+    // A build with 40 parameters, two bytes more a record after them, seventeen records, a
+    // section this build has never heard of in front of the bank, and a later pages generation.
+    const uint32_t bytes = hand_built(kKick, kKitParams + 8, 2, 17, true, kKitPagesWritten + 1);
     UserSoundBank bank;
     CHECK(user_bank_read(bank, kKick, g_file, bytes) == SerializeResult::ok);
     CHECK_EQ(user_bank_count(bank), 1);           // the seventeenth record is past slot 16
     CHECK(std::strcmp(bank.slots[0].name, "OLD ONE") == 0);
     for (int p = 0; p < kKitParams; p++) CHECK_EQ(int(bank.slots[0].params[p]), clamped(p, 40 + (p % 50)));
+}
+
+// The machine pages' generation (core/project.hpp, kit_page_upgrade): a bank from before the
+// pages section was written at 3, so a KICK sound's KNK is half the knock today and an FM4
+// sound's RT4 and DC4 bytes (SCN's END and CRV then) go to 0; a bank that says it is current
+// keeps every byte.
+TEST(usersounds_a_bank_from_before_a_page_opens_as_it_played) {
+    // KICK, no pages section: every record byte 40 + p % 50, so KNK (slot 24) holds 64.
+    uint32_t bytes = hand_built(kKick, kKitParams, 0, 16, false);
+    UserSoundBank bank;
+    CHECK(user_bank_read(bank, kKick, g_file, bytes) == SerializeResult::ok);
+    CHECK_EQ(int(bank.slots[0].params[kKitArpEnd]), 32);
+    CHECK_EQ(int(bank.slots[0].params[kKitArpEnd + 1]), clamped(kKitArpEnd + 1, 40 + 25));
+    // The same with the section at today's generation: as stored.
+    bytes = hand_built(kKick, kKitParams, 0, 16, false, kKitPagesWritten);
+    CHECK(user_bank_read(bank, kKick, g_file, bytes) == SerializeResult::ok);
+    CHECK_EQ(int(bank.slots[0].params[kKitArpEnd]), 64);
+    // FM4 at 3: WAV and ACC were known then and stay; RT4 and DC4 go to 0.
+    bytes = hand_built(kFm4, kKitParams, 0, 16, false, 3);
+    CHECK(user_bank_read(bank, kFm4, g_file, bytes) == SerializeResult::ok);
+    CHECK_EQ(int(bank.slots[0].params[kKitScnFirst + 1]), clamped(kKitScnFirst + 1, 40 + 41));
+    CHECK_EQ(int(bank.slots[0].params[kKitScnFirst + 2]), 0);
+    CHECK_EQ(int(bank.slots[0].params[kKitScnFirst + 3]), 0);
+    // And what this build writes says it is current.
+    const UserSoundBank two = bank_with_two(kKick);
+    CHECK(user_bank_write(two, g_file, sizeof g_file, &bytes) == SerializeResult::ok);
+    CHECK_EQ(int(g_file[bytes - 1]), int(kKitPagesWritten));
+    CHECK(user_bank_read(bank, kKick, g_file, bytes) == SerializeResult::ok);
+    CHECK(same_bank(two, bank));
 }
 
 TEST(usersounds_a_damaged_name_keeps_the_sound) {

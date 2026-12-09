@@ -35,8 +35,8 @@
 // from sample libraries, its first 20 ms was 11-25 dB short from 250 Hz to 4 kHz, and nothing of
 // it fell below f0. A layered techno kick is a low punch, a mid punch and a top; these are the
 // last two and the fall:
-//   KNK  knock: a second pitch envelope on top of FMA's, up to 15 x f0 more (four octaves above
-//        the body), much faster -- the "mid punch" layer, 250 Hz-1 kHz in the first milliseconds
+//   KNK  knock: a second pitch envelope on top of FMA's, up to 30 x f0 more (five octaves above
+//        the body), much faster -- the "mid punch" layer, 250 Hz-2 kHz in the first milliseconds
 //   KND  the knock's time constant, 1-16 ms exponential
 //   TCK  tick: noise high-passed at 3 kHz under a 1.5 ms envelope -- the top layer, 2-6 kHz
 //   DRP  drop: the pitch keeps falling below TUN as the hit decays, up to an octave
@@ -172,7 +172,7 @@ private:
     float click_level_ = 0.0f;     // CLK
     float tone_ratio_ = 1.0f;      // TON, as 2^(tone * 108/12)
     float out_gain_ = 0.25f;       // LVL
-    float knock_amount_ = 0.0f;    // KNK: extra multiples of f0 at the hit, 0-15
+    float knock_amount_ = 0.0f;    // KNK: extra multiples of f0 at the hit, 0-30
     float knock_decay_ = 0.98f;    // KND, as a per-sample multiplier
     float tick_gain_ = 0.0f;       // TCK
     float tick_decay_ = 0.986f;    // the tick's 1.5 ms, as a per-sample multiplier

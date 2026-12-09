@@ -3978,3 +3978,6 @@ edit not saved yet (note which).
 - A GRAIN track with a sample, SOUNDS SHIMMR, then UNDER: the halo above the cloud turns into
   weight under it. OSC knob C, INT, through UP DOWN BOTH DARK: the share moves up, down, both,
   then a fourth and an octave down. An older project with GRAIN shimmers up as it did. `____`
+- KICK, SOUNDS TECHNO: the attack clicks higher and harder than before (1-2 kHz), the body as it
+  was. PNCH KNK from 64 to 127: the knock climbs. An older project with a TECHNO kick opens
+  with KNK 64 and sounds as it did; its scenes and locks on KNK are halved too. `____`

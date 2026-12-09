@@ -1215,7 +1215,48 @@ constexpr uint32_t kKitMaxBytes = kKitPlainBytes + kSectionEntryBytes + 2 +
 uint32_t kit_bytes(const Kit &kit);
 SerializeResult kit_write(const Kit &kit, uint8_t *buffer, uint32_t capacity,
                           uint32_t *written = nullptr);
-SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size);
+// `pages`, when given, takes the machine pages' generation the file was written at (below).
+SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size, uint8_t *pages = nullptr);
+
+// --- the machine pages' generation ------------------------------------------------------------
+//
+// A machine that starts reading a byte it never read before gives the byte a meaning older files
+// did not put there. KIT.BIN says which pages it knew in one byte at the end of LFO SLOW's section
+// (core/project.cpp), and everything else that holds a track's parameter bytes -- the scenes, the
+// steps' locks, the macros' ranges, a user sound -- goes by the same number through
+// kit_page_upgrade, so an older file opens as it played.
+//
+// 1: PERC reads the ASR page's slots as NOIS (2026-11-30).
+constexpr uint8_t kKitDrumPagesPerc = 1;
+// 2: FM4 reads the SCN page's first slot as WAV (2026-11-30). The same story: an FM4 track that
+// was once a WAVE track can hold a scan mode there, which would now pick a wave.
+constexpr uint8_t kKitPagesFmWave = 2;
+// 3: FM4 reads the page's second slot as ACC, the accent's lift of the index (2026-11-30). Every
+// FM4 track from before it holds SCN's default SPD there (28), which would now brighten its accents.
+constexpr uint8_t kKitPagesFmAccent = 3;
+// 4: VA MONO and VA POLY read the page's first slot as DRF, the ANLG page's drift (2026-12-09). A
+// VA track from before it holds SCN's default MOD there (0), or the scan mode a WAVE machine
+// left on the track, which would now drift its oscillators a little.
+constexpr uint8_t kKitPagesVaDrift = 4;
+// 5: FM4 reads the page's last two slots as RT4 and DC4, operator 4's own ratio and index decay
+// (2026-12-09). An FM4 track from before it holds SCN's default END and CRV there (127, 64),
+// which would now put operator 4 at 14:1 with a fast decay.
+constexpr uint8_t kKitPagesFmOp4 = 5;
+// 6: GRAIN reads its OSC page's third slot as INT, where PSP's octave share goes (2026-12-09). The
+// slot was free, so a GRAIN track from before it can hold what another machine left there,
+// which would now send its shimmer down.
+constexpr uint8_t kKitPagesGrainInt = 6;
+// 7: KICK's KNK reaches twice as far, 30 x f0 at the top (2026-12-09, dsp/kick.cpp): the same
+// byte from before it is half as much knock.
+constexpr uint8_t kKitPagesKnockWide = 7;
+constexpr uint8_t kKitPagesWritten = kKitPagesKnockWide;
+// A user sound bank from before it carried the number was written at 3 (core/usersounds.hpp).
+constexpr uint8_t kKitPagesUnmarkedSounds = kKitPagesFmAccent;
+
+// `value`, parameter `param` of a track playing `machine`, as a file of generation `generation`
+// held it, made to mean what that file played: 0 for a page the machine did not read then, half
+// for KICK's KNK. A value of the current generation comes back as it is.
+uint8_t kit_page_upgrade(uint8_t machine, int param, uint8_t value, uint8_t generation);
 
 // BANK_x.BIN: 16 patterns, each one `pattern_write`'s own container back to back, which is what
 // `pattern_read`'s `consumed` was built for. A pattern that fails to read leaves that slot empty
@@ -1239,5 +1280,11 @@ SerializeResult bank_write(const Project &project, int bank, uint8_t *buffer, ui
 // `malformed` for one, since SerializeResult has no value for "no such bank".
 SerializeResult bank_read(Project &project, int bank, const uint8_t *buffer, uint32_t size,
                           int *refused = nullptr);
+
+// A bank saved beside a kit of machine pages' generation `generation` (kit_read's `pages`): each
+// step's lock on a page its track's machine in `project.kit` reads since then goes back to what
+// it played (kit_page_upgrade). A random range is a width, not a value: only KNK's is halved.
+// A generation that is current changes nothing.
+void bank_pages_upgrade(Project &project, int bank, uint8_t generation);
 
 }  // namespace strata

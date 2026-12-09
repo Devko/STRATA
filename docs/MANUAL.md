@@ -748,7 +748,7 @@ distorted. Two voices, so a ratchet does not cut itself off.
 | --- | --- | --- | --- | --- |
 | SRC | **TUN** pitch, 25-120 Hz (55 Hz at 64) | **FMA** pitch-sweep amount, up to about +26 semitones | **FMD** sweep time, 8-128 ms | **CLK** click level |
 | AMP | **DEC** decay, 20-640 ms time constant | **TON** body low-pass: thud to open | **DRT** dirt: clean sine to soft-clipped | **LVL** |
-| PNCH | **KNK** knock: a fast second sweep, up to four octaves over the body | **KND** knock time, 1-16 ms | **TCK** tick: a 3 kHz click at the very front | **DRP** drop: the pitch keeps falling, up to an octave (in cents) |
+| PNCH | **KNK** knock: a fast second sweep, up to five octaves over the body | **KND** knock time, 1-16 ms | **TCK** tick: a 3 kHz click at the very front | **DRP** drop: the pitch keeps falling, up to an octave (in cents) |
 | TAIL | **CHK** choke: `OFF`, or the next hit cuts this one over 60 ms down to 1 ms | **RMB** rumble | **RLN** rumble length, 0.1-1.2 s | **HLD** hold: the body at full level for up to 400 ms before DEC |
 | TAPS | **TAP** ghost hits: `OFF`, or the first ghost's level | **TDV** division: 1/32, 1/16, 1/8T, 1/8, 1/4 | **TFB** each ghost against the last, 20-75% | **TDC** a ghost's length, 10-120 ms |
 
@@ -759,7 +759,8 @@ where the classic click lives. Add DRV on FLTR for more 909 grit.
 on top of the 909 body: KNK is the mid punch you feel in the first few milliseconds, TCK the top
 click that cuts through on small speakers, DRP the fall that makes a long kick deep rather than a
 held note. All four at 0 is the kick as it always was, so older projects sound the same. The
-SOUNDS TECHNO, WHOUSE, HEAVY, MINIM and FAT use the page; RUMBLE uses DRP.
+SOUNDS TECHNO, WHOUSE, HEAVY, MINIM and FAT use the page; RUMBLE uses DRP. A project saved before
+KNK reached five octaves opens with its KNK values halved, which is the knock it had.
 
 **TAIL** (the eighth page) is what happens after the hit. **CHK** is a choke: sample-based techno
 kicks are cut off at the next beat, which is what lets a long, held body sit under a

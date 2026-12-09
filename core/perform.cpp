@@ -582,6 +582,27 @@ SerializeResult perform_write(const SceneSet &scenes, const MacroSet &macros, ui
     return finish_container(w, buffer, kPerformTotalBytes, written);
 }
 
+void perform_pages_upgrade(SceneSet &scenes, MacroSet &macros, const Kit &kit, uint8_t generation) {
+    if (generation >= kKitPagesWritten) return;
+    for (Scene &scene : scenes.scenes) {
+        for (int t = 0; t < kTracks; t++) {
+            const uint8_t machine = kit.tracks[t].machine;
+            for (int p = 0; p < kKitParams; p++) {
+                if (!scene_has(scene, t, p)) continue;
+                scene.values[t][p] = kit_page_upgrade(machine, p, scene.values[t][p], generation);
+            }
+        }
+    }
+    for (Macro &macro : macros.macros) {
+        for (MacroTarget &target : macro.targets) {
+            if (target.enabled == 0 || target.track >= kTracks || target.param >= kKitParams) continue;
+            const uint8_t machine = kit.tracks[target.track].machine;
+            target.low = kit_page_upgrade(machine, target.param, target.low, generation);
+            target.high = kit_page_upgrade(machine, target.param, target.high, generation);
+        }
+    }
+}
+
 SerializeResult perform_read(SceneSet &scenes, MacroSet &macros, const uint8_t *buffer,
                              uint32_t size) {
     // Every refusal goes through here, so a refused load leaves an empty set rather than half a

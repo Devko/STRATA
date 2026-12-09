@@ -122,6 +122,40 @@ void fill_out_from_kit(const Kit &kit) {
 
 // --- scenes ---------------------------------------------------------------
 
+// PERFORM.BIN saved beside an older kit (core/project.hpp, kit_page_upgrade): a scene's stored
+// byte and a macro's range on a page a track's machine reads since then go back to what they
+// played -- KICK's KNK halved, FM4's RT4 and DC4 at 0 -- and nothing else moves.
+TEST(perform_pages_upgrade_takes_scenes_and_macros_back_with_the_kit) {
+    perform_init(g_scenes, g_macros);
+    g_kit = Kit{};
+    g_kit.tracks[0].machine = uint8_t(MachineId::kick);
+    g_kit.tracks[1].machine = uint8_t(MachineId::fm);
+    g_kit.tracks[2].machine = uint8_t(MachineId::snare);
+    Scene &scene = g_scenes.scenes[2];
+    scene_set(scene, 0, kKitArpEnd, 100);
+    scene_set(scene, 0, 0, 33);
+    scene_set(scene, 1, kKitScnFirst + 2, 127);
+    scene_set(scene, 1, kKitScnFirst + 3, 64);
+    scene_set(scene, 2, kKitArpEnd, 100);
+    MacroTarget &target = g_macros.macros[1].targets[0];
+    target.enabled = 1;
+    target.track = 0;
+    target.param = uint8_t(kKitArpEnd);
+    target.low = 20;
+    target.high = 127;
+    perform_pages_upgrade(g_scenes, g_macros, g_kit, kKitPagesWritten);
+    CHECK_EQ(int(scene.values[0][kKitArpEnd]), 100);
+    perform_pages_upgrade(g_scenes, g_macros, g_kit, 4);
+    CHECK_EQ(int(scene.values[0][kKitArpEnd]), 50);
+    CHECK_EQ(int(scene.values[0][0]), 33);
+    CHECK_EQ(int(scene.values[1][kKitScnFirst + 2]), 0);
+    CHECK_EQ(int(scene.values[1][kKitScnFirst + 3]), 0);
+    CHECK_EQ(int(scene.values[2][kKitArpEnd]), 100);
+    CHECK(!scene_has(scene, 0, kKitArpEnd + 1));
+    CHECK_EQ(int(target.low), 10);
+    CHECK_EQ(int(target.high), 64);
+}
+
 TEST(perform_a_fresh_set_stores_nothing_and_drives_nothing) {
     perform_init(g_scenes, g_macros);
     for (int s = 0; s < kScenes; s++) {

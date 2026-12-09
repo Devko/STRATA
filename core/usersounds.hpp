@@ -28,7 +28,7 @@
 // ## The file: <data folder>/SOUNDS/<MCH>.BIN, one per machine
 //
 // KCK.BIN, SNR.BIN, ... FM4.BIN, named by machine_name. A STRATA container (core/serialize.hpp:
-// magic, version, section table, CRC-32 over the payload), version 1, two sections:
+// magic, version, section table, CRC-32 over the payload), version 1, three sections:
 //
 //     bank (id 1)
 //         0   1  machine id (MachineId); must be the machine the file is named for
@@ -53,6 +53,11 @@
 //             7   4  the arp's VAR, RHYTHM, ACCENT, RATCHET
 //         A missing byte (a smaller E, or no section) reads as a fresh track's: FREE, no mod
 //         slot, the arp's settings off. A damaged one is made safe as KIT.BIN's would be.
+//
+//     pages (id 3, optional): one byte, the machine pages' generation the parameter bytes were
+//         written at (kKitPagesWritten, core/project.hpp). Absent: 3, which every bank from
+//         before it was. A byte on a page the machine reads since that generation goes back to
+//         what the sound played (kit_page_upgrade), as a kit's does.
 //
 // R and P are in the file so the record can GROW: a later build that saves more (a longer name
 // is not one of them; a 36th parameter is) writes a larger R or P, and this reader takes the
@@ -79,6 +84,7 @@ constexpr uint16_t kUserSoundVersion = 1;
 constexpr uint16_t kSectionUserSounds = 1;
 
 constexpr uint16_t kSectionUserSoundExtras = 2;
+constexpr uint16_t kSectionUserSoundPages = 3;
 
 // The kit settings a sound carries beside its parameters (see above). A fresh one is a fresh
 // track's: KitTrack's own defaults.

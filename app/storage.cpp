@@ -2446,6 +2446,7 @@ void Storage::step_load() {
     Project &project = engine_->project_for_load();
 
     if (index == kFileProject) {
+        load_pages_ = kKitPagesWritten;
         if (!project_path(path, sizeof path, autosave_, kProjectFile)) {
             finish_job("BAD PATH");
             return;
@@ -2470,7 +2471,7 @@ void Storage::step_load() {
             error_ = enaga::files::error_name(got);
             return;
         }
-        const SerializeResult res = kit_read(project.kit, file_, uint32_t(got));
+        const SerializeResult res = kit_read(project.kit, file_, uint32_t(got), &load_pages_);
         if (res != SerializeResult::ok) error_ = serialize_result_name(res);
         return;
     }
@@ -2490,6 +2491,10 @@ void Storage::step_load() {
                                                  engine_->macros_for_load(), file_,
                                                  uint32_t(got));
         if (res != SerializeResult::ok) error_ = serialize_result_name(res);
+        if (res == SerializeResult::ok) {
+            perform_pages_upgrade(engine_->scenes_for_load(), engine_->macros_for_load(),
+                                  project.kit, load_pages_);
+        }
         engine_->performance_changed();
         return;
     }
@@ -2511,6 +2516,7 @@ void Storage::step_load() {
         }
         int refused = 0;
         const SerializeResult res = bank_read(project, bank, file_, uint32_t(got), &refused);
+        if (res == SerializeResult::ok) bank_pages_upgrade(project, bank, load_pages_);
         if (res != SerializeResult::ok) {
             error_ = serialize_result_name(res);
         } else if (refused > 0) {

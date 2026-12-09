@@ -862,6 +862,17 @@ drum bus clip (their fold-over is at -40 dB or lower).
   BASS, BLIP and DUBSTB set ACC 40 to 64.
   **KICK's TAP.** The same slot is TAP on KICK, and the limit of 9 was by index alone, so TAP
   never passed 7%: the limit takes the machine.
+- **The machine pages' generation reaches past KIT.BIN** (2026-12-09, engine review). Up to
+  generation 3 only `kit_read` looked at the byte, so a scene captured on an FM4 track (every
+  byte, SCN's END and CRV in slots 42-43 included) or an FM4 user sound would have played RT4 at
+  14:1 once generation 5 gave those slots a meaning. `kit_page_upgrade(machine, param, value,
+  generation)` is now the one rule, and the kit, the scenes and macro ranges
+  (`perform_pages_upgrade`), the steps' locks (`bank_pages_upgrade`, by the main kit's machines;
+  a song kit's own tracks are upgraded by its own read) and user sound banks (a one-byte section
+  3; a bank without it was written at 3) all go through it. Generation 7 is the first rule that
+  is not a 0: KICK's KNK reach doubled (15 to 30 x f0) and older bytes are halved, rounded up, so
+  127 opens as 64. A random range on KNK halves its width, never to 0. PERF lane moves keep
+  their values (none moves KNK).
 
 ## The MIX page
 

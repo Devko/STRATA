@@ -57,6 +57,11 @@ the project file format or the controls.
 
 ### Changed
 
+- **KICK's knock reaches twice as far.** KNK at the top now starts the knock about five octaves
+  over the body (near 1.5 kHz on a 49 Hz kick), where sample-library techno kicks put their
+  pitched click; the techno presets that use it hit harder in the 1-2 kHz range. A project, user
+  sound, scene or lock saved before this opens with KNK at half its old value, which is the same
+  knock, so existing kicks sound as they did and have room to go further.
 - **HALL damping darkens like a real room.** DMP shortens the highs and leaves the body ringing
   for the whole DEC, and darkens the first reflections as much as the tail: at DMP 104 a 4 s hall
   rang 1 s at 1 kHz and now rings 2.6 s, with its highs as dark as before. A dark hall stays full

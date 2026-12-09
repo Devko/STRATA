@@ -862,6 +862,10 @@ private:
 
     Job job_ = Job::idle;
     int step_ = 0;                 // which file, or which slice
+    // The machine pages' generation of the KIT.BIN a load read (core/project.hpp): the scenes,
+    // macros and locks that follow it go by the same number (perform_pages_upgrade,
+    // bank_pages_upgrade). Current until a kit says otherwise.
+    uint8_t load_pages_ = kKitPagesWritten;
     bool autosave_ = false;        // the job in flight is writing AUTOSAVE/
     bool save_pending_ = false;    // requested, waiting for the ring to drain
     bool autosave_pending_ = false;

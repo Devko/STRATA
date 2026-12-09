@@ -2396,6 +2396,8 @@ int before_acc(int t, int p, int value) {
     if (machine_is_fm(m) && p >= kKitScnFirst + 2 && p < kKitScnEnd) return 0;
     // And from before GRAIN's INT (under 6): the shimmer up.
     if (machine_is_grain(m) && p == kKitAsrEnd + 2) return 0;
+    // And from before KNK's reach doubled (under 7): half the byte.
+    if (machine_is_kick(m) && p == kKitArpEnd) return (value + 1) >> 1;
     return machine_is_fm(m) && p == kKitScnFirst + 1 ? 0 : value;
 }
 int absent_param(int p) {
@@ -4532,7 +4534,7 @@ TEST(kit_perc_noise_survives_a_new_kit_and_is_zeroed_in_one_from_before_it) {
     const uint32_t entry = section_entry_at(g_kit_file, kSectionKitLfoSlow);
     CHECK_EQ(peek_u32(g_kit_file, entry + 8), uint32_t(kTracks) + 1u);
     const uint32_t generation = section_at(g_kit_file, kSectionKitLfoSlow) + uint32_t(kTracks);
-    CHECK_EQ(int(g_kit_file[generation]), 6);
+    CHECK_EQ(int(g_kit_file[generation]), 7);
     CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
     for (int t = 0; t < kTracks; t++) {
         for (int p = 0; p < kKitParams; p++) {
@@ -4665,6 +4667,111 @@ TEST(kit_grain_interval_survives_a_new_kit_and_is_up_in_one_from_before_it) {
     CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitAsrEnd + 2]), 0);
     CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitAsrEnd + 1]), 90);
     CHECK_EQ(int(g_kit_loaded.tracks[2].params[kKitAsrEnd + 2]), 66);
+}
+
+// KICK's KNK reaches twice as far since generation 7 (dsp/kick.cpp): a kit from before it opens
+// with the byte halved, rounded up, so its kick knocks as it did; SNARE's slot 24 (CLAP's BRS)
+// is not KNK and stays.
+TEST(kit_kick_knock_survives_a_new_kit_and_is_halved_in_one_from_before_it) {
+    fill_kit(g_kit_source);
+    g_kit_source.tracks[0].machine = uint8_t(MachineId::kick);
+    g_kit_source.tracks[1].machine = uint8_t(MachineId::kick);
+    g_kit_source.tracks[2].machine = uint8_t(MachineId::kick);
+    g_kit_source.tracks[3].machine = uint8_t(MachineId::snare);
+    g_kit_source.tracks[0].params[kKitArpEnd] = 127;
+    g_kit_source.tracks[1].params[kKitArpEnd] = 1;
+    g_kit_source.tracks[2].params[kKitArpEnd] = 0;
+    g_kit_source.tracks[3].params[kKitArpEnd] = 90;
+    g_kit_source.tracks[0].params[kKitArpEnd + 1] = 70;   // KND: kept
+    CHECK_EQ(int(kit_write(g_kit_source, g_kit_file, uint32_t(sizeof(g_kit_file)), nullptr)),
+             int(SerializeResult::ok));
+    const uint32_t generation = section_at(g_kit_file, kSectionKitLfoSlow) + uint32_t(kTracks);
+    uint8_t pages = 0;
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes, &pages)), int(SerializeResult::ok));
+    CHECK_EQ(int(pages), int(kKitPagesWritten));
+    CHECK_EQ(int(g_kit_loaded.tracks[0].params[kKitArpEnd]), 127);
+    g_kit_file[generation] = 6;
+    refresh_crc(g_kit_file);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes, &pages)), int(SerializeResult::ok));
+    CHECK_EQ(int(pages), 6);
+    CHECK_EQ(int(g_kit_loaded.tracks[0].params[kKitArpEnd]), 64);
+    CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitArpEnd]), 1);
+    CHECK_EQ(int(g_kit_loaded.tracks[2].params[kKitArpEnd]), 0);
+    CHECK_EQ(int(g_kit_loaded.tracks[3].params[kKitArpEnd]), 90);
+    CHECK_EQ(int(g_kit_loaded.tracks[0].params[kKitArpEnd + 1]), 70);
+}
+
+// The upgrade itself, one byte at a time: each generation's page for its own machines only, and
+// nothing at the current generation or later.
+TEST(kit_page_upgrade_takes_each_page_back_for_its_own_machines) {
+    const uint8_t kick = uint8_t(MachineId::kick), fm = uint8_t(MachineId::fm);
+    const uint8_t perc = uint8_t(MachineId::perc), grain = uint8_t(MachineId::grain);
+    const uint8_t mono = uint8_t(MachineId::va_mono), wave = uint8_t(MachineId::wave_poly);
+    for (int g = kKitPagesWritten; g <= 255; g++) {
+        for (uint8_t m : {kick, fm, perc, grain, mono, wave}) {
+            for (int p = 0; p < kKitParams; p++) CHECK_EQ(int(kit_page_upgrade(m, p, 99, uint8_t(g))), 99);
+        }
+    }
+    CHECK_EQ(int(kit_page_upgrade(kick, kKitArpEnd, 127, 6)), 64);
+    CHECK_EQ(int(kit_page_upgrade(kick, kKitArpEnd, 2, 0)), 1);
+    CHECK_EQ(int(kit_page_upgrade(kick, kKitArpEnd + 1, 127, 0)), 127);
+    CHECK_EQ(int(kit_page_upgrade(grain, kKitAsrEnd + 2, 112, 5)), 0);
+    CHECK_EQ(int(kit_page_upgrade(grain, kKitAsrEnd + 2, 112, 6)), 112);
+    CHECK_EQ(int(kit_page_upgrade(fm, kKitScnFirst + 2, 127, 4)), 0);
+    CHECK_EQ(int(kit_page_upgrade(fm, kKitScnFirst + 3, 64, 4)), 0);
+    CHECK_EQ(int(kit_page_upgrade(fm, kKitScnFirst + 1, 28, 3)), 28);
+    CHECK_EQ(int(kit_page_upgrade(fm, kKitScnFirst + 1, 28, 2)), 0);
+    CHECK_EQ(int(kit_page_upgrade(fm, kKitScnFirst, 2, 1)), 0);
+    CHECK_EQ(int(kit_page_upgrade(mono, kKitScnFirst, 60, 3)), 0);
+    CHECK_EQ(int(kit_page_upgrade(mono, kKitScnFirst, 60, 4)), 60);
+    CHECK_EQ(int(kit_page_upgrade(wave, kKitScnFirst, 5, 0)), 5);     // the scan mode, always read
+    CHECK_EQ(int(kit_page_upgrade(perc, kKitArpEnd + 2, 50, 0)), 0);
+    CHECK_EQ(int(kit_page_upgrade(perc, kKitArpEnd + 2, 50, 1)), 50);
+}
+
+Project g_pages_project;
+
+// A bank saved beside an older kit: the steps' locks go by the kit's generation. KICK's KNK lock
+// is halved and its random range's width too (never to 0); an FM4 lock on RT4 goes to 0; the
+// same slot on a track of another machine stays.
+TEST(bank_pages_upgrade_takes_the_locks_back_with_the_kit) {
+    project_init(g_pages_project);
+    Project &project = g_pages_project;
+    project.kit.tracks[0].machine = uint8_t(MachineId::kick);
+    project.kit.tracks[1].machine = uint8_t(MachineId::fm);
+    project.kit.tracks[2].machine = uint8_t(MachineId::snare);
+    Pattern &pattern = project.patterns[1][3];
+    CHECK(pattern_set_lock(pattern, 0, 4, uint8_t(kKitArpEnd), 127));
+    CHECK(pattern_set_lock(pattern, 0, 4, lock_range_key(uint8_t(kKitArpEnd)), 9));
+    CHECK(pattern_set_lock(pattern, 0, 6, lock_range_key(uint8_t(kKitArpEnd)), 1));
+    CHECK(pattern_set_lock(pattern, 0, 6, 0, 77));                          // TUN: kept
+    CHECK(pattern_set_lock(pattern, 1, 2, uint8_t(kKitScnFirst + 2), 127));
+    CHECK(pattern_set_lock(pattern, 2, 2, uint8_t(kKitArpEnd), 90));
+    // Current: nothing moves.
+    bank_pages_upgrade(project, 1, kKitPagesWritten);
+    uint8_t v = 0;
+    CHECK(pattern_get_lock(pattern, 0, 4, uint8_t(kKitArpEnd), v));
+    CHECK_EQ(int(v), 127);
+    // From generation 4: KNK halved, RT4 at 0.
+    bank_pages_upgrade(project, 1, 4);
+    CHECK(pattern_get_lock(pattern, 0, 4, uint8_t(kKitArpEnd), v));
+    CHECK_EQ(int(v), 64);
+    CHECK(pattern_get_lock(pattern, 0, 4, lock_range_key(uint8_t(kKitArpEnd)), v));
+    CHECK_EQ(int(v), 5);
+    CHECK(pattern_get_lock(pattern, 0, 6, lock_range_key(uint8_t(kKitArpEnd)), v));
+    CHECK_EQ(int(v), 1);
+    CHECK(pattern_get_lock(pattern, 0, 6, 0, v));
+    CHECK_EQ(int(v), 77);
+    CHECK(pattern_get_lock(pattern, 1, 2, uint8_t(kKitScnFirst + 2), v));
+    CHECK_EQ(int(v), 0);
+    CHECK(pattern_get_lock(pattern, 2, 2, uint8_t(kKitArpEnd), v));
+    CHECK_EQ(int(v), 90);
+    // Another bank is not touched.
+    Pattern &other = project.patterns[2][0];
+    CHECK(pattern_set_lock(other, 0, 0, uint8_t(kKitArpEnd), 100));
+    bank_pages_upgrade(project, 1, 4);
+    CHECK(pattern_get_lock(other, 0, 0, uint8_t(kKitArpEnd), v));
+    CHECK_EQ(int(v), 100);
 }
 
 // The VAs' DRF, the SCN slots' first on the ANLG page (dsp/va.cpp): generation 4 of the same

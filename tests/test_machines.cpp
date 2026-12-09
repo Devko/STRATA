@@ -863,6 +863,26 @@ TEST(kick_knock_puts_the_mid_punch_into_the_attack) {
     CHECK(finite_within(knock, 9600, 4.0f));
 }
 
+TEST(kick_knock_at_the_top_reaches_twice_as_far_as_half_of_it) {
+    // KNK's reach is 30 x f0 (engine review 2026-12-09): 127 starts the knock about an octave
+    // over 64, the old top, which an older kit's 127 opens as. Measured over the first 5 ms above
+    // 1.6 kHz against the kick without a knock: 156 times at 127 (27 at the old reach) and about
+    // a sixth of that at 64.
+    static float plain[9600], half[9600], top[9600];
+    TrackParams p = kick_909();
+    p.set(3, 0);                 // CLK off: its click is broadband
+    p.set(kAsrFirst + 1, 40);    // KND: short
+    kick_hit(p, plain);
+    p.set(kAsrFirst + 0, 64);
+    kick_hit(p, half);
+    p.set(kAsrFirst + 0, 127);
+    kick_hit(p, top);
+    const float base = energy_above(plain, 0, 240, 1600.0f);
+    CHECK(energy_above(top, 0, 240, 1600.0f) > 80.0f * base);
+    CHECK(energy_above(top, 0, 240, 1600.0f) > 4.0f * energy_above(half, 0, 240, 1600.0f));
+    CHECK(finite_within(top, 9600, 4.0f));
+}
+
 TEST(kick_tick_is_a_top_click_that_is_over_in_milliseconds) {
     // TCK: noise high-passed at 2 kHz under a 1.5 ms envelope. The first 5 ms above 2 kHz grows
     // by well over 10 dB; after 30 ms the tick adds nothing measurable.
