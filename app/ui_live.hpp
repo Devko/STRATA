@@ -5,7 +5,7 @@
 // member the class has.
 //
 // Everything here draws from what the audio side publishes (app/commands.hpp Status, and the
-// output in core/scope.hpp's ring, drained once a frame into scope_history_), with the drawing
+// output in core/scope.hpp's ring, drained into scope_history_ on a frame that shows it), with the drawing
 // kit in app/paint.hpp. Nothing here walks a pattern or a sample.
 //
 // The views move only while the transport runs. Stopped, they hold still or step aside for the
@@ -62,9 +62,25 @@
         }
     }
 
+    // --- the output, for the scopes and spectra -------------------------------------------
+    //
+    // What every reader of the output takes it through: drained from the engine's ring by the
+    // first reader in a frame, so a frame whose screen shows no scope, spectrum or loudness
+    // copies nothing (draw() throws the ring's frames away at its end). The copy was the draw's
+    // second-largest data cost on the unit's caches after the canvas, about 75 L2 lines a frame,
+    // on every screen. The history a reader sees is the same as if every frame had drained it
+    // (core/scope.hpp, ScopeHistory::discard).
+    const ScopeHistory &scope_history() {
+        if (!scope_drained_) {
+            scope_history_.drain(engine_.scope());
+            scope_drained_ = true;
+        }
+        return scope_history_;
+    }
+
     // --- the output's scope, with an afterglow ---------------------------------------------
     //
-    // The newest output from scope_history_, three frames a column (124 columns, 15.5 ms),
+    // The newest output from scope_history(), three frames a column (124 columns, 15.5 ms),
     // started on a rising zero crossing so a steady tone stands still, drawn into a glow patch
     // that fades a little every frame like a phosphor screen. `grey` is the trace's brightness:
     // dim when it sits behind something, as on PERFORM.
@@ -80,11 +96,12 @@
             return;
         }
         scope_glow_.fade(150);
+        const ScopeHistory &history = scope_history();
         // The trigger: the newest rising crossing that leaves a whole span after it.
         uint32_t start = kScopeSpan;
         for (uint32_t ago = kScopeSpan; ago < kScopeSearch; ago++) {
-            const int before = scope_history_.left(ago + 1) + scope_history_.right(ago + 1);
-            const int now = scope_history_.left(ago) + scope_history_.right(ago);
+            const int before = history.left(ago + 1) + history.right(ago + 1);
+            const int now = history.left(ago) + history.right(ago);
             if (before < 0 && now >= 0) { start = ago; break; }
         }
         const int mid = kScopeRows / 2;
@@ -96,7 +113,7 @@
             const uint32_t ago = start - uint32_t(c) * kScopeStride;
             int sum = 0;
             for (uint32_t k = 0; k < kScopeStride; k++) {
-                sum += scope_history_.left(ago - k) + scope_history_.right(ago - k);
+                sum += history.left(ago - k) + history.right(ago - k);
             }
             const int v = sum / int(kScopeStride);                // -65536..65534
             smooth = c == 0 ? v : (smooth + v) / 2;

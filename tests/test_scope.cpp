@@ -137,3 +137,54 @@ TEST(scope_a_push_across_the_end_and_a_drain_past_the_wrap_lose_nothing) {
     CHECK_EQ(history.left(639), expect(4000));
     CHECK_EQ(history.left(640), expect(2 * 1503));
 }
+
+// A frame no screen reads the scope on throws the ring's frames away (ScopeHistory::discard);
+// the next drain must leave the history as if every frame had been drained, as long as a frame's
+// worth (at least kHistory) came in between. Two rings fed the same output, one drained every
+// frame, one discarded on most frames: after each drain of the second, every frame of the two
+// histories and their counts agree.
+TEST(scope_a_discarded_frame_leaves_the_next_drain_as_if_it_had_been_drained) {
+    static ScopeRing every, lazy;
+    static ScopeHistory every_history, lazy_history;
+    float block[2 * 64];
+    uint32_t frame = 0;
+    int compared = 0;
+    for (int f = 0; f < 40; f++) {
+        // 38 blocks of 64 frames: 1,216 kept, what 50 ms brings at 48 kHz, more than kHistory.
+        for (int b = 0; b < 38; b++) {
+            ramp_block(block, 64, frame);
+            frame += 64;
+            every.push(block, 64);
+            lazy.push(block, 64);
+        }
+        every_history.drain(every);
+        if (f % 5 == 3 || f % 7 == 0) {
+            lazy_history.drain(lazy);
+            CHECK_EQ(lazy_history.arrived(), every_history.arrived());
+            for (uint32_t ago = 0; ago < ScopeHistory::kHistory; ago++) {
+                CHECK_EQ(lazy_history.left(ago), every_history.left(ago));
+                CHECK_EQ(lazy_history.right(ago), every_history.right(ago));
+            }
+            compared++;
+        } else {
+            lazy_history.discard(lazy);
+            CHECK_EQ(lazy_history.arrived(), every_history.arrived());
+        }
+    }
+    CHECK(compared >= 8);
+    CHECK_EQ(lazy.dropped(), 0u);
+
+    // skip keeps the newest `keep` and says how many it threw away; with fewer waiting, none.
+    static ScopeRing ring;
+    int16_t l[ScopeRing::kFrames], r[ScopeRing::kFrames];
+    for (uint32_t b = 0; b < 10; b++) {
+        ramp_block(block, 64, b * 64);
+        ring.push(block, 64);
+    }
+    CHECK_EQ(ring.skip(400), 0u);
+    CHECK_EQ(ring.skip(100), 220u);
+    CHECK_EQ(ring.take(l, r, ScopeRing::kFrames), 100u);
+    CHECK_EQ(l[0], expect(2 * 220));
+    CHECK_EQ(l[99], expect(2 * 319));
+    CHECK_EQ(ring.skip(0), 0u);
+}

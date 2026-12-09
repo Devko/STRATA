@@ -838,7 +838,7 @@
         const bool running = enaga::clock::state().running != 0;
         if (running) {
             uint16_t milli[spectrum::kBands];
-            spectrum::analyse(scope_history_, spectrum_work_, milli);
+            spectrum::analyse(scope_history(), spectrum_work_, milli);
             for (int b = 0; b < spectrum::kBands; b++) {
                 const int rows = paint::level_rows(uint32_t(milli[b]) * 2u, (kRespBottom - kRespTop) * 9 / 10, 60);
                 const int fallen = flt_band_rows_[b] - (flt_band_rows_[b] + 4) / 5;

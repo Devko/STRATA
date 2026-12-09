@@ -16,8 +16,9 @@
         draw_frame_++;
         // Every frame on every screen, so a picture that plays a note through knows when it came.
         update_track_triggers();
-        // Every frame on every screen, so the ring never fills while a scope is not up.
-        scope_history_.drain(engine_.scope());
+        // The scope's ring is drained by the first reader this frame (scope_history()), and
+        // emptied at the end of a frame nothing read it on, so it never fills.
+        scope_drained_ = false;
         if (echo_ != Echo::none && notice_ == echo_buffer_) refresh_echo();
 
         const Status &status = engine_.status();
@@ -176,6 +177,7 @@
         }
 
         draw_frame_meter(canvas);
+        if (!scope_drained_) scope_history_.discard(engine_.scope());
         count_draw_time(draw_start);
     }
 

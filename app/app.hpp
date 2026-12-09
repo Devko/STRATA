@@ -1480,9 +1480,11 @@ private:
     uint8_t limit_seen_ = 0;
     uint32_t limit_ms_ = 0;
     bool limit_lit_ = false;
-    // The live views (app/ui_live.hpp): the newest output, drained from the engine's ring every
-    // frame; the scope's afterglow; GRID's fading outlines and the trigger counts they follow.
+    // The live views (app/ui_live.hpp): the newest output, drained from the engine's ring on a
+    // frame that reads it (scope_history()) and thrown away on one that does not; the scope's
+    // afterglow; GRID's fading outlines and the trigger counts they follow.
     ScopeHistory scope_history_;
+    bool scope_drained_ = false;
     paint::Glow<124, 35> scope_glow_;
     uint8_t grid_glow_[kTracks][16] = {};
     uint8_t grid_seen_[kTracks] = {};

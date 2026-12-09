@@ -704,7 +704,7 @@
         constexpr int kTop = 26, kRows = 38, kBottom = kTop + kRows;
         if (running) {
             uint16_t milli[spectrum::kBands];
-            spectrum::analyse(scope_history_, spectrum_work_, milli);
+            spectrum::analyse(scope_history(), spectrum_work_, milli);
             for (int b = 0; b < spectrum::kBands; b++) {
                 const int lit = paint::level_rows(uint32_t(milli[b]) * 4u, kRows, 54);
                 band_rows_[b] = uint8_t(lit > band_rows_[b] - 3 ? lit : band_rows_[b] - 3);
@@ -735,9 +735,10 @@
         paint::dotted_h(px, kVx + 1, kVx + 41, kVy + 21, 4, 3);
         if (running) {
             master_glow_.fade(128);
+            const ScopeHistory &history = scope_history();
             for (uint32_t ago = 0; ago < 600; ago += 3) {
-                const int l = scope_history_.left(ago);
-                const int r = scope_history_.right(ago);
+                const int l = history.left(ago);
+                const int r = history.right(ago);
                 master_glow_.plot(20 + (l - r) * 18 / 46341, 20 - (l + r) * 18 / 46341, 15);
             }
         } else {
@@ -781,8 +782,9 @@
     // a frame that came late loses what the history no longer holds). The K filters' two stages
     // are designed for 24 kHz: a high shelf of +4 dB from 1.7 kHz and a high-pass at 38 Hz.
     int mixer_loudness() {
-        uint32_t fresh = scope_history_.arrived() - loud_seen_;
-        loud_seen_ = scope_history_.arrived();
+        const ScopeHistory &history = scope_history();
+        uint32_t fresh = history.arrived() - loud_seen_;
+        loud_seen_ = history.arrived();
         if (fresh > ScopeHistory::kHistory) fresh = ScopeHistory::kHistory;
         if (fresh == 0) return loud_tenths_;
         static constexpr float kS[5] = {1.4772469f, -2.1462167f, 0.8468185f, -1.3213797f, 0.4992284f};
@@ -790,7 +792,7 @@
         float sum = 0.0f;
         for (uint32_t ago = fresh; ago-- > 0;) {
             for (int c = 0; c < 2; c++) {
-                const float x = float(c == 0 ? scope_history_.left(ago) : scope_history_.right(ago)) * (1.0f / 32768.0f);
+                const float x = float(c == 0 ? history.left(ago) : history.right(ago)) * (1.0f / 32768.0f);
                 float *z = loud_z_[c];
                 const float y1 = kS[0] * x + z[0];
                 z[0] = kS[1] * x - kS[3] * y1 + z[1];
@@ -813,7 +815,7 @@
     void loudness_reset() {
         loud_ms_ = 0.0f;
         loud_tenths_ = -999;
-        loud_seen_ = scope_history_.arrived();
+        loud_seen_ = scope_history().arrived();
         for (auto &z : loud_z_) z[0] = z[1] = z[2] = z[3] = 0.0f;
     }
 

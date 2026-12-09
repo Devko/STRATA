@@ -62,6 +62,9 @@ struct UiProbe {
     // The live strip's words: drawn in the small font, which the fake host does not record.
     static bool live_strip(Strata &app, char *line) { return app.live_strip(line); }
     static Storage &storage(Strata &app) { return app.storage_; }
+    // The output's history as the scopes read it, and whether this frame copied it.
+    static const ScopeHistory &scope_history(Strata &app) { return app.scope_history_; }
+    static bool scope_drained(const Strata &app) { return app.scope_drained_; }
 
     static int mode(const Strata &app) { return int(app.mode_); }
     // Straight to an EDIT page, for a page the keys step over on this machine (a drum's ENV).
@@ -4160,6 +4163,49 @@ TEST(ui_mixer_master_page_shows_the_spectrum_while_playing) {
     pump(2);
     app.draw(canvas);
     CHECK_EQ(lit_in(3, 3, 36, 97), 0);
+    toggle_trig_0_0();
+    pump(2);
+    key(ENAGA_KEY_F4);
+}
+
+// The output's history is copied only on a frame whose screen reads it (app/ui_live.hpp,
+// scope_history()): GRID shows no scope, so its frames throw the ring's frames away uncopied and
+// only count them; MST's spectrum copies them, and finds the newest output there.
+TEST(ui_the_scope_history_is_copied_only_on_a_screen_that_shows_it) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    enaga::Canvas canvas(g_pixels);
+    const ScopeHistory &history = UiProbe::scope_history(app);
+    toggle_trig_0_0();
+    pump(2);
+    host.set_running(true);
+    host.deliver_tick(0, 0);
+    pump(6);
+    app.draw(canvas);                                      // GRID, playing
+    CHECK(!UiProbe::scope_drained(app));
+    CHECK_EQ(app_engine().scope().skip(0), 0u);            // the ring was emptied all the same
+    const uint32_t arrived = history.arrived();
+    CHECK(arrived > 0u);
+    int16_t held[8];
+    for (uint32_t i = 0; i < 8; i++) held[i] = history.left(i);
+    pump(6);
+    app.draw(canvas);
+    CHECK_EQ(history.arrived(), arrived + 6u * 32u);       // counted: six blocks, 32 frames each
+    // ... and not copied: what was newest is 192 frames back now, untouched.
+    for (uint32_t i = 0; i < 8; i++) CHECK_EQ(history.left(i + 6u * 32u), held[i]);
+
+    mixer_page(app, kMixerEqPage - 1);                     // MST: the spectrum reads it
+    pump(6);
+    app.draw(canvas);
+    CHECK(UiProbe::scope_drained(app));
+    CHECK_EQ(history.arrived(), arrived + 12u * 32u);
+    CHECK_EQ(app_engine().scope().skip(0), 0u);
+    int moving = 0;
+    for (uint32_t i = 0; i < 6u * 32u; i++) moving += history.left(i) != 0 ? 1 : 0;
+    CHECK(moving > 0);                                     // the kick, fresh in the history
+
+    host.set_running(false);
+    pump(2);
     toggle_trig_0_0();
     pump(2);
     key(ENAGA_KEY_F4);
