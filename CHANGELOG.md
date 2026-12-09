@@ -54,6 +54,11 @@ the project file format or the controls.
 - **INT on GRAIN** (OSC, knob C): where PSP's octave shimmer goes. UP is the octave up it always
   was; DOWN, BOTH, and DARK, a fourth under the note and an octave down in turn, make a cloud
   that sinks instead of shining. New GRN sound UNDER. Existing projects load it UP.
+- **Stereo files in stereo on SAMPLE.** With the track's WID up, a stereo file plays its own two
+  channels, the side scaled by WID (127 is the file as recorded, 0 the mono sum), through a stereo
+  insert chain; its middle is the mono track's. A mono file or a streamed one is widened in the
+  chain as before. A kit with WID up on a stereo SAMPLE track plays the file's channels where it
+  widened the highs.
 - **AIR on HAT** (a page of its own after CYM): moves NOI's noise from in front of the band-pass
   to behind it, so a noisy hat hisses over the metal instead of whistling at TON's pitch. New HAT
   sounds AIRY and AIROPN. Existing projects load it at 0, the hat as it was.

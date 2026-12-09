@@ -637,6 +637,55 @@ TEST(gaps_clearing_a_sample_clears_the_grain_reader_too) {
     pump();
 }
 
+// A SAMPLE track playing a stereo file with WID up plays the file's own sides (engine review,
+// 2026-12-09), and the chain's highs widener is off under it: a file with sound on the left only
+// comes out on the left. At WID 0 it is the mono machine, the same on both sides.
+TEST(gaps_a_stereo_file_with_width_plays_its_own_sides) {
+    fresh();
+    post(Cmd::set_machine, kSampleTrack, 0, uint8_t(MachineId::sample));
+    post(Cmd::set_param, kSampleTrack, 0, 2, 127);    // LEN to the end
+    post(Cmd::set_param, kSampleTrack, 0, 3, 1);      // SLC 1: one-shot, the note transposes
+    post(Cmd::set_param, kSampleTrack, 0, 14, 0);     // SNA, SNB: no sends
+    post(Cmd::set_param, kSampleTrack, 0, 15, 0);
+    pump();
+    constexpr uint32_t kFrames = 24000;
+    set_sample(kSampleTrack, 2, 0, kFrames);
+    int16_t *pcm = const_cast<int16_t *>(sampler_on(kSampleTrack).sample_data());
+    for (uint32_t i = 0; i < kFrames; i++) {
+        pcm[i * 2] = int16_t(12000.0f * enaga::dsp::sin_turns(float(i) * (220.0f / 48000.0f)));
+        pcm[i * 2 + 1] = 0;
+    }
+    auto sides = [](float *l, float *r) {
+        *l = 0.0f;
+        *r = 0.0f;
+        for (int b = 0; b < 60; b++) {
+            pump();
+            const float *out = strata::test::last_block();
+            for (int i = 0; i < 64; i++) {
+                *l += out[2 * i] < 0.0f ? -out[2 * i] : out[2 * i];
+                *r += out[2 * i + 1] < 0.0f ? -out[2 * i + 1] : out[2 * i + 1];
+            }
+        }
+    };
+    float l = 0.0f, r = 0.0f;
+    CHECK(!eng().machine(kSampleTrack)->stereo());
+    post(Cmd::trigger_note, kSampleTrack, 0, 60, 127);
+    sides(&l, &r);
+    CHECK(l > 1.0f);
+    CHECK_NEAR(r, l, 0.01f * l);
+    strata::test::post_delta(Cmd::set_width, kSampleTrack, 0, 0, 127);
+    pump(2);
+    CHECK(eng().machine(kSampleTrack)->stereo());
+    post(Cmd::trigger_note, kSampleTrack, 0, 60, 127);
+    sides(&l, &r);
+    CHECK(l > 1.0f);
+    CHECK(r < 0.1f * l);
+    strata::test::post_delta(Cmd::set_width, kSampleTrack, 0, 0, -127);
+    for (uint32_t i = 0; i < kFrames * 2; i++) pcm[i] = 0;
+    post(Cmd::clear_sample, kSampleTrack);
+    pump();
+}
+
 // --- kit and performance knobs ---------------------------------------------------------------------
 
 TEST(gaps_a_parameter_index_past_the_kit_writes_nothing) {

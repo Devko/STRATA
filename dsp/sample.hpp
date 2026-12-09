@@ -75,6 +75,15 @@ public:
     void release(uint8_t note) override;
     void kill_all() override;
     void render_add(float *out, int frames) override;
+    // A stereo file in stereo (engine review, 2026-12-09): with the track's WID up a two-channel
+    // file plays as its pair into the stereo chain, the side times WID / 127 (127 is the file as
+    // recorded, towards 0 the mono sum this machine plays otherwise). WID 0, a mono file or a
+    // stream: the mono machine, bit for bit. Its middle is the mono machine's output.
+    void set_width(uint8_t width) override { width_ = width; }
+    bool stereo() const override {
+        return channels_ == 2 && fifo_ == nullptr && width_ != 0 && width_ <= 127;
+    }
+    void render_add_stereo(float *left, float *right, int frames) override;
     bool active() const override { return active_; }
     const char *param_name(int index) const override;
 
@@ -294,18 +303,23 @@ private:
     void start(Voice &voice);
     void open_gate(Voice &voice, const Trig &trig);
     void silence(Voice &voice);
-    void render_voice(Voice &voice, float *out, int n);
-    void run(Voice &voice, float *out, int n);
+    // right is nullptr for the mono machine; with it, a stereo file plays as its pair.
+    void render_voice(Voice &voice, float *out, float *right, int n);
+    void run(Voice &voice, float *out, float *right, int n);
+    void render_all(float *out, float *right, int frames);
 
     // Fills dst[0..n) with the window read at the current position, zeroing whatever is left
     // after the window ends. kCh is the source's channel count, so the tap gather has no branch
     // and the mono case does not pay for a stereo sum.
-    template <int kCh>
-    void generate(Voice &voice, int32_t istep, uint32_t fstep, float inv_step, float *dst, int n);
-    // The declick, over dst[0..n) just generated from (pos, frac): see sample.cpp, "Edges".
-    template <int kCh>
+    // kPair (a stereo file, kCh 2) reads each channel into dst and right instead of their sum.
+    template <int kCh, bool kPair = false>
+    void generate(Voice &voice, int32_t istep, uint32_t fstep, float inv_step, float *dst,
+                  float *right, int n);
+    // The declick, over dst[0..n) (and right[0..n) for a pair) just generated from (pos, frac):
+    // see sample.cpp, "Edges".
+    template <int kCh, bool kPair = false>
     void declick(Voice &voice, int32_t pos, uint32_t frac, int32_t istep, uint32_t fstep,
-                 float step, float inv_step, float *dst, int n);
+                 float step, float inv_step, float *dst, float *right, int n);
     // The stream voice's: taps from the head or the fifo, by file frame.
     template <int kCh>
     void generate_stream(Voice &voice, int32_t istep, uint32_t fstep, float *dst, int n);
@@ -388,6 +402,9 @@ private:
     float voice_[kBlock] = {};
     float env_[kBlock] = {};
     float pre_[kBlock] = {};       // the declick's read of the frames before a loop's start
+    float voice_right_[kBlock] = {};   // a stereo file's right channel, and its pre_
+    float pre_right_[kBlock] = {};
+    uint8_t width_ = 0;            // WID, for a stereo file
 };
 
 }  // namespace strata

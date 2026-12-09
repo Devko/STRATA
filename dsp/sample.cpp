@@ -682,7 +682,15 @@ void Sampler::kill_all() {
     active_ = false;
 }
 
-void Sampler::render_add(float *out, int frames) {
+void Sampler::render_add(float *out, int frames) { render_all(out, nullptr, frames); }
+
+// The engine asks stereo() before each block and renders through here only while it holds: a
+// stereo file, resident, with WID up (sample.hpp).
+void Sampler::render_add_stereo(float *left, float *right, int frames) {
+    render_all(left, stereo() ? right : nullptr, frames);
+}
+
+void Sampler::render_all(float *out, float *right, int frames) {
     if (!active_) return;      // nothing sounding and nothing pending: an idle machine costs a test
     if (!playable_) {
         // The sample went away between blocks (a swap, or a load that failed). Silence, now.
@@ -692,7 +700,8 @@ void Sampler::render_add(float *out, int frames) {
     int done = 0;
     while (done < frames) {
         const int n = frames - done < kBlock ? frames - done : kBlock;
-        for (Voice &v : voices_) render_voice(v, out + done, n);
+        float *const r = right != nullptr ? right + done : nullptr;
+        for (Voice &v : voices_) render_voice(v, out + done, r, n);
         done += n;
     }
     bool busy = false;
@@ -911,7 +920,7 @@ void Sampler::silence(Voice &v) {
     v.gain = 1.0f;
 }
 
-void Sampler::render_voice(Voice &v, float *out, int n) {
+void Sampler::render_voice(Voice &v, float *out, float *right, int n) {
     int i = 0;
     while (i < n) {
         if (v.pending && v.wait == 0) {
@@ -928,7 +937,7 @@ void Sampler::render_voice(Voice &v, float *out, int n) {
         if (v.pending && v.wait < k) k = v.wait;
         if (v.fade > 0 && v.fade < k) k = v.fade;
         if (v.gate > 0 && v.gate < k) k = int(v.gate);   // and at LEN's end: released on its frame
-        run(v, out + i, k);
+        run(v, out + i, right != nullptr ? right + i : nullptr, k);
         if (v.pending) v.wait -= k;
         if (v.gate > 0) {
             v.gate -= k;
@@ -945,7 +954,7 @@ void Sampler::render_voice(Voice &v, float *out, int n) {
     }
 }
 
-void Sampler::run(Voice &v, float *out, int n) {
+void Sampler::run(Voice &v, float *out, float *right, int n) {
     if (!v.playing) return;
 
     // Control rate, once per voice per block, because the trig note and PIT both move the step.
@@ -965,21 +974,42 @@ void Sampler::run(Voice &v, float *out, int n) {
     if (fifo_ != nullptr) {
         if (channels_ == 2) generate_stream<2>(v, istep, fstep, voice_, n);
         else generate_stream<1>(v, istep, fstep, voice_, n);
+    } else if (right != nullptr) {
+        const int32_t pos = v.pos;
+        const uint32_t frac = v.frac;
+        generate<2, true>(v, istep, fstep, inv_step, voice_, voice_right_, n);
+        declick<2, true>(v, pos, frac, istep, fstep, step, inv_step, voice_, voice_right_, n);
     } else if (channels_ == 2) {
         const int32_t pos = v.pos;
         const uint32_t frac = v.frac;
-        generate<2>(v, istep, fstep, inv_step, voice_, n);
-        declick<2>(v, pos, frac, istep, fstep, step, inv_step, voice_, n);
+        generate<2>(v, istep, fstep, inv_step, voice_, nullptr, n);
+        declick<2>(v, pos, frac, istep, fstep, step, inv_step, voice_, nullptr, n);
     } else {
         const int32_t pos = v.pos;
         const uint32_t frac = v.frac;
-        generate<1>(v, istep, fstep, inv_step, voice_, n);
-        declick<1>(v, pos, frac, istep, fstep, step, inv_step, voice_, n);
+        generate<1>(v, istep, fstep, inv_step, voice_, nullptr, n);
+        declick<1>(v, pos, frac, istep, fstep, step, inv_step, voice_, nullptr, n);
     }
 
     v.amp.render(env_, n, amp_shape_);
     const float gain = out_gain_ * v.level * src_scale_ * v.zone_gain;
-    if (v.fade > 0) {
+    if (right != nullptr && fifo_ == nullptr) {
+        // A stereo file in stereo: the pair as mid and side, the side times WID. src_scale_ holds
+        // the mono sum's 0.5, so at WID 127 each side is its own channel at unity and at 0 both
+        // are the sum. The steal fade rides on the envelope here.
+        const float s = float(width_) * (1.0f / 127.0f);
+        if (v.fade > 0) {
+            float g = v.gain;
+            for (int i = 0; i < n; i++) {
+                env_[i] *= g;
+                g -= kFadeStep;
+            }
+            v.gain -= kFadeStep * float(n);
+            if (v.gain < 0.0f) v.gain = 0.0f;
+        }
+        strata_sample_mix_pair(out, right, voice_, voice_right_, env_, n, gain * (1.0f + s),
+                               gain * (1.0f - s));
+    } else if (v.fade > 0) {
         // The steal fade needs a walking gain, so the VCA and the mix are two passes here. Only
         // on the steal path, and only for kFadeFrames.
         enaga_multiply(voice_, env_, n);
@@ -999,8 +1029,9 @@ void Sampler::run(Voice &v, float *out, int n) {
     }
 }
 
-template <int kCh>
-void Sampler::generate(Voice &v, int32_t istep, uint32_t fstep, float inv_step, float *dst, int n) {
+template <int kCh, bool kPair>
+void Sampler::generate(Voice &v, int32_t istep, uint32_t fstep, float inv_step, float *dst,
+                       float *right, int n) {
     const int16_t *const src = data_;
     const int32_t last = frames_ - 1;
     const int stride = v.dir * kCh;
@@ -1018,8 +1049,15 @@ void Sampler::generate(Voice &v, int32_t istep, uint32_t fstep, float inv_step, 
             const int32_t i2 = clampi(base + v.dir, 0, last);
             const int32_t i3 = clampi(base + 2 * v.dir, 0, last);
             const float t = float(int32_t(v.frac)) * kInvFracScale;
-            dst[i++] = hermite4(tap<kCh>(src + i0 * kCh), tap<kCh>(src + base * kCh),
-                                tap<kCh>(src + i2 * kCh), tap<kCh>(src + i3 * kCh), t);
+            if constexpr (kPair) {
+                right[i] = hermite4(float(src[i0 * 2 + 1]), float(src[base * 2 + 1]),
+                                    float(src[i2 * 2 + 1]), float(src[i3 * 2 + 1]), t);
+                dst[i++] = hermite4(float(src[i0 * 2]), float(src[base * 2]), float(src[i2 * 2]),
+                                    float(src[i3 * 2]), t);
+            } else {
+                dst[i++] = hermite4(tap<kCh>(src + i0 * kCh), tap<kCh>(src + base * kCh),
+                                    tap<kCh>(src + i2 * kCh), tap<kCh>(src + i3 * kCh), t);
+            }
         } else {
             // The interior. How many samples fit before pos leaves the safe range: a float
             // estimate (float division is hardware, integer division does not exist on this
@@ -1035,7 +1073,10 @@ void Sampler::generate(Voice &v, int32_t istep, uint32_t fstep, float inv_step, 
             // last sample is read without advancing, so the pointer is never walked past the
             // final valid tap.
             const int16_t *p = src + (v.read0 + v.dir * v.pos) * kCh;
-            if constexpr (kCh == 2) {
+            if constexpr (kPair) {
+                strata_sample_read_pair(dst + i, right + i, k, p, stride, istride, &v.frac, fstep,
+                                        &v.pos, istep);
+            } else if constexpr (kCh == 2) {
                 strata_sample_read_stereo(dst + i, k, p, stride, istride, &v.frac, fstep, &v.pos,
                                           istep);
             } else {
@@ -1058,7 +1099,10 @@ void Sampler::generate(Voice &v, int32_t istep, uint32_t fstep, float inv_step, 
             }
         }
     }
-    while (i < n) dst[i++] = 0.0f;      // the window ended inside this slice
+    for (int j = i; j < n; j++) {        // the window ended inside this slice
+        dst[j] = 0.0f;
+        if constexpr (kPair) right[j] = 0.0f;
+    }
 }
 
 // The declick (Edges, at the top): over dst[0..n), which generate() has just filled from window
@@ -1066,9 +1110,9 @@ void Sampler::generate(Voice &v, int32_t istep, uint32_t fstep, float inv_step, 
 // window's end within reach. Then the block is walked run by run -- the samples up to the end or a
 // loop's wrap, over which the position moves in a straight line -- and each run that holds a
 // fade takes one pass of a cl6x loop.
-template <int kCh>
+template <int kCh, bool kPair>
 void Sampler::declick(Voice &v, int32_t pos, uint32_t frac, int32_t istep, uint32_t fstep,
-                      float step, float inv_step, float *dst, int n) {
+                      float step, float inv_step, float *dst, float *right, int n) {
     if (v.fade_in == 0 && v.edge == kEdgeNone) return;
     // A fade's length in source frames: kEndFade output samples, at most a quarter of a loop.
     float fade_src = v.edge == kEdgeXfade ? v.xfade : float(kEndFade) * step;
@@ -1100,6 +1144,7 @@ void Sampler::declick(Voice &v, int32_t pos, uint32_t frac, int32_t istep, uint3
             const float end0 = fades_out ? left * inv_fade : 2.0f;
             const float end_step = fades_out ? step * inv_fade : 0.0f;
             strata_sample_edge_gain(dst + i, m, in0, in_step, end0, end_step);
+            if constexpr (kPair) strata_sample_edge_gain(right + i, m, in0, in_step, end0, end_step);
             v.fade_in = v.fade_in > m ? v.fade_in - m : 0;
         }
 
@@ -1123,7 +1168,11 @@ void Sampler::declick(Voice &v, int32_t pos, uint32_t frac, int32_t istep, uint3
             const int16_t *p = data_ + (v.read0 + v.dir * (pj - v.len)) * kCh;
             const float w0 = 1.0f - to_end(v.len, pj, fj) * v.inv_xfade;
             int32_t at = pj;
-            if constexpr (kCh == 2) {
+            if constexpr (kPair) {
+                strata_sample_read_pair(pre_, pre_right_, k, p, stride, istride, &fj, fstep, &at,
+                                        istep);
+                strata_sample_xfade(right + i + j, pre_right_, k, w0, step * v.inv_xfade);
+            } else if constexpr (kCh == 2) {
                 strata_sample_read_stereo(pre_, k, p, stride, istride, &fj, fstep, &at, istep);
             } else {
                 strata_sample_read_mono(pre_, k, p, stride, istride, &fj, fstep, &at, istep);

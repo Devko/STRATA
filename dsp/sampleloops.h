@@ -30,6 +30,18 @@ void strata_sample_read_mono(float *dst, int k, const int16_t *p, int stride, in
 void strata_sample_read_stereo(float *dst, int k, const int16_t *p, int stride, int istride,
                                uint32_t *frac, uint32_t fstep, int32_t *pos, int32_t istep);
 
+/* A stereo file read as its pair (WID up, sample.cpp "A stereo file in stereo"): the same read
+ * and stepping as strata_sample_read_stereo, each channel's taps on their own, into left and
+ * right. Their sum is that loop's output (Catmull-Rom is linear in its taps). */
+void strata_sample_read_pair(float *left, float *right, int k, const int16_t *p, int stride,
+                             int istride, uint32_t *frac, uint32_t fstep, int32_t *pos,
+                             int32_t istep);
+
+/* The pair into the track: out_l += env * (a * l + b * r), out_r += env * (b * l + a * r), the
+ * side scaled by WID in a and b (sample.cpp). */
+void strata_sample_mix_pair(float *out_l, float *out_r, const float *l, const float *r,
+                            const float *env, int n, float a, float b);
+
 /* The declick at a cut window's edges (sample.cpp, "Edges"), over a run in which the read
  * position walks on without a loop wrap, so every ramp is a straight line in j:
  *   strata_sample_edge_gain: dst[j] *= min(1, in0 + j * in_step) * clamp(end0 - j * end_step, 0, 1),

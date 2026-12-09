@@ -1095,6 +1095,122 @@ TEST(sample_stereo_opposite_channels_cancel) {
     CHECK(peak(g_out, n) < 0.001f);
 }
 
+// A stereo file in stereo (engine review, 2026-12-09): with WID up a two-channel file plays as a
+// pair, each side its own channel at WID 127, and the pair's middle is the mono machine's output.
+namespace {
+
+int render_pair_blocks(Sampler &s, const TrackParams &p, float *left, float *right, int blocks) {
+    for (int b = 0; b < blocks; b++) {
+        s.prepare(p);
+        s.render_add_stereo(left + b * kBlk, right + b * kBlk, kBlk);
+    }
+    return blocks * kBlk;
+}
+
+}  // namespace
+
+TEST(sample_stereo_file_with_width_plays_its_channels_apart) {
+    const int frames = 4096;
+    fill_sine(g_stereo, frames, 1, 600.0f, kRate, 0.8f);
+    for (int i = frames - 1; i >= 0; i--) {
+        const int16_t v = g_stereo[i];
+        g_stereo[i * 2] = v;
+        g_stereo[i * 2 + 1] = int16_t(v / 4);
+    }
+    const TrackParams p = plain();
+    static float left[kCapture], right[kCapture];
+    Sampler s;
+    s.init(kRate);
+    s.set_sample(g_stereo, uint32_t(frames), 2, kRate);
+    s.set_width(0);
+    CHECK(!s.stereo());                  // WID 0: the mono machine
+    s.set_width(127);
+    CHECK(s.stereo());
+    s.prepare(p);
+    s.trigger(hit());
+    clear(left, kCapture);
+    clear(right, kCapture);
+    const int n = render_pair_blocks(s, p, left, right, 40);
+    Sampler m;
+    m.init(kRate);
+    m.set_sample(g_stereo, uint32_t(frames), 2, kRate);
+    m.prepare(p);
+    m.trigger(hit());
+    clear(g_out, kCapture);
+    render_blocks(m, p, g_out, 40);
+    CHECK_NEAR(peak(left, n), 0.8, 0.02);
+    CHECK_NEAR(peak(right, n), 0.2, 0.01);
+    float worst = 0.0f;
+    for (int i = 0; i < n; i++) {
+        const float d = 0.5f * (left[i] + right[i]) - g_out[i];
+        worst = d > worst ? d : (-d > worst ? -d : worst);
+    }
+    CHECK(worst < 1e-5f);
+    // Halfway, the side is half: left 0.5 x (0.8 + 0.2) + 0.5 x 0.5 x (0.8 - 0.2) = 0.65.
+    Sampler half;
+    half.init(kRate);
+    half.set_sample(g_stereo, uint32_t(frames), 2, kRate);
+    half.set_width(64);
+    half.prepare(p);
+    half.trigger(hit());
+    clear(left, kCapture);
+    clear(right, kCapture);
+    render_pair_blocks(half, p, left, right, 40);
+    CHECK_NEAR(peak(left, n), 0.5f + 0.3f * 64.0f / 127.0f, 0.02);
+    // A mono file never goes stereo, whatever WID says.
+    fill_const(g_mono, 1024, 1, 16384);
+    Sampler mono;
+    mono.init(kRate);
+    mono.set_sample(g_mono, 1024, 1, kRate);
+    mono.set_width(127);
+    CHECK(!mono.stereo());
+}
+
+TEST(sample_a_stereo_pairs_middle_is_the_mono_machine_at_every_edge) {
+    // The pair takes the same declick as the sum (sample.cpp, "Edges"): cut ends, crossfaded and
+    // faded seams, reversed starts, at any pitch. Its middle is the mono machine's output.
+    const int frames = 12000;
+    for (int i = 0; i < frames; i++) {
+        g_stereo[i * 2] = int16_t(9000.0f * enaga::dsp::sin_turns(float(i) * (110.0f / kRate)));
+        g_stereo[i * 2 + 1] = int16_t(7000.0f * enaga::dsp::sin_turns(float(i) * (173.0f / kRate)));
+    }
+    static float left[kCapture], right[kCapture];
+    for (uint8_t ply : {uint8_t(0), uint8_t(40), uint8_t(70), uint8_t(100)}) {
+        for (uint8_t sta : {uint8_t(0), uint8_t(30)}) {
+            for (int note : {Sampler::kRootNote - 5, Sampler::kRootNote + 12}) {
+                TrackParams p = plain();
+                p.set(1, sta);
+                p.set(2, 20);
+                p.set(10, ply);
+                Sampler s, m;
+                s.init(kRate);
+                m.init(kRate);
+                s.set_sample(g_stereo, uint32_t(frames), 2, kRate);
+                m.set_sample(g_stereo, uint32_t(frames), 2, kRate);
+                s.set_width(127);
+                s.prepare(p);
+                m.prepare(p);
+                s.trigger(hit(uint8_t(note), 127, 5));
+                m.trigger(hit(uint8_t(note), 127, 5));
+                clear(left, kCapture);
+                clear(right, kCapture);
+                clear(g_out, kCapture);
+                const int n = render_pair_blocks(s, p, left, right, 150);
+                render_blocks(m, p, g_out, 150);
+                float worst = 0.0f, sides = 0.0f;
+                for (int i = 0; i < n; i++) {
+                    const float d = 0.5f * (left[i] + right[i]) - g_out[i];
+                    worst = d > worst ? d : (-d > worst ? -d : worst);
+                    const float e = left[i] - right[i];
+                    sides += e < 0.0f ? -e : e;
+                }
+                CHECK(worst < 1e-5f);
+                CHECK(sides > 1.0f);          // and the two sides are two channels
+            }
+        }
+    }
+}
+
 TEST(sample_stereo_windowing_and_reverse_work) {
     const int frames = 4096;
     fill_ramp(g_stereo, frames, 2, 0, 32000);

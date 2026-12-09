@@ -564,10 +564,13 @@ void Engine::prepare_chain(int track) {
     // heard; unmoved they are the kit's fields (mix_params_from_kit).
     // Send C, the chorus.
     mix.chorus = float(chorus_send_sanitized(params.v[kMixChorus])) * (1.0f / float(kChorusSendMax));
-    // WID on a mono track widens its highs in the chain; a POLY track's WID is its voices' and
-    // a GRAIN track's its grains' (machine_plays_width).
+    // WID on a mono track widens its highs in the chain; a POLY track's WID is its voices', a
+    // GRAIN track's its grains' (machine_plays_width) and a SAMPLE track's playing a stereo file
+    // the file's own side (Sampler::stereo).
     if (machines_[track] != nullptr) machines_[track]->set_width(width_sanitized(params.v[kMixWidth]));
-    mix.width = machine_plays_width(machine_id_[track])
+    const bool plays_width = machine_plays_width(machine_id_[track]) ||
+                             (machines_[track] != nullptr && machines_[track]->stereo());
+    mix.width = plays_width
                     ? 0.0f
                     : float(width_sanitized(params.v[kMixWidth])) * (1.0f / float(kWidthMax));
     // DCK, in percent as the kit holds it; the source track never ducks under itself.
@@ -5622,8 +5625,8 @@ void Engine::process(const float *in, float *out, uint32_t frames) {
         float *mono = mixer_.scratch();
         enaga_clear(mono, int(frames));
         // A POLY or GRAIN track with a width renders in stereo (core/width.hpp): its voices or
-        // grains each at their place, through a stereo chain. Everything after the chain is as
-        // a mono track's.
+        // grains each at their place, through a stereo chain; so does a SAMPLE track playing a
+        // stereo file, as its pair. Everything after the chain is as a mono track's.
         Machine *wide = machine->stereo() ? machine : nullptr;
         float *right = wide != nullptr ? mixer_.scratch_right() : nullptr;
         if (wide != nullptr) {

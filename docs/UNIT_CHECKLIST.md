@@ -3992,3 +3992,7 @@ edit not saved yet (note which).
   about 10: the loop's seam no longer clicks. PLY forward, LEN about 40: the cut end fades instead
   of stopping dead. PLY reverse, LEN 40: no click at the start. The factory LOOP's slices play as
   they did. `____`
+- A SAMPLE track with a stereo file (a wide pad or a stereo loop), MIXER WID 5-8 from 0 to 127:
+  the file opens out to its own left and right, with no level jump and no tinny highs; at 0 it is
+  mono. A mono file at WID 100 is widened in the highs as before. A freeze and a bounce of the wide
+  track sound as it played. `____`

@@ -2400,7 +2400,15 @@ plays the same grains at any WID, only spread out, so a dense cloud with SPR up 
 wash and a sparse one scatters left and right. A stereo sample is still read as its middle: the
 place is the grain's. PAN, the sends, a bounce and a freeze work as on a wide POLY track.
 
-**On every other machine** (the drums, VA and WAVE MONO, SAMPLE, STRING), WID widens the
+**On SAMPLE with a stereo file**, WID plays the file's own two channels: 127 is the file as
+recorded, lower values bring the sides in towards the middle, and 0 is the mono sum SAMPLE plays
+otherwise. The middle is the same at any WID, so a stereo loop or pad keeps its level and its
+mono sound. A mono file, or a file too long to load whole that streams from the card, is widened
+as on the other machines (below). PAN, the sends, a bounce and a freeze work as on a wide POLY
+track. A kit saved before this release with WID up on a stereo SAMPLE track opens playing the
+file's channels where it widened the highs.
+
+**On every other machine** (the drums, VA and WAVE MONO, SAMPLE with a mono file, STRING), WID widens the
 track's **highs** and leaves its lows in the middle: everything above about 150 Hz is copied 12 ms
 late, added to the left and taken from the right. 1-127 is how much, with no zones: a hat, clap,
 ride or stab at 40-80 sounds wide, while the kick's and the bass's lows stay mono. Played in mono
