@@ -2,7 +2,7 @@
 
 **Every signature here was read out of the headers at the pinned commit `1b41111` and compiled,
 and re-checked against release `v0.2.0` (`3da7f89`), release `v0.3.0` (`4878b7c`), release
-`v0.4.0` (`7487bbf`) and release `v0.5.0` (`5adbf62`), the current pin.** Between them, nothing STRATA uses changed: `midi.hpp` gained comments, `abi.h` an optional
+`v0.4.0` (`7487bbf`), release `v0.5.0` (`5adbf62`) and release `v0.6.0` (`0caeebc`), the current pin.** Up to v0.5.0, nothing STRATA uses changed: `midi.hpp` gained comments, `abi.h` an optional
 package icon flag (v0.2.0), `ENAGA_INPUT_USB` and a `battery` entry appended to `enaga_host_t`
 (v0.3.0, `enaga::system::battery()`), and `<enaga/string.h>` is new. `<enaga/ui.hpp>` (much larger
 in v0.3.0) and `<enaga/bytes.hpp>` are not used by STRATA. `ENAGA_ABI_VERSION` is still 0, but the
@@ -18,7 +18,17 @@ stepping (same values, faster). v0.5.0 changes no signature here either: `enaga_
 `ENAGA_ABI_VERSION` is still 0, and from v0.5.0 the table only grows at its end. An app built at
 v0.5.0 refuses older firmware (its runtime checks the table's size); apps built at v0.4.0 run on
 v0.5.0. `update(ms)` gets the time at the call, not at the start of the main-loop pass. 8- and
-16-bit atomic read-modify-write links from v0.5.0. The pin still has to match the unit's firmware.
+16-bit atomic read-modify-write links from v0.5.0. **v0.6.0 raises `ENAGA_ABI_VERSION` to 1**: apps
+built at v0.5.0 do not start on it (`APP ABI MISMATCH`), and a v0.6.0 build needs v0.6.0 firmware.
+What moved for STRATA: the knob-push key codes are renumbered to match the turn order (below);
+`enaga_envelope_shape` gains a last field `hold` and `enaga_envelope` a last field `held`, and
+`enaga_sample` a last `data16`, so brace initialisers need them; with sustain 0 an envelope ends
+(level 0, `idle`) once its decay settles; `Envelope::render` computes a stage eight steps at a
+time, within about 1e-5 of `step` (so `render` and `step` are no longer bit-identical); limits went
+to 16 files, 16 streams and 64 settings keys. New and not yet used by STRATA: `enaga::worker`,
+`audio_load_average()`, `audio_load_max()`, `audio_overruns()`, the envelope's hold stage,
+`EnvelopeShape::from_tau`, `SvfCoefficients::from_q`, `Wave::square`, int16 samples. The pin still
+has to match the unit's firmware.
 Nothing is from memory. If something you need is missing, read the header — do not guess a name,
 because the plausible guesses are mostly wrong (`Oscillator::set`, `SvfCoefficients::set`,
 `Envelope::gate`, `--version` on cl6x: all invented, all wrong).
@@ -275,23 +285,17 @@ enaga_soft_clip_buffer, enaga_ramp_stereo_add
 
 These cost real time to discover while writing the drum machines. They are not in Enaga's docs.
 
-**`Envelope` with `sustain = 0` never reaches `idle` on its decay path.** It parks in the
-`sustain` stage, so `active()` stays true forever and `stage()` never returns `idle` *on that
-path*, even though `level()` does fall to zero. A one-shot percussive voice therefore cannot use
-`active()` to decide it has finished.
-
-(`idle` is reachable normally — after `kill()`, and at the end of a `gate_off`-driven release. It
-is only the sustain-0 decay that never gets there. That matters, because the hold trick below
-relies on a release reaching `idle` the usual way.)
-
-Test the level instead:
+**`Envelope` with `sustain = 0` ends `idle` once its decay settles (from v0.6.0).** Up to v0.5.0
+it parked in the `sustain` stage with `active()` true forever. STRATA's voices test the level,
+which works on both:
 
 ```cpp
 const bool finished = envelope.stage() != Envelope::attack && envelope.level() < 1e-4f;
 ```
 
-**There is no hold stage.** The 909 snare needs one (40–70 ms before the noise decays). The way
-to get it without a second envelope: build the shape with `sustain = 1.0`, then on the hold's last
+**A hold stage exists from v0.6.0** (`EnvelopeShape::make` with `hold_s`), but STRATA's snare
+predates it. The 909 snare needs one (40–70 ms before the noise decays). The way it gets one
+without a second envelope: build the shape with `sustain = 1.0`, then on the hold's last
 frame hand `render()` a shape whose sustain is 0. The sustain stage follows the new sustain value
 smoothly, so the envelope starts falling with no `gate_off` and no extra state.
 
@@ -381,17 +385,13 @@ ENAGA_CLOCK_PPQN     96
 Keys: `ENAGA_KEY_F1`=19, `F2`=26, `F3`=20, `F4`=27, `F5`=22, `F6`=29, `F7`=21, `F8`=28,
 `STEP1`=32 (`STEP n = ENAGA_KEY_STEP1 + n - 1`), `OK`=23, `CLR`=30, `UP`=17, `RIGHT`=18,
 `LEFT`=24, `DOWN`=25, `OCTAVE_LEFT`=16, `OCTAVE_RIGHT`=31, `SELECT_LEFT`=8, `SELECT_RIGHT`=9,
-`PUSH_B`=0, `PUSH_A`=1, `PUSH_C`=2, `PUSH_D`=3, `PUSH_VALUE`=4.
+`PUSH_A`=0, `PUSH_B`=1, `PUSH_C`=2, `PUSH_D`=3, `PUSH_VALUE`=4.
 
-**Two different encoder numberings, and mixing them up is silent.**
-
-- `on_encoder(int encoder, ...)` uses the **event** id, which *is* alphabetical:
-  `0-3 = A-D, 4 = VALUE` (`ENAGA_EVENT_ENCODER` in `abi.h`).
-- The **push-button** key codes are not: `ENAGA_KEY_PUSH_B = 0`, `PUSH_A = 1`, `PUSH_C = 2`,
-  `PUSH_D = 3`, `PUSH_VALUE = 4`.
-
-So encoder 1 is B when it turns and A when it is pressed. Reading the push codes as the turn
-order swaps A and B, which no compiler will catch.
+**The knob pushes are numbered like the turns from v0.6.0**: `0-3 = A-D, 4 = VALUE`, as
+`on_encoder(int encoder, ...)` numbers them. Up to v0.5.0 `PUSH_B` was 0 and `PUSH_A` 1. STRATA uses
+the names only, so nothing changed for it. The firmware swaps the two switch bits to do it, so the
+emulator's `--key` (which presses the panel's switch bits) and the scenarios are unchanged: `--key 1`
+is knob A's push on every version.
 
 Pads: the lower row is **even** ids 0, 2, 4, 6, 8, 10, 12, 14; the upper row is **odd** ids
 1, 3, 5, 7, 9, 11, 13.

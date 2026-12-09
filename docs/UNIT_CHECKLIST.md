@@ -1,11 +1,11 @@
 # Unit checklist
 
-The unit runs **Enaga 0.5.0** for everything here: STRATA 0.8.0 and builds from `main` do not
-run on older firmware. Install `SmplTrek.bin` from
-[Enaga's v0.5.0 release](https://github.com/seawaffle/enaga/releases/tag/v0.5.0)
-(`enaga-v0.5.0-smpltrek.zip`; HOME held at power-on, SYSTEM UPDATE). **The Enaga 0.4 checks**
-(N1-N7, 20 minutes) below were written for the move to 0.4.0 and hold on 0.5.0 too (N1 then shows
-0.5.0). Then start with **the smoke test** (S1-S20, one hour): boot, the screen, load, and the four things
+The unit runs **Enaga 0.6.0** for everything here: builds from `main` start on no other firmware
+(STRATA 0.8.0 needs 0.5.0). Install `SmplTrek.bin` from
+[Enaga's v0.6.0 release](https://github.com/seawaffle/enaga/releases/tag/v0.6.0)
+(`enaga-v0.6.0-smpltrek.zip`; HOME held at power-on, SYSTEM UPDATE). **The Enaga checks**
+(N1-N10, 25 minutes) below were written for the move to 0.4.0 and hold on 0.6.0 too (N1 then shows
+0.6.0); N8-N10 are 0.6.0's own. Then start with **the smoke test** (S1-S20, one hour): boot, the screen, load, and the four things
 most likely to break only on the hardware. If it passes, the walkthrough is worth its two hours;
 if an item fails, report that first.
 
@@ -26,14 +26,14 @@ The 2026-11-22 controls tour and the v0.1.0 release steps are in
 
 ---
 
-# The Enaga 0.4 checks (20 min, 2026-11-27)
+# The Enaga checks (25 min, 2026-11-27; N8-N10 2026-12-09)
 
-Written for the move to Enaga v0.4.0; `main` is built against v0.5.0 since 2026-12-04, so install
-`SmplTrek.bin` from [Enaga's v0.5.0 release](https://github.com/seawaffle/enaga/releases/tag/v0.5.0)
-(`enaga-v0.5.0-smpltrek.zip`; HOME held at power-on, SYSTEM UPDATE), then copy a cl6x build from
+Written for the move to Enaga v0.4.0; `main` is built against v0.6.0 since 2026-12-09, so install
+`SmplTrek.bin` from [Enaga's v0.6.0 release](https://github.com/seawaffle/enaga/releases/tag/v0.6.0)
+(`enaga-v0.6.0-smpltrek.zip`; HOME held at power-on, SYSTEM UPDATE), then copy a cl6x build from
 `main`. Report as `N3: MAX 27.4` or `N5 fail: 65 BPM`.
 
-- [ ] **N1.** F1 + POWER: the Enaga menu's header shows 0.5.0.
+- [ ] **N1.** F1 + POWER: the Enaga menu's header shows 0.6.0.
 - [ ] **N2.** Start STRATA from the app list: GRID comes up with no APP NOT RESPONDING, and
       again after a power cycle (0.4 feeds the watchdog while a large package loads).
 - [ ] **N3.** A01 GROOVE, PLAY for two minutes: no clicks; note the top line's MAX. Enaga's own
@@ -47,6 +47,14 @@ Written for the move to Enaga v0.4.0; `main` is built against v0.5.0 since 2026-
       reads back whole.
 - [ ] **N7.** Sample a few seconds from the input and load a long WAV from `/SAMPLES`: both as
       before (SD access changed in 0.4).
+- [ ] **N8.** On 0.6.0, the old STRATA 0.8.0 `APP.ENA` is refused with `APP ABI MISMATCH`, not
+      started and not blamed as a crash at the next start; a build from `main` starts.
+- [ ] **N9.** Open a project saved by 0.8.0 (on 0.5.0): it plays as it did. A01 for two minutes:
+      no clicks; note the top line's MAX, and the STATUS page's LOAD line (peak, average,
+      overruns).
+- [ ] **N10.** DIN MIDI and the clock, both ways: STRATA as clock source to a synth, then
+      following an external clock (CLOCK SRC), start and stop from each end. Enaga 0.6.0 is not
+      yet checked on a unit for these.
 
 ---
 
