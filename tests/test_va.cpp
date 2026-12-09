@@ -1903,3 +1903,43 @@ TEST(va_hard_sync_leaves_no_dc) {
     CHECK(sync_dc_db(40, 100) < -40.0f);    // a square at 2.21
     CHECK(sync_dc_db(0, 0) < -40.0f);       // and the unsynced voice, as it was
 }
+
+TEST(va_the_saturating_filters_state_stays_within_the_clip_at_every_share) {
+    // VA_SAT scales the clip's cubic by `sat` (the cutoff's share) and clamps what it scales, so
+    // however hard a resonance is fed and however low the share, the band-pass memory stops at
+    // 1.5 - sat / 2: a low cutoff's clip is gentler, never unbounded.
+    const float g = 0.05f;
+    const float a1 = enaga_reciprocal(1.0f + g * (g + 1.0f));
+    const enaga_svf_coefficients c1 = {a1, g * a1, g * g * a1, 1.0f};
+    const float k = 0.02f;      // Q of 50
+    const float b1 = enaga_reciprocal(1.0f + g * (g + k));
+    const enaga_svf_coefficients c2 = {b1, g * b1, g * g * b1, k};
+    enaga_envelope_shape shape{};
+    shape.attack = 0.5f;
+    shape.sustain = 1.0f;
+    shape.release = 0.1f;
+    const float shares[] = {0.05f, 0.2f, 0.5f, 1.0f};
+    for (const float sat : shares) {
+        for (int mode = STRATA_VA_LP24; mode <= STRATA_VA_HP12; mode++) {
+            enaga_svf a{0.0f, 0.0f}, b{0.0f, 0.0f};
+            enaga_envelope amp{};
+            amp.stage = ENAGA_ENV_SUSTAIN;
+            amp.level = 1.0f;
+            float phase = 0.0f, worst = 0.0f;
+            for (int block = 0; block < 600; block++) {
+                float work[16], out[16] = {};
+                for (int j = 0; j < 16; j++) {
+                    phase += 760.0f / 48000.0f;     // about the corner
+                    phase -= phase >= 1.0f ? 1.0f : 0.0f;
+                    work[j] = 4.0f * (2.0f * phase - 1.0f);
+                }
+                strata_va_back_sat(out, work, 16, mode, &a, &c1, &b, &c2, 0.0f, 0.0f, &amp, &shape,
+                                   0.01f, 1.0f, 0.0f, sat);
+                const float s = b.s1 < 0.0f ? -b.s1 : b.s1;
+                worst = s > worst ? s : worst;
+                for (int j = 0; j < 16; j++) CHECK(out[j] == out[j]);
+            }
+            CHECK(worst <= 1.5f - 0.5f * sat + 1e-5f);
+        }
+    }
+}

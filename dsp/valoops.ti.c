@@ -115,42 +115,23 @@ void strata_va_drive_filter(float *restrict work, int n, int mode, enaga_svf *s1
     }
 
 /* The saturating filter (valoops.h, strata_va_back_sat): the same steps, with the resonant
- * stage's first integrator state moved `sat` of the way to enaga_soft_clip of itself after each
- * one. `sat` is the clip's share of each sample, g / kSatRefG up to 1 (dsp/va.cpp): a clip on the
- * state every sample adds damping in proportion to the samples a cycle, so at full share a low
- * cutoff's resonance gave way at a tenth of the level a high one's did. Scaled by g, as the
- * filter's own damping is, the level where it gives way is the same at every cutoff.
- * s1 + sat (clip(s1) - s1) is written out as keep s1 + sat c - knee c^3, c the clamped s1
- * (enaga_soft_clip's own steps): the state's path through the loop is then no longer than the
- * full clip's was, where the plain form adds a subtract, a multiply and an add to it. */
-/* TEMPORARY (engine review, PR #355): STRATA_VA_SAT_FORM picks a form for tools/ti_loops.py and
- * a factory profile on the PC, which put va_back_lp24_sat at twice main's samples; the form that
- * wins stays and the switch goes. 0 the form above, 1 main's full clip (no cutoff scaling), 2 the
- * same blend associated as s1 - sat (s1 - c), 3 s1 - knee c^3 alone (exact while |s1| <= 1.5). */
-#ifndef STRATA_VA_SAT_FORM
-#define STRATA_VA_SAT_FORM 0
-#endif
-#if STRATA_VA_SAT_FORM == 1
-#define VA_SAT(s) ((s).s1 = enaga_soft_clip((s).s1))
-#elif STRATA_VA_SAT_FORM == 2
+ * stage's first integrator state put through a soft clip after each one whose cubic is scaled by
+ * `sat`: c - sat (4/27) c^3, c the state clamped to +-1.5 (`knee` is sat x 4/27). `sat` is the
+ * clip's share of each sample, g / kSatRefG up to 1 (dsp/va.cpp): a clip on the state every
+ * sample adds damping in proportion to the samples a cycle, so at full share a low cutoff's
+ * resonance gave way at a tenth of the level a high one's did. Scaled by g, as the filter's own
+ * damping is, the level where it gives way is the same at every cutoff. Up to 1.5 this is the
+ * state moved `sat` of the way to enaga_soft_clip of itself; past it the state stops at
+ * 1.5 - sat / 2 (the full clip's 1 at sat 1). The steps are enaga_soft_clip's own, which cl6x
+ * pipelines: the blend written as keep s1 + sat c - knee c^3 did not pipeline LP24's attack and
+ * decay loop, and VA MONO's bass took twice main's cycles there (2026-12-09, tools/ti_loops.py
+ * and the factory beat's profile: 29.67% with the blend, 29.08% and 28.88% with two forms of
+ * these steps). */
 #define VA_SAT(s)                                                              \
     do {                                                                       \
         const float c_ = enaga_clamp((s).s1, -1.5f, 1.5f);                     \
-        (s).s1 = ((s).s1 - sat * ((s).s1 - c_)) - knee * (c_ * c_ * c_);      \
+        (s).s1 = c_ - knee * (c_ * c_ * c_);                                   \
     } while (0)
-#elif STRATA_VA_SAT_FORM == 3
-#define VA_SAT(s)                                                              \
-    do {                                                                       \
-        const float c_ = enaga_clamp((s).s1, -1.5f, 1.5f);                     \
-        (s).s1 -= knee * (c_ * c_ * c_);                                       \
-    } while (0)
-#else
-#define VA_SAT(s)                                                              \
-    do {                                                                       \
-        const float c_ = enaga_clamp((s).s1, -1.5f, 1.5f);                     \
-        (s).s1 = (keep * (s).s1 + sat * c_) - knee * (c_ * c_ * c_);           \
-    } while (0)
-#endif
 #define VA_FILTER_LP24_SAT(x, y)                                               \
     do {                                                                       \
         VA_FILTER_LP24(x, y);                                                  \
@@ -185,10 +166,9 @@ void strata_va_drive_filter(float *restrict work, int n, int mode, enaga_svf *s1
         enaga_svf t1 = *s1, t2 = *s2;                                                          \
         float l = amp->level;                                                                  \
         int i;                                                                                 \
-        const float keep = 1.0f - sat, knee = sat * (4.0f / 27.0f);                           \
+        const float knee = sat * (4.0f / 27.0f);                                              \
         (void)k1;    /* the 12 dB modes run only the second stage */                          \
-        (void)keep;  /* the linear loops do not clip */                                       \
-        (void)knee;                                                                            \
+        (void)knee;  /* the linear loops do not clip */                                       \
         switch (amp->stage) {                                                                  \
         case ENAGA_ENV_ATTACK:                                                                 \
         case ENAGA_ENV_DECAY:                                                                  \

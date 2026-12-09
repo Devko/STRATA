@@ -92,10 +92,11 @@ void strata_va_back(float *out, const float *work, int n, int mode, enaga_svf *s
                     const enaga_envelope_shape *shape, float drive, float gain, float step);
 
 /* strata_va_back with a saturating filter, for VA MONO: after each sample's step the resonant
- * stage's first integrator state (the band-pass memory, where resonance builds) moves `sat` of
- * the way towards enaga_soft_clip of itself. `sat` is g / kSatRefG up to 1 (dsp/va.cpp): the
- * clip's damping then scales with the cutoff, as the filter's own does, so the level where the
- * resonance gives way does not depend on CUT. A linear filter's resonance is the same shape at
+ * stage's first integrator state (the band-pass memory, where resonance builds) goes through a
+ * soft clip whose cubic is `sat` times enaga_soft_clip's (valoops.ti.c, VA_SAT): up to 1.5 the
+ * state moves `sat` of the way towards enaga_soft_clip of itself. `sat` is g / kSatRefG up to 1
+ * (dsp/va.cpp): the clip's damping then scales with the cutoff, as the filter's own does, so the
+ * level where the resonance gives way does not depend on CUT. A linear filter's resonance is the same shape at
  * every level; a ladder's compresses and thickens as it is driven, which is the squelch of an
  * acid line. Below about a third of full scale the clip is the identity to within 2%, so a quiet
  * or unresonant voice is all but the linear filter. Its own loops, so the POLY machines' linear
