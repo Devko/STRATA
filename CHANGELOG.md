@@ -51,6 +51,9 @@ the project file format or the controls.
   inharmonic 1.41 and 5, 9 and 11, and its own index decay, up to 32 times faster than the rest.
   The DX electric piano's tine and a tubular bell's clang, which one shared envelope could not
   make. New SOUNDS DXEP and TUBBEL. Existing projects load both at 0, the machine as it was.
+- **INT on GRAIN** (OSC, knob C): where PSP's octave shimmer goes. UP is the octave up it always
+  was; DOWN, BOTH, and DARK, a fourth under the note and an octave down in turn, make a cloud
+  that sinks instead of shining. New GRN sound UNDER. Existing projects load it UP.
 
 ### Changed
 

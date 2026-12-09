@@ -3975,3 +3975,6 @@ edit not saved yet (note which).
 - An FM4 track, SOUNDS DXEP: an electric piano with a bright ding on each strike that dies
   before the body. TUBBEL: a bell's clang over a long hum. On EPIANO, OPS RT4 from `RAT` up: the
   tine moves; DC4 up: it gets shorter. An older project with FM4 sounds as it did. `____`
+- A GRAIN track with a sample, SOUNDS SHIMMR, then UNDER: the halo above the cloud turns into
+  weight under it. OSC knob C, INT, through UP DOWN BOTH DARK: the share moves up, down, both,
+  then a fourth and an octave down. An older project with GRAIN shimmers up as it did. `____`

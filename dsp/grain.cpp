@@ -175,6 +175,9 @@ inline int32_t clampi(int32_t x, int32_t lo, int32_t hi) { return x < lo ? lo : 
 //           way, a chorus at the bottom and a smear at the top; 64-127 sends a share of the
 //           grains an octave up, (knob - 63)/128 of them, up to one in two -- the shimmer. The
 //           share is spread evenly over the grains (spawn), not drawn per grain.
+//  30  INT  where that share goes: 0-31 UP an octave, 32-63 DOWN an octave, 64-95 BOTH in turn,
+//           96-127 DARK: a fourth under the note and an octave down in turn. Only PSP's octave
+//           zone reads it.
 
 float grain_size_seconds(uint8_t value) {
     return kSizeLowS * exp2(kSizeOctaves * float(value) * (1.0f / 127.0f));
@@ -226,6 +229,18 @@ float grain_detune_cents(uint8_t value) {
 float grain_octave_chance(uint8_t value) {
     if (grain_pitch_spray_mode(value) != GrainSpray::octave) return 0.0f;
     return float(value - 63) * (1.0f / 128.0f);
+}
+
+GrainInterval grain_interval(uint8_t value) {
+    return GrainInterval(value > 127 ? 3 : value >> 5);
+}
+
+float grain_interval_ratio(GrainInterval interval, bool second) {
+    // 0.74915354 is 2^(-5/12), a fourth down: the fifth of the octave below the note.
+    static constexpr float kFirst[4] = {2.0f, 0.5f, 2.0f, 0.74915354f};
+    static constexpr float kSecond[4] = {2.0f, 0.5f, 0.5f, 0.5f};
+    const int i = int(interval) & 3;
+    return second ? kSecond[i] : kFirst[i];
 }
 
 void Granular::init(float sample_rate) {
@@ -314,6 +329,9 @@ void Granular::prepare(const TrackParams &params) {
     spray_mode_ = grain_pitch_spray_mode(psp);
     detune_semis_ = grain_detune_cents(psp) * 0.01f;
     octave_chance_ = grain_octave_chance(psp);
+    const GrainInterval interval = grain_interval(params.get(Page::osc, 2));
+    interval_a_ = grain_interval_ratio(interval, false);
+    interval_b_ = grain_interval_ratio(interval, true);
 }
 
 // POS against the resident sample. Called from prepare() and from set_sample(), because the
@@ -605,7 +623,7 @@ void Granular::spawn() {
     if (head >= frames_) head -= frames_;
     int32_t start = head + offset;
 
-    // This grain's own step: the voice's, or PSP's detune or octave of it. Picked here, at the
+    // This grain's own step: the voice's, or PSP's detune or INT's interval of it. Picked here, at the
     // onset, so the loop and the bounds below see one fixed step per grain as they always did.
     int32_t istep = istep_;
     uint32_t fstep = fstep_;
@@ -622,7 +640,8 @@ void Granular::spawn() {
             octave_acc_ += octave_chance_;
             if (octave_acc_ >= 1.0f) {
                 octave_acc_ -= 1.0f;
-                ratio = 2.0f;
+                ratio = interval_turn_ ? interval_b_ : interval_a_;
+                interval_turn_ = !interval_turn_;
             }
         }
         const float step = clamp(step_ * ratio, kStepMin, kStepMax);

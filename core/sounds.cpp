@@ -641,7 +641,7 @@ constexpr SoundPreset kFmPresets[] = {
     {"TUBBEL", {72, 72, 60, 0}, FLAT, {115, 110, 60, 72}, NO_ASR, {40, 64, 30, 13}, {0, 0, 25, 50}},
 };
 
-// --- GRAIN: POS SIZ DEN SPR / PIT SHP DEC LVL / ATK SUS REL --- / SCN PSP (dsp/grain.cpp) ----
+// --- GRAIN: POS SIZ DEN SPR / PIT SHP DEC LVL / ATK SUS REL --- / SCN PSP INT (dsp/grain.cpp) -
 // POS and PIT are never written (sound_preset_writes): where in YOUR sample the cloud reads, and
 // the key it is tuned to, belong to the sample, not to the sound. The 0 and 64 here are only
 // placeholders. Levels: a sustained cloud of a normalised sample near the VA POLY pads.
@@ -652,10 +652,14 @@ constexpr SoundPreset kGrainPresets[] = {
     // A pad: long grains, little spray, a slow swell that holds while the key or LEN does and
     // fades over three seconds.
     {"PAD", {0, 100, 104, 26}, FLAT, {64, 0, 127, 124}, {70, 127, 85, 0}, {0, 20, 0, 0}},
-    // A freeze: the moment at POS held for ever -- long grains, dense, almost no spray.
-    {"FREEZE", {0, 108, 120, 6}, FLAT, {64, 0, 127, 108}, {40, 0, 90, 0}, {0, 10, 0, 0}},
+    // A freeze: the moment at POS held for ever -- long grains, dense, a little spray to keep
+    // the grains from combing.
+    {"FREEZE", {0, 108, 120, 18}, FLAT, {64, 0, 127, 108}, {40, 0, 90, 0}, {0, 10, 0, 0}},
     // A shimmer: the pad with a third of its grains an octave up, a longer release.
     {"SHIMMR", {0, 100, 112, 30}, FLAT, {64, 10, 127, 124}, {80, 120, 100, 0}, {0, 104, 0, 0}},
+    // The shimmer turned over: a share of the grains a fourth under the note and an octave down
+    // in turn (INT DARK), for a cloud that sinks instead of shining.
+    {"UNDER", {0, 100, 112, 30}, FLAT, {64, 10, 127, 124}, {80, 120, 100, 0}, {0, 112, 112, 0}},
     // A drift: a slow scan through the sample (7% of real time) under a wide spray and detune.
     // It never repeats; lock POS per bar to give it a shape.
     {"DRIFT", {0, 96, 110, 60}, FLAT, {64, 0, 127, 112}, {60, 0, 80, 0}, {24, 30, 0, 0}},

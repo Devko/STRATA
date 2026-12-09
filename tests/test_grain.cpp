@@ -2446,6 +2446,78 @@ TEST(grain_pitch_spray_octave_sends_its_share_of_grains_up_an_octave) {
     CHECK(grain_pitch_spray_mode(64) == GrainSpray::octave);
 }
 
+// INT sends PSP's octave share elsewhere: DOWN an octave, BOTH in turn, DARK a fourth under the
+// note and an octave down in turn. UP (0-31) is PSP as it always was (the test above).
+TEST(grain_interval_sends_the_octave_share_down_both_ways_or_dark) {
+    fill_sine(g_mono, kSrcFrames, 1, 300.0f, kRate, 0.5f);
+    const float fourth_down = 0.74915354f;
+    struct Want { uint8_t knob; float up, down, fourth; };
+    const Want wants[4] = {{0, 0.5f, 0.0f, 0.0f}, {40, 0.0f, 0.5f, 0.0f},
+                           {80, 0.25f, 0.25f, 0.0f}, {127, 0.0f, 0.25f, 0.25f}};
+    for (const Want &want : wants) {
+        Granular g;
+        g.init(kRate);
+        g.set_sample(g_mono, uint32_t(kSrcFrames), 1, kRate);
+        TrackParams p = plain();
+        p.set(1, 20);
+        p.set(2, 100);
+        p.set(kOscFirst + 1, 127);                  // half the grains moved
+        p.set(kOscFirst + 2, want.knob);
+        g.trigger(hit());
+        int up = 0, down = 0, fourth = 0, all = 0;
+        for (int b = 0; b < 1500; b++) {
+            g.prepare(p);
+            clear(g_out, kBlk);
+            g.render_add(g_out, kBlk);
+            for (int i = 0; i < Granular::kGrains; i++) {
+                if (!g.grain_live(i)) continue;
+                if (g.grain_remaining(i) <= g.grain_length() - kBlk) continue;
+                const strata_grain &s = g.grain_state(i);
+                const float step = float(s.istep) + float(s.fstep) * (1.0f / float(STRATA_GRAIN_FRAC_ONE));
+                const bool unity = step == 1.0f;
+                const bool is_up = step == 2.0f;
+                const bool is_down = step == 0.5f;
+                const bool is_fourth = step > fourth_down - 2e-5f && step < fourth_down + 2e-5f;
+                CHECK(unity || is_up || is_down || is_fourth);
+                up += is_up ? 1 : 0;
+                down += is_down ? 1 : 0;
+                fourth += is_fourth ? 1 : 0;
+                all++;
+            }
+        }
+        CHECK(all > 200);
+        CHECK_NEAR(float(up) / float(all), want.up, 0.03f);
+        CHECK_NEAR(float(down) / float(all), want.down, 0.03f);
+        CHECK_NEAR(float(fourth) / float(all), want.fourth, 0.03f);
+    }
+    CHECK(grain_interval(0) == GrainInterval::up);
+    CHECK(grain_interval(31) == GrainInterval::up);
+    CHECK(grain_interval(32) == GrainInterval::down);
+    CHECK(grain_interval(64) == GrainInterval::both);
+    CHECK(grain_interval(96) == GrainInterval::dark);
+    CHECK(grain_interval(127) == GrainInterval::dark);
+}
+
+// INT reads only PSP's octave zone: with PSP detuning, any INT renders the same samples.
+TEST(grain_interval_leaves_the_detune_zone_alone) {
+    fill_sine(g_mono, kSrcFrames, 1, 300.0f, kRate, 0.5f);
+    static float a[kBlk * 400];
+    static float b[kBlk * 400];
+    for (int run = 0; run < 2; run++) {
+        Granular g;
+        g.init(kRate);
+        g.set_sample(g_mono, uint32_t(kSrcFrames), 1, kRate);
+        TrackParams p = plain();
+        p.set(kOscFirst + 1, 40);
+        p.set(kOscFirst + 2, run == 0 ? 0 : 120);
+        g.trigger(hit());
+        float *out = run == 0 ? a : b;
+        clear(out, kBlk * 400);
+        render_blocks(g, p, out, 400);
+    }
+    for (int i = 0; i < kBlk * 400; i++) CHECK_EQ(a[i], b[i]);
+}
+
 TEST(grain_pitch_spray_detune_stays_inside_its_width) {
     fill_sine(g_mono, kSrcFrames, 1, 300.0f, kRate, 0.5f);
     Granular g;

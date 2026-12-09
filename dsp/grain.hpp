@@ -175,6 +175,12 @@ enum class GrainSpray : uint8_t { off = 0, detune, octave };
 GrainSpray grain_pitch_spray_mode(uint8_t value);
 float grain_detune_cents(uint8_t value);     // in DET's zone: the widest detune either way
 float grain_octave_chance(uint8_t value);    // in OCT's zone: the share of grains an octave up
+// INT, where PSP's octave share goes: UP an octave (0-31, PSP as it always was), DOWN an octave
+// (32-63), BOTH in turn (64-95), DARK: a fourth under the note and an octave down in turn
+// (96-127), the falling shimmer.
+enum class GrainInterval : uint8_t { up = 0, down, both, dark };
+GrainInterval grain_interval(uint8_t value);
+float grain_interval_ratio(GrainInterval interval, bool second);   // the step's ratio, first or second turn
 
 class Granular final : public Machine {
 public:
@@ -400,6 +406,10 @@ private:
     float detune_semis_ = 0.0f;    // PSP's detune zone: the widest detune, in semitones
     float octave_chance_ = 0.0f;   // PSP's octave zone: the share of grains an octave up
     float octave_acc_ = 0.0f;      // and its error-diffusion accumulator
+    // INT (OSC slot 30): the ratios PSP's octave share takes in turn (grain_interval_ratio).
+    float interval_a_ = 2.0f;
+    float interval_b_ = 2.0f;
+    bool interval_turn_ = false;   // which of the two the next shimmer grain takes
     bool sustains_ = false;        // SUS up: hold at SUS while gated, release at LEN's end
     bool soft_attack_ = false;     // ATK up: a retrigger rises from where the cloud is
 

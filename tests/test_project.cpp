@@ -2394,6 +2394,8 @@ int before_acc(int t, int p, int value) {
     if (machine_reads_drift(m) && p == kKitScnFirst) return 0;
     // And from before RT4 and DC4 (under 5), FM4's last two at 0.
     if (machine_is_fm(m) && p >= kKitScnFirst + 2 && p < kKitScnEnd) return 0;
+    // And from before GRAIN's INT (under 6): the shimmer up.
+    if (machine_is_grain(m) && p == kKitAsrEnd + 2) return 0;
     return machine_is_fm(m) && p == kKitScnFirst + 1 ? 0 : value;
 }
 int absent_param(int p) {
@@ -4306,7 +4308,9 @@ TEST(kit_the_osc_page_round_trips_and_an_older_file_loads_the_legacy_voice) {
         }
         CHECK_EQ(int(g_kit_loaded.tracks[t].params[kKitAsrEnd + 0]), 0);     // a saw
         CHECK_EQ(int(g_kit_loaded.tracks[t].params[kKitAsrEnd + 1]), 0);     // OSC 2 off
-        CHECK_EQ(int(g_kit_loaded.tracks[t].params[kKitAsrEnd + 2]), 102);   // the old sub
+        // The old sub; GRAIN reads the slot as INT, which a kit that old does not know (UP).
+        const bool grain = machine_is_grain(g_kit_source.tracks[t].machine);
+        CHECK_EQ(int(g_kit_loaded.tracks[t].params[kKitAsrEnd + 2]), grain ? 0 : 102);
         CHECK_EQ(int(g_kit_loaded.tracks[t].params[kKitAsrEnd + 3]), 0);     // no drive
     }
 
@@ -4528,7 +4532,7 @@ TEST(kit_perc_noise_survives_a_new_kit_and_is_zeroed_in_one_from_before_it) {
     const uint32_t entry = section_entry_at(g_kit_file, kSectionKitLfoSlow);
     CHECK_EQ(peek_u32(g_kit_file, entry + 8), uint32_t(kTracks) + 1u);
     const uint32_t generation = section_at(g_kit_file, kSectionKitLfoSlow) + uint32_t(kTracks);
-    CHECK_EQ(int(g_kit_file[generation]), 5);
+    CHECK_EQ(int(g_kit_file[generation]), 6);
     CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
     for (int t = 0; t < kTracks; t++) {
         for (int p = 0; p < kKitParams; p++) {
@@ -4638,6 +4642,29 @@ TEST(kit_fm_op4_survives_a_new_kit_and_is_off_in_one_from_before_it) {
     CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitScnFirst + 3]), 0);
     CHECK_EQ(int(g_kit_loaded.tracks[4].params[kKitScnFirst + 2]), 99);
     CHECK_EQ(int(g_kit_loaded.tracks[4].params[kKitScnFirst + 3]), 70);
+}
+
+// GRAIN's INT, its OSC page's third slot (dsp/grain.hpp): generation 6. A kit that knows it keeps
+// the interval; one from before it opens a GRAIN track with the shimmer up (0), whatever the slot
+// held, and leaves another machine's value in the same slot alone.
+TEST(kit_grain_interval_survives_a_new_kit_and_is_up_in_one_from_before_it) {
+    fill_kit(g_kit_source);
+    g_kit_source.tracks[1].machine = uint8_t(MachineId::grain);
+    g_kit_source.tracks[2].machine = uint8_t(MachineId::va_mono);
+    g_kit_source.tracks[1].params[kKitAsrEnd + 2] = 112;
+    g_kit_source.tracks[1].params[kKitAsrEnd + 1] = 90;    // PSP: kept either way
+    g_kit_source.tracks[2].params[kKitAsrEnd + 2] = 66;
+    CHECK_EQ(int(kit_write(g_kit_source, g_kit_file, uint32_t(sizeof(g_kit_file)), nullptr)),
+             int(SerializeResult::ok));
+    const uint32_t generation = section_at(g_kit_file, kSectionKitLfoSlow) + uint32_t(kTracks);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitAsrEnd + 2]), 112);
+    g_kit_file[generation] = 5;
+    refresh_crc(g_kit_file);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitAsrEnd + 2]), 0);
+    CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitAsrEnd + 1]), 90);
+    CHECK_EQ(int(g_kit_loaded.tracks[2].params[kKitAsrEnd + 2]), 66);
 }
 
 // The VAs' DRF, the SCN slots' first on the ANLG page (dsp/va.cpp): generation 4 of the same

@@ -675,7 +675,7 @@ constexpr const char *kKickPunchWords[4] = {"KNOCK", "KNOCK TIME", "TICK", "PITC
 constexpr const char *kSnareClapWords[4] = {"BURSTS", "UNEVEN GAPS", "VEL > BRIGHT", ""};
 constexpr const char *kHatCymWords[4] = {"TAIL LEVEL", "TAIL DECAY", "TAIL HIGH-PASS", "OPEN DECAY"};
 constexpr const char *kPercNoiseWords[4] = {"NOISE MIX", "NOISE DECAY", "NOISE COLOUR", ""};
-constexpr const char *kGrainOscWords[4] = {"SCAN SPEED", "PITCH SPRAY", "", ""};
+constexpr const char *kGrainOscWords[4] = {"SCAN SPEED", "PITCH SPRAY", "OCT INTERVAL", ""};
 // The WAVE pair's SCAN page (dsp/va.cpp, "SCN").
 constexpr const char *kScnWords[4] = {"SCAN MODE", "SCAN SPEED", "SCAN END FRAME", "SCAN CURVE"};
 constexpr int kScanHelpPage = 10;
@@ -823,6 +823,7 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
             if (machine_is_grain(place.machine)) {
                 add_row(rows, count, "SCN 0  STILL  90 = 1X");
                 add_row(rows, count, "PSP 1-63 DET 64+ OCT");
+                add_row(rows, count, "INT UP DOWN BOTH DARK");
             } else if (machine_is_fm(place.machine)) {
                 add_row(rows, count, "DET 0  NO DETUNE");
                 add_row(rows, count, "BRT  DULLER UP HIGH");

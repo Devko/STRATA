@@ -603,10 +603,14 @@
                 append_seconds(out, grain_release_seconds(value));
                 return true;
             case kAsrFirst + 3:
-            case kOscFirst + 2:
             case kOscFirst + 3:
                 append(out, "---");
                 return true;
+            case kOscFirst + 2: {
+                static const char *const kIntervals[4] = {"UP", "DOWN", "BOTH", "DARK"};
+                append(out, kIntervals[int(grain_interval(value))]);
+                return true;
+            }
             case kOscFirst + 0:
                 if (value == 0) {
                     append(out, "OFF");

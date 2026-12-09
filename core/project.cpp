@@ -76,7 +76,8 @@
 //     lfo slow (id 18), 8 x 1 byte: KitTrack::lfo_slow, 0-2 (absent: x1); then one byte, the
 //         machine pages' generation: 1 (kKitDrumPagesPerc) PERC's NOIS page is real, 2
 //         (kKitPagesFmWave) FM4's WAV too, 3 (kKitPagesFmAccent) FM4's ACC too, 4
-//         (kKitPagesVaDrift) the VAs' DRF too, 5 (kKitPagesFmOp4) FM4's RT4 and DC4 too. A
+//         (kKitPagesVaDrift) the VAs' DRF too, 5 (kKitPagesFmOp4) FM4's RT4 and DC4 too, 6
+//         (kKitPagesGrainInt) GRAIN's INT too. A
 //         section that stops before it is a kit from before NOIS; a kit below a page's
 //         generation opens with that page at 0
 //     zones (id 19), only in a kit that has zones, variable length: the track count (8), the
@@ -480,7 +481,11 @@ constexpr uint8_t kKitPagesVaDrift = 4;
 // (2026-12-09). An FM4 track from before it holds SCN's default END and CRV there (127, 64),
 // which would now put operator 4 at 14:1 with a fast decay.
 constexpr uint8_t kKitPagesFmOp4 = 5;
-constexpr uint8_t kKitPagesWritten = kKitPagesFmOp4;
+// 6: GRAIN reads its OSC page's third slot as INT, where PSP's octave share goes (2026-12-09). The
+// slot was free, so a GRAIN track from before it can hold what another machine left there,
+// which would now send its shimmer down.
+constexpr uint8_t kKitPagesGrainInt = 6;
+constexpr uint8_t kKitPagesWritten = kKitPagesGrainInt;
 constexpr uint32_t kKitLfoSlowWritten = kKitLfoSlowBytes + kKitDrumPagesBytes;
 constexpr uint32_t kKitLfoSlowOffset = kKitSlapOffset + kKitSlapBytes;
 constexpr uint32_t kKitTotalBytes = kHeaderBytes + kKitLfoSlowOffset + kKitLfoSlowWritten;
@@ -1698,6 +1703,13 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
                 track.params[kKitScnFirst + 2] = 0;
                 track.params[kKitScnFirst + 3] = 0;
             }
+        }
+    }
+    // And from before GRAIN's INT: the shimmer goes up, as PSP always sent it.
+    if (drum_pages < kKitPagesGrainInt) {
+        for (int t = 0; t < kTracks; t++) {
+            KitTrack &track = kit.tracks[t];
+            if (machine_is_grain(track.machine)) track.params[kKitAsrEnd + 2] = 0;
         }
     }
     // And from before the VAs' DRF: oscillators that hold their pitch.

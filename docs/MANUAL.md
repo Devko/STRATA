@@ -1005,12 +1005,17 @@ grains in the air, `HOLD`, a share in `%`.
 | SRC | **POS** position in the sample | **SIZ** grain size, 8-680 ms | **DEN** grains in the air, X0.3-X8.0: under X1 leaves gaps (a stutter), X2 and up is a smooth cloud | **SPR** spray, 0-500 ms: chorus, cloud, wash |
 | AMP | **DEC** 5 ms-15 s; 127 = `HOLD` | **PIT** ±24 whole semitones | **SHP** grain shape: smooth to plucked | **LVL** |
 | ENV | **ATK** attack, 0 (none) to 5 s | **SUS** sustain: 0 leaves DEC in charge; up holds the cloud while a KEYS pad or the step's LEN lasts | **REL** release, 180 ms-10 s | |
-| OSC | **SCN** scan: the read head moves from POS while the note sounds, `OFF` to 200% of real time (100% at 90) | **PSP** pitch spray: 1-63 detunes each grain by up to a semitone (`D25`), 64-127 sends up to half the grains an octave up (`OCT25`, a shimmer) | | |
+| OSC | **SCN** scan: the read head moves from POS while the note sounds, `OFF` to 200% of real time (100% at 90) | **PSP** pitch spray: 1-63 detunes each grain by up to a semitone (`D25`), 64-127 sends up to half the grains an octave up (`OCT25`, a shimmer) | **INT** where PSP's shimmer goes: `UP` an octave, `DOWN` an octave, `BOTH` in turn, `DARK` a fourth under the note and an octave down in turn | |
 
 **Where to start:** press **OK** in EDIT for the GRN SOUNDS list (below), or switch a track to GRN,
 which loads CLOUD. Then turn POS to the part of the sample you want. Rough guide: SIZ around 75 ms
 and DEN X3 or more for a cloud, SIZ 250 ms and up with little SPR for a pad or a freeze, DEN under
 X1 with SHP up for stutters and chops, SCN for a stretch.
+
+**A shimmer that sinks.** PSP 64 and up sends a share of the grains an octave up, a bright
+halo. INT turns it over: `DOWN` puts that share an octave under the note, `DARK` a fourth under
+and an octave under in turn, so the cloud gets deeper and darker instead of brighter. The UNDER
+sound starts there. INT does nothing while PSP detunes (1-63) or is off.
 
 SCN is free-running, not tempo-locked. To make a cloud move in time, **lock POS on steps**, or
 motion record a sweep of POS. The trig note transposes, so a cloud plays chromatically.
@@ -1325,7 +1330,7 @@ and VA POLY's held PAD, STRING and SWELL under the stabs.
 | WMN | SWEEP, RESO (a resonant sweep), GROWL, FORMNT (formant), DIGI (digital), VOWEL, WARP, FMBASS (FM bass), ACIDWV (acid on a wavetable), HARMBS (harmonics bass), FOLD (fold lead), TINE (a bell pluck) |
 | WPL | PAD, EPIANO (electric piano), BELL, MALLET, PLUCK, CHOIR, PWMPAD (a PWM pad), GLASS (a crystalline pad), DIGPAD (digital pad), RESOPD (a resonant pad), STAB (a warm dub stab), VOXSTB (a vowel stab), DRIFT, SWIRL, GLASPL (a glassy pluck for arps), AIRPAD (an airy PWM pad, held open) |
 | FM4 | EPIANO, BELL, BASS, BRASS, ORGAN, MALLET, PAD, GLASS, BLIP (the bleep), CHIME (1:14, ringing), DUBSTB (a dub stab), DRONE (held, slow index), REED (hollow, held), HORN (nasal, held), TINE (glassy, ringing), AIRKEY (airy chord keys with a long ring) |
-| GRN | CLOUD (where to start), PAD (swells, holds for LEN), FREEZE (one moment held), SHIMMR (a third of the grains an octave up), DRIFT (a slow scan), STRTCH (half speed, own pitch), STUTTR (gapped plucked grains), CHOPS (short percussive grains for POS locks), HAZE (a dense wide wash), GLITCH (sparse sprayed plucks), TAPE (a worn slow scan) |
+| GRN | CLOUD (where to start), PAD (swells, holds for LEN), FREEZE (one moment held), SHIMMR (a third of the grains an octave up), UNDER (the shimmer a fourth and an octave down), DRIFT (a slow scan), STRTCH (half speed, own pitch), STUTTR (gapped plucked grains), CHOPS (short percussive grains for POS locks), HAZE (a dense wide wash), GLITCH (sparse sprayed plucks), TAPE (a worn slow scan) |
 
 Most lists are longer than the screen: they scroll as the cursor moves. PAD, STRING, KEYS, BRASS,
 FAT, REESE, ACID, SYNC, LEAD, DRONE, ACIDLD, LADDER, DRKRSE, DARKLD, SUPRPL, BIGSTB, SOFTPD,

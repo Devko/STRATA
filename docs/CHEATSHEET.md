@@ -403,7 +403,7 @@ MNO VA mono · PLY VA poly · WMN wavetable mono · WPL wavetable poly · FM4 fo
 | HAT | TUN, TON tone, NOI noise, DTN detune | DEC, CHO choke time, CHK choke group, LVL; CYM: TLV tail level (0 off), TDC tail decay 0.2-6 s, THP tail high-pass 1.5-12 kHz, OPN open decay for steps longer than one (0 off) |
 | PRC | TUN, RAT ratio, IDX FM index, IDD index decay | DEC, SWP pitch sweep, SWT sweep time, LVL; NOIS: NSE noise mix (0 off, 64 noise under the full FM, 127 noise alone), NDC noise decay 3-800 ms (127 HOLD), NCL noise colour 400 Hz-12 kHz |
 | SMP | PIT pitch, STA start, LEN length, SLC slices (1 = one-shot; push D: AUTO cuts at the hits) | ATK attack, DEC, PLY play mode (fwd/loop/rev/rev loop), LVL |
-| GRN | POS position, SIZ grain size, DEN density, SPR spray | DEC (127 HOLD), PIT pitch, SHP grain shape, LVL; ENV: ATK SUS REL; OSC: SCN scan, PSP pitch spray |
+| GRN | POS position, SIZ grain size, DEN density, SPR spray | DEC (127 HOLD), PIT pitch, SHP grain shape, LVL; ENV: ATK SUS REL; OSC: SCN scan, PSP pitch spray, INT its interval (UP DOWN BOTH DARK) |
 | MNO | TUN, MOD filter mode, TON tone, SAT saturation; FLTR: CUT cutoff, RES resonance, ENV filter env amount, FDE filter decay | DEC, ACC accent sweep, GLD glide, LVL (ENV page: ATK SUS REL FSU) |
 | PLY | TUN, MOD, TON, SAT; FLTR: CUT, RES, ENV, FDE | DEC, -, DET detune, LVL (ENV page: ATK SUS REL FSU) |
 | WMN | TBL table (CLS PWM SYN FMT RSW HRM FLD PHD FM1 TIN DGT VOW GRL EPN PLK MLT), POS position, TON, SAT; FLTR: CUT (LP24), RES, ENV, FDE | DEC, ACC, MOT envelope to position (`OFF` at 64, `+15`/`-15`), LVL (ENV, OSC and SCAN pages) |
