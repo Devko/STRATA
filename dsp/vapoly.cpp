@@ -169,6 +169,8 @@ void VaPoly::prepare(const TrackParams &params) {
     // share it, so less than the mono, and WAVE POLY's tables carry their own brightness.
     settings_.vel_cut_semis = wave_ ? 14.0f : 18.0f;
     settings_.pitch_mod = pitch_mod_;
+    pos_base_ = settings_.position;
+    if (pos_mod_ != 0.0f) settings_.position = pos_base_ + pos_mod_;
     settings_.key_track = kKeyTrack;
 
     // Everything in the filter cache was derived from the settings that have just been replaced,

@@ -1068,6 +1068,8 @@ void VaMono::prepare(const TrackParams &params) {
     settings_.filter_sat = !wave_;
     settings_.vel_cut_semis = wave_ ? kVelCutWaveMono : kVelCutVaMono;
     settings_.pitch_mod = pitch_mod_;
+    pos_base_ = settings_.position;
+    if (pos_mod_ != 0.0f) settings_.position = pos_base_ + pos_mod_;
     // ACC (slot 7, the accent sweep): MONO only, as the 303 it comes from. Its depth rides on RES.
     const float acc = params.unit(kSlotSweep);   // core/project.hpp: the FLTR page's last byte (D8)
     settings_.sweep_semis = acc * kSweepSemis * (kSweepResFloor + (1.0f - kSweepResFloor) * params.unit(3));

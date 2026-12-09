@@ -5196,6 +5196,9 @@ void Engine::run_lfos(uint32_t frames, bool running, uint32_t position, float fr
         lfo_restart_[t] = false;
 
         float pitch_mod = 0.0f;
+        // POS on a WAVE machine as the LFO and the slots move it, unrounded, in counts: -1 while
+        // nothing moves it. The machine is handed what the byte's rounding left out.
+        float pos_exact = -1.0f;
         // The mod slots (core/modslot.hpp): either on keeps `modulated_`, and one on LFO keeps
         // the LFO running though its own DEP or DST is off. With neither, as before.
         const KitModSlot *const mod = project_.kit.tracks[t].mod;
@@ -5266,11 +5269,18 @@ void Engine::run_lfos(uint32_t frames, bool running, uint32_t position, float fr
                     // rate").
                     pitch_mod = lfo_pitch_semis(value, s.depth);
                 } else {
+                    // POS on a WAVE machine: the byte moves as before and the machine gets the
+                    // rest of the count (Machine::set_pos_mod), so a sweep glides.
+                    if (machine_is_wave(uint8_t(id)) && s.dest == kWavePosSlot) {
+                        const float exact = float(target) + lfo_counts(value, s.depth, span);
+                        pos_exact = exact < 0.0f ? 0.0f : (exact > 127.0f ? 127.0f : exact);
+                    }
                     target = moved;
                 }
             }
             // After the LFO, so a slot moves the byte from where the LFO left it.
-            run_mod_slots(t, s, value, cycles, restart, va_filter, insert_chain, pitch_mod);
+            run_mod_slots(t, s, value, cycles, restart, va_filter, insert_chain, pitch_mod,
+                          machine_is_wave(uint8_t(id)) ? &pos_exact : nullptr);
             modulating_[t] = true;
         }
         if (!slots) {
@@ -5297,6 +5307,13 @@ void Engine::run_lfos(uint32_t frames, bool running, uint32_t position, float fr
             tick_frames_sent_[t] = samples_per_tick_;
         }
         pitch_mod_[t] = pitch_mod;
+        // POS's fraction of a count (WAVE only; 0 when nothing moves it), as the pitch is sent.
+        const float pos_mod = pos_exact < 0.0f ? 0.0f : pos_exact - float(modulated_[t].v[kWavePosSlot]);
+        if (pos_mod != sent_pos_[t] || machine != pos_mod_machine_[t]) {
+            if (machine != nullptr) machine->set_pos_mod(pos_mod);
+            pos_mod_machine_[t] = machine;
+            sent_pos_[t] = pos_mod;
+        }
     }
 }
 
@@ -5304,7 +5321,8 @@ void Engine::run_lfos(uint32_t frames, bool running, uint32_t position, float fr
 // the LFO's settings and this block's advance, which ENV runs its own one-shot on; `restart` is
 // a note since the last block. A slot that is off costs one test.
 void Engine::run_mod_slots(int t, const LfoSettings &lfo, float lfo_value, float cycles,
-                           bool restart, bool va_filter, bool insert_chain, float &pitch_mod) {
+                           bool restart, bool va_filter, bool insert_chain, float &pitch_mod,
+                           float *pos_exact) {
     const KitModSlot *const mod = project_.kit.tracks[t].mod;
     // Each note: ENV from its start, a new RND. Only for a slot that reads them, so an unused
     // source costs nothing.
@@ -5340,6 +5358,12 @@ void Engine::run_mod_slots(int t, const LfoSettings &lfo, float lfo_value, float
             continue;
         }
         uint8_t &target = modulated_[t].v[slot.dest];
+        if (pos_exact != nullptr && slot.dest == kWavePosSlot) {
+            // POS on a WAVE machine, unrounded too (run_lfos): from where the LFO left it.
+            const float from = *pos_exact < 0.0f ? float(target) : *pos_exact;
+            const float exact = from + value * float(slot.depth);
+            *pos_exact = exact < 0.0f ? 0.0f : (exact > 127.0f ? 127.0f : exact);
+        }
         target = mod_apply(target, value, slot.depth,
                            lfo_cutoff_floor(slot.dest, va_filter, insert_chain));
     }

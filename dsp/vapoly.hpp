@@ -122,6 +122,11 @@ public:
         pitch_mod_ = semis;
         settings_.pitch_mod = semis;
     }
+    // And on POS (WAVE POLY only): the fraction of a count, every voice.
+    void set_pos_mod(float counts) override {
+        pos_mod_ = wave_ ? counts * va_wave_position_per_count() : 0.0f;
+        settings_.position = pos_mod_ != 0.0f ? pos_base_ + pos_mod_ : pos_base_;
+    }
     void set_tick_frames(float frames) override;
 
     // --- for the UI, and for tests that need to pin a mapping rather than guess at it -------
@@ -244,6 +249,8 @@ private:
 
     float detune_ = 0.0f;                    // DET, semitones
     float pitch_mod_ = 0.0f;                 // the LFO on TUN, kept across prepare
+    float pos_mod_ = 0.0f;                   // and on POS (WAVE POLY), in frames
+    float pos_base_ = 0.0f;                  // the POS byte's own position, as prepare made it
     float tick_frames_ = 0.0f;               // frames a clock tick, for a synced SCN SPD
     bool wave_ = false;                      // WAVE POLY
     int steal_cursor_ = 0;                   // rotates, so equal voices are stolen in turn
