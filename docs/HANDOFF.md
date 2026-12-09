@@ -76,8 +76,6 @@ Smaller open items, none urgent:
   error on `core/project.cpp` (section 7), and the recurrence-bound `enaga_envelope_render` with
   the profile from `docs/BUDGET.md` ("Optimization review", finding 5). The draft is in the
   project files (`enaga-issue-draft.md`); Roland has not sent it yet.
-- **Try Enaga's prebuilt GCC toolchain** (in its SDK zip). It is the same compiler
-  `tools/build_toolchain.sh` spends 30 minutes building in a cloud session.
 - `delay_ping_pong`, `delay_to_reverb` and the LONG delay's low cut share the ROUTE page with one
   empty slot, because nineteen send fields do not divide into four. Fine, but Roland may want
   them placed differently.
@@ -93,7 +91,8 @@ Smaller open items, none urgent:
 | Where | Can | Cannot |
 | --- | --- | --- |
 | **Roland's PC** (`D:\DEV\STRATA`, builds in WSL) | everything a container can, plus **cl6x** (TI 8.5.0.LTS at `~/ti/ti-cgt-c6000_8.5.0.LTS`), and it writes the SD card | — |
-| **Cloud session, `strata-toolchain` environment** | host suite; GCC-only device build after `tools/fetch_toolchain_sources.sh` and `tools/build_toolchain.sh` (~30 min); emulator scenarios after `tools/fetch_emulator.sh`; `tools/render.sh`; ASan | cl6x: TI's installer needs an interactive licence click |
+| **Cloud session that reaches github.com** | host suite; GCC-only device build after `tools/fetch_enaga_toolchain.sh` (Enaga's prebuilt GCC for the pinned release, seconds; `tools/build_toolchain.sh` builds the same in ~30 min); emulator scenarios after `tools/fetch_emulator.sh` (97 in 17 min at `-j 4` on 4 cores, warm); `tools/render.sh`; ASan | cl6x: TI's installer needs a licence click |
+| **GitHub Actions** (`.github/workflows/scenarios.yml`) | the GCC-only `--changed` scenarios on every PR push, the full GCC-only pass on every push to `main`, sharded over up to 8 runners | cl6x |
 | **Any other cloud session** | host suite (`git submodule update --init --recursive` first), `make -C host render` (the engine to WAV, no emulator), `tools/audit_commands.sh`, `tools/enaga_check.sh` | a device build or the emulator: `ftp.gnu.org` is not reachable |
 | **Nowhere but the unit** | hearing it, feel, real load (caches, DDR), the heap | — |
 

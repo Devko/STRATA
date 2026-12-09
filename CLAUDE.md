@@ -75,8 +75,12 @@ Roland's PC, from `-j 8` down to `-j 2` with one emulator slot; docs/BUDGET.md, 
    against its baseline in tests/load_baselines.txt: a rise of more than 1 point fails. For a
    deliberate rise, `tools/scenarios.sh --accept` takes the last run's figures (no rerun); commit
    the file with the change.
-3. After a DSP change, `ENAGA_TI_CGT=none ENAGA_BUILD=$HOME/strata-build-<name>-gcc
-   tools/scenarios.sh --changed` as well, for the GCC-only column in docs/BUDGET.md.
+3. GCC-only, the same `--changed` set runs by itself in CI on every push to a PR (the Scenarios
+   workflow: Enaga's prebuilt toolchain, shards on up to eight runners, about 10 minutes), and
+   the full pass after every push to `main`. Read its check instead of running GCC-only
+   scenarios in a cloud session; its log has the GCC-only column for docs/BUDGET.md. GCC-only,
+   only the baseline guards load (a scenario over the cl6x 60% line still passes); a deliberate
+   GCC-only rise is accepted from a cloud run with `ENAGA_TI_CGT=none tools/scenarios.sh --accept`.
 
 The full pass, `tools/scenarios.sh` with both compilers, is not per PR: it runs on `main` after a
 batch of merges, before a card goes to the unit and before a release, from the thread doing that,
