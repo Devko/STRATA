@@ -4066,3 +4066,17 @@ on Enaga 0.6.0.
   same. MNO SOUNDS REESE then SUBRSE on a held low note: the same loudness, SUBRSE's low end steady
   instead of pulsing in and out. WMN SOUNDS REESE: a held, beating bass. FM4 EPIANO: the tine
   still rings a second after the strike. `____`
+
+**W145. Load: the main loop's sweep and the skipped walks (15 min, needs the PC for the profile).**
+A cl6x build of this branch (or `main` once merged) on Enaga 0.6.0 firmware.
+- BENCH (SETUP, OK twice, 8 bars) and write `BENCH.TXT`'s peak / mean / OVER beside v0.9.0's:
+  A01 `____` (85.8 / 41.4 / 0), A04 `____` (87.3 / 42.9 / 0), A05 `____` (76.9 / 41.6 / 0),
+  AMB `____` (101.3 / 52.3 / 3), GEN `____` (108.4 / 48.8 / 9). `____`
+- `tools/profile_unit.sh --send --label A01` with A01 playing: `Strata::update`'s share of all
+  samples (8.2% on v0.9.0): `____ %`. `____`
+- A01 playing: every key and knob answers at once; the playhead LED steps evenly; a mute queued
+  for the bar lights when it lands; GUARD and CLICKS still show on the bottom line and SETUP.
+  `____`
+- Code size against cycles: build with `STRATA_GCC_FLAGS=-Os tools/build.sh`, send it, BENCH;
+  then `STRATA_GCC_FLAGS=-fno-unroll-loops STRATA_GCC_FLAGS_EXCEPT="chord.cpp generate.cpp"`.
+  Peak / mean per case, -Os `____`, no unroll `____`. `____`
