@@ -25,7 +25,7 @@ What moved for STRATA: the knob-push key codes are renumbered to match the turn 
 `enaga_sample` a last `data16`, so brace initialisers need them; with sustain 0 an envelope ends
 (level 0, `idle`) once its decay settles; `Envelope::render` computes a stage eight steps at a
 time, within about 1e-5 of `step` (so `render` and `step` are no longer bit-identical); limits went
-to 16 files, 16 streams and 64 settings keys. New and not yet used by STRATA: `enaga::worker`,
+to 16 files, 16 streams and 64 settings keys. New and not yet used by STRATA:
 `audio_load_average()`, `audio_load_max()`, `audio_overruns()`, the envelope's hold stage,
 `EnvelopeShape::from_tau`, `SvfCoefficients::from_q`, `Wave::square`, int16 samples. The pin still
 has to match the unit's firmware.
@@ -91,6 +91,28 @@ uint32_t enaga::ms();
 uint32_t enaga::audio_load();        // PER MILLE of the block budget, so 1000 = the whole block
 uint32_t enaga::audio_load_peak();
 ```
+
+## Background job (`<enaga/app.hpp>`, namespace `enaga::worker`, v0.6.0)
+
+```cpp
+bool worker::start(void *user, void (*job)(void *user));  // main context, NOT from the job;
+                                                          // false while a job still runs
+bool worker::yield();     // from the job: true to carry on, false once the app is stopping
+                          // (return within 0.5 s); elsewhere true at once
+bool worker::running();   // from start() until the job returns; any context
+```
+
+One job at a time, on its own 256 KiB stack, run where Enaga's main loop would sleep, in slices of
+about 1 ms: never during `update()`, `draw()` or an event, so no locks against them. `yield()`
+returns at once inside the slice and otherwise lets the main loop (input, update, draw, the card)
+run first. Yield at least every few milliseconds: a job that does not for 1 s stops the app (`APP
+NOT RESPONDING`). Paused while the Enaga menu is open. Files work from the job; a `files::load`
+callback still runs in the main context, so the job waits for it by yielding. Enaga starts no
+slice while file work is queued, so a job waiting for a callback spins at most the rest of the
+slice it queued the work in. Enaga's own
+PC host runs a job to its end inside `start()`; STRATA's `tests/fakehost.cpp` runs it on a
+thread handed control by hand, a yield at a time (`worker_slice`, `worker_wind_up`).
+STRATA's use: `app/storage.hpp`, "The background job".
 
 ## LEDs (main context only; ignored from `audio()`)
 

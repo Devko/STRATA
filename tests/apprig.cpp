@@ -39,6 +39,8 @@ float pump(int blocks) {
         if (block_peak > peak) peak = block_peak;
         g_storage.service();
         FakeHost::the().complete_loads();
+        // Then the background job, where Enaga's loop would otherwise sleep.
+        FakeHost::the().worker_slice();
     }
     return peak;
 }
@@ -60,11 +62,17 @@ bool settle(int quiet_blocks, int limit) {
 
 bool pump_until_idle(int limit) {
     bool started = false;
+    // A background job that starts and ends inside one pump (a load whose first file is not
+    // there) counts as started: the screen never saw it busy, but it ran.
+    const int starts = FakeHost::the().worker_starts();
     for (int i = 0; i < limit; i++) {
         pump();
-        if (g_storage.busy_text() != nullptr) {
+        if (g_storage.busy_text() != nullptr || FakeHost::the().worker_starts() != starts) {
             started = true;
-        } else if (started && FakeHost::the().pending_loads() == 0) {
+        }
+        if (g_storage.busy_text() != nullptr) {
+        } else if (started && FakeHost::the().pending_loads() == 0 &&
+                   !FakeHost::the().worker_active()) {
             return true;
         }
     }

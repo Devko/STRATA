@@ -124,6 +124,8 @@ float pump_held(int blocks = 1) {
         const float block_peak = peak_of(g_block, kStereo);
         if (block_peak > peak) peak = block_peak;
         storage().service();
+        // The background job too: it waits, as on the unit, for a load the test holds.
+        FakeHost::the().worker_slice();
     }
     return peak;
 }
@@ -488,7 +490,7 @@ const Expect kTable[] = {
     {Cmd::set_scale, kDirtyProject | kDirtyBank, "set_scale"},
 
     // A load is the opposite of an edit: 1.03 MiB arrived through `project_for_load` and whoever
-    // put it there owns the flags (`step_load` clears them all, `request_new` sets them all).
+    // put it there owns the flags (`run_load` clears them all, `request_new` sets them all).
     {Cmd::project_loaded, 0u, "project_loaded"},
 
     // The two halves of the sample swap. Neither writes `KitTrack::sample` today -- M4 has no
@@ -1078,8 +1080,8 @@ TEST(storage_a_save_already_running_waits_for_the_ring_between_files) {
 }
 
 TEST(storage_a_load_already_running_waits_for_the_ring_between_files) {
-    // The load's version, where it is worse: `step_load` WRITES pattern memory from the main
-    // context, so an edit the audio side applies during a pass is two contexts writing the same
+    // The load's version, where it is worse: the load WRITES pattern memory from the main
+    // context, so an edit the audio side applies meanwhile is two contexts writing the same
     // bytes. The transport being stopped keeps the scheduler out; it does nothing about the
     // command ring, which the audio side drains whether or not the clock runs.
     clean();
@@ -1090,16 +1092,23 @@ TEST(storage_a_load_already_running_waits_for_the_ring_between_files) {
     storage().request_reload();
     pump(4);
     CHECK(storage().loading_project());
-    const int read = host.read_alls();
+    const int read = host.loads();
     CHECK(read > 0);
 
     post(Cmd::toggle_trig, 2, 5);
-    for (int i = 0; i < 50; i++) storage().service();
-    CHECK_EQ(host.read_alls(), read);
+    for (int i = 0; i < 50; i++) {
+        storage().service();
+        host.complete_loads();
+        host.worker_slice();                       // the job runs, and waits for the ring
+    }
+    CHECK(host.worker_slices() > 0);
+    // At most the next file read into file_ (reading touches no pattern); none put into RAM, so
+    // none read after it.
+    CHECK(host.loads() <= read + 1);
     CHECK(storage().loading_project());
 
     CHECK(pump_until_idle());
-    CHECK(host.read_alls() > read);
+    CHECK(host.loads() > read);
 }
 
 TEST(storage_busy_text_and_progress_follow_the_job) {
@@ -1513,13 +1522,13 @@ TEST(storage_a_read_error_on_the_first_file_abandons_the_load) {
     CHECK(pump_until_idle());
     CHECK(storage().last_error() == nullptr);
 
-    const int reads_before = host.read_alls();
+    const int reads_before = host.loads();
     host.set_read_error(true);
     CHECK(reload_now());
     check_error("a card that failed every read", "CARD ERROR");
     CHECK(host.logged("load failed CARD ERROR"));
     CHECK(!host.logged("loaded"));
-    CHECK_EQ(host.read_alls(), reads_before + 1);   // it stopped at the first file
+    CHECK_EQ(host.loads(), reads_before + 1);   // it stopped at the first file
 
     // And RAM is untouched: the edit is still there to be saved again.
     pump(4);
@@ -1595,17 +1604,17 @@ TEST(storage_a_load_asked_for_with_no_card_lands_when_one_arrives) {
     CHECK(!storage().card_usable());
     CHECK_EQ(storage().last_error(), "NO CARD");
 
-    const int reads = host.read_alls();
+    const int reads = host.loads();
     storage().request_reload();
     CHECK(!pump_until_idle(200));                 // no job ever started
-    CHECK_EQ(host.read_alls(), reads);            // and not a byte was read
+    CHECK_EQ(host.loads(), reads);            // and not a byte was read
     CHECK(!host.logged("loaded"));
 
     host.set_card(true);
     storage().on_card(true);
     CHECK(settle());
     CHECK(host.logged("loaded"));
-    CHECK(host.read_alls() > reads);
+    CHECK(host.loads() > reads);
     pump(4);
     CHECK((engine().pattern().tracks[0].steps[7].flags & kStepTrig) != 0);
 }
@@ -1625,12 +1634,12 @@ TEST(storage_a_load_already_asked_for_is_cancelled_by_pulling_the_card) {
     storage().on_card(false);                     // ...and then the card goes
     CHECK_EQ(storage().last_error(), "NO CARD");
 
-    const int reads = host.read_alls();
+    const int reads = host.loads();
     host.set_card(true);
     storage().on_card(true);
     CHECK(settle());
     CHECK(!host.logged("loaded"));                // it did not resume
-    CHECK_EQ(host.read_alls(), reads);
+    CHECK_EQ(host.loads(), reads);
 
     // Asking again reads it.
     CHECK(reload_now());
@@ -1965,7 +1974,7 @@ TEST(storage_open_last_is_false_when_the_card_holds_nothing) {
     CHECK(!storage().open_last());
     CHECK(storage().last_error() == nullptr);
     CHECK(!pump_until_idle(100));                 // and no load was queued by the attempt
-    CHECK_EQ(host.read_alls(), 0);
+    CHECK_EQ(host.loads(), 0);
 }
 
 TEST(storage_save_for_shutdown_writes_the_autosave_in_one_call) {
@@ -2014,6 +2023,99 @@ TEST(storage_save_for_shutdown_writes_nothing_over_a_load_half_done) {
     CHECK_EQ(host.saves(), saves_before);
     CHECK(settle());                               // and the load goes on to its end
     CHECK(storage().last_error() == nullptr);
+}
+
+TEST(storage_a_load_runs_as_the_background_job) {
+    // Enaga 0.6.0's worker: the load is one background job, started by a pass of service() and
+    // run in slices between passes, reading each file with files::load (the main loop runs while
+    // the card works) rather than read_all (which held it).
+    clean();
+    FakeHost &host = FakeHost::the();
+    storage().request_save();
+    CHECK(settle());
+
+    const int starts = host.worker_starts();
+    const int loads = host.loads();
+    const int read_alls = host.read_alls();
+    storage().request_reload();
+    pump();
+    CHECK(storage().loading_project());
+    CHECK_EQ(host.worker_starts(), starts + 1);
+    CHECK(host.worker_active());
+    CHECK(settle());
+    CHECK(host.logged("loaded"));
+    CHECK(!host.worker_active());
+    CHECK(host.loads() - loads >= 11);             // PROJECT, KIT, PERFORM and the eight banks
+    CHECK_EQ(host.read_alls(), read_alls);
+    CHECK(storage().last_error() == nullptr);
+}
+
+TEST(storage_a_load_holds_its_place_while_a_read_is_in_flight) {
+    // The job waits for its files::load, giving way, and the passes go on meanwhile: the screen
+    // and the input are not held by the card.
+    clean();
+    FakeHost &host = FakeHost::the();
+    storage().request_save();
+    CHECK(settle());
+    storage().request_reload();
+    pump_held(3);
+    CHECK(storage().loading_project());
+    CHECK(host.pending_loads() > 0);
+    const int slices = host.worker_slices();
+    pump_held(20);                                 // the read is never finished
+    CHECK(host.worker_slices() - slices >= 20);    // the job ran, and kept waiting
+    CHECK(storage().loading_project());
+    CHECK(settle());
+    CHECK(host.logged("loaded"));
+}
+
+TEST(storage_an_app_stopping_mid_load_ends_the_job_and_saves_nothing) {
+    // Another app chosen while a project loads: Enaga winds the job up before stop(). It returns
+    // where it was, and stop()'s save leaves the card alone, as for a load half done.
+    clean();
+    FakeHost &host = FakeHost::the();
+    storage().request_save();
+    CHECK(settle());
+    storage().request_reload();
+    for (int i = 0; i < 20 && !storage().loading_project(); i++) pump();
+    pump(2);
+    CHECK(storage().loading_project());
+    CHECK(host.worker_active());
+
+    CHECK(host.worker_wind_up());                  // it honoured the stop
+    CHECK(!host.worker_active());
+    CHECK(!host.logged("loaded"));
+    CHECK(storage().loading_project());            // still half done, so...
+    const int saves_before = host.saves();
+    storage().save_for_shutdown();
+    CHECK_EQ(host.saves(), saves_before);          // ...nothing is written over the card
+}
+
+TEST(storage_a_card_pulled_mid_load_ends_the_background_job) {
+    // on_card abandons the job; it returns at its next yield (after the read Enaga still owns
+    // file_ for has answered), and the load goes again from its first file when a card is back.
+    clean();
+    FakeHost &host = FakeHost::the();
+    storage().request_save();
+    CHECK(settle());
+    storage().request_reload();
+    pump_held(3);
+    CHECK(storage().loading_project());
+    CHECK(host.pending_loads() > 0);
+
+    host.set_card(false);
+    storage().on_card(false);
+    pump_held(4);
+    CHECK(host.worker_active());                   // waiting for its read's answer
+    host.fail_pending_loads(ENAGA_FILE_NO_CARD);
+    pump_held(2);
+    CHECK(!host.worker_active());
+    CHECK(!storage().loading_project());
+
+    host.set_card(true);
+    storage().on_card(true);
+    CHECK(settle());
+    CHECK(host.logged("loaded"));
 }
 
 TEST(storage_save_for_shutdown_applies_the_edits_still_in_the_ring) {
@@ -5141,6 +5243,36 @@ TEST(storage_prep_write_renders_the_window_into_a_new_file_and_plays_it) {
 
     post(Cmd::set_slice_mode, kLoopTrack, 0, kSliceEqual);
     pump(2);
+}
+
+TEST(storage_prep_write_renders_in_slices_and_a_stop_removes_the_part_written) {
+    // The background job renders kPrepRenderFrames at a time and gives way between, so a long
+    // window never holds the main loop. An app stopping half way closes the file and removes it.
+    clean();
+    CHECK(settle());
+    FakeHost &host = FakeHost::the();
+    make_hits_wav("/SAMPLES/BREAK.WAV", 48000, 1, 16, 72000, kHitAt, kHitPeak, 4);
+    kit_sample(kLoopTrack, "/SAMPLES/BREAK.WAV");
+    CHECK(load_sample(kLoopTrack));
+    KitTrack &kit = engine().project_for_load().kit.tracks[kLoopTrack];
+    CHECK(zone_make_one(kit));
+    pump(2);
+
+    char in_project[160];
+    std::snprintf(in_project, sizeof in_project, "%s/PROJECTS/%s/SAMPLES/BREAK-E1.WAV",
+                  kDataFolder, storage().project_name());
+    CHECK(storage().request_prep_write(kLoopTrack, 0));
+    for (int i = 0; i < 20 && !host.worker_active(); i++) pump();
+    CHECK(host.worker_active());
+    pump(3);                                       // 72,000 frames: nine slices of render
+    CHECK(host.worker_active());
+    CHECK_EQ(storage().busy_text(), "WRITING");
+    CHECK(host.has_file("/RECORD/BREAK-E1.WAV") || host.has_file(in_project));
+
+    CHECK(host.worker_wind_up());
+    CHECK(!host.has_file("/RECORD/BREAK-E1.WAV"));
+    CHECK(!host.has_file(in_project));
+    CHECK(host.has_file("/SAMPLES/BREAK.WAV"));    // the source is never touched
 }
 
 TEST(storage_slice_points_survive_the_resample_and_the_chunked_load) {
