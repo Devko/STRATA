@@ -265,11 +265,20 @@ Still in the audio context and not moved: an EVOLVE turn (`evolve_turn`, MUTATE'
 `mutate_apply` on the pass boundary, about +17 points on its block; it would need the next turn
 written ahead and checked at the boundary as GEN's is), MUTATE's own press (the same code after
 an undo mark; a pad, which the emulator has none of, so not measured), undo and redo (an 8 KiB
-copy and the scheduler rebuilt, the prepares kept), and every other command, which still makes
-every track prepare again in its block: mutes, scenes and morph, the mixer, the
-transport, the queue, sound presets (`apply_sound` 12 KB) and kit recalls. Turning that list
-round (forgetting only on the commands that change a prepare's hidden inputs: a sample, a
-machine, a kit, a project) is the next cut of the same kind.
+copy and the scheduler rebuilt, the prepares kept), and the commands that still make every track
+prepare again in their block: the transport, the mixer's other pages, sound presets
+(`apply_sound` 12 KB), kit recalls and the rest of the edits. Turning that list round (forgetting
+only on the commands that change a prepare's hidden inputs: a sample, a machine, a kit, a
+project) is the next cut of the same kind.
+
+**The presses of a performance keep the memo too** (`leaves_prepares`' second group): notes from
+the pads, KEYS and MIDI IN, mutes and their slots, fills, scenes, the morph and the macros, the
+performance mixer, throws and repeats, a queued pattern or launch, a fader, ENERGY and TRANSPOSE.
+Each re-prepared all eight tracks in its block, as a knob's detent did (67.2 -> 52.0 above, by the
+same code); not measured one by one. Bit-exact: the memo's two-engine test
+(`engine_skipping_an_unchanged_prepare_is_bit_exact`) plays them all, the morph between two
+scenes included, which moves the sounding bytes the memo compares; adding `set_sample` to the
+list makes that test fail, so it sees a missed input.
 
 ### Hot code first (2026-12-09, cache model, GCC-only, Enaga v0.6.0)
 

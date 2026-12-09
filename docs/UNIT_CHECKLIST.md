@@ -4137,3 +4137,6 @@ firmware, A05 (the densest factory case) playing.
   `____`
 - EDIT on a track, turn a knob fast both ways for a few seconds, then hold a STEP and turn one
   (a lock), then motion-record a knob for a bar: no click, CLICKS unchanged. `____`
+- A05 playing, a performance for a minute: mute and unmute tracks fast, recall a mute slot, select
+  two scenes and turn the morph across, play notes on the pads and KEYS, a fill, a throw: no
+  click, CLICKS unchanged, and each sounds as on `main`. `____`

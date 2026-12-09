@@ -387,7 +387,8 @@ void Engine::switch_machine(int track, uint8_t id) {
 }
 
 // A command that writes only the live pattern's steps and lock pool, the undo history or GEN's
-// slot (and a lock's sounding copy, an argument the memo compares): none of the inputs a prepare() reads beyond its parameters (the resident sample, which
+// slot (and a lock's sounding copy, an argument the memo compares), or one that plays the
+// project live (the second group below): none of the inputs a prepare() reads beyond its parameters (the resident sample, which
 // machine a track hosts, the kit, the line input's scale), so the memo stands. Forgetting it on
 // one of these re-prepared all eight machines and chains in the edit's block, about 60 KiB of
 // code the block otherwise does not run: on the unit, a GEN press or a step tap cost a block
@@ -415,6 +416,35 @@ bool leaves_prepares(Cmd cmd) {
         case Cmd::mutate:
         case Cmd::generate:
         case Cmd::generate_all:
+        // Playing live: notes from the pads, KEYS and MIDI IN; mutes, fills and their slots;
+        // the scenes, the morph and the macros, which move what `sounding()` reads and nothing
+        // else, so the memo's compare sees them; the performance mixer, throws and repeats; a
+        // queued pattern or launch (a pattern switch reads no prepare input); a fader, whose
+        // level the chain's memo compares; ENERGY and TRANSPOSE. These are the presses of a
+        // performance, each of which re-prepared every track in its block.
+        case Cmd::trigger_note:
+        case Cmd::release_note:
+        case Cmd::set_mute:
+        case Cmd::mute_store:
+        case Cmd::mute_recall:
+        case Cmd::set_fill:
+        case Cmd::set_auto_fill:
+        case Cmd::scene_select:
+        case Cmd::scene_erase:
+        case Cmd::set_morph:
+        case Cmd::set_macro:
+        case Cmd::perf_fx:
+        case Cmd::set_throw:
+        case Cmd::set_repeat:
+        case Cmd::note_repeat:
+        case Cmd::step_stutter:
+        case Cmd::queue_pattern:
+        case Cmd::cancel_queue:
+        case Cmd::launch:
+        case Cmd::launch_cancel:
+        case Cmd::set_track_level:
+        case Cmd::set_energy:
+        case Cmd::set_transpose:
             return true;
         default:
             return false;
@@ -430,7 +460,7 @@ void Engine::apply_commands() {
         if (!commands_.take(command)) break;
         // Before apply(), not after: some commands prepare a machine themselves (a machine
         // switch), and that prepare must not be mistaken for one made with today's inputs.
-        // Any command but the pattern edits above, because the inputs a prepare() reads beyond
+        // Any command but the pattern edits and live presses above, because the inputs a prepare() reads beyond
         // its parameters -- the resident sample, which machine the track hosts, the kit --
         // change only here. A knob's turn (set_param) writes one track's parameter and, on a
         // MIX byte, that track's kit field and the mixer's duck depths, which the chains' memo

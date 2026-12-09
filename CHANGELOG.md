@@ -31,6 +31,10 @@ the project file format or the controls.
   its own track again. A GEN ALL press's block drops from about 110% to 65% of a block under the
   unit model, a one-track GEN's from 65-100% to 50-70% (docs/BUDGET.md, "GEN off the audio
   path").
+- The presses of a performance no longer make every track's sound prepare again in their block:
+  notes from the pads, KEYS and MIDI IN, mutes and mute slots, fills, scenes, the morph, macros,
+  the performance mixer, throws, repeats, a queued pattern or launch, a fader, ENERGY and
+  TRANSPOSE. The sound is the same, sample for sample.
 
 ## [0.9.0] - 2026-12-09
 
