@@ -126,6 +126,13 @@ constexpr float kResFloorOctaves = -6.0589f;   // log2(kResFloorK / 2)
 // k rises by kResLimitDamp per unit of excess.
 constexpr float kResLimitSq = 0.4f;
 constexpr float kResLimitDamp = 0.08f;
+// VA MONO's saturating filter (valoops.h): the clip's share of each sample is g / kSatRefG, held
+// at 1 above it. A clip on the state every sample damps in proportion to the samples a cycle,
+// while the filter's own damping goes with g, so at a full share at every cutoff a resonance at
+// 150 Hz gave way at a tenth of the level one at 4 kHz did (6-8 dB under the linear filter at a
+// third of full scale, against 1-2). 0.25 is g at about 3.7 kHz: from there up nothing changes.
+constexpr float kSatRefG = 0.25f;
+constexpr float kInvSatRefG = 1.0f / kSatRefG;
 
 // DRV: the gain into the filter's input clip, 0.6 at 0 (the oscillator sum stays almost clean)
 // to 6 at 127, and how much of it also lifts the post-filter clip.
@@ -898,10 +905,11 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
         s.mode == VaMode::lp24 ? SvfCoefficients::from_g(g, kStageOneK) : c2;
     if (s.filter_sat) {
         // VA MONO: the fused loop with the saturating filter (valoops.h).
+        const float sat = g < kSatRefG ? g * kInvSatRefG : 1.0f;
         strata_va_back_sat(out, work, n, int(s.mode), &svf_a_.state_, &c1, &svf_b_.state_, &c2,
                            s.pre_drive, s.inv_pre_drive, &amp_.state_,
                            accent_ ? &s.amp_shape_accent : &s.amp_shape, s.drive, gain_,
-                           (target - gain_) * inv_n_);
+                           (target - gain_) * inv_n_, sat);
         (void)env;
     } else {
 #if STRATA_VA_FUSED

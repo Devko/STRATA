@@ -107,8 +107,19 @@ void strata_va_drive_filter(float *restrict work, int n, int mode, enaga_svf *s1
     }
 
 /* The saturating filter (valoops.h, strata_va_back_sat): the same steps, with the resonant
- * stage's first integrator state put through the soft clip after each one. */
-#define VA_SAT(s) ((s).s1 = enaga_soft_clip((s).s1))
+ * stage's first integrator state moved `sat` of the way to enaga_soft_clip of itself after each
+ * one. `sat` is the clip's share of each sample, g / kSatRefG up to 1 (dsp/va.cpp): a clip on the
+ * state every sample adds damping in proportion to the samples a cycle, so at full share a low
+ * cutoff's resonance gave way at a tenth of the level a high one's did. Scaled by g, as the
+ * filter's own damping is, the level where it gives way is the same at every cutoff.
+ * s1 + sat (clip(s1) - s1) is written out as keep s1 + sat c - knee c^3, c the clamped s1
+ * (enaga_soft_clip's own steps): the state's path through the loop is then no longer than the
+ * full clip's was, where the plain form adds a subtract, a multiply and an add to it. */
+#define VA_SAT(s)                                                              \
+    do {                                                                       \
+        const float c_ = enaga_clamp((s).s1, -1.5f, 1.5f);                     \
+        (s).s1 = (keep * (s).s1 + sat * c_) - knee * (c_ * c_ * c_);           \
+    } while (0)
 #define VA_FILTER_LP24_SAT(x, y)                                               \
     do {                                                                       \
         VA_FILTER_LP24(x, y);                                                  \
@@ -137,12 +148,16 @@ void strata_va_drive_filter(float *restrict work, int n, int mode, enaga_svf *s1
                      const enaga_svf_coefficients *c1, enaga_svf *s2,                          \
                      const enaga_svf_coefficients *c2, float pre, float inv_pre,               \
                      enaga_envelope *amp,                                                      \
-                     const enaga_envelope_shape *shape, float drive, float g, float step) {    \
+                     const enaga_envelope_shape *shape, float drive, float g, float step,      \
+                     float sat) {                                                              \
         const enaga_svf_coefficients k1 = *c1, k2 = *c2;                                       \
         enaga_svf t1 = *s1, t2 = *s2;                                                          \
         float l = amp->level;                                                                  \
         int i;                                                                                 \
+        const float keep = 1.0f - sat, knee = sat * (4.0f / 27.0f);                           \
         (void)k1;    /* the 12 dB modes run only the second stage */                          \
+        (void)keep;  /* the linear loops do not clip */                                       \
+        (void)knee;                                                                            \
         switch (amp->stage) {                                                                  \
         case ENAGA_ENV_ATTACK:                                                                 \
         case ENAGA_ENV_DECAY:                                                                  \
@@ -184,16 +199,20 @@ void strata_va_back(float *restrict out, const float *restrict work, int n, int 
     if (n <= 0) return;
     switch (mode) {
     case STRATA_VA_LP24:
-        va_back_lp24(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step);
+        va_back_lp24(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step,
+                     0.0f);
         break;
     case STRATA_VA_LP12:
-        va_back_lp12(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step);
+        va_back_lp12(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step,
+                     0.0f);
         break;
     case STRATA_VA_BP12:
-        va_back_bp12(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step);
+        va_back_bp12(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step,
+                     0.0f);
         break;
     default:
-        va_back_hp12(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step);
+        va_back_hp12(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step,
+                     0.0f);
         break;
     }
 }
@@ -202,20 +221,24 @@ void strata_va_back_sat(float *restrict out, const float *restrict work, int n, 
                         enaga_svf *s1, const enaga_svf_coefficients *c1, enaga_svf *s2,
                         const enaga_svf_coefficients *c2, float pre, float inv_pre,
                         enaga_envelope *amp, const enaga_envelope_shape *shape, float drive,
-                        float gain, float step) {
+                        float gain, float step, float sat) {
     if (n <= 0) return;
     switch (mode) {
     case STRATA_VA_LP24:
-        va_back_lp24_sat(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step);
+        va_back_lp24_sat(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step,
+                         sat);
         break;
     case STRATA_VA_LP12:
-        va_back_lp12_sat(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step);
+        va_back_lp12_sat(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step,
+                         sat);
         break;
     case STRATA_VA_BP12:
-        va_back_bp12_sat(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step);
+        va_back_bp12_sat(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step,
+                         sat);
         break;
     default:
-        va_back_hp12_sat(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step);
+        va_back_hp12_sat(out, work, n, s1, c1, s2, c2, pre, inv_pre, amp, shape, drive, gain, step,
+                         sat);
         break;
     }
 }

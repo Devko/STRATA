@@ -1605,7 +1605,7 @@ float sat_peak(bool sat, int mode, float k, float amplitude, float *out, int n) 
         }
         if (sat) {
             strata_va_back_sat(out + i, work, 16, mode, &a, &c1, &b, &c2, 0.0f, 0.0f, &amp, &shape,
-                               0.01f, 100.0f, 0.0f);
+                               0.01f, 100.0f, 0.0f, 1.0f);
         } else {
             strata_va_back(out + i, work, 16, mode, &a, &c1, &b, &c2, 0.0f, 0.0f, &amp, &shape,
                            0.01f, 100.0f, 0.0f);
@@ -1668,4 +1668,56 @@ TEST(va_only_va_mono_has_the_saturating_filter) {
     wave.prepare(p);
     CHECK(!wave.settings().filter_sat);
     CHECK(!VaSettings::make(p, 48000.0f, 1.0f / 48000.0f).filter_sat);   // what VA POLY shares
+}
+
+// The saturating filter gives way at the same level whatever the cutoff (dsp/va.cpp, kSatRefG).
+// A clip on the band-pass memory every sample damps in proportion to the samples a cycle, so at a
+// low cutoff it took far more of the resonance than at a high one, at the same level: a line's
+// squelch went as its sweep came down, whatever RES said.
+namespace {
+
+// The voice's band-pass, a saw with its fourth harmonic on the cutoff, RES 80, held: the RMS of
+// the last half second, saturating over linear, in dB. By scale the linear filter gives the same
+// level at every cutoff, so any difference between two cutoffs is the clip's.
+float sat_ratio_db(uint8_t cut, float note) {
+    TrackParams p{};
+    for (int i = 0; i < kParams; i++) p.set(i, 64);
+    p.set(1, 100);                                  // BP12: the output is the resonance
+    p.set(2, cut);
+    p.set(3, 80);
+    p.set(8, 127);
+    p.set(9, 0);                                    // no sweep: the cutoff stays put
+    p.set(page_first(Page::asr) + 1, 127);          // SUS: held
+    for (int i = 0; i < 4; i++) p.set(page_first(Page::osc) + i, 0);   // one saw, no sub, no DRV
+    VaSettings s = VaSettings::make(p, 48000.0f, 1.0f / 48000.0f);
+    double sum[2] = {0.0, 0.0};
+    static float out[16], work[16], env[16];
+    for (int sat = 0; sat < 2; sat++) {
+        s.filter_sat = sat == 1;
+        VaVoice v;
+        v.reset();
+        v.set_note(1.0f, false, false);
+        v.set_target(note);
+        v.set_pitch(note);
+        v.gate_on();
+        for (int i = 0; i < 48000; i += 16) {
+            for (float &x : out) x = 0.0f;
+            v.run(s, out, 16, work, env);
+            if (i >= 24000) for (float x : out) sum[sat] += double(x) * double(x);
+        }
+    }
+    return 10.0f * enaga::dsp::log10(float(sum[1] / sum[0]));
+}
+
+}  // namespace
+
+TEST(va_the_saturating_filter_gives_way_at_one_level_at_every_cutoff) {
+    // CUT 47 is 303 Hz and 107 4.78 kHz, 47.7 semitones apart; each note has its fourth harmonic
+    // on its cutoff. With the clip at a full share every sample: -7.0 dB at 303 Hz, -2.1 at
+    // 4.78 kHz.
+    const float low = sat_ratio_db(47, 38.57f);
+    const float high = sat_ratio_db(107, 86.29f);
+    CHECK(low < 0.0f);                  // it still saturates
+    CHECK(high < 0.0f);
+    CHECK(low - high < 1.0f && high - low < 1.0f);
 }
