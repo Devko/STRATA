@@ -133,6 +133,16 @@ constexpr float kResLimitDamp = 0.08f;
 // third of full scale, against 1-2). 0.25 is g at about 3.7 kHz: from there up nothing changes.
 constexpr float kSatRefG = 0.25f;
 constexpr float kInvSatRefG = 1.0f / kSatRefG;
+// DRF, the ANLG page's knob (VaSettings::drift): each oscillator's pitch wanders on its own. The
+// path is a new random point every kDriftSteps control steps (96 x 16 frames, 32 ms) smoothed by
+// a one-pole of kDriftCoef a step (a time constant of 770 steps, 0.26 s): a slow, smooth wander
+// below 1 Hz rather than a vibrato, its points -1 .. 1 but the path itself mostly within +-0.3.
+// kDriftMax scales it at DRF 127: 0.010, a ratio, so DRF 50 (0.0039) wanders about 3 cents peak
+// to peak, an old polysynth's tuning, and DRF 100 twice that, a tape's. On VA POLY the same knob
+// spreads the voices' cutoffs, up to kCutSpreadMax (vapoly.cpp): each voice its own card.
+constexpr float kDriftMax = 0.010f;
+constexpr int kDriftSteps = 96;
+constexpr float kDriftCoef = 0.0013f;
 
 // DRV: the gain into the filter's input clip, 0.6 at 0 (the oscillator sum stays almost clean)
 // to 6 at 127, and how much of it also lifts the post-filter clip.
@@ -532,6 +542,9 @@ VaSettings VaSettings::make(const TrackParams &params, float rate, float inv_rat
     s.level_noise = kLevelNoise * makeup;
     s.accent_osc2 = accent2 * makeup;
     s.accent_noise = kLevelNoiseAccent * makeup;
+    // DRF (the ANLG page, slot 40): the WAVE pair spends the slot on SCN's MOD, so make_wave
+    // takes it back out.
+    s.drift = kDriftMax * params.unit(kScnFirst);
     return s;
 }
 
@@ -546,6 +559,7 @@ VaSettings VaSettings::make_wave(const TrackParams &params, float rate, float in
     p.set(page_first(Page::osc) + 1, 0);
     if (mono) p.set(page_first(Page::osc) + 3, 0);
     VaSettings s = make(p, rate, inv_rate);
+    s.drift = 0.0f;     // slot 40 is SCN's MOD here, and the readers do not drift
 
     s.table = va_wave_table(params.get(0));
     s.position = va_wave_position(params.get(1));
@@ -635,6 +649,17 @@ void VaVoice::gate_on() {
     if (!sounding()) {
         sweep_charge_ = 0.0f;
         sweep_factor_ = 1.0f;
+        // DRF starts its path again from the voice's seed and the note, at a point on it rather
+        // than at 0: a voice starts off in its own place, and the same note on the same voice in
+        // the same place every time, so a pattern's hits do not change from one loop to the next.
+        uint32_t h = (voice_seed_ ^ (uint32_t(int(target_ * 8.0f)) * 0x9E3779B1u)) * 2246822519u;
+        h ^= h >> 13;
+        drift_rng_ = h | 1u;
+        drift1_ = drift_draw();
+        drift2_ = drift_draw();
+        aim1_ = drift_draw();
+        aim2_ = drift_draw();
+        drift_left_ = kDriftSteps;
     }
     amp_.gate_on();        // from the level it is at: resetting it under a note is a click
     fenv_.gate_on(true);   // the sweep always starts from closed, however loud the old note was
@@ -646,6 +671,13 @@ void VaVoice::gate_on() {
         scan_to_ = -1.0f;      // the random modes draw their first frame on the first step
         scan_left_ = -1;       // and every mode works its shape out afresh
     }
+}
+
+float VaVoice::drift_draw() {
+    drift_rng_ ^= drift_rng_ << 13;
+    drift_rng_ ^= drift_rng_ >> 17;
+    drift_rng_ ^= drift_rng_ << 5;
+    return float(int32_t(drift_rng_)) * (1.0f / 2147483648.0f);
 }
 
 // SCN's shape at `phase`, 0-1, after CRV (va.cpp's header, "SCN"). The random modes draw from
@@ -764,10 +796,30 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
         dt2_ = clamp(dt0_ * s.ratio2, 1e-5f, 0.45f);
         inv2_ = reciprocal(dt2_);
     }
-    const float dt1 = dt1_;
-    const float inv1 = inv1_;
-    const float dt2 = dt2_;
-    const float inv2 = inv2_;
+    float dt1 = dt1_;
+    float inv1 = inv1_;
+    float dt2 = dt2_;
+    float inv2 = inv2_;
+    float dt_sub = 0.5f * dt0_, inv_sub = 2.0f * inv0_;
+    // DRF: each oscillator off by its own slowly wandering ratio, the sub following OSC 1 (it is
+    // OSC 1 divided down). At most 0.01, so dt (1 + d) and inv_dt (1 - d) agree to d^2, 1e-4,
+    // and inv_dt only scales the band-limiting step: six multiplies a control step, no reciprocal.
+    if (s.drift > 0.0f) {
+        if (--drift_left_ <= 0) {
+            aim1_ = drift_draw();
+            aim2_ = drift_draw();
+            drift_left_ = kDriftSteps;
+        }
+        drift1_ += kDriftCoef * (aim1_ - drift1_);
+        drift2_ += kDriftCoef * (aim2_ - drift2_);
+        const float a = s.drift * drift1_, b = s.drift * drift2_;
+        dt1 *= 1.0f + a;
+        inv1 *= 1.0f - a;
+        dt2 *= 1.0f + b;
+        inv2 *= 1.0f - b;
+        dt_sub *= 1.0f + a;
+        inv_sub *= 1.0f - a;
+    }
 
     // Accent opens the filter two ways: the base cutoff lifts, and the sweep above it reaches
     // further. No key tracking on the monos, deliberately -- the machine this follows has a
@@ -819,6 +871,12 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
     }
     if (track_ != 1.0f) {
         g *= track_;
+        if (g > kMaxG) g = kMaxG;
+    }
+    // DRF's voice cards (VA POLY): each voice's cutoff its own fixed fraction off the knob's,
+    // after the shared cache, which every voice of a chord still reads.
+    if (s.cut_spread > 0.0f) {
+        g *= 1.0f + s.cut_spread * cut_unit_;
         if (g > kMaxG) g = kMaxG;
     }
 
@@ -874,7 +932,7 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
         osc1_.render_add(work, n, s.wave, dt1, inv1, s.level_osc1, s.width);
         if (s.osc2 == VaOsc2::detune) osc2_.render_add(work, n, s.wave, dt2, inv2, level2, s.width);
     }
-    if (s.level_sub > 0.0f) sub_.render_add(work, n, Wave::triangle, 0.5f * dt0_, 2.0f * inv0_, s.level_sub);
+    if (s.level_sub > 0.0f) sub_.render_add(work, n, Wave::triangle, dt_sub, inv_sub, s.level_sub);
     rng_.add_noise(work, n, noise);
 
     float target = s.out_gain * (kVelocityFloor + (1.0f - kVelocityFloor) * velocity_) *

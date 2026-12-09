@@ -9,6 +9,7 @@
 #include "check.hpp"
 
 #include <cstring>
+#include <initializer_list>
 
 #include <enaga/abi.h>
 
@@ -1720,4 +1721,130 @@ TEST(va_the_saturating_filter_gives_way_at_one_level_at_every_cutoff) {
     CHECK(low < 0.0f);                  // it still saturates
     CHECK(high < 0.0f);
     CHECK(low - high < 1.0f && high - low < 1.0f);
+}
+
+// --- DRF, the ANLG page's drift (dsp/va.cpp, kDriftMax) --------------------------------------
+
+namespace {
+
+// The pitch of a nearly pure tone, in cents against `hz`, over windows of `window` samples:
+// upward zero crossings found to a fraction of a sample by linear interpolation, then the cycles
+// between a window's first and last crossing over the time they took. Returns the windows filled.
+int pitch_trace(const float *x, int n, int window, float hz, float *cents, int most) {
+    int filled = 0;
+    for (int w = 0; w < most && (w + 1) * window <= n; w++) {
+        float first = -1.0f, last = -1.0f;
+        int cycles = -1;
+        for (int i = w * window + 1; i < (w + 1) * window; i++) {
+            if (x[i - 1] < 0.0f && x[i] >= 0.0f) {
+                const float at = float(i - 1) + x[i - 1] / (x[i - 1] - x[i]);
+                if (first < 0.0f) first = at;
+                last = at;
+                cycles++;
+            }
+        }
+        if (cycles < 2) break;
+        const float measured = float(cycles) * kRate / (last - first);
+        cents[filled++] = 1200.0f * enaga::dsp::log2(measured / hz);
+    }
+    return filled;
+}
+
+// A saw with no sub, the 24 dB low-pass just over its fundamental: close enough to a sine that
+// its zero crossings are its period's.
+TrackParams drift_patch(uint8_t drf) {
+    TrackParams p = patch();
+    p.set(kMod, kLp24);
+    p.set(kCut, 50);                  // 35 Hz x 2^(8.42 x 50/127) = 350 Hz
+    p.set(kOscFirst + 2, 0);          // no sub
+    p.set(kScnFirst, drf);
+    return p;
+}
+
+float spread(const float *x, int n) {
+    float lo = x[0], hi = x[0];
+    for (int i = 1; i < n; i++) {
+        lo = x[i] < lo ? x[i] : lo;
+        hi = x[i] > hi ? x[i] : hi;
+    }
+    return hi - lo;
+}
+
+}  // namespace
+
+TEST(va_drf_0_holds_the_pitch_and_up_it_wanders_a_few_cents_slowly) {
+    const int blocks = blocks_for(1.9f);
+    const int from = int(0.1f * kRate);
+    const int window = int(0.1f * kRate);
+    const float hz = 440.0f * enaga::dsp::semitones(60.0f - 69.0f);
+    float still[18], low[18], high[18];
+    int counts[3] = {};
+    const uint8_t knobs[3] = {0, 50, 127};
+    float *traces[3] = {still, low, high};
+    for (int k = 0; k < 3; k++) {
+        const TrackParams p = drift_patch(knobs[k]);
+        VaMono va;
+        va.init(kRate);
+        va.prepare(p);
+        va.trigger(hit(60));
+        clear(g_a, blocks * kBlk);
+        render(va, p, g_a, blocks);
+        CHECK_NEAR(va.settings().drift, 0.010f * float(knobs[k]) / 127.0f, 1e-6f);
+        counts[k] = pitch_trace(g_a + from, blocks * kBlk - from, window, hz, traces[k], 18);
+        CHECK_EQ(counts[k], 18);
+    }
+    // In tune at 0 (the noise and the window's ends move a crossing by a fraction of a sample).
+    CHECK(spread(still, 18) < 0.6f);
+    for (int w = 0; w < 18; w++) CHECK(still[w] < 0.5f && still[w] > -0.5f);
+    // DRF 50: a few cents of wander, as an old polysynth's tuning; 127 more, never a detune.
+    CHECK(spread(low, 18) > 1.2f && spread(low, 18) < 6.0f);      // 2.7 when written
+    CHECK(spread(high, 18) > 3.5f && spread(high, 18) < 15.0f);   // 6.7
+    CHECK(spread(high, 18) > spread(low, 18));
+    // Slowly: a tenth of a second moves the pitch by much less than the whole wander, so it is a
+    // drift and not a vibrato.
+    float step = 0.0f;
+    for (int w = 1; w < 18; w++) {
+        const float d = high[w] - high[w - 1];
+        step = d > step ? d : (-d > step ? -d : step);
+    }
+    CHECK(step < 0.6f * spread(high, 18));
+}
+
+TEST(va_drf_restarts_its_path_with_each_note_so_a_pattern_repeats) {
+    // Two hits of the same note, each from silence, on the same voice: the same wander. The
+    // noise stream has moved on between them, so the pitch is compared, not the samples.
+    const TrackParams p = drift_patch(127);
+    const int blocks = blocks_for(0.8f);
+    const int window = int(0.1f * kRate);
+    const int from = int(0.05f * kRate);
+    const float hz = 440.0f * enaga::dsp::semitones(60.0f - 69.0f);
+    VaMono va;
+    va.init(kRate);
+    float first[7], second[7], other[7];
+    for (float *trace : {first, second}) {
+        va.prepare(p);
+        va.trigger(hit(60));
+        clear(g_a, blocks * kBlk);
+        render(va, p, g_a, blocks);
+        CHECK_EQ(pitch_trace(g_a + from, blocks * kBlk - from, window, hz, trace, 7), 7);
+        // Let it die away, so the next hit starts from silence.
+        va.kill_all();
+        clear(g_b, kCapture);
+        render(va, p, g_b, blocks_for(0.1f));
+        CHECK(!va.active());
+    }
+    for (int w = 0; w < 7; w++) CHECK_NEAR(first[w], second[w], 0.3f);
+    // Another note takes another path.
+    va.prepare(p);
+    va.trigger(hit(62));
+    clear(g_a, blocks * kBlk);
+    render(va, p, g_a, blocks);
+    CHECK_EQ(pitch_trace(g_a + from, blocks * kBlk - from, window,
+                         440.0f * enaga::dsp::semitones(62.0f - 69.0f), other, 7), 7);
+    float apart = 0.0f;
+    for (int w = 0; w < 7; w++) {
+        const float d = other[w] - first[w];
+        apart = d > apart ? d : (-d > apart ? -d : apart);
+    }
+    CHECK(apart > 0.5f);
 }

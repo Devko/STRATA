@@ -154,6 +154,8 @@ void factory_kit(Kit &kit) {
     // Hz (SUB 80, a little less), CUT 58, FDE 45 (the sweep's own 130 ms) and DRV 30 for the top.
     set(kit.tracks[kBass], {64, 40, 58, 56}, {46, 72, 18, 127});
     set_osc(kit.tracks[kBass], {0, 0, 80, 30});
+    // DRF 30 (the ANLG page): the oscillator's slow wander, as ROLL's (2026-12-09).
+    kit.tracks[kBass].params[kKitScnFirst] = 30;
 
     // CHORD (VA POLY): a dub stab. MOD 70 is the 12 dB low-pass, CUT 70 = 870 Hz, a short
     // decay (DEC 66: 15 ms * 2^(7.32 * 0.52) = 210 ms) with some envelope, and DET 28 to spread
@@ -163,6 +165,8 @@ void factory_kit(Kit &kit) {
     // against the library's stabs; now no sub, CUT 78 (1 kHz), a little drive, TON 78 (52 Hz).
     set(kit.tracks[kChord], {64, 70, 78, 36}, {66, 56, 28, 93});
     set_osc(kit.tracks[kChord], {0, 0, 0, 30});   // a saw a voice
+    // DRF 40: each voice drifts and has its own cutoff, a chord of six boards (STAB's, 2026-12-09).
+    kit.tracks[kChord].params[kKitScnFirst] = 40;
     kit.tracks[kChord].params[kSna] = 72;
     kit.tracks[kChord].params[kSnb] = 64;
 

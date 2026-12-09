@@ -486,6 +486,9 @@
                         case 2: add("HALF NASAL: BRASS"); break;
                         default: add("DBL  GLASSY: METAL"); break;
                     }
+                } else if (machine_reads_drift(id)) {
+                    add("DRF  SLOW OSC DRIFT");
+                    if (id == uint8_t(MachineId::va_poly)) add("EACH VOICE OWN CUTOFF");
                 } else if (!machine_reads_scn(id)) {
                     add("NOT ON THIS MACHINE");
                 } else if (va_scan_mode(kit.v[kScnFirst]) == ScanMode::off) {

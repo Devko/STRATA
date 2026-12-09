@@ -293,11 +293,17 @@ constexpr bool machine_is_wave(uint8_t id) {
 }
 // The SCN page (the wavetable scan) is the WAVE pair's alone.
 constexpr bool machine_reads_scn(uint8_t id) { return machine_is_wave(id); }
-// Does this machine have the page at all, as the scan or as KICK's TAPS (dsp/kick.hpp)? What
-// shows, names, saves and presets the page's bytes asks here.
-// FM4's is OPS, with one knob so far: WAV, the modulator pair's wave (dsp/fm.hpp).
+// The VA pair's ANLG page, in the SCN slots: DRF, the oscillators' drift and (VA POLY) the
+// voices' cutoff spread, on slot 40 (dsp/va.cpp); the other three are free.
+constexpr bool machine_reads_drift(uint8_t id) {
+    return id == uint8_t(MachineId::va_mono) || id == uint8_t(MachineId::va_poly);
+}
+// Does this machine have the page at all, as the scan, as KICK's TAPS (dsp/kick.hpp) or as the
+// VAs' ANLG? What shows, names, saves and presets the page's bytes asks here.
+// FM4's is OPS: WAV, the modulator pair's wave, and ACC (dsp/fm.hpp).
 constexpr bool machine_has_scn_page(uint8_t id) {
-    return machine_reads_scn(id) || machine_is_kick(id) || id == uint8_t(MachineId::fm);
+    return machine_reads_scn(id) || machine_is_kick(id) || id == uint8_t(MachineId::fm) ||
+           machine_reads_drift(id);
 }
 // FM4's WAV is a number like SCN's MOD, in the same slot: SIN SIN2 HALF DBL.
 constexpr int kKitFmWaves = 4;                               // static_asserted in dsp/fm.hpp

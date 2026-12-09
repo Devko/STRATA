@@ -587,6 +587,7 @@ const char *page_name_on(Page page, uint8_t machine) {
     if (machine_is_kick(machine) && page == Page::osc) return "TAIL";
     if (machine_is_kick(machine) && page == Page::scn) return "TAPS";
     if (machine_is_fm(machine) && page == Page::scn) return "OPS";
+    if (machine_reads_drift(machine) && page == Page::scn) return "ANLG";
     return page_name(page);
 }
 // KICK's PNCH page's encoder names.
@@ -601,6 +602,9 @@ constexpr const char *kKickTapNames[kScnParams] = {"TAP", "TDV", "TFB", "TDC"};
 // FM4's OPS page's (the SCN slots too): the modulator pair's wave and the accent's lift of the
 // index (dsp/fm.hpp); two are free.
 constexpr const char *kFmOpsNames[kScnParams] = {"WAV", "ACC", "---", "---"};
+// The VAs' ANLG page's (the SCN slots): DRF, the oscillators' drift and VA POLY's voice cutoffs
+// (dsp/va.cpp); three are free.
+constexpr const char *kVaAnlgNames[kScnParams] = {"DRF", "---", "---", "---"};
 
 // The ASR page's encoder names (dsp/va.cpp's table). Only the VAs read the page; on any other
 // machine its four slots show "---".

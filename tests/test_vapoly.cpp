@@ -17,6 +17,7 @@
 #include "check.hpp"
 
 #include <cstring>
+#include <initializer_list>
 
 #include <enaga/abi.h>
 
@@ -1554,4 +1555,48 @@ TEST(vapoly_key_tracking_leaves_middle_c_and_below_alone) {
     render(high, p, g_b, blocks);
     CHECK(energy(g_a, n) > 0.0f);
     CHECK(std::memcmp(g_a, g_b, sizeof(float) * size_t(n)) == 0);
+}
+
+// --- DRF's voice cards (dsp/vapoly.cpp, kCutSpreadMax) ---------------------------------------
+
+// DRF spreads the voices' cutoffs, each its own fixed fraction, and at 0 there is no spread.
+// WAVE POLY spends the slot on SCN's MOD, so it never drifts or spreads. A chord with the spread
+// is about as loud as one without: the cards sit either side of the knob.
+TEST(vapoly_drf_spreads_the_voices_cutoffs_and_keeps_a_chord_level) {
+    TrackParams p = patch();
+    p.set(kMod, kLp24);
+    p.set(kCut, 60);
+    p.set(kOscFirst + 2, 0);
+    VaPoly flat, cards;
+    flat.init(kRate);
+    cards.init(kRate);
+    p.set(kScnFirst, 0);
+    flat.prepare(p);
+    CHECK_EQ(flat.settings().cut_spread, 0.0f);
+    CHECK_EQ(flat.settings().drift, 0.0f);
+    TrackParams q = p;
+    q.set(kScnFirst, 127);
+    cards.prepare(q);
+    CHECK_NEAR(cards.settings().cut_spread, 0.30f, 1e-6f);
+    CHECK_NEAR(cards.settings().drift, 0.010f, 1e-6f);
+
+    VaPoly wave;
+    wave.set_wave(true);
+    wave.init(kRate);
+    wave.prepare(q);
+    CHECK_EQ(wave.settings().cut_spread, 0.0f);
+    CHECK_EQ(wave.settings().drift, 0.0f);
+
+    const int blocks = blocks_for(0.5f);
+    clear(g_a, blocks * kBlk);
+    clear(g_b, blocks * kBlk);
+    for (uint8_t note : {48, 55, 60, 63, 67, 70}) {
+        flat.trigger(hit(note));
+        cards.trigger(hit(note));
+    }
+    render(flat, p, g_a, blocks);
+    render(cards, q, g_b, blocks);
+    const float ratio = energy(g_b, blocks * kBlk) / energy(g_a, blocks * kBlk);
+    CHECK(ratio > 0.7f && ratio < 1.4f);        // within 1.5 dB
+    CHECK(first_difference(g_a, g_b, blocks * kBlk) >= 0);
 }

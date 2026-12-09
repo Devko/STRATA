@@ -473,6 +473,7 @@
         if (index >= kScnFirst) {
             if (machine_is_kick(engine_.machine_id(track))) return kKickTapNames[index - kScnFirst];
             if (machine_is_fm(engine_.machine_id(track))) return kFmOpsNames[index - kScnFirst];
+            if (machine_reads_drift(engine_.machine_id(track))) return kVaAnlgNames[index - kScnFirst];
             if (!machine_reads_scn(engine_.machine_id(track))) return "---";
             return kScnNames[index - kScnFirst];
         }
@@ -692,6 +693,11 @@
         if (index == 3 && engine_.machine_id(selected_) == uint8_t(MachineId::sample) &&
             slices_man(selected_)) {
             append(out, "MAN");
+            return;
+        }
+        // The VAs' DRF: OFF at 0, the oscillators in tune.
+        if (index == kScnFirst && machine_reads_drift(engine_.machine_id(selected_)) && value == 0) {
+            append(out, "OFF");
             return;
         }
         // MIX: OFF at 0 for WID, CHO and SLP as MIXER shows them; WID on a POLY track with U

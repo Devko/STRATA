@@ -47,7 +47,8 @@ struct SoundPreset {
     uint8_t asr[4];          // 24-27: ATK SUS REL FSU, written on the machines that read ASR
     uint8_t osc[4];          // 28-31: the OSC page (WAV OS2 SUB DRV on a VA), the same
     // 40-43: the WAVE pair's SCN page (MOD SPD END CRV). Left out (all 0) is a preset that scans
-    // nothing, which writes kKitScnDefault.
+    // nothing, which writes kKitScnDefault. On FM4 its OPS (WAV ACC) and on the VAs their ANLG
+    // (DRF), written as they stand: left out is 0.
     uint8_t scn[4] = {};
 };
 

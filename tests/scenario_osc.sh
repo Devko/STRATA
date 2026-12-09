@@ -2,7 +2,9 @@
 # OSC emulator scenario: EDIT's eighth page, the VA machines' oscillators and drive (WAV OS2 SUB
 # DRV), draws on the C674x with the real font, on a drum track ("NOT ON THIS MACHINE") and on VA
 # POLY, and the reworked VA voice (new resonance curve and limiter, factory BASS and CHORD on the
-# OSC page) keeps the default beat inside the load target.
+# OSC page) keeps the default beat inside the load target. One more press reaches the VAs' ANLG
+# page (DRF, dsp/va.cpp), past the two empty pages; the factory BASS and CHORD drift (DRF 30 and
+# 40), so the load figure is the beat with it on.
 #
 # This scenario presses keys only (docs/HANDOFF.md, section 2, on what --turn could add), so it does
 # not turn OS2 to sync or DRV up: the worst-case voice is measured by the temporary factory edit in
@@ -18,7 +20,7 @@ cd "$(dirname "$0")/.."
 # shellcheck source=tools/env.sh
 source tools/env.sh
 
-CYCLES=900000000
+CYCLES=950000000
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -40,14 +42,14 @@ STAGE="$ENAGA_BUILD/stage/STRATA"
 mkdir -p "$ENAGA_BUILD"
 LOG="$ENAGA_BUILD/scenario_osc.log"
 
-echo "running the emulator for $CYCLES cycles: play, EDIT to OSC on track 1, then on track 7 ..."
+echo "running the emulator for $CYCLES cycles: play, EDIT to OSC and ANLG on track 7 ..."
 python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
     --key 22@300000000 \
     --key 28@360000000 \
     --key 25@400000000 --key 25@430000000 --key 25@460000000 --key 25@490000000 \
     --key 25@520000000 --key 25@550000000 \
     --key 9@600000000 --key 9@640000000 --key 9@680000000 --key 9@720000000 \
-    --key 9@760000000 --key 9@800000000 --key 9@840000000 \
+    --key 9@760000000 --key 9@800000000 --key 9@840000000 --key 9@880000000 \
     > "$LOG" 2>&1 || {
     echo "FAIL: emulate.py exited non-zero" >&2
     tail -30 "$LOG" >&2
@@ -89,8 +91,9 @@ check("scr EDIT SRC" in screens, "EDIT opened on SRC", f"screens={screens}")
 check("scr EDIT ARP" in screens, "five selection presses passed the ARP page", f"screens={screens}")
 check("scr EDIT ENV" in screens, "a sixth reached the ASR page", f"screens={screens}")
 check("scr EDIT OSC" in screens, "a seventh reached the OSC page", f"screens={screens}")
-check(screens and screens[-1] == "scr EDIT OSC",
-      "on track 7, VA POLY (the DOWN presses first: a drum's OSC is stepped over)", f"screens={screens}")
+check(screens and screens[-1] == "scr EDIT ANLG",
+      "an eighth reached ANLG on track 7, VA POLY (the DOWN presses first: a drum's OSC is "
+      "stepped over)", f"screens={screens}")
 
 blocks = report.get("audio_blocks", 0)
 check(blocks > 1000, "audio ran throughout", f"blocks={blocks}")

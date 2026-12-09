@@ -353,6 +353,21 @@ A project saved before the page existed loads `SAW OFF 102 000`: its VAs keep th
 but lose the old voice's fixed synced pulse, so they sound a little rounder and darker than they
 did. Turn OS2 to 114 (`S+19`) for something close to the old bite.
 
+### Analog drift: the ANLG page
+
+After OSC, past two empty pages, **VA MONO** and **VA POLY** have **ANLG**, with one knob so far:
+
+- **A, DRF**: drift. Each oscillator's pitch wanders on its own, slowly and smoothly, a little
+  under a second a swing: about 3 cents at 50, as an old polysynth's tuning moves, twice that at
+  100, closer to a tape's. Two detuned oscillators beat unevenly rather than in a fixed rhythm,
+  and a held chord breathes. On **VA POLY** each voice also gets its own cutoff, up to 12% either
+  side of CUT at 50 and 30% at 127, as each voice card of an old polysynth sounded a little
+  different. `OFF` (0) holds every oscillator in tune and every voice alike.
+
+Each note starts its wander from the same place on the same voice, so a pattern sounds the same
+every time round. The SOUNDS presets set DRF to suit them: a little on the acid lines and the sub,
+most on the pads, strings and drones. A project saved before the page existed loads `OFF`.
+
 ### Patterns, banks and the project
 
 <p><img src="screens/project.png" width="256" alt="PROJECT: bank A's sixteen slots"></p>

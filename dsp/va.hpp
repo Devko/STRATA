@@ -235,6 +235,15 @@ struct VaSettings {
     // oscillators are tuned, so it moves a held note too. 0 adds exactly nothing, bit for bit.
     // The MACHINE sets it, after make, for the same reason as the glide.
     float pitch_mod = 0.0f;
+
+    // DRF (the ANLG page, slot 40; the engine review of 2026-12-09): each oscillator's pitch
+    // wanders on its own, scaled by `drift` (a ratio: 0.0039 at DRF 50 wanders about 3 cents peak
+    // to peak), slowly, on a path each note restarts from the voice's seed and its note, so every
+    // hit of a pattern is the same hit. `cut_spread` puts each voice's cutoff its own fixed
+    // fraction off the knob's (VA POLY, which sets it after make). 0 and 0 are the voice as it
+    // was, bit for bit; the WAVE pair keeps both at 0.
+    float drift = 0.0f;
+    float cut_spread = 0.0f;
 };
 
 // --- one voice ------------------------------------------------------------
@@ -335,7 +344,13 @@ public:
     // Each voice of a polyphonic machine needs its own noise stream. Six voices sharing one
     // seed would add six copies of the same signal coherently -- six times one voice's noise
     // instead of the root of six, and correlated rather than noise.
-    void seed(uint32_t value) { rng_ = enaga::dsp::Random(value); }
+    void seed(uint32_t value) {
+        rng_ = enaga::dsp::Random(value);
+        voice_seed_ = value;
+        uint32_t h = value * 2654435761u;
+        h ^= h >> 15;
+        cut_unit_ = float(int32_t(h)) * (1.0f / 2147483648.0f);   // -1 .. 1, this voice's own
+    }
 
     void set_note(float velocity, bool accent, bool slide);
     // The scan's 0-1 travel as of the last slice, for tests and the screen.
@@ -403,6 +418,16 @@ private:
     // rest, and carries from note to note, so a run of accents climbs (va.cpp, "ACC").
     float sweep_charge_ = 0.0f;
     float sweep_factor_ = 1.0f;         // semitones(sweep_semis x charge) as last worked out
+
+    // DRF (VaSettings::drift): the two oscillators' wander, -1 .. 1, the points each glides to,
+    // the control steps to the next point, and the generator, which gate_on restarts from the
+    // voice's seed and the note.
+    uint32_t voice_seed_ = 0x1F3B9A7Du;
+    uint32_t drift_rng_ = 1u;
+    float drift1_ = 0.0f, drift2_ = 0.0f, aim1_ = 0.0f, aim2_ = 0.0f;
+    int drift_left_ = 0;
+    float cut_unit_ = 0.0f;             // the voice's place in cut_spread, -1 .. 1
+    float drift_draw();
 
     // The oscillators' increments and their reciprocals, as of the last control step, and the
     // pitch and rate they came from. A held note does not glide -- VA POLY never does, VA MONO

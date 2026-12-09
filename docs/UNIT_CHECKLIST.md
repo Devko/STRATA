@@ -3954,3 +3954,18 @@ edit not saved yet (note which).
   fast: a tremolo without a buzz. `____`
 - A GRAIN track, STUTTR on every step: no click on each retrigger. `____`
 
+
+**W140. The engine review's sound picks (10 min).** A01 playing, headphones.
+- HALL: send the chord to it, DMP 104, DEC 100: the tail stays full and long, dark on top, no
+  low rumble alone. SIZ 0 against 120: about the same loudness. `____`
+- The classic delay with FBK up: the repeats thin out in the lows as they darken; ROUTE LCT 0
+  brings the lows back. `____`
+- The chorus (CHO send on the chord, RAT 0.5 Hz, DEP 64): a wide, steady shimmer, no pitch
+  wobble. `____`
+- MASTER CMP from 0 to 127: the beat pumps a little more and holds together; CLP up: louder and
+  rounder, never crackling. An older project sounds as loud as it did. `____`
+- An insert DRV on the bass, 40 then 110: quiet notes come through clean, loud ones warm up.
+  `____`
+- Track 7 (VA POLY), EDIT past OSC to ANLG: DRF reads 40. A held MIN7 chord, DRF 0 then 100: the
+  chord starts to breathe and the voices differ a little in brightness; 0 is still and even.
+  Track 6 (VA MONO) DRF 100 on a held note: a slow, gentle wander, no vibrato. `____`

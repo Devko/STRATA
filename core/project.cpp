@@ -75,8 +75,9 @@
 //         off, the defaults)
 //     lfo slow (id 18), 8 x 1 byte: KitTrack::lfo_slow, 0-2 (absent: x1); then one byte, the
 //         machine pages' generation: 1 (kKitDrumPagesPerc) PERC's NOIS page is real, 2
-//         (kKitPagesFmWave) FM4's WAV too, 3 (kKitPagesFmAccent) FM4's ACC too. A section that stops before it is a kit from before
-//         NOIS; a kit below a page's generation opens with that page at 0
+//         (kKitPagesFmWave) FM4's WAV too, 3 (kKitPagesFmAccent) FM4's ACC too, 4
+//         (kKitPagesVaDrift) the VAs' DRF too. A section that stops before it is a kit from
+//         before NOIS; a kit below a page's generation opens with that page at 0
 //     zones (id 19), only in a kit that has zones, variable length: the track count (8), the
 //         record size (126), then per track a zone count 0-16 and its 126-byte records (path,
 //         START, END, LVL, TUN, MODE, CHK, GAIN, FLAGS; core/project.hpp, kSectionKitZones).
@@ -470,7 +471,11 @@ constexpr uint8_t kKitPagesFmWave = 2;
 // 3: FM4 reads the page's second slot as ACC, the accent's lift of the index (2026-11-30). Every
 // FM4 track from before it holds SCN's default SPD there (28), which would now brighten its accents.
 constexpr uint8_t kKitPagesFmAccent = 3;
-constexpr uint8_t kKitPagesWritten = kKitPagesFmAccent;
+// 4: VA MONO and VA POLY read the page's first slot as DRF, the ANLG page's drift (2026-12-09). A
+// VA track from before it holds SCN's default MOD there (0), or the scan mode a WAVE machine
+// left on the track, which would now drift its oscillators a little.
+constexpr uint8_t kKitPagesVaDrift = 4;
+constexpr uint8_t kKitPagesWritten = kKitPagesVaDrift;
 constexpr uint32_t kKitLfoSlowWritten = kKitLfoSlowBytes + kKitDrumPagesBytes;
 constexpr uint32_t kKitLfoSlowOffset = kKitSlapOffset + kKitSlapBytes;
 constexpr uint32_t kKitTotalBytes = kHeaderBytes + kKitLfoSlowOffset + kKitLfoSlowWritten;
@@ -1678,6 +1683,13 @@ SerializeResult kit_read(Kit &kit, const uint8_t *buffer, uint32_t size) {
         for (int t = 0; t < kTracks; t++) {
             KitTrack &track = kit.tracks[t];
             if (machine_is_fm(track.machine)) track.params[kKitScnFirst + 1] = 0;
+        }
+    }
+    // And from before the VAs' DRF: oscillators that hold their pitch.
+    if (drum_pages < kKitPagesVaDrift) {
+        for (int t = 0; t < kTracks; t++) {
+            KitTrack &track = kit.tracks[t];
+            if (machine_reads_drift(track.machine)) track.params[kKitScnFirst] = 0;
         }
     }
     // MIX's four parameter bytes are the fields read above (no section of their own).

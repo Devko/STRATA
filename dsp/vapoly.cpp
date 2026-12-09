@@ -82,6 +82,10 @@ using enaga::dsp::clamp;
 constexpr float kKeyTrack = 0.75f;
 
 constexpr float kDetuneSemis = 0.25f;
+// DRF's voice cards (dsp/va.cpp, kDriftMax): each voice's cutoff a fixed fraction off the knob's,
+// its own, up to 30% at DRF 127 (12% at 50, two semitones either way). The voices of a chord then
+// sound like six slightly different boards rather than one copied six times.
+constexpr float kCutSpreadMax = 0.30f;
 
 // Per-slot offsets, in units of DET. Slot 0 is exactly in tune, because the allocator hands out
 // free voices in order and so a single note -- a melody on this machine, or the root of a
@@ -172,6 +176,7 @@ void VaPoly::prepare(const TrackParams &params) {
     pos_base_ = settings_.position;
     if (pos_mod_ != 0.0f) settings_.position = pos_base_ + pos_mod_;
     settings_.key_track = kKeyTrack;
+    settings_.cut_spread = wave_ ? 0.0f : kCutSpreadMax * params.unit(kScnFirst);
 
     // Everything in the filter cache was derived from the settings that have just been replaced,
     // so it goes with them. This is the ONE thing that has to happen for a stale coefficient to

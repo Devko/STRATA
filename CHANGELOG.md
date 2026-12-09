@@ -38,6 +38,11 @@ the project file format or the controls.
   POLY) drives the sound after the voice's filter, for the bite of a stab or a lead. ACC (AMP,
   knob B, on VA MONO and WAVE MONO) is the acid box's accent sweep: accented notes swell the
   filter, and a run of accents climbs higher each time. Both are 0 in every existing project.
+- **DRF, analog drift on the VAs.** A new EDIT page, ANLG, on VA MONO and VA POLY: DRF lets
+  each oscillator's pitch wander slowly by a few cents, and on VA POLY gives each voice its own
+  cutoff, as an old polysynth's voice cards did. A held chord breathes and detuned saws beat
+  unevenly. Each note starts its wander from the same place, so a pattern repeats exactly. The
+  SOUNDS presets and the factory bass and chord set it; existing projects load it off.
 
 ### Changed
 

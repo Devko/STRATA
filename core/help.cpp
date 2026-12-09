@@ -850,6 +850,15 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
                 add_row(rows, count, "ACC: ACCENTS BRIGHTER");
                 break;
             }
+            if (machine_reads_drift(place.machine)) {
+                add_row(rows, count, "DRF: SLOW OSC DRIFT");
+                add_row(rows, count, "DRF 50  A FEW CENTS");
+                if (place.machine == uint8_t(MachineId::va_poly)) {
+                    add_row(rows, count, "EACH VOICE OWN CUTOFF");
+                }
+                add_row(rows, count, "DRF 0  IN TUNE");
+                break;
+            }
             add_row(rows, count, "POS TO END EACH NOTE");
             add_row(rows, count, "MOD OFF FWD REV LOOP");
             add_row(rows, count, "LREV PING RET SINE");
@@ -890,6 +899,7 @@ void edit_title(const char *screen, const HelpPlace &place, char title[kHelpChar
                        : page == 7 && machine_is_kick(place.machine)             ? "TAIL"
                        : page == kScanHelpPage && machine_is_kick(place.machine) ? "TAPS"
                        : page == kScanHelpPage && machine_is_fm(place.machine)   ? "OPS"
+                       : page == kScanHelpPage && machine_reads_drift(place.machine) ? "ANLG"
                                                                                  : kEditPageNames[page];
     Line(title).add(screen).add(" ").add(name).add(" ").add(machine_name(place.machine));
 }
@@ -1153,6 +1163,7 @@ const char *help_param_words(uint8_t machine, int index) {
                 return taps[slot];
             }
             if (machine_is_fm(machine)) return slot == 0 ? "MODULATOR WAVE" : slot == 1 ? "ACCENT TO INDEX" : "";
+            if (machine_reads_drift(machine)) return slot == 0 ? "ANALOG DRIFT" : "";
             return machine_reads_scn(machine) ? kScnWords[slot] : "";
         case kMixHelpPage: return kMixWords[slot];
         default: return "";
