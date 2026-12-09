@@ -217,10 +217,28 @@ public:
     // rename. False with no card or one already queued. take_starters_message says how it went.
     bool request_starters();
 
-    // A rename, a delete or ADD STARTERS asked for and not finished.
+    // The sample pack the Enaga Apps page installs (core/samplepack.hpp) out of its packs in
+    // <data folder>/PACKS into /SAMPLES/STRATA: one WAV at a time, a chunk per pass, through the
+    // copy that COLLECT uses. A WAV already there at its full size is left as it is; one of
+    // another size (a copy a pulled card cut short) is written over. Every pack must be there
+    // at its size first, or nothing is written: NO SAMPLE PACK when none is. Queued behind a
+    // save, like ADD STARTERS. False with no card or one already queued. take_samples_message
+    // says how it went.
+    bool request_samples();
+
+    // A rename, a delete, ADD STARTERS or ADD SAMPLES asked for and not finished.
     bool project_op_pending() const {
         return op_pending_ != Op::none || job_ == Job::project_rename ||
-               job_ == Job::project_delete || starters_pending_ || job_ == Job::starters;
+               job_ == Job::project_delete || starters_pending_ || job_ == Job::starters ||
+               samples_pending_ || job_ == Job::samples;
+    }
+
+    // What ADD SAMPLES did, once it is done: ADDED 201 SAMPLES, ADDED 3 198 THERE, SAMPLES ALL
+    // THERE, NO SAMPLE PACK or SAMPLES FAILED <why>. Handed out once; nullptr when nothing new.
+    const char *take_samples_message() {
+        const char *m = samples_message_;
+        samples_message_ = nullptr;
+        return m;
     }
 
     // What ADD STARTERS did, once it is done: ADDED 10 STARTERS, ADDED 3 7 THERE, STARTERS ALL
@@ -734,6 +752,7 @@ private:
         collect,           // copying the kit's samples into the project folder, a chunk per pass
         prep_write,        // PREP's WRITE: a zone's window rendered into a new file, a chunk a pass
         starters,          // the built-in starter projects onto the card, one file per pass
+        samples,           // the Apps page's sample pack into /SAMPLES, a chunk per pass
     };
 
     // --- paths ---
@@ -963,7 +982,11 @@ private:
 
     // --- copying one file a chunk at a time, through raw_ (collect, rename) ---
     enum class CopyState : uint8_t { busy, done, failed };
-    int32_t copy_begin(const char *from, const char *to);   // ENAGA_FILE_OK: copy_step drives it
+    // ENAGA_FILE_OK: copy_step drives it. With `bytes` given, only `bytes` of `from` starting at
+    // `offset` (a WAV in a sample pack); a source too short for them is ENAGA_FILE_CARD_ERROR.
+    static constexpr uint32_t kWholeFile = 0xFFFFFFFFu;
+    int32_t copy_begin(const char *from, const char *to, uint32_t offset = 0,
+                       uint32_t bytes = kWholeFile);
     CopyState copy_step();                                  // failed: the part-copy is removed
     void copy_abandon();
     bool copy_read();
@@ -1030,6 +1053,18 @@ private:
     int starters_there_ = 0;
     char starters_text_[28] = {};
     const char *starters_message_ = nullptr;
+
+    // --- the Apps page's sample pack (request_samples) ---
+    static constexpr const char *kNoSamplePack = "NO SAMPLE PACK";   // a message, not a failure
+    static constexpr int kSamplesPassedAPass = 16;   // WAVs already there, checked in one pass
+    void step_samples();
+    void end_samples(const char *error);
+    bool samples_pending_ = false;
+    bool samples_checked_ = false;   // the packs were found whole; step_ is the next WAV
+    int samples_added_ = 0;
+    int samples_there_ = 0;
+    char samples_text_[28] = {};
+    const char *samples_message_ = nullptr;
 
     // --- renaming and deleting projects (request_rename, request_delete) ---
     enum class Op : uint8_t { none, rename, remove };

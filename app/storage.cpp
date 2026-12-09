@@ -2,6 +2,7 @@
 #include "storage.hpp"
 
 #include "factory.hpp"
+#include "samplepack.hpp"
 #include "starterpack.hpp"
 #include "zones.hpp"
 #include "masterloops.h"   // strata_stem_pack16
@@ -692,6 +693,148 @@ void Storage::step_starters() {
     step_ = index + 1;
 }
 
+// --- the Apps page's sample pack -----------------------------------------------------
+//
+// core/samplepack.hpp has what is where; this copies it out. The first pass checks that every
+// pack is in PACKS/ at its size (a pack of another size belongs to another STRATA, and its
+// offsets would cut WAVs in the wrong places). Then step_ is the next WAV: one already there at
+// its size is passed over -- a few per pass, since that is only an info() each -- and the rest
+// go through copy_begin, a chunk per pass, each counted once the card reports it whole.
+
+bool Storage::request_samples() {
+    if (!card_usable_ || samples_pending_ || job_ == Job::samples) return false;
+    samples_pending_ = true;
+    return true;
+}
+
+void Storage::end_samples(const char *error) {
+    char *out = samples_text_;
+    const char *end = samples_text_ + sizeof samples_text_ - 1;
+    char line[48];
+    char *log = line;
+    const char *log_end = line + sizeof line - 1;
+    if (error == kNoSamplePack) {
+        append_text(out, error, end);
+        append_text(log, "samples: no pack", log_end);
+        error = nullptr;
+    } else if (error != nullptr) {
+        append_text(out, "SAMPLES FAILED ", end);
+        append_text(out, error, end);
+        append_text(log, "samples failed ", log_end);
+        append_text(log, error, log_end);
+    } else {
+        if (samples_added_ == 0) {
+            append_text(out, "SAMPLES ALL THERE", end);
+        } else {
+            append_text(out, "ADDED ", end);
+            append_number(out, uint32_t(samples_added_), end);
+            if (samples_there_ == 0) {
+                append_text(out, " SAMPLES", end);
+            } else {
+                append_text(out, " ", end);
+                append_number(out, uint32_t(samples_there_), end);
+                append_text(out, " THERE", end);
+            }
+        }
+        append_text(log, "samples added ", log_end);
+        append_number(log, uint32_t(samples_added_), log_end);
+        append_text(log, " there ", log_end);
+        append_number(log, uint32_t(samples_there_), log_end);
+    }
+    *out = '\0';
+    *log = '\0';
+    enaga::log(line);
+    samples_message_ = samples_text_;
+    finish_job(error);
+}
+
+void Storage::step_samples() {
+    char path[ENAGA_FILE_PATH_MAX + 1];
+    if (!samples_checked_) {
+        int found = 0;
+        for (int p = 0; p < sample_pack_count(); p++) {
+            if (!sample_pack_path(path, int(sizeof path), enaga::files::data_folder(), p)) {
+                end_samples("BAD PATH");
+                return;
+            }
+            enaga::files::Info info{};
+            const int32_t got = enaga::files::info(path, info);
+            if (got == ENAGA_FILE_NOT_FOUND) continue;
+            if (got != ENAGA_FILE_OK) {
+                end_samples(enaga::files::error_name(got));
+                return;
+            }
+            if (info.size != sample_pack(p).bytes) {
+                end_samples("WRONG PACK");
+                return;
+            }
+            found++;
+        }
+        if (found == 0) {
+            end_samples(kNoSamplePack);
+            return;
+        }
+        if (found < sample_pack_count()) {
+            end_samples("PACK MISSING");
+            return;
+        }
+        samples_checked_ = true;
+        return;
+    }
+
+    if (copy_in_.is_open()) {
+        const CopyState state = copy_step();
+        if (state == CopyState::busy) return;
+        if (state == CopyState::failed) {
+            end_samples(enaga::files::error_name(copy_error_));
+            return;
+        }
+        samples_added_++;
+        step_++;
+        return;
+    }
+
+    for (int passed = 0; passed < kSamplesPassedAPass; passed++) {
+        if (step_ >= sample_pack_file_count()) {
+            end_samples(nullptr);
+            return;
+        }
+        const SamplePackFile &file = sample_pack_file(step_);
+        char dest[kSamplePathBytes];
+        if (!sample_pack_dest(dest, int(sizeof dest), step_, false)) {
+            end_samples("BAD PATH");
+            return;
+        }
+        enaga::files::Info info{};
+        const int32_t got = enaga::files::info(dest, info);
+        if (got == ENAGA_FILE_OK && info.size == file.bytes) {
+            samples_there_++;
+            step_++;
+            continue;
+        }
+        if (got != ENAGA_FILE_OK && got != ENAGA_FILE_NOT_FOUND) {
+            end_samples(enaga::files::error_name(got));
+            return;
+        }
+        // A WAV to copy. Its folder first: make_folder makes the parents and is OK when the
+        // folder is there already.
+        char folder[kSamplePathBytes];
+        if (!sample_pack_dest(folder, int(sizeof folder), step_, true) ||
+            !sample_pack_path(path, int(sizeof path), enaga::files::data_folder(), file.pack)) {
+            end_samples("BAD PATH");
+            return;
+        }
+        const int32_t made = enaga::files::make_folder(folder);
+        if (made < 0) {
+            end_samples(enaga::files::error_name(made));
+            return;
+        }
+        const int32_t begun = copy_begin(path, dest, file.offset, file.bytes);
+        if (begun < 0) end_samples(enaga::files::error_name(begun));
+        return;
+    }
+}
+
 void Storage::start_op() {
     const Op op = op_pending_;
     op_pending_ = Op::none;
@@ -1096,14 +1239,27 @@ bool Storage::copy_read() {
     return true;
 }
 
-int32_t Storage::copy_begin(const char *from, const char *to) {
+int32_t Storage::copy_begin(const char *from, const char *to, uint32_t offset, uint32_t bytes) {
     copy_error_ = ENAGA_FILE_OK;
     const int32_t opened = copy_in_.open(from, ENAGA_FILE_READ);
     if (opened < 0) return opened;
-    const int32_t size = copy_in_.size();
+    int32_t size = copy_in_.size();
     if (size < 0) {
         copy_in_.close();
         return size;
+    }
+    if (bytes != kWholeFile) {
+        // A part of it: the reads start at `offset` and stop after `bytes`.
+        if (offset > uint32_t(size) || bytes > uint32_t(size) - offset) {
+            copy_in_.close();
+            return ENAGA_FILE_CARD_ERROR;
+        }
+        const int32_t sought = copy_in_.seek(offset);
+        if (sought < 0) {
+            copy_in_.close();
+            return sought;
+        }
+        size = int32_t(bytes);
     }
     int i = 0;
     for (; i < kSamplePathBytes - 1 && to[i] != '\0'; i++) copy_dest_[i] = to[i];
@@ -1799,7 +1955,7 @@ void Storage::on_card(bool usable) {
     }
     // A collect half way: both handles are dead. What was copied and marked stays marked (the
     // copies are whole on the card), the rest is copied by the next save.
-    if (job_ == Job::collect || job_ == Job::project_rename) {
+    if (job_ == Job::collect || job_ == Job::project_rename || job_ == Job::samples) {
         copy_in_.close();
         copy_out_.close();
     }
@@ -2027,6 +2183,18 @@ const char *Storage::busy_text() const {
             *out = '\0';
             return busy_line_;
         }
+        case Job::samples: {
+            // SAMPLES 12/201
+            char *out = busy_line_;
+            const char *end = busy_line_ + sizeof busy_line_ - 1;
+            append_text(out, "SAMPLES ", end);
+            const int at = step_ < sample_pack_file_count() ? step_ + 1 : step_;
+            append_number(out, uint32_t(at), end);
+            append_text(out, "/", end);
+            append_number(out, uint32_t(sample_pack_file_count()), end);
+            *out = '\0';
+            return busy_line_;
+        }
         case Job::collect: {
             // COLLECT 3/11
             char *out = busy_line_;
@@ -2075,6 +2243,17 @@ int Storage::progress() const {
             return collect_plan_.count == 0 ? 0 : collect_index_ * 100 / collect_plan_.count;
         case Job::starters:
             return step_ * 100 / starter_file_count();
+        case Job::samples: {
+            // By bytes, not files: the kicks are small and the chords long. 32-bit only, so in
+            // KiB (the pack is 17 MB) with the part of the WAV in flight counted too.
+            uint32_t done = 0;
+            for (int i = 0; i < step_ && i < sample_pack_file_count(); i++) {
+                done += sample_pack_file(i).bytes >> 10;
+            }
+            if (copy_in_.is_open()) done += copy_pos_ >> 10;
+            const uint32_t all = sample_pack_total_bytes() >> 10;
+            return all == 0 ? 0 : int(done * 100u / all);
+        }
         default:
             return 0;
     }
@@ -2158,6 +2337,7 @@ void Storage::service() {
         case Job::collect: step_collect(); return;
         case Job::prep_write: step_prep_write(); return;
         case Job::starters: step_starters(); return;
+        case Job::samples: step_samples(); return;
         // Both run start to finish in the pass that begins them, so neither is ever found here.
         case Job::kit_save:
         case Job::kit_load:
@@ -2240,6 +2420,14 @@ void Storage::service() {
         starters_pending_ = false;
         starters_added_ = starters_there_ = 0;
         begin_job(Job::starters);
+        return;
+    }
+    // And the sample pack.
+    if (samples_pending_) {
+        samples_pending_ = false;
+        samples_added_ = samples_there_ = 0;
+        samples_checked_ = false;
+        begin_job(Job::samples);
         return;
     }
     // The kit library. After a project save or load -- which may be about to replace the kit a

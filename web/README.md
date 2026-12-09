@@ -90,6 +90,10 @@ they are saved in file format C, and 0.4.0 reads their LFOs wrong. The pack is p
   The app carries the same projects packed (`core/starterdata.cpp`, ADD STARTERS on the PROJECTS
   page), for a unit set up from the Apps page: after any change here run `python3
   tools/starter_pack.py`, or `tests/test_starterpack.cpp` fails.
+  The Apps page installs the sample pack below too, as two packs that ADD SAMPLES copies into
+  `/SAMPLES/STRATA`: after any change to `public/starter/samples.zip` run `python3
+  tools/sample_pack.py` and commit what it rewrites (`core/samplepackdata.cpp`,
+  `enaga-app.json`), or CI's `sample_pack.py --check` fails.
 - The sample pack is rendered by `build/host/strata-starter samples DIR`: every factory sound of
   KICK, SNARE, HAT, PERC, VA MONO, WAVE MONO, VA POLY, WAVE POLY and FM4 through the real engine,
   dry, 48 kHz 16-bit mono, normalised to -1 dBFS, at most 3 s. Melodic files carry their note in
