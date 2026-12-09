@@ -69,6 +69,20 @@ TEST(cpuguard_a_panic_block_rises_at_once_after_a_short_settle) {
     CHECK_EQ(g.update(CpuGuard::kPanic), 2);
 }
 
+TEST(cpuguard_an_overrun_rises_at_once_whatever_the_load_read) {
+    // Enaga counts a block that was refilled late as an overrun (enaga::audio_overruns()) even
+    // when its load figure looks ordinary: the user heard a click, so the guard answers it as it
+    // answers a panic block, and with the same settle.
+    CpuGuard g;
+    feed(g, 300, 1000);
+    CHECK_EQ(g.update(300, 1), 1);
+    CHECK_EQ(g.update(300, 2), 1);                   // inside kPanicSettle: waits
+    CHECK_EQ(feed(g, 300, CpuGuard::kPanicSettle - 2), 1);
+    CHECK_EQ(g.update(300, 1), 2);
+    // No overruns and a light load: it comes down as from any other rise.
+    CHECK_EQ(feed(g, 100, CpuGuard::kFallBlocks * 3), 0);
+}
+
 TEST(cpuguard_the_average_rides_out_a_beat_that_alternates_heavy_and_light_blocks) {
     // Trig blocks are expensive and the blocks between them cheap. 95% / 30% alternating averages
     // ~62% -- under kHigh -- but every other block is a panic block, so it rises on those: a

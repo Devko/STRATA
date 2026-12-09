@@ -25,6 +25,10 @@
 //    lives out its window -- and rising again before the first step has landed overshoots.
 //  - RISES at once on a single block at kPanic or more (at most once per kPanicSettle blocks):
 //    one block that close to 100% is one chord from an overrun.
+//  - RISES at once, the same way, on an overrun Enaga counted (enaga::audio_overruns(), from
+//    Enaga 0.6.0): a block that ran past its budget or was not refilled in time, which the user
+//    heard as a click. The load figure alone can miss one: a block that was refilled late for a
+//    reason outside the DSP reads no higher than its neighbours.
 //  - FALLS one level after kFallBlocks (1 s) of blocks with the average under kLow. Slow on
 //    purpose: a level that drops the moment the load does would let the same chord straight
 //    back in, and the user would hear the voice count pump. A block over kLow takes one block
@@ -41,6 +45,11 @@
 // 55% between steps, so every voice the guard took away was taken for nothing. Over 85 ms the
 // average reads the load the beat actually holds, and kPanic still answers the single block that
 // is a real risk. tests/test_cpuguard.cpp replays that trace.
+//
+// Why not Enaga's own average (enaga::audio_load_average(), 0.6.0)? It smooths over 256 blocks,
+// about 0.34 s, four times this one's window, and the 85 ms window above is the one the unit's
+// GENERATE trace was tuned on. Enaga's average is what the top line shows instead
+// (app/ui_screen.hpp), where a steady figure is the point.
 //
 // Integer arithmetic only, no division (the C674x has no integer divide): the average is held
 // in Q8 and moved by a shift.
@@ -66,8 +75,9 @@ public:
     static constexpr uint32_t kFallBlocks = 750;     // 1 s cool before each step down
     static constexpr int kAverageShift = 6;          // one-pole over ~64 blocks (85 ms)
 
-    // One block's load, per mille; returns the level to apply to the next one.
-    int update(uint32_t load_per_mille);
+    // One block's load, per mille, and the overruns Enaga counted since the last call (0 when
+    // none); returns the level to apply to the next block.
+    int update(uint32_t load_per_mille, uint32_t new_overruns = 0);
 
     int level() const { return level_; }
     // The running average, per mille. For tests and for the screen.

@@ -46,9 +46,11 @@ struct BenchMeter {
     uint32_t peak;        // per mille
     uint64_t sum;         // per mille, for the mean
     uint8_t guard_max;    // the CPU guard's highest level seen (core/cpuguard.hpp)
+    uint32_t overruns;    // blocks Enaga counted as overruns (audio_overruns, 0.6.0): clicks
 
     void reset();
-    void add(uint32_t permille, int guard_level);
+    // `new_overruns`: the overruns Enaga counted since the previous block.
+    void add(uint32_t permille, int guard_level, uint32_t new_overruns = 0);
 
     // In tenths of a percent, as per mille is: 281 = 28.1%. 0 with no blocks.
     uint32_t mean() const;
@@ -63,6 +65,7 @@ struct BenchResult {
     uint32_t p99 = 0;
     uint32_t blocks = 0;
     uint8_t guard = 0;
+    uint32_t overruns = 0;
     bool done = false;
 
     static BenchResult from(const BenchMeter &meter);
@@ -75,8 +78,13 @@ struct BenchResult {
 int bench_report(char *out, int max, const BenchResult *results, const char *device,
                  const char *compiler, int bars, uint32_t tempo_tenths);
 
-// One case as a log line for the emulator scenario and the unit log: "bench A01 281 220 265 g0"
-// (peak, mean and p99 per mille, the guard's highest level). At most 39 characters.
+// The report's last column, OVER, is the overruns Enaga counted during the case: each one a
+// click. A load figure is a ratio to compare; an overrun is the thing the ratio is meant to keep
+// away, so a case with any is a failed case whatever its peak says.
+//
+// One case as a log line for the emulator scenario and the unit log:
+// "bench A01 281 220 265 g0 o0" (peak, mean and p99 per mille, the guard's highest level, the
+// overruns). At most 39 characters.
 int bench_log_line(char *out, int max, const BenchCase &c, const BenchResult &r);
 
 }  // namespace strata

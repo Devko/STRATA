@@ -53,6 +53,9 @@ void FakeHost::install() {
     strata::paint::small_text_hook = record_small;
     abi_.audio_load = t_audio_load;
     abi_.audio_load_peak = t_audio_load_peak;
+    abi_.audio_load_average = t_audio_load_average;
+    abi_.audio_load_max = t_audio_load_max;
+    abi_.audio_overruns = t_audio_overruns;
     abi_.led = t_led;
 
     abi_.file_open = t_file_open;
@@ -156,6 +159,7 @@ void FakeHost::reset() {
     leds_ = 0;
     clear_text();
     audio_load_ = 0;
+    audio_average_ = kFollowLoad;
     device_ = 0;
     ms_ = 0;
 
@@ -390,6 +394,7 @@ bool FakeHost::logged(const char *text) const {
 }
 
 void FakeHost::set_audio_load(uint32_t per_mille) { audio_load_ = per_mille; }
+void FakeHost::set_audio_load_average(uint32_t per_mille) { audio_average_ = per_mille; }
 void FakeHost::set_device(uint32_t device) { device_ = device; }
 
 // --- the trampolines ------------------------------------------------------
@@ -439,6 +444,12 @@ void FakeHost::record_text(int x, int y, const char *text, uint8_t grey, bool sm
 }
 uint32_t FakeHost::t_audio_load() { return the().audio_load_; }
 uint32_t FakeHost::t_audio_load_peak() { return the().audio_load_; }
+uint32_t FakeHost::t_audio_load_average() {
+    const FakeHost &h = the();
+    return h.audio_average_ == kFollowLoad ? h.audio_load_ : h.audio_average_;
+}
+uint32_t FakeHost::t_audio_load_max(int32_t) { return the().audio_load_; }
+uint32_t FakeHost::t_audio_overruns() { return the().audio_overruns_; }
 void FakeHost::t_led(uint32_t led, uint32_t red, uint32_t green, uint32_t blue) {
     FakeHost &h = the();
     h.leds_++;
