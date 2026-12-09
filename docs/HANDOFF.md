@@ -30,7 +30,7 @@ the top of `docs/UNIT_CHECKLIST.md` is the next pass.
 | `make -C host test` | **5,153,536 checks, 0 failures** at `d75cfe2` (2026-12-06): `core/`, `dsp/` and all of `app/`. CI runs the same under ASan and UBSan, with `ASAN_OPTIONS=detect_leaks=0` |
 | CI | `.github/workflows/ci.yml` on every PR: the suite with GCC, again under ASan and UBSan at -O1, the layout check, the screenshots, and the repo checks (`audit_commands.sh`, `check_rules.sh`, `enaga_check.sh`, `check_scripts.sh`, the packaging and build-cache scripts' tests, the card builder's tests), and `tools/cache_probe.py --fail-above 2` (no function over 2 L2 misses a frame under the unit's cache geometry: the emulator has no caches). A docs-only PR skips the test jobs. `tools/ci_local.sh` runs the same lanes in WSL. `enaga-upstream.yml` reports new Enaga releases weekly. No device build or scenario runs in CI |
 | `tools/build.sh` | links. Last measured image (cl6x, 2026-11-28): payload 1,833,672 bytes, bss 1,684,400 (at `af72cfa`); no BOOT / MCU / SPI sections. `tests/test_memory.cpp` reads these two figures from here, so update both together |
-| `tools/scenarios.sh` | `--changed` is a PR's set (CLAUDE.md, "The check loop"); with no names, every emulator scenario, run on Roland's PC only; each full pass and its worst peak is in `docs/SCENARIO_LOG.md`, what each change cost in `docs/BUDGET.md`. Every run fails a peak more than 1 point over its baseline in `tests/load_baselines.txt` (`--accept` takes the last run's). `tools/profile_guest.py` gives a scenario's guest profile by function |
+| `tools/scenarios.sh` | `--changed` is a PR's set (CLAUDE.md, "The check loop"); with no names, every emulator scenario, run on Roland's PC only; each full pass and its worst peak is in `docs/SCENARIO_LOG.md`, what each change cost in `docs/BUDGET.md`. Every run fails a peak more than 1 point over its baseline in `tests/load_baselines.txt` (`--accept` takes the last run's). `tools/profile_guest.py` gives a scenario's guest profile by function, `tools/profile_unit.sh` the unit's ("Profiling on the unit") |
 | unit | v0.3.1 and builds from `main` boot and play. Load on the top line (2026-11-27, main after #208): A01 15-28%, GENERATE on all tracks 40-60%, so the unit reads about 1.2-1.8x the emulator on a light beat and 2.0-2.4x on dense parts (`docs/BUDGET.md`, "GENERATE on every track"). MAX readings from SETUP are still owed |
 | memory | init takes **103.92 MiB of a 120 MiB heap**: 16.08 MiB spare against an 8 MiB headroom rule. `tests/test_memory.cpp` itemises it. Never checked on the unit |
 | milestones | M0–M7 code-complete; every load and feel exit criterion waits for the unit (`docs/PLAN.md`) |
@@ -383,3 +383,22 @@ per process, to tell the WinMM layer from the unit.
 `run` is the default because a card holding a known-good install stays as it was: switch off
 and the installed STRATA comes back. A card for a release check or a long session is still built
 the usual way, or sent with `--install`.
+
+## Profiling on the unit
+
+Enaga 0.6.0's debug port samples where the CPU is on the unit itself, caches and DDR included,
+which the emulator leaves out (the HALL episode, `docs/BUDGET.md`). `tools/profile_unit.sh` (from
+WSL, in the worktree, same Python and port rules as `send_app.sh`) samples what the unit plays for
+8 seconds and writes `build/profile/<date>-<label>.samples` and `.txt`: the time asleep, in Enaga
+and in STRATA (of all samples and of the busy ones), the unit's STATUS load peak, the overruns
+while sampling, and the functions by share. `--send` (or `--build`) runs `build/APP.ENA` from RAM
+first and waits for Enter while you set the unit up; `--label A01` names the files; `--report FILE`
+prints a saved run again. Names come from `$ENAGA_BUILD/apps/STRATA/app.elf` and Enaga's
+`enaga.elf` (`$ENAGA_BUILD/firmware`, built from the pin when missing).
+
+The table is only right for the build that ran, so before sampling it reads a few words of code
+from the unit and compares them with app.elf: when the unit runs another STRATA (an older send,
+the card's install) it stops and says to `--send`, or to name that build's app.elf with `--app`.
+When the unit's Enaga is not the pin's build it samples anyway and leaves Enaga's names out.
+Samples count where code runs, not cycles, and Enaga's interrupt handlers show as `(idle)`; BENCH
+and SETUP MAX stay the load figures.

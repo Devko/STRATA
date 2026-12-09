@@ -3947,3 +3947,16 @@ edit not saved yet (note which).
 - Section fields on the first entry: on any project with a chain, set entry 1's NRG to +40 in
   its SECTION view, make entry 1's pattern the playing one, turn CHAIN on, SAVE, reopen it. PLAY:
   ENERGY reads +40 from the first bar, not only when the chain comes round again. `____`
+
+**W139. Profiling on the unit (5 min, needs the PC).** Enaga 0.6.0 firmware, USB to the PC,
+nothing else on the unit's second MIDI port. In WSL, in the worktree: `tools/profile_unit.sh
+--build --label A01`.
+- The build runs from RAM and the script waits. Open the demo (FUNC menu, LOAD DEMO), PLAY A01,
+  press Enter. About 8 s later it prints the table and `report: build/profile/...-A01.txt`. The
+  `unit:` line shows Enaga 0.6.0 and app STRATA; `asleep` plus STRATA plus Enaga make 100%.
+  STRATA's share of all samples against SETUP MAX: `____ %` / `____ %`. `____`
+- The same on A05 (the PAD) with send B on HALL (`--label HALL`, without `--build`): HALL's
+  functions near the top? Their share: `____ %`. Paste both `.txt` files into the thread. `____`
+- Switch off and on (the card's installed STRATA comes back), PLAY, run `tools/profile_unit.sh`
+  with no options: it stops with `the unit's STRATA is not the build in app.elf` and samples
+  nothing (unless the card holds this very build). `____`
