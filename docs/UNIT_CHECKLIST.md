@@ -4002,3 +4002,8 @@ edit not saved yet (note which).
 - A project with a WAVE track, played for ten seconds, then TBL locked to a different table on
   each of four steps (or an LFO on TBL): every step plays its table at once, none only the sub
   for a moment. A project without a WAVE track loads and plays as before. `____`
+- A new project's factory beat with the bass: the kick's tail sits on the bass's key (a G under
+  C minor) rather than a little flat of F. SOUNDS on the kick: TECHNO, MINIM, WHOUSE and FAT the
+  same. MNO SOUNDS REESE then SUBRSE on a held low note: the same loudness, SUBRSE's low end steady
+  instead of pulsing in and out. WMN SOUNDS REESE: a held, beating bass. FM4 EPIANO: the tine
+  still rings a second after the strike. `____`

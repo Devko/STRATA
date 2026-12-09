@@ -39,7 +39,11 @@ namespace {
 constexpr SoundPreset kKickPresets[] = {
     // The factory kick (2026-11-30): TECHNO, described with its family below. First in the list
     // because a new KICK track takes the list's first sound (machine_defaults_apply).
-    {"TECHNO", {55, 127, 56, 127}, {70, 127, 20, 0}, {72, 100, 60, 95}, {127, 50, 40, 30}, {90, 0, 0, 41}},
+    // TUN 68 rather than 55 (engine review, 2026-12-09): DRP's fall pulls the tail under TUN's
+    // note, so at 55 the tail sat on 41.8 Hz (E1 +26 cents), between the keys; at 68 the body
+    // starts at 57.8 Hz and the tail over 250-450 ms lands on 49.1 Hz, G1, the fifth of C. The
+    // family (MINIM, WHOUSE, FAT) is retuned the same way; HEAVY, with no DRP, was on G1 already.
+    {"TECHNO", {68, 127, 56, 127}, {70, 127, 20, 0}, {72, 100, 60, 95}, {127, 50, 40, 30}, {90, 0, 0, 41}},
     // The 909-ish kick the factory kit had until 2026-11-30: 27 ms pitch drop, 280 ms to -40 dB,
     // a little drive, a wider sweep and the PNCH page's knock and tick (2026-11-29).
     {"909", {55, 90, 56, 72}, {28, 127, 20, 0}, {72, 60, 44, 127}, {110, 50, 40, 0}, NO_OSC},
@@ -91,7 +95,7 @@ constexpr SoundPreset kKickPresets[] = {
     // blind tests against library kicks (Roland, 2026-11-28): TECHNO and this passed as samples;
     // variants with heavier drive or a big pitch fall were caught every time. So the family keeps
     // TECHNO's recipe.
-    {"WHOUSE", {55, 127, 56, 127}, {70, 127, 20, 0}, {102, 100, 60, 93}, {127, 50, 40, 30}, {60, 0, 0, 0}},
+    {"WHOUSE", {66, 127, 56, 127}, {70, 127, 20, 0}, {102, 100, 60, 93}, {127, 50, 40, 30}, {60, 0, 0, 0}},
     // Heavy: matched to the one library kick Roland singled out in the blind tests
     // (2026-11-28: "basically the thing we would need"), a massive layered techno kick that
     // sweeps from about 300 Hz over 50 ms and holds its sub near full level for 300 ms before it
@@ -102,12 +106,12 @@ constexpr SoundPreset kKickPresets[] = {
     // than LVL, which would take the drive's density with it.
     {"HEAVY", {55, 127, 72, 127}, {90, 127, 20, 0}, {110, 100, 127, 80}, {127, 100, 40, 0}, {100, 100, 80, 90}},
     // Minimal: TECHNO with a shorter body (DEC 75). Leaves room for a rolling bass between hits.
-    {"MINIM", {55, 127, 56, 127}, {70, 127, 20, 0}, {75, 100, 60, 121}, {127, 50, 40, 30}, NO_OSC},
+    {"MINIM", {68, 127, 56, 127}, {70, 127, 20, 0}, {75, 100, 60, 121}, {127, 50, 40, 30}, NO_OSC},
     // Fat: TECHNO with TAIL's hold (HLD 90: the body at full level for about 280 ms, as RY
     // Divinity's layered kicks hold their sub) and its rumble (low noise and the note swelling
     // after each hit, into the chain's drive), cut at the next hit by CHK. The hold is the one
     // change to TECHNO's recipe, which three blind tests showed is what passes as a sample.
-    {"FAT", {55, 127, 56, 127}, {70, 127, 20, 0}, {95, 100, 60, 74}, {127, 50, 40, 30}, {100, 100, 80, 90}},
+    {"FAT", {67, 127, 56, 127}, {70, 127, 20, 0}, {95, 100, 60, 74}, {127, 50, 40, 30}, {100, 100, 80, 90}},
 };
 
 // --- SNARE: TUN SNP TON CLP / DEC SPR BDY LVL (dsp/snare.cpp) ------------
@@ -374,6 +378,14 @@ constexpr SoundPreset kMonoPresets[] = {
     // and real drive. Wants the reverb send up and the delay. 21 -> 13.
     {"DARKLD", {64, 70, 88, 74}, {85, kToneFlat, 0, 0}, {84, 66, 30, 71}, {0, 84, 40, 105}, {75, 100, 22, 108},
      {50, 0, 0, 0}},
+    // A reese with a steady sub (engine review, 2026-12-09): REESE's two saws 46 cents apart
+    // cancel their own fundamental, 24-35 dB deep, so its first harmonic dropped more than 10 dB
+    // a fifth of the time, and its sub sat at 22 Hz where TON took it out. Here the saws play an
+    // octave up (TUN 96) over the sub at the note (SUB 80), TON 72 keeping it: the fundamental is
+    // never more than 10 dB down and 60-120 Hz is 5 dB fuller. LVL 80 brings it back to REESE's
+    // loudness (K-weighted, held C2 and G2, host).
+    {"SUBRSE", {96, 40, 72, 30}, {0, 72, 0, 0}, {80, 40, 0, 80}, {0, 110, 30, 60}, {0, 55, 80, 100},
+     {40, 0, 0, 0}},
 };
 
 // --- VA POLY: TUN MOD CUT RES / DEC ENV DET LVL, ASR, OSC (dsp/vapoly.cpp) ----
@@ -516,6 +528,11 @@ constexpr SoundPreset kWaveMonoPresets[] = {
     // The filter higher with more envelope (2026-11-29).
     {"WOBBLE", {100, 20, 86, 50}, VOICE, {70, 55, 64, 100}, {0, 100, 20, 0}, {0, 0, 70, 0},
      {5, 96, 110, 64}},
+    // A reese on a wavetable (engine review, 2026-12-09): the CLASSIC table near its saw, two
+    // readers about 34 cents apart (DET 95), the sub at 45, held a bar, SCN SINE rocking POS so
+    // the beating moves as well as grinds.
+    {"REESE", {4, 85, 56, 30}, {0, 76, 0, 0}, {100, 25, 64, 120}, {0, 110, 20, 0}, {0, 95, 45, 0},
+     {7, 76, 100, 64}},
 };
 
 // --- WAVE POLY: TBL POS CUT RES / DEC ENV MOT LVL, ASR, OSC WRP DET SUB DRV (dsp/vapoly.cpp) --
@@ -585,7 +602,10 @@ constexpr SoundPreset kFmPresets[] = {
     // The index (95) and IEN at the top put the brightness in the strike, VEL makes a hard hit
     // bark, and a touch of feedback adds edge. At IDX 50 it had almost nothing above 1 kHz even
     // in its attack, an organ more than a piano (the sound review, 2026-11-27).
-    {"EPIANO", {72, 24, 95, 10}, FLAT, {96, 127, 120, 80}, NO_ASR, {30, 64, 60, 13},
+    // ISU 15 (engine review, 2026-12-09): a little of the index held after the strike, so the
+    // tine's second harmonic still rings at 1 s (-9 dB under the fundamental, where it had fallen
+    // to -57) and the note keeps its bell rather than turning into a sine.
+    {"EPIANO", {72, 24, 95, 10}, FLAT, {96, 127, 120, 80}, {0, 0, 0, 15}, {30, 64, 60, 13},
      {0, 40, 0, 0}},
     // A bell: 1:3.5, inharmonic, ringing for seconds while the index falls away.
     {"BELL", {72, 72, 60, 0}, FLAT, {115, 110, 60, 72}, NO_ASR, {40, 64, 30, 13}},

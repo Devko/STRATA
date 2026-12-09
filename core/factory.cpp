@@ -101,8 +101,9 @@ void factory_kit(Kit &kit) {
     // KICK: SOUNDS' TECHNO (core/sounds.cpp), the second review's pick (2026-11-30). Until then
     // the kit had the 909-ish kick (SOUNDS' 909), 11-25 dB short of library techno kicks in the
     // attack; TECHNO is the preset closest to them and one of the two that passed Roland's blind
-    // tests as a sample. TUN 55 is 49.2 Hz, G1, the fifth of C: the usual place for a kick in a
-    // minor key. Its fader is set further down, by render.
+    // tests as a sample. Its tail lands on G1 (49.1 Hz, TUN 68 with DRP's fall; engine review,
+    // 2026-12-09), the fifth of C: the usual place for a kick in a minor key. Its fader is set
+    // further down, by render.
     (void)sound_preset_apply(uint8_t(MachineId::kick), 0, kit.tracks[kKick].params);
 
     // CLAP: the SNARE machine in clap mode (CLP 64 = three bursts), mostly noise (SNP 100), the

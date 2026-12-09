@@ -68,6 +68,12 @@ the project file format or the controls.
 
 ### Changed
 
+- **The techno kicks' tails are in key.** TECHNO (the factory kick), MINIM, WHOUSE and FAT start
+  higher (TUN 68, 68, 66, 67), so their pitch falls onto G1, the fifth of C, where it ended
+  between E1 and F1. New SOUNDS on MNO, SUBRSE (REESE's saws an octave up over a steady sub at
+  the note: the fundamental no longer drops out), and on WMN, REESE. FM4 EPIANO keeps a little
+  index after the strike (ISU 15), so the tine still rings at a second. A saved project keeps its
+  sounds.
 - **WAVE builds every table in the background.** Once a WAVE track's own tables are ready the
   rest of the library follows, a little each pass, and stays: a TBL lock, a scene or an LFO on TBL
   no longer plays the sub alone while a table builds. 1.25 MiB more memory; nothing in a project
