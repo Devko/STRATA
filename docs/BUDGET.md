@@ -603,7 +603,23 @@ other runs; a cl6x build runs the same guest cycles). When an emulator pin move 
 refresh the patch against the new pin (apply it by hand, fix the rejects, `git diff >
 tools/emulator/unit-model.patch` from `third_party/smpltrek-re-unit`).
 
-**Re-fitting, once CI's cl6x run exists, and with each BENCH from the unit:**
+**CI's first cl6x figures** (`4e64f9de`, the PR's head with L2 HOLD APP, 1 bar a case, the GCC
+fit's penalties), predicted unit peak / p99 / mean: A01 64.1 / 39.7 / 25.3, A04 65.8 / 42.7 / 26.7,
+A05 55.7 / 38.6 / 29.3, AMB 79.9 / 52.8 / 34.2, GEN 82.3 / 58.5 / 38.0. These read low, and by how
+much is the open question: the code cl6x builds costs 6.8-10.2 points a block in the cl6x run,
+where the GCC fit stood in about 12-16 for it (GCC's 30-42 over the loop ratio of 2.6). The
+measured ratio is nearer 4.5, so the GCC fit's base was too high and its fitted L2 cost too low
+for a cl6x build.
+The fit has to be made again on a cl6x run of v0.9.0, the build the unit measured:
+
+    gh workflow run scenarios.yml --ref <branch> -f unit_ref=v0.9.0 -f unit_bars=8
+
+runs no scenarios: the unit-model job BENCHes the branch, then the tag's own `core/`, `dsp/` and
+`app/` with the branch's tools (linked as Enaga links, `STRATA_HOT_TEXT=off`), fits the L2 cost to
+the unit's v0.9.0 readings (`UNIT_V090`), and prints the branch priced with it (`UNIT FITTED`
+lines, the job summary's last table). About an hour and a half at 8 bars, 15 minutes at 1.
+
+**Re-fitting, with each BENCH from the unit:**
 
 1. On the unit, BENCH (SETUP, OK twice, 8 bars) on a cl6x build of commit X; `BENCH.TXT` into the
    thread and its figures into the unit column of the BENCH table above.

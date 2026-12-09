@@ -24,6 +24,9 @@ on:
       unit_bars:
         description: "Unit model: measured bars a BENCH case (8 for a run to fit against the unit's BENCH.TXT)"
         default: "1"
+      unit_ref:
+        description: "Unit model only: a tag the unit has a BENCH.TXT for (v0.9.0): BENCH that build too, fit the L2 penalty to the unit's figures and price this commit with it (no scenarios run)"
+        default: ""
 
 permissions:
   contents: read
@@ -46,12 +49,18 @@ jobs:
           fetch-depth: 2      # the merge commit and its base, as in ci.yml
 
       # A pull request runs what it changes needs (the merge commit's first parent is the base);
-      # main and a manual run, every scenario. Shards keep each runner near 20 minutes of
-      # scenario time (about 6 wall minutes at -j 4).
+      # main and a manual run, every scenario; a manual run with unit_ref, none (the unit model's
+      # fit only). Shards keep each runner near 20 minutes of scenario time (about 6 wall minutes
+      # at -j 4).
       - name: Pick
         id: pick
+        env:
+          UNIT_REF: ${{ inputs.unit_ref }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ] && files=$(git diff --name-only HEAD^1 HEAD); then
+          if [ -n "$UNIT_REF" ]; then
+            echo "a fit of the unit model on $UNIT_REF: no scenarios"
+            names=""
+          elif [ "${{ github.event_name }}" = "pull_request" ] && files=$(git diff --name-only HEAD^1 HEAD); then
             python3 -B tools/scenario_pick.py --why $files
             names=$(python3 -B tools/scenario_pick.py $files | tr '\n' ' ')
           else
@@ -175,7 +184,7 @@ jobs:
   unit-model:
     name: Unit model (cl6x, report only)
     needs: plan
-    if: needs.plan.outputs.shards != '[]'
+    if: needs.plan.outputs.shards != '[]' || (github.event_name == 'workflow_dispatch' && inputs.unit_ref != '')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     continue-on-error: true
@@ -250,6 +259,30 @@ jobs:
             grep -q '^UNIT WORST' unit-model.log
           fi
 
+      # A manual run with unit_ref: the same BENCH on that release's own sources (core, dsp and app
+      # at the tag; this commit's tools; linked as Enaga links, as the release was), its L2 penalty
+      # fitted to the unit's readings of it (tools/unit_predict.py's UNIT_V090), and this commit
+      # priced again with the fitted penalty: the prediction calibrated on a cl6x build.
+      - name: The reference release, for the fit
+        if: github.event_name == 'workflow_dispatch' && inputs.unit_ref != ''
+        env:
+          UNIT_REF: ${{ inputs.unit_ref }}
+          UNIT_BARS: ${{ inputs.unit_bars || '1' }}
+        run: |
+          git fetch --no-tags --depth=1 origin "refs/tags/$UNIT_REF"
+          rm -rf core dsp app
+          git checkout FETCH_HEAD -- core dsp app
+          STRATA_HOT_TEXT=off tools/unit_predict.sh --bars "$UNIT_BARS" --save unit-ref.pickle \
+              --summary "$GITHUB_STEP_SUMMARY" --label "$UNIT_REF, before the fit" | tee unit-ref.log
+          python3 -B tools/unit_predict.py --load unit-ref.pickle --fit --summary "$GITHUB_STEP_SUMMARY" \
+              --label "$UNIT_REF, fitted" | tee -a unit-ref.log
+          l2=$(sed -n 's/^best fit: l2_line \([0-9.]*\);.*/\1/p' unit-ref.log)
+          test -n "$l2"
+          python3 -B tools/unit_predict.py --load unit-model.pickle --penalty "l2_line=$l2" \
+              --summary "$GITHUB_STEP_SUMMARY" --label "${GITHUB_SHA::7}, L2 penalty fitted on $UNIT_REF" \
+              | sed 's/^UNIT /UNIT FITTED /' | tee -a unit-ref.log
+          git checkout HEAD -- core dsp app
+
       - name: Keep the figures
         if: always()
         uses: actions/upload-artifact@v4
@@ -259,6 +292,8 @@ jobs:
             unit-model.json
             unit-model.log
             unit-model.pickle
+            unit-ref.log
+            unit-ref.pickle
           if-no-files-found: ignore
           retention-days: 30
 
