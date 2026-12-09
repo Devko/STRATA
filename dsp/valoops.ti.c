@@ -77,16 +77,19 @@ void strata_va_drive_filter(float *restrict work, int n, int mode, enaga_svf *s1
 #define VA_FILTER_BP12(x, y) VA_FILTER_ONE(1, x, y)
 #define VA_FILTER_HP12(x, y) VA_FILTER_ONE(2, x, y)
 
-/* The envelope, one sample, as enaga_envelope_render's two loops have it. */
+/* The envelope, one sample, as enaga_envelope_step has it (Enaga 0.6.0's envelope_steps, the
+ * branch-free form): with sustain 0 it ends, level 0 and idle, where the decay settles. */
 #define VA_ENV_ADS                                                             \
     do {                                                                       \
         const float la = l + a * (ENAGA_ENV_ATTACK_TARGET - l);                \
         const float ld = l + d * (sustain - l);                                \
         const int peak = attack & (la >= 1.0f);                                \
         const int settled = (!attack) & decay & (ld - sustain < 1e-4f);        \
-        l = attack ? (peak ? 1.0f : la) : ld;                                  \
+        const int ends = (!attack) & zero & (ld < 1e-4f);                      \
+        l = attack ? (peak ? 1.0f : la) : ends ? 0.0f : ld;                    \
         decay = (decay | peak) & (!settled);                                   \
         attack &= (!peak);                                                     \
+        ended |= ends;                                                         \
     } while (0)
 #define VA_ENV_RELEASE                                                         \
     do {                                                                       \
@@ -148,9 +151,14 @@ void strata_va_drive_filter(float *restrict work, int n, int mode, enaga_svf *s1
         case ENAGA_ENV_DECAY:                                                                  \
         case ENAGA_ENV_SUSTAIN: {                                                              \
             const float a = shape->attack, d = shape->decay, sustain = shape->sustain;        \
+            const int zero = sustain <= 0.0f;                                                  \
             int attack = amp->stage == ENAGA_ENV_ATTACK, decay = amp->stage == ENAGA_ENV_DECAY; \
+            int ended = 0;                                                                     \
             VA_BACK_LOOP(FILTER, VA_ENV_ADS)                                                   \
-            amp->stage = attack ? ENAGA_ENV_ATTACK : decay ? ENAGA_ENV_DECAY : ENAGA_ENV_SUSTAIN; \
+            amp->stage = ended    ? ENAGA_ENV_IDLE                                             \
+                         : attack ? ENAGA_ENV_ATTACK                                           \
+                         : decay  ? ENAGA_ENV_DECAY                                            \
+                                  : ENAGA_ENV_SUSTAIN;                                         \
             break;                                                                             \
         }                                                                                      \
         case ENAGA_ENV_RELEASE: {                                                              \
