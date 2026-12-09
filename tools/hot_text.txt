@@ -1,7 +1,7 @@
 # Functions an audio block runs, in the order a block first runs them (BENCH: A01, A04, A05,
 # AMB, GEN). Written by tools/hot_text.py; tools/enaga_cached.py links them first in .text.
 # A function section's name without ".text." (cl6x's ".text:NAME" matches a C name too), or
-# an archive member's .text. 152 sections, 186176 bytes in a GCC build.
+# an archive member's .text. 153 sections, 185884 bytes in a GCC build.
 _ZN5enaga6detail5audioEPvPKfPfm
 _ZN12_GLOBAL__N_16Strata5audioEPKfPfm
 _ZN6strata6Engine7processEPKfPfm
@@ -29,6 +29,7 @@ _ZN6strata8TapeStop4holdEb
 _ZN6strata5Mixer11begin_blockEi
 enaga_clear
 _ZN6strata4Duck6renderEPfi
+strata_duck_curve
 _ZNK6strata4Kick6activeEv
 _ZN6strata6Engine15prepare_machineEi
 _ZN6strata6Engine13prepare_chainEi
@@ -108,7 +109,7 @@ _ZN6strata7Capture7processEPKfi
 _ZNK6strata9Scheduler8playheadEi
 _ZN6strata6Engine13publish_heardEv
 _ZN6strata7MidiOut9end_blockEm
-_ZN6strata7Sampler13advance_clockEib
+_ZN6strata7Sampler8BarClock7advanceEib
 _ZNK6strata9UndoStack5depthEv
 _ZNK6strata9UndoStack10redo_depthEv
 _ZN6strata6Engine18publish_lock_stateEv
