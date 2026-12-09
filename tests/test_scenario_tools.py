@@ -637,6 +637,26 @@ def test_unit_predict():
     cl6x = up.predict(dict(saved, gcc_only=False), p, 2.0)
     check(abs(cl6x["A01"]["emulator"]["peak"] - 20.0) < 1e-9 and abs(cl6x["A01"]["emulator"]["cl6x_code"] - 5.0) < 1e-9,
           "a cl6x run's cycles stand as they are, its cl6x code counted apart")
+    frozen = block(0, 100_000, l2_load_misses=2, l2_frozen_writes=5)
+    check(up.stall(frozen, dict(p, l2_frozen_write=10.0)) == 2 * p["l2_line"] + 50,
+          "a write miss with L2 frozen is priced apart (it fills no line)")
+
+    # The main loop's stretches: busy is the stretch less its IDLE sleep, priced as the unit's; the
+    # blocks after a stretch that drew (DRAW_LINES L2 data lines or more) against the rest.
+    def stretch(start, cycles, idle, lines, **kw):
+        m = block(start, cycles, **kw)
+        m.update(idle_cycles=idle, lines_l2_data=lines, l2_frozen_reads=kw.get("l2_code_misses", 0))
+        return m
+    pairs = [(blocks[1], stretch(bar - 60_000, 50_000, 40_000, 3)),
+             (blocks[2], stretch(2 * bar - 60_000, 50_000, 0, up.DRAW_LINES, l2_code_misses=8))]
+    loops = up.main_loop(dict(saved, records=pairs), p, 2.0)["A01"]
+    check(abs(loops["busy"] - 30_000 / up.BUDGET * 100) < 1e-9
+          and abs(loops["unit"] - (30_000 + 4 * p["l2_line"]) / up.BUDGET * 100) < 1e-9
+          and loops["frozen_reads"] == 4 and loops["draws"] == 1,
+          "the main loop a block: busy cycles less IDLE, its stall priced, its frozen misses", str(loops))
+    check(abs(loops["after_draw"] - got["A01"]["unit"]["peak"]) < 1e-9
+          and abs(loops["others"] - 49_600 / up.BUDGET * 100) < 1e-9, "the block after a draw, apart from the rest")
+
     truth = up.predict(saved, dict(p, l2_line=300.0), 2.0)
     q, rms_mean, rms_peak = up.fit([saved], [{n: (f["unit"]["peak"], f["unit"]["mean"]) for n, f in truth.items()}], p, 2.0)
     check(q["l2_line"] == 300.0 and rms_mean < 1e-9 and rms_peak < 1e-9, "--fit finds the L2 penalty that made the figures",

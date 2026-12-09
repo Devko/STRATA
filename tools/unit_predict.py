@@ -43,12 +43,16 @@ M = 1_000_000
 CASES = ["A01", "A04", "A05", "AMB", "GEN"]          # core/bench.cpp, kBenchCaseList
 BAR = 687 * M                                        # a bar at 130 BPM: BENCH's first bar is not measured
 SLICE = 10 * M                                       # the run reads the log after every slice
-PENALTY = dict(l1p_seq=5.0, l1p_branch=12.0, l1d_load=10.0, l1d_store=1.5, l2_line=250.0, l2_writeback=0.0)
+PENALTY = dict(l1p_seq=5.0, l1p_branch=12.0, l1d_load=10.0, l1d_store=1.5, l2_line=250.0, l2_writeback=0.0,
+               l2_frozen_write=0.0)
 LOOP_RATIO = 2.6
 # The unit's first BENCH (v0.9.0, cl6x, 8 bars, Enaga 0.6.0): peak and mean per case, the fit's data.
 UNIT_V090 = {"A01": (85.8, 41.4), "A04": (87.3, 42.9), "A05": (76.9, 41.6), "AMB": (101.3, 52.3),
              "GEN": (108.4, 48.8)}
-PROJECT, SEL_R, OK, ENC_D = 20, 9, 23, 3             # keys and encoder D (enaga/abi.h), as scenario_bench.sh
+PROJECT, SEL_R, OK, ENC_C, ENC_D = 20, 9, 23, 2, 3  # keys and encoders C, D (enaga/abi.h), as scenario_bench.sh
+L2HOLD = ["off", "draw", "app", "main"]              # SETUP's C (app/l2hold.hpp), in its order
+DRAW_LINES = 200                                     # a main stretch touching this many L2 data lines drew
+                                                     # (a light pass touches about 85; the canvas and the frame 192)
 
 
 def stall(a, p):
@@ -57,7 +61,7 @@ def stall(a, p):
     return (p["l1p_seq"] * seq + p["l1p_branch"] * (a["l1p_misses"] - seq)
             + p["l1d_load"] * a["l1d_load_misses"] + p["l1d_store"] * a["l1d_store_misses"]
             + p["l2_line"] * (a["l2_code_misses"] + a["l2_load_misses"] + a["l2_store_misses"])
-            + p["l2_writeback"] * a["l2_writebacks"])
+            + p["l2_writeback"] * a["l2_writebacks"] + p["l2_frozen_write"] * a.get("l2_frozen_writes", 0))
 
 
 def code_stall(a, p):
@@ -98,12 +102,42 @@ def windows(saved):
     return [(name, s + bar, e - SLICE) for s, (e, name) in zip(starts, ends)]
 
 
-def blocks_of(saved):
+def blocks_of(saved, main=False):
     """{case: [audio record, ...]}. A record is the audio interrupt's counts (from its entry to Enaga's
-    account()); a saved run may also hold the main loop's stretch before it, or a case index."""
+    account()); a saved run may also hold the main loop's stretch before it, or a case index. main: (audio
+    record, the main loop's stretch before it) pairs instead."""
     out = {}
     for name, lo, hi in windows(saved):
-        out[name] = [r[-2] for r in saved["records"] if lo <= r[-2]["start_cycle"] and r[-2]["end_cycle"] <= hi]
+        out[name] = [(r[-2], r[-1]) if main else r[-2] for r in saved["records"]
+                     if lo <= r[-2]["start_cycle"] and r[-2]["end_cycle"] <= hi]
+    return out
+
+
+def main_loop(saved, p, loop_ratio):
+    """{case: figures} for the main loop's stretches between the blocks, and the blocks after a draw: the
+    main loop's busy cycles a block (its stretch less the IDLE sleep) in the emulator and priced as the
+    unit's, the L2 misses it took while L2 was frozen, and the mean unit load of the blocks after a stretch
+    that drew (touched DRAW_LINES L2 data lines or more: the canvas, the frame) against the rest."""
+    out = {}
+    for name, pairs in blocks_of(saved, main=True).items():
+        pairs = [(a, m) for a, m in pairs if "idle_cycles" in m]
+        if not pairs:
+            continue
+
+        def unit(a):
+            k = a["class_cycles"] if saved["gcc_only"] else 0
+            return (a["end_cycle"] - a["start_cycle"] - k + k / loop_ratio + stall(a, p)) / BUDGET * 100
+
+        busy = [m["end_cycle"] - m["start_cycle"] - m["idle_cycles"] for _, m in pairs]
+        priced = [b + stall(m, p) for b, (_, m) in zip(busy, pairs)]
+        drew = [unit(a) for a, m in pairs if m["lines_l2_data"] >= DRAW_LINES]
+        rest = [unit(a) for a, m in pairs if m["lines_l2_data"] < DRAW_LINES]
+        out[name] = dict(busy=mean(busy) / BUDGET * 100, unit=mean(priced) / BUDGET * 100,
+                         frozen_reads=mean(m["l2_frozen_reads"] for _, m in pairs),
+                         l2_misses=mean(m["l2_code_misses"] + m["l2_load_misses"] + m["l2_store_misses"]
+                                        for _, m in pairs),
+                         after_draw=mean(drew) if drew else None, others=mean(rest) if rest else None,
+                         draws=len(drew))
     return out
 
 
@@ -248,6 +282,10 @@ def run(args):
     for _ in range(3):
         tap(SEL_R)
     emu.turn(ENC_D, args.bars - 8)                   # SETUP's "BENCH 8 BARS" to the run's length
+    if args.l2hold:                                  # SETUP's C: to OFF, then up to the mode asked for
+        emu.turn(ENC_C, -len(L2HOLD))
+        if L2HOLD.index(args.l2hold):
+            emu.turn(ENC_C, L2HOLD.index(args.l2hold))
     collect()
     go(20 * M)
     tap(OK)
@@ -262,7 +300,7 @@ def run(args):
         go(SLICE)
     if "BENCH DONE" not in log:
         sys.exit(f"FAIL BENCH did not finish: {log[-8:]}")
-    return dict(records=records, events=events, bars=args.bars, gcc_only=gcc_only)
+    return dict(records=records, events=events, bars=args.bars, gcc_only=gcc_only, l2hold=args.l2hold or "")
 
 
 def table(saved, figures, p, loop_ratio, unit):
@@ -280,6 +318,16 @@ def table(saved, figures, p, loop_ratio, unit):
     print("  main: the part of the stall on lines the main loop evicted (code and data, in the columns before)")
     print("  code cl6x builds (*.ti.c, Enaga's DSP library), emulator cycles a block before any division: "
           + ", ".join(f"{n} {f['emulator']['cl6x_code']:.1f}%" for n, f in figures.items()))
+    loops = main_loop(saved, p, loop_ratio)
+    if loops:
+        print(f"the main loop a block (% of a block; L2 HOLD {saved.get('l2hold') or 'as built'}), and the blocks "
+              f"after a stretch that drew against the rest (unit mean):")
+        for name, f in loops.items():
+            after = "-" if f["after_draw"] is None else f"{f['after_draw']:.1f}"
+            others = "-" if f["others"] is None else f"{f['others']:.1f}"
+            print(f"  {name:5} busy emulator {f['busy']:5.1f}  unit {f['unit']:5.1f}  L2 misses {f['l2_misses']:6.1f} "
+                  f"(frozen {f['frozen_reads']:6.1f})  after a draw {after:>5} ({f['draws']}) others "
+                  f"{others:>5}")
     for name, f in figures.items():
         u = f["unit"]
         print(f"UNIT {name} peak {u['peak']:.1f} p99 {u['p99']:.1f} mean {u['mean']:.1f}")
@@ -323,6 +371,7 @@ def main():
     ap.add_argument("--unit", metavar="BENCH.TXT", action="append", default=[],
                     help="the unit's figures to set beside (default v0.9.0's); one, or one for each --load")
     ap.add_argument("--fit", action="store_true", help="search the L2 penalty against --unit")
+    ap.add_argument("--l2hold", choices=L2HOLD, help="SETUP's L2 HOLD before BENCH (default: the build's own)")
     args = ap.parse_args()
 
     p = dict(PENALTY)
@@ -367,7 +416,8 @@ def main():
             summary(args.summary, saved, figures, args.loop_ratio, unit, args.label,
                     ", ".join(Path(f).name for f in args.unit) or "v0.9.0, 8 bars")
         out.append(dict(build="gcc-only" if saved["gcc_only"] else "cl6x", bars=saved["bars"],
-                        loop_ratio=args.loop_ratio if saved["gcc_only"] else None, penalties=p, cases=figures))
+                        loop_ratio=args.loop_ratio if saved["gcc_only"] else None, penalties=p, cases=figures,
+                        l2hold=saved.get("l2hold", ""), main_loop=main_loop(saved, p, args.loop_ratio)))
     if args.json:
         text = json.dumps(out[0] if len(out) == 1 else out, indent=1)
         print(text) if args.json == "-" else Path(args.json).write_text(text + "\n")
