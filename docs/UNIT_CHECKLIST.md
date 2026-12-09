@@ -3868,7 +3868,7 @@ Main alone). A01 playing.
 **W133. ADD STARTERS (3 min).** A card without the starter projects (or move them off first).
 PLAY the demo.
 - PROJECTS (FUNC + HOME, OPEN PROJECT). An empty list reads `NO PROJECTS YET` and `HOLD OK: ADD
-  STARTERS`. Hold OK, UP (round to the last row), OK: `ADDING STARTERS`, the top line counts
+  STARTERS`. Hold OK, UP twice (round the bottom to ADD STARTERS), OK: `ADDING STARTERS`, the top line counts
   `STARTERS 1/10` to `10/10`, then `ADDED 10 STARTERS` and the list shows all ten. The music
   never stutters on the way. Time it: `____ s`. `____`
 - OK twice on TECHNO: it opens and plays at 132. Change something, save, then ADD STARTERS again:
@@ -3948,7 +3948,20 @@ edit not saved yet (note which).
   its SECTION view, make entry 1's pattern the playing one, turn CHAIN on, SAVE, reopen it. PLAY:
   ENERGY reads +40 from the first bar, not only when the chain comes round again. `____`
 
-**W139. Slow jobs in the background (5 min).** A cl6x build, Enaga 0.6.0 firmware, a card with
+**W139. ADD SAMPLES from the Apps page (5 min).** Enaga 0.6.0 on the unit, a release of STRATA
+that lists the sample packs, and a card without `/SAMPLES/STRATA` (move it off first).
+- Install STRATA from [Enaga's Apps page](https://seawaffle.github.io/enaga/apps/) (Chrome or Edge,
+  USB). On the card afterwards: `/ENAGA/DATA/STRATA/PACKS/` holds two `SAMPLES-....PAK` files of
+  about 8.8 MB each. Time the install: `____ s`. `____`
+- PLAY the demo. PROJECTS, hold OK, UP (round to the last row), OK: `ADDING SAMPLES`, the top line
+  counts `SAMPLES 1/201` up to `201/201`, then `ADDED 201 SAMPLES`. The music never stutters.
+  Time it: `____ s`. `____`
+- SAMPLES browser (on a SAMPLE track): `SAMPLES`, `STRATA`, then BASS, CHORDS, DRUMS, KICKPACK,
+  LEADS, PERC; audition a kick and a chord: they play. `____`
+- ADD SAMPLES again: `SAMPLES ALL THERE`. Delete one WAV on a computer, then again: `ADDED 1 200
+  THERE`. Move the PACKS folder off, then again: `NO SAMPLE PACK`. `____`
+
+**W140. Slow jobs in the background (5 min).** A cl6x build, Enaga 0.6.0 firmware, a card with
 a few projects.
 - Open a large project (PROJECT, PROJECTS, OK twice) and press the arrow keys while it loads:
   the screen answers each press, with no stall at each file. The project then plays. `____`

@@ -22,6 +22,12 @@ the project file format or the controls.
 
 ### Added
 
+- **The sample pack from Enaga's Apps page.** Installing STRATA from the Apps page also puts the
+  sample pack on the card, in STRATA's own folder, and **ADD SAMPLES** in the PROJECTS file menu
+  (hold OK) copies it into `/SAMPLES/STRATA`, where the sample browser finds it. A file already
+  there at its full size is left as it is. With ADD STARTERS, an Apps page install has all the
+  starter content but the quick start. A card made with the card builder needs neither.
+
 - **The PERF lane: performance moves that play themselves.** A project can hold timed moves inside
   its chain's sections: a performance effect riding up, ENERGY climbing, MORPH and macro rides,
   FILL and beat repeat held for a number of steps, LIVE RND, a mute state. The chain plays them on
