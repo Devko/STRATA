@@ -240,6 +240,52 @@ def test_hot_text(check, enaga, t):
         os.environ.pop("STRATA_HOT_TEXT", None) if saved is None else os.environ.update(STRATA_HOT_TEXT=saved)
 
 
+MAP = """Discarded input sections
+
+ .text._ZN6strata4Dead3runEv
+                0x00000000       0x40 /b/dead.cpp.o
+
+Linker script and memory map
+
+.text           0xc0400000   0x2000
+ *(.text .text.* .text:*)
+ .text._ZN6strata6Engine7processEPKfPfm
+                0xc0400000      0x100 /b/engine.cpp.o
+                0xc0400000                strata::Engine::process(float const*, float*, unsigned long)
+ .text:strata_svf_block
+                0xc0400100       0x80 /b/filterloops.ti.c.o
+ .text.enaga_mix
+                0xc0400180       0x40 dsp.a(buffer.c.o)
+ .text          0xc04001c0        0x0 /b/app.cpp.o
+ .text          0xc04001c0       0x40 /tc/libgcc.a(_divsi3.o)
+ .text._ZN6strata4Draw4drawEv 0xc0400200 0x100 /b/ui.cpp.o
+"""
+
+
+def test_hot_text_tool(check):
+    """tools/hot_text.py: the link map's placed .text sections, and the hot list in the order a
+    traced block first runs them, without the main loop's packet the interrupt arrived on."""
+    sys.path.insert(0, str(STRATA / "tools"))
+    import hot_text
+    import enaga_cached
+    sections = hot_text.placed_text(MAP)
+    check([s[2] for s in sections] == [".text._ZN6strata6Engine7processEPKfPfm", ".text:strata_svf_block",
+                                       ".text.enaga_mix", ".text", ".text._ZN6strata4Draw4drawEv"] and
+          sections[0][:2] == (0xC0400000, 0x100) and sections[-1][:2] == (0xC0400200, 0x100),
+          "the map's placed sections, a long name's address on the next line, empty ones and discarded ones left out")
+    names = [hot_text.entry_name(s, o) for _, _, s, o in sections]
+    check(names == ["_ZN6strata6Engine7processEPKfPfm", "strata_svf_block", "enaga_mix", "libgcc.a:_divsi3.o",
+                    "_ZN6strata4Draw4drawEv"], "GCC's and cl6x's sections and libgcc's members by name")
+    check(all(enaga_cached._HOT_NAME.fullmatch(n) for n in names), "every name is one the hot list takes")
+    firmware = 0xC0010000
+    traces = [[0xC0400210, firmware, 0xC0400104, 0xC0400008, firmware, 0xC04001c4, 0xC0400104],
+              [firmware, 0xC0400180, 0xC0600000, 0xC0400010]]
+    check(hot_text.order_sections(sections, traces) == ["strata_svf_block", "_ZN6strata6Engine7processEPKfPfm",
+                                                        "libgcc.a:_divsi3.o", "enaga_mix"],
+          "first-run order over the blocks; the main loop's packet ahead of the interrupt and PCs "
+          "outside every section are left out")
+
+
 def main():
     failures = []
 
@@ -273,7 +319,8 @@ def main():
         env = {**os.environ, "ENAGA_ROOT": str(enaga), "ENAGA_TOOLCHAIN": str(chain),
                "ENAGA_BUILD": str(t / "build1"), "ENAGA_TI_CGT": "none",
                "STRATA_ENAGA_CACHE": str(t / "cache"), "STRATA_ENAGA_CACHE_QUIET": "1",
-               "STUB_COUNT": str(t / "count"), "STUB_FW_COUNT": str(t / "fwcount")}
+               "STUB_COUNT": str(t / "count"), "STUB_FW_COUNT": str(t / "fwcount"),
+               "STRATA_HOT_TEXT": "off"}      # the runs below that test a hot list name their own
 
         def builds():
             return int((t / "count").read_text()) if (t / "count").exists() else 0
@@ -343,9 +390,9 @@ def main():
         check(builds() == 12, "and so is its order")
         run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_HOT_TEXT=str(hot))
         check(builds() == 12, "the same list hits")
-        run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_HOT_TEXT="off",
+        run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_HOT_TEXT=str(t / "none.txt"),
             STRATA_TI_FLAGS="--fp_mode=relaxed")
-        check(builds() == 12, "STRATA_HOT_TEXT=off is the key of a build without a list")
+        check(builds() == 12, "a missing list is the key of a build without one")
 
         run("build_app", str(stage), "-o", str(out), "--name", "STRATA", STRATA_ENAGA_CACHE="off")
         check(builds() == 13, "STRATA_ENAGA_CACHE=off always builds")
@@ -374,6 +421,7 @@ def main():
         test_ti_flags(check, enaga)
         test_gcc_flags(check, enaga)
         test_hot_text(check, enaga, t)
+        test_hot_text_tool(check)
 
     print(f"{'all pass' if not failures else str(len(failures)) + ' failed'}")
     return 1 if failures else 0
