@@ -4466,9 +4466,11 @@ void Engine::dispatch(const StepEvent &event, uint32_t frames) {
 // --- spanning ratchets ----------------------------------------------------
 
 void Engine::span_start(int track, const StepEvent &event) {
-    SpanRun &run = span_[track];
-    run.on = false;
+    // A trig ends the track's roll. A clear bit in span_live_ is a roll already off, so a step
+    // with no roll on a track with none touches no SpanRun.
+    if ((span_live_ >> track & 1u) != 0) span_[track].on = false;
     if (event.span_ticks == 0 || event.span_hits < 2) return;
+    SpanRun &run = span_[track];
     if (arp_settings(track).on()) return;           // the arp takes the step
     run.rate = event.span_ticks;
     run.ramp = RatchetRamp(event.span_ramp);
@@ -5021,7 +5023,11 @@ void Engine::fire(const StepEvent &event) {
         const Pattern &folding = playing;
         const uint8_t key_root_now = key_root();
         const int key_scale_now = int(key_scale());
-        const int slices = pool_[track].sampler.note_picks();
+        // The slice or zone count, which only SAMPLE's fold reads (machine_folds_note): any
+        // other track leaves its idle sampler, a cache line, alone.
+        const int slices = machine_id_[track] == uint8_t(MachineId::sample)
+                               ? pool_[track].sampler.note_picks()
+                               : 0;
         const uint8_t folded = machine_folds_note(machine_id_[track], slices)
                                    ? scale_fold(event.note, key_root_now, key_scale_now)
                                    : event.note;

@@ -406,6 +406,18 @@ TEST(project_a_kit_tracks_audio_fields_sit_together_after_its_params) {
     CHECK(offsetof(KitTrack, level) >= from + 18);
 }
 
+TEST(project_only_sample_folds_by_its_slice_count) {
+    // Engine::fire reads a track's slice count (Sampler::note_picks) only on a SAMPLE track and
+    // hands every other machine 0: their fold must not depend on it.
+    for (int id = 0; id < int(MachineId::count); id++) {
+        if (id == int(MachineId::sample)) continue;
+        const bool folds = machine_folds_note(uint8_t(id), 0);
+        for (int slices : {1, 2, 16, 64}) CHECK_EQ(machine_folds_note(uint8_t(id), slices), folds);
+    }
+    CHECK(machine_folds_note(uint8_t(MachineId::sample), 0));
+    CHECK(!machine_folds_note(uint8_t(MachineId::sample), 16));
+}
+
 TEST(project_index_validity_covers_exactly_the_eight_banks_of_sixteen) {
     static_assert(project_index_valid(0, 0), "A01 exists");
     static_assert(project_index_valid(kBanks - 1, kPatternsPerBank - 1), "H16 exists");
