@@ -79,7 +79,7 @@ Waiting for the first unit run (W137). The per-PR scenario plays one bar a case 
 `tools/profile_unit.sh --label CASE` samples the unit's CPU by function (docs/HANDOFF.md,
 "Profiling on the unit"): the unit-side counterpart of `tools/profile_guest.py`. Set against the
 emulator's profile of the same music, a function whose share grows on the unit is paying for the
-caches. No unit run yet (W139).
+caches. No unit run yet (W140).
 
 ### HALL's lines and the cache (2026-12-01, unit report and a cache model)
 
