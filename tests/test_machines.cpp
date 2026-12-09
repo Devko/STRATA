@@ -1107,6 +1107,44 @@ TEST(kick_choke_cuts_a_held_hit_too) {
     CHECK(finite_within(choked, 19200, 4.0f));
 }
 
+TEST(kick_choke_does_not_delay_a_fast_hit) {
+    // CHK at its slowest (a 60 ms fade) under hits 20 ms apart, as a ratchet plays them: the
+    // third hit steals the voice the second hit's choke is fading. It starts on its own frame
+    // (after the 0.5 ms declick), not when that fade ends 40 ms later.
+    static float abc[9600], ab[9600], lone[9600];
+    TrackParams p = kick_909();
+    p.set(3, 0);              // CLK off: no noise, so the renders line up exactly
+    p.set(kOscFirst, 1);      // CHK: 60 ms
+    auto render = [&](float *out, int hits) {
+        Kick m;
+        m.init(kRate);
+        m.prepare(p);
+        clear(out, 9600);
+        for (int b = 0; b < 9600 / kBlk; b++) {
+            const int f = b * kBlk;
+            if (f / 960 < hits && f % 960 == 0) m.trigger(hit(60, 110, 0));
+            m.prepare(p);
+            m.render_add(out + f, kBlk);
+        }
+    };
+    render(abc, 3);
+    render(ab, 2);
+    render(lone, 1);
+    // The third hit is what the three-hit render has over the two-hit one; over its first
+    // 10 ms, from just after the declick, it holds a whole kick's attack, the lone hit's.
+    float dot = 0.0f, third = 0.0f, attack = 0.0f;
+    for (int i = 48; i < 48 + 480; i++) {
+        const float d = abc[1920 + i] - ab[1920 + i];
+        dot += d * lone[i];
+        third += d * d;
+        attack += lone[i] * lone[i];
+    }
+    CHECK(attack > 1e-3f);
+    CHECK(third > 0.5f * attack);
+    CHECK(dot > 0.0f && dot * dot > 0.81f * third * attack);   // the same shape: correlation 0.9
+    CHECK(finite_within(abc, 9600, 4.0f));
+}
+
 TEST(kick_rumble_adds_a_low_tail_that_each_hit_ducks) {
     // TAIL's RMB (dsp/kick.hpp): low noise and the kick's note under a swell. With it up,
     // 150-200 ms after a short hit there is low energy where the plain kick has died away; at the

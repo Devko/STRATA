@@ -293,6 +293,12 @@ void Kick::trigger(const Trig &trig) {
         v.fade_step = kFadeStep;
         v.gain = 1.0f;
     }
+    // A voice a slow CHK is already fading (up to 60 ms): the new hit waits no longer than the
+    // declick, so a ratchet or flam faster than the choke still lands on its frames.
+    if (v.fade > int(trig.frame) + kFadeFrames) {
+        v.fade = int(trig.frame) + kFadeFrames;
+        v.fade_step = v.gain * reciprocal(float(v.fade));
+    }
     v.next = trig;
     v.wait = int(trig.frame);
     if (v.wait < v.fade) v.wait = v.fade;
