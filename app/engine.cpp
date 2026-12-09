@@ -386,6 +386,34 @@ void Engine::switch_machine(int track, uint8_t id) {
     perform_dirty_ = true;
 }
 
+// A command that writes only the live pattern's steps and lock pool, the undo history or GEN's
+// slot: none of the inputs a prepare() reads beyond its parameters (the resident sample, which
+// machine a track hosts, the kit, the line input's scale), so the memo stands. Forgetting it on
+// one of these re-prepared all eight machines and chains in the edit's block, about 60 KiB of
+// code the block otherwise does not run: on the unit, a GEN press or a step tap cost a block
+// most of the way to full (docs/BUDGET.md, "GEN off the audio path"). Undo and redo are not
+// here: they reconfigure the scheduler too.
+namespace {
+
+bool leaves_prepares(Cmd cmd) {
+    switch (cmd) {
+        case Cmd::undo_mark:
+        case Cmd::toggle_trig:
+        case Cmd::record_hit:
+        case Cmd::record_length:
+        case Cmd::set_step_length:
+        case Cmd::euclid:
+        case Cmd::mutate:
+        case Cmd::generate:
+        case Cmd::generate_all:
+            return true;
+        default:
+            return false;
+    }
+}
+
+}  // namespace
+
 void Engine::apply_commands() {
     Command command;
     // The spec's limit: a burst of edits must not be able to break the deadline.
@@ -393,9 +421,10 @@ void Engine::apply_commands() {
         if (!commands_.take(command)) break;
         // Before apply(), not after: some commands prepare a machine themselves (a machine
         // switch), and that prepare must not be mistaken for one made with today's inputs.
-        // Any command at all, because the inputs a prepare() reads beyond its parameters -- the
-        // resident sample, which machine the track hosts, the kit -- change only here.
-        forget_prepared();
+        // Any command but the pattern edits above, because the inputs a prepare() reads beyond
+        // its parameters -- the resident sample, which machine the track hosts, the kit --
+        // change only here.
+        if (!leaves_prepares(command.cmd)) forget_prepared();
         apply(command);
         gen_hand_back(command);
     }

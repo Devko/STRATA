@@ -3837,6 +3837,18 @@ TEST(engine_skipping_an_unchanged_prepare_is_bit_exact) {
             load.e = uint8_t(48000 >> 16);
             for (Engine *e : engines) CHECK(e->commands().post(load));
         }
+        // Pattern edits, which leave the memo standing (app/engine.cpp, leaves_prepares): a
+        // mark and GEN ALL, a step tapped, a recorded hit and its length, a MUTATE and a Euclid
+        // rhythm, all while notes sound.
+        if (b == 1200) post_both(Cmd::undo_mark, 0, 0, uint8_t(GestureKind::paste), 1);
+        if (b == 1200) post_both(Cmd::generate_all, 0, 0, 80, 2);
+        if (b == 1500) post_both(Cmd::toggle_trig, 2, 3, 0, 0);
+        if (b == 1700) post_both(Cmd::record_hit, kMono, 6, 50, 110);
+        if (b == 1701) post_both(Cmd::record_length, kMono, 6, 50, 12);
+        if (b == 1900) post_both(Cmd::set_step_length, kMono, 6, 4, 0);
+        if (b == 2100) post_both(Cmd::mutate, 1, 0, uint8_t(Mutation::velocity), 80);
+        if (b == 2300) post_both(Cmd::euclid, 3, 0, 5, 16);
+        if (b == 2400) post_both(Cmd::generate, kMono, 0, 70, 3);
         if (b == 3400) post_both(Cmd::set_mute, 3, 0, 1, 0);
         if (b == 3600) {
             stage_recall();
