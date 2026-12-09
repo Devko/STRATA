@@ -41,6 +41,35 @@ the project file format or the controls.
 
 ### Fixed
 
+- **KICK's choke let a held hit come back.** With HLD up (HEAVY, FAT), a hit cut by CHK returned
+  at full level when the choke's fade ended and rang under the next hit until HLD ran out. A
+  choke cuts it for good, so HEAVY and FAT stop at the next beat as their descriptions say.
+- **KICK rolls landed late under a slow CHK.** A hit taking over a voice that CHK was still
+  fading waited for the fade, up to 60 ms at CHK 1, so a fast ratchet played unevenly. Every hit
+  lands on its step.
+- **A VA POLY chord in unison lost its root.** With WID in the unison half, each note takes two
+  voices, and a four-note chord dropped its bottom note (Fm9 played as Ab Eb G). The bottom notes
+  are the ones that stay.
+- **VA MONO's resonance gave way early at low cutoffs.** The filter's saturation squashed a
+  resonance at 300 Hz three times harder than one at 5 kHz, so acid lines in the bass register
+  lost their squelch first. It gives way at the same level at every cutoff; ACID and ACIDSQ come
+  out about 1 dB louder.
+- **An LFO or MOD slot on a WAVE track's POS stepped.** A slow sweep moved through the frames in
+  small steps, heard as grit on bright tables (SYN, DGT, FLD). It glides.
+- **FM4 clicked on a note struck again while it rang.** A repeated note or a common tone held
+  across legato chords snapped its brightness to nothing for an instant. The tone carries on.
+- **FM4's level zippered under an LFO.** LVL moved by the track LFO, a scene or a turn stepped
+  once a block. It ramps.
+- **FM4 with DET sat sharp on algorithms 5 to 8**, up to 12.5 cents at full DET. The detune
+  spreads either side of the note.
+- **FM4 folded over on algorithms 2 to 7 at high IDX.** From C4 up, the pairs and branched chains
+  at IDX 100 and more made inharmonic tones as loud as the note. They stay clean; GLASS on C6 and
+  HORN on C5 and C6 are a little darker.
+- **GRAIN clicked when retriggered at ATK 0.** Grains still sounding from the last note jumped
+  back to full level (STUTTR, CHOPS, GLITCH on every step). They play out where they were.
+- **GRAIN left holes in a held cloud under the CPU guard.** With fewer grains allowed, they
+  bunched together with gaps between, down to near silence at the guard's last level. The cloud
+  thins evenly.
 - **The PERF lane lost its place after a STOP and PLAY in a section's later pass.** The chain
   goes on from the pass it was on, but the lane started the section's moves again from its first
   pass, so a FILL on the section's last bar never came and the first pass's moves played twice.

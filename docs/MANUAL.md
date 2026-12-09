@@ -1150,7 +1150,8 @@ and a scene can store them.
 Four sine operators in the eight classic 4-operator algorithms: e-pianos, bells, glass, brass,
 organs and FM basses. Six voices with chords, like PLY, in the same shared 12-voice budget. The
 operators come in two pairs so it stays dialable: the carriers sit at **CAR**, the modulators at
-**RAT** (plus **FIN**), and **DET** pulls the second of each pair sharp. **IDX** is how bright
+**RAT** (plus **FIN**), and **DET** detunes the second of each pair against the first (where both
+pairs sound, the voice stays centred on its note). **IDX** is how bright
 the tone is; the index has its own envelope, faster than the volume's, so a note strikes bright
 and mellows as it rings (**IEN** says how much).
 
@@ -1159,7 +1160,7 @@ and mellows as it rings (**IEN** says how much).
 | SRC | **ALG** algorithm `A1`-`A8` | **RAT** modulator ratio: 0.5 1 2 3 3.5 4 7 14 | **IDX** FM index (brightness) | **FBK** operator 4 feeding back on itself: a saw-like buzz, to noise |
 | AMP | **DEC** decay, 15 ms to 8 s | **IEN** how much of IDX the index envelope moves (0 = a fixed timbre) | **VEL** velocity to index: harder is brighter (velocity always reaches the level) | **LVL** |
 | ENV | **ATK** | **SUS** (0 = one-shot) | **REL** | **ISU** index sustain: where the brightness settles while held |
-| OSC | **DET** second pair sharp: `OFF`, up to `D25` cents | **FIN** fine ratio, ±0.5 around RAT (`0` at 64) | **BRT** keytrack: high notes get less index, so they stay sweet | **CAR** carrier ratio: 1, 0.5, 2, 3, 4 |
+| OSC | **DET** second pair detuned: `OFF`, up to `D25` cents | **FIN** fine ratio, ±0.5 around RAT (`0` at 64) | **BRT** keytrack: high notes get less index, so they stay sweet | **CAR** carrier ratio: 1, 0.5, 2, 3, 4 |
 | OPS | **WAV** the modulators' wave: `SIN`, `SIN2`, `HALF`, `DBL` | **ACC** how much brighter an accented note is | `---` | `---` |
 
 The algorithms: `A1` one stack 4>3>2>1 (the brightest), `A2` 3 and 4 into 2 into 1, `A3` 3>2>1

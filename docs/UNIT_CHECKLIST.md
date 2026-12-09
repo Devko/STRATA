@@ -3939,3 +3939,18 @@ edit not saved yet (note which).
 - Section fields on the first entry: on any project with a chain, set entry 1's NRG to +40 in
   its SECTION view, make entry 1's pattern the playing one, turn CHAIN on, SAVE, reopen it. PLAY:
   ENERGY reads +40 from the first bar, not only when the chain comes round again. `____`
+
+**W139. The engine review's fixes (5 min).** A01 playing.
+- Track 1 (KICK), HEAVY from SOUNDS, CHK 100: each hit stops at the next beat, no boom ringing
+  under it. CHK 1 with a 1/32 ratchet on one step: the roll is even and ends before the next
+  beat. `____`
+- Track 7 (VA POLY), WID 100, a MIN7 chord on a step (track menu, CHORD): four notes with the
+  root at the bottom, not three high ones. `____`
+- Track 6 (VA MONO), ACID with RES 100, CUT 40-60: the squelch is there in the low register, as
+  strong as with CUT 100. `____`
+- A WAVE POLY track, table SYN, LFO on POS at depth 60, slowest rate: the wave sweeps smoothly,
+  no grit. `____`
+- An FM4 track, PAD, legato chords that share a note: no click on the shared note. LFO on LVL,
+  fast: a tremolo without a buzz. `____`
+- A GRAIN track, STUTTR on every step: no click on each retrigger. `____`
+
