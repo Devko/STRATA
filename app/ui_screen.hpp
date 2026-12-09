@@ -8,6 +8,7 @@
     // --- screen -----------------------------------------------------------
 
     void draw(enaga::Canvas &canvas) override {
+        l2hold_.on_draw();       // DRAW: L2 frozen until the next update() (app/l2hold.hpp)
         const uint32_t draw_start = enaga::ms();
         char line[40];
         char *out = line;

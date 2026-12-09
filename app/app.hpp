@@ -47,6 +47,7 @@
 #include "sounds.hpp"       // SOUNDS: the factory sounds for one track
 #include "usersounds.hpp"   // and your own, saved on the card
 #include "bench.hpp"        // BENCH: SETUP's load cases and BENCH.TXT
+#include "l2hold.hpp"       // L2 HOLD: L2 frozen while the main loop works (SETUP's C)
 #include "benchid.h"        // which compiler built the loops, for BENCH.TXT
 #include "arppresets.hpp"   // ARPS: the factory arps for one track
 #include "stepnotes.hpp"    // a chord step's extra notes: counted on the step page, not as locks
@@ -648,6 +649,8 @@ class Strata : public enaga::App {
 
 public:
     bool init() override {
+        // First, so a run that crashed in a frozen stretch leaves nothing frozen behind it.
+        l2hold_.begin(kL2HoldDefault);
         if (!engine_.init(float(ENAGA_SAMPLE_RATE))) return false;
 
         // Storage takes the sample region and the staging buffers and hands the region's base to
@@ -669,6 +672,9 @@ public:
     void stop() override {
         // Destructors never run on this platform (CLAUDE.md), so this is the last chance. The
         // budget is 3 s including the save.
+        // L2 thawed first: the save runs at full speed, and whatever runs after STRATA gets a
+        // cache that allocates (app/l2hold.hpp).
+        l2hold_.release();
         // MIDI first: a note left sounding on outboard gear would hang there, and the save can
         // take most of the budget. Enaga has already removed the audio callback, so the main
         // context may end the notes itself.
@@ -688,7 +694,9 @@ public:
     }
 
     void audio(const float *in, float *out, uint32_t frames) override {
+        l2hold_.audio_enter();               // the audio path always runs with L2 allocating
         engine_.process(in, out, frames);
+        l2hold_.audio_leave();
     }
 
 #include "ui_input.hpp"
@@ -1562,6 +1570,7 @@ private:
     uint8_t logged_guard_ = 0;     // the CPU guard level last logged
     uint32_t cpu_max_ = 0;         // per mille, the highest block cost since the last start
     uint32_t overruns_at_play_ = 0;    // enaga::audio_overruns() at the last start (SETUP's CLICKS)
+    L2Holder l2hold_;                  // L2 frozen while the main loop works (app/l2hold.hpp)
     static constexpr uint8_t kLoadBurst = 4;       // `ld` lines (bars) after a freeze or unfreeze
     uint8_t load_skip_ = 0;        // bar lines to pass before the burst's first bar
     uint32_t load_bar_ = 0;        // the bar the last poll was in

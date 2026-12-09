@@ -534,7 +534,14 @@
         }
     }
 
+    // Enaga's pass: the app's own part, between L2 HOLD's two marks (app/l2hold.hpp).
     void update(uint32_t ms) override {
+        l2hold_.on_update();     // DRAW's frozen stretch ends here; APP and MAIN hold from here
+        update_pass(ms);
+        l2hold_.after_update();  // APP: thawed for Enaga's polls and the sleep
+    }
+
+    void update_pass(uint32_t ms) {
         last_ms_ = ms;
 
         service_bench();         // app/ui_bench.hpp: one step of a BENCH run, if one is on
