@@ -123,11 +123,34 @@ void strata_va_drive_filter(float *restrict work, int n, int mode, enaga_svf *s1
  * s1 + sat (clip(s1) - s1) is written out as keep s1 + sat c - knee c^3, c the clamped s1
  * (enaga_soft_clip's own steps): the state's path through the loop is then no longer than the
  * full clip's was, where the plain form adds a subtract, a multiply and an add to it. */
+/* TEMPORARY (engine review, PR #355): STRATA_VA_SAT_FORM picks a form for tools/ti_loops.py and
+ * a factory profile on the PC, which put va_back_lp24_sat at twice main's samples; the form that
+ * wins stays and the switch goes. 0 the form above, 1 main's full clip (no cutoff scaling), 2 the
+ * same blend associated as s1 - sat (s1 - c), 3 s1 - knee c^3 alone (exact while |s1| <= 1.5). */
+#ifndef STRATA_VA_SAT_FORM
+#define STRATA_VA_SAT_FORM 0
+#endif
+#if STRATA_VA_SAT_FORM == 1
+#define VA_SAT(s) ((s).s1 = enaga_soft_clip((s).s1))
+#elif STRATA_VA_SAT_FORM == 2
+#define VA_SAT(s)                                                              \
+    do {                                                                       \
+        const float c_ = enaga_clamp((s).s1, -1.5f, 1.5f);                     \
+        (s).s1 = ((s).s1 - sat * ((s).s1 - c_)) - knee * (c_ * c_ * c_);      \
+    } while (0)
+#elif STRATA_VA_SAT_FORM == 3
+#define VA_SAT(s)                                                              \
+    do {                                                                       \
+        const float c_ = enaga_clamp((s).s1, -1.5f, 1.5f);                     \
+        (s).s1 -= knee * (c_ * c_ * c_);                                       \
+    } while (0)
+#else
 #define VA_SAT(s)                                                              \
     do {                                                                       \
         const float c_ = enaga_clamp((s).s1, -1.5f, 1.5f);                     \
         (s).s1 = (keep * (s).s1 + sat * c_) - knee * (c_ * c_ * c_);           \
     } while (0)
+#endif
 #define VA_FILTER_LP24_SAT(x, y)                                               \
     do {                                                                       \
         VA_FILTER_LP24(x, y);                                                  \
