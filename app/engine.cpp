@@ -387,7 +387,7 @@ void Engine::switch_machine(int track, uint8_t id) {
 }
 
 // A command that writes only the live pattern's steps and lock pool, the undo history or GEN's
-// slot: none of the inputs a prepare() reads beyond its parameters (the resident sample, which
+// slot (and a lock's sounding copy, an argument the memo compares): none of the inputs a prepare() reads beyond its parameters (the resident sample, which
 // machine a track hosts, the kit, the line input's scale), so the memo stands. Forgetting it on
 // one of these re-prepared all eight machines and chains in the edit's block, about 60 KiB of
 // code the block otherwise does not run: on the unit, a GEN press or a step tap cost a block
@@ -399,6 +399,13 @@ bool leaves_prepares(Cmd cmd) {
     switch (cmd) {
         case Cmd::undo_mark:
         case Cmd::toggle_trig:
+        // A lock written or cleared (and a motion-recorded knob is one each detent): the step's
+        // bytes, and on the step playing the sounding copy, which the memo compares.
+        case Cmd::lock_delta:
+        case Cmd::clear_lock:
+        case Cmd::lock_range_delta:
+        case Cmd::lock_slide:
+        case Cmd::step_field_delta:
         case Cmd::record_hit:
         case Cmd::record_length:
         case Cmd::set_step_length:
