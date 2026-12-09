@@ -53,10 +53,12 @@ namespace ed = enaga::dsp;
 
 namespace {
 
-// Drive: the negative half is driven less than the positive one, which is what makes the clip
-// asymmetric and puts even harmonics in. Both halves still go through enaga_soft_clip, so the
-// output cannot leave +-1 whatever the input is.
-constexpr float kDriveAsymmetry = 0.7f;
+// Drive: enaga_soft_clip biased off zero by kDriveBias (chainloops.h), so the even harmonics
+// grow with the level, scaled so the negative side tops out at -1, and with the gain that keeps
+// a quiet signal's level where the old clip had it (0.85 of the drive, the average of its two
+// halves' gains: 1 and 0.7).
+constexpr float kDriveBias = 0.2f;
+constexpr float kDriveSlope = 0.85f;
 constexpr float kDriveOctaves = 4.0f;       // +24 dB at DRV = 127
 // SAT, the drive on a synth track (D8, slot 6), gives most of its gain back after the clip: a
 // synth reaches the chain about 25 dB under full scale, so the drive is mostly gain, and SAT
@@ -287,7 +289,7 @@ bool InsertChain::silent() const {
            send_a_gain_ == 0.0f && send_b_gain_ == 0.0f && send_c_gain_ == 0.0f;
 }
 
-void InsertChain::prepare(const TrackParams &params, const ChainMix &mix, bool tone) {
+void InsertChain::prepare(const TrackParams &params, const ChainMix &mix, bool tone, bool block_dc) {
     const int fltr = page_first(Page::fltr);
     const int fx = page_first(Page::fx);
 
@@ -307,10 +309,28 @@ void InsertChain::prepare(const TrackParams &params, const ChainMix &mix, bool t
         dc_r_[0] = 0.0f;
         dc_r_[1] = 0.0f;
     }
+    // A synth track with SAT at 0 still runs the drive's DC blocker (engine review, 2026-12-09):
+    // the voice's own DRV and VA MONO's saturating filter tilt an asymmetric wave off zero (-25 to
+    // -33 dB of its level on a square), which nothing took out, so it ate headroom and thumped
+    // at the envelope's ends. On every other machine the chain gets what the machine makes, with
+    // no clip of its own ahead of it (prepare's block_dc). From rest when it comes on, as the
+    // drive does.
+    const bool was_blocking = dc_block_;
+    dc_block_ = block_dc && !drive_on_;
+    if (dc_block_ && !was_blocking) {
+        dc_[0] = 0.0f;
+        dc_[1] = 0.0f;
+        dc_r_[0] = 0.0f;
+        dc_r_[1] = 0.0f;
+    }
     sat_makeup_ = 1.0f;
     if (drive_on_) {
-        drive_pos_ = ed::exp2(float(drive) * (1.0f / 127.0f) * kDriveOctaves);
-        drive_neg_ = drive_pos_ * kDriveAsymmetry;
+        const float amount = ed::exp2(float(drive) * (1.0f / 127.0f) * kDriveOctaves);
+        // soft_clip(b) and its slope there, b well inside the curve's cubic part.
+        drive_offset_ = kDriveBias - (4.0f / 27.0f) * kDriveBias * kDriveBias * kDriveBias;
+        drive_scale_ = ed::reciprocal(1.0f + drive_offset_);
+        const float slope = 1.0f - (4.0f / 9.0f) * kDriveBias * kDriveBias;
+        drive_gain_ = kDriveSlope * amount * ed::reciprocal(drive_scale_ * slope);
         if (tone) sat_makeup_ = ed::exp2(-kSatMakeup * float(drive) * (1.0f / 127.0f) * kDriveOctaves);
     }
 
@@ -426,7 +446,12 @@ void InsertChain::process(float *mono, int frames, const ChainOut &out) {
     if (silent()) return;      // a muted track costs one compare, not a block
 
     // --- drive: an asymmetric soft clip ------------------------------------------------------
-    if (drive_on_) strata_chain_drive(mono, frames, drive_pos_, drive_neg_, kDcPole, dc_);
+    if (drive_on_) {
+        strata_chain_drive_bias(mono, frames, drive_gain_, kDriveBias, drive_scale_, drive_offset_,
+                                kDcPole, dc_);
+    } else if (dc_block_) {
+        strata_chain_dc_block(mono, frames, kDcPole, dc_);
+    }
 
     // --- filter: 24 dB is a cascade, two poles for about the price of one --------------------
     if (mode_ != FilterMode::off) {
@@ -553,8 +578,13 @@ void InsertChain::process_pair(float *left, float *right, int frames, const Chai
     if (silent()) return;
 
     if (drive_on_) {
-        strata_chain_drive(left, frames, drive_pos_, drive_neg_, kDcPole, dc_);
-        strata_chain_drive(right, frames, drive_pos_, drive_neg_, kDcPole, dc_r_);
+        strata_chain_drive_bias(left, frames, drive_gain_, kDriveBias, drive_scale_, drive_offset_,
+                                kDcPole, dc_);
+        strata_chain_drive_bias(right, frames, drive_gain_, kDriveBias, drive_scale_,
+                                drive_offset_, kDcPole, dc_r_);
+    } else if (dc_block_) {
+        strata_chain_dc_block(left, frames, kDcPole, dc_);
+        strata_chain_dc_block(right, frames, kDcPole, dc_r_);
     }
     if (mode_ != FilterMode::off) {
         if (filter_24_) {

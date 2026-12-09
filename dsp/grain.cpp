@@ -175,6 +175,9 @@ inline int32_t clampi(int32_t x, int32_t lo, int32_t hi) { return x < lo ? lo : 
 //           way, a chorus at the bottom and a smear at the top; 64-127 sends a share of the
 //           grains an octave up, (knob - 63)/128 of them, up to one in two -- the shimmer. The
 //           share is spread evenly over the grains (spawn), not drawn per grain.
+//  30  INT  where that share goes: 0-31 UP an octave, 32-63 DOWN an octave, 64-95 BOTH in turn,
+//           96-127 DARK: a fourth under the note and an octave down in turn. Only PSP's octave
+//           zone reads it.
 
 float grain_size_seconds(uint8_t value) {
     return kSizeLowS * exp2(kSizeOctaves * float(value) * (1.0f / 127.0f));
@@ -226,6 +229,18 @@ float grain_detune_cents(uint8_t value) {
 float grain_octave_chance(uint8_t value) {
     if (grain_pitch_spray_mode(value) != GrainSpray::octave) return 0.0f;
     return float(value - 63) * (1.0f / 128.0f);
+}
+
+GrainInterval grain_interval(uint8_t value) {
+    return GrainInterval(value > 127 ? 3 : value >> 5);
+}
+
+float grain_interval_ratio(GrainInterval interval, bool second) {
+    // 0.74915354 is 2^(-5/12), a fourth down: the fifth of the octave below the note.
+    static constexpr float kFirst[4] = {2.0f, 0.5f, 2.0f, 0.74915354f};
+    static constexpr float kSecond[4] = {2.0f, 0.5f, 0.5f, 0.5f};
+    const int i = int(interval) & 3;
+    return second ? kSecond[i] : kFirst[i];
 }
 
 void Granular::init(float sample_rate) {
@@ -314,6 +329,9 @@ void Granular::prepare(const TrackParams &params) {
     spray_mode_ = grain_pitch_spray_mode(psp);
     detune_semis_ = grain_detune_cents(psp) * 0.01f;
     octave_chance_ = grain_octave_chance(psp);
+    const GrainInterval interval = grain_interval(params.get(Page::osc, 2));
+    interval_a_ = grain_interval_ratio(interval, false);
+    interval_b_ = grain_interval_ratio(interval, true);
 }
 
 // POS against the resident sample. Called from prepare() and from set_sample(), because the
@@ -523,6 +541,21 @@ void Granular::start_voice() {
     level_ = clamp(velocity * (t.accent ? 1.25f : 1.0f), 0.0f, 1.0f);
     // From zero, as it always was -- unless ATK is up, where a retrigger rising from zero under
     // a sounding pad would be a dip and a click; it rises from where the cloud is instead.
+    //
+    // At ATK 0 the envelope jumps to full on the trig's frame, and every grain still in the air
+    // would jump with it: under a decayed cloud (CHOPS, STUTTR or GLITCH on every step) that was
+    // a step of up to 18 dB in the middle of a grain's window, a click on every retrigger. So
+    // those grains are let go first: each takes the cloud's level now into its own gain and
+    // finishes its window outside the envelope, as a voice a sampler retriggers past would. At
+    // full level (DEC at the top) nothing would jump, and nothing changes.
+    if (!soft_attack_ && voice_on_ && amp_.level() < 1.0f) {
+        const float now = amp_.level();
+        for (Grain &g : grains_) {
+            if (!g.live || g.free) continue;
+            g.s.gain *= now;
+            g.free = true;
+        }
+    }
     amp_.gate_on(!soft_attack_);
     voice_on_ = true;
     hop_countdown_ = 0;    // the first grain starts on the trig's own frame: sample accurate
@@ -543,6 +576,16 @@ void Granular::start_voice() {
     }
 }
 
+// The hop under a pool of grain_limit_ < kGrains: DEN's, or a grain's length over the pool when
+// DEN asks for more grains in the air than the pool holds. Control rate, once a spawn.
+int32_t Granular::pool_hop() const {
+    static constexpr float kInvPool[kGrains + 1] = {1.0f,        1.0f,        1.0f / 2.0f,
+                                                    1.0f / 3.0f, 1.0f / 4.0f, 1.0f / 5.0f,
+                                                    1.0f / 6.0f, 1.0f / 7.0f, 1.0f / 8.0f};
+    const int32_t spaced = int32_t(float(grain_len_) * kInvPool[grain_limit_] + 0.999f);
+    return clampi(spaced > hop_ ? spaced : hop_, kHopMin, kHopMax);
+}
+
 // SCN: the read head moves on by n output samples' worth. Control rate, once per sub-slice; the
 // modulo is an integer division at control rate, never in the loop.
 void Granular::advance_scan(int n) {
@@ -561,8 +604,16 @@ void Granular::spawn() {
     //
     // The jitter is SPR's: a perfectly regular hop comb-filters, and the regularity rather than
     // the grain is what makes an unsprayed cloud sound metallic.
-    const float jitter = spray_unit_ * 0.5f * float(hop_) * random_.bipolar();
-    hop_countdown_ = clampi(hop_ + int32_t(jitter), 2, kHopMax);
+    //
+    // Under the CPU guard's smaller pool the hop is spread so that no more grains are asked for
+    // than the pool holds: `limit` grains a grain's length, evenly spaced. Left at DEN's hop, the
+    // pool fills in the first hops of each grain's length and every spawn after that is skipped
+    // until a slot frees, so the grains bunch in pairs with a gap after them -- at a pool of 2 a
+    // held CLOUD fell to silence every five hops (10 ms windows 60 dB down). Evenly spaced Hann
+    // grains at an overlap of 2 or more sum to a steady level. At the full pool nothing changes.
+    const int32_t hop = grain_limit_ < kGrains ? pool_hop() : hop_;
+    const float jitter = spray_unit_ * 0.5f * float(hop) * random_.bipolar();
+    hop_countdown_ = clampi(hop + int32_t(jitter), 2, kHopMax);
 
     if (!playable_) return;
 
@@ -572,7 +623,7 @@ void Granular::spawn() {
     if (head >= frames_) head -= frames_;
     int32_t start = head + offset;
 
-    // This grain's own step: the voice's, or PSP's detune or octave of it. Picked here, at the
+    // This grain's own step: the voice's, or PSP's detune or INT's interval of it. Picked here, at the
     // onset, so the loop and the bounds below see one fixed step per grain as they always did.
     int32_t istep = istep_;
     uint32_t fstep = fstep_;
@@ -589,7 +640,8 @@ void Granular::spawn() {
             octave_acc_ += octave_chance_;
             if (octave_acc_ >= 1.0f) {
                 octave_acc_ -= 1.0f;
-                ratio = 2.0f;
+                ratio = interval_turn_ ? interval_b_ : interval_a_;
+                interval_turn_ = !interval_turn_;
             }
         }
         const float step = clamp(step_ * ratio, kStepMin, kStepMax);
@@ -634,7 +686,16 @@ void Granular::spawn() {
     }
     // The CPU guard: a smaller pool skips the spawn instead of stealing (set_grain_limit). The
     // hop countdown was reset above, so the next onset comes on time and asks again.
-    if (grain_limit_ < kGrains && in_air >= grain_limit_) return;
+    if (grain_limit_ < kGrains && in_air >= grain_limit_) {
+        // SPR's jitter can still bring an onset early. Ask again when the oldest grain ends,
+        // not a whole hop later, so a skip is a late grain rather than a hole.
+        int32_t soonest = hop_countdown_;
+        for (const Grain &g : grains_) {
+            if (g.live && g.left < soonest) soonest = g.left;
+        }
+        hop_countdown_ = clampi(soonest, 2, kHopMax);
+        return;
+    }
     if (pick < 0) {
         static_assert((kGrains & (kGrains - 1)) == 0, "the steal cursor masks instead of dividing");
         pick = steal_cursor_;
@@ -671,6 +732,7 @@ void Granular::spawn() {
     g.s.gain = level_ * kCrowdGain[in_air < kGrains ? in_air : kGrains - 1];
     g.left = len;
     g.live = true;
+    g.free = false;
     // Its place (WID): sides in turn, the distance drawn. At WID 0 nothing is drawn and the
     // gains are never read (run).
     if (width_stereo(width_)) {
@@ -729,30 +791,37 @@ void Granular::run(float *out, float *right, int n) {
     // cloud (DEN at the bottom) has gaps between grains, and a decay must not pause in them.
     amp_.render(env_, n, amp_shape_);
 
-    bool any = false;
-    for (const Grain &g : grains_) any = any || g.live;
-    if (any) {
+    bool any = false, any_free = false;
+    for (const Grain &g : grains_) {
+        any = any || (g.live && !g.free);
+        any_free = any_free || (g.live && g.free);
+    }
+    if (any || any_free) {
         enaga_clear(scratch_, n);
         if (right != nullptr) enaga_clear(scratch_right_, n);
+        if (any_free) {
+            enaga_clear(free_, n);
+            if (right != nullptr) enaga_clear(free_right_, n);
+        }
         for (Grain &g : grains_) {
             if (!g.live) continue;
             // A grain that ends inside this slice renders only what it has left; the rest of the
             // scratch buffer is the zeros enaga_clear left there.
             const int m = g.left < n ? int(g.left) : n;
+            float *const l = g.free ? free_ : scratch_;
+            float *const r = g.free ? free_right_ : scratch_right_;
             if (right != nullptr) {
                 // The pair: each grain to both sides at its own gains. A grain born while the
                 // track was mono has 1 and 1, the middle.
                 if (channels_ == 2) {
-                    strata_grain_add_stereo_pair(scratch_, scratch_right_, m, data_, window_, &g.s,
-                                                 g.gl, g.gr);
+                    strata_grain_add_stereo_pair(l, r, m, data_, window_, &g.s, g.gl, g.gr);
                 } else {
-                    strata_grain_add_mono_pair(scratch_, scratch_right_, m, data_, window_, &g.s,
-                                               g.gl, g.gr);
+                    strata_grain_add_mono_pair(l, r, m, data_, window_, &g.s, g.gl, g.gr);
                 }
             } else if (channels_ == 2) {
-                strata_grain_add_stereo(scratch_, m, data_, window_, &g.s);
+                strata_grain_add_stereo(l, m, data_, window_, &g.s);
             } else {
-                strata_grain_add_mono(scratch_, m, data_, window_, &g.s);
+                strata_grain_add_mono(l, m, data_, window_, &g.s);
             }
             g.left -= m;
             g.live = g.left > 0;
@@ -761,8 +830,17 @@ void Granular::run(float *out, float *right, int n) {
         // one pass: out += gain * scratch * env. This ADDS into the track buffer and never clears
         // it (dsp/track.hpp). The crowd compensation is not here -- it is latched into each
         // grain's own gain at its onset, so that it never steps mid-block.
-        enaga_mix_product(out, scratch_, env_, n, out_gain_ * src_scale_);
-        if (right != nullptr) enaga_mix_product(right, scratch_right_, env_, n, out_gain_ * src_scale_);
+        if (any) {
+            enaga_mix_product(out, scratch_, env_, n, out_gain_ * src_scale_);
+            if (right != nullptr) {
+                enaga_mix_product(right, scratch_right_, env_, n, out_gain_ * src_scale_);
+            }
+        }
+        // The let-go grains carry their envelope level in their gain: LVL and the scale only.
+        if (any_free) {
+            enaga_mix(out, free_, n, out_gain_ * src_scale_);
+            if (right != nullptr) enaga_mix(right, free_right_, n, out_gain_ * src_scale_);
+        }
     }
 
     // The envelope reaching zero is what says the voice has finished (docs/ENAGA_API.md,
@@ -772,6 +850,7 @@ void Granular::run(float *out, float *right, int n) {
     if (voice_on_ && done(amp_)) {
         voice_on_ = false;
         for (Grain &g : grains_) {
+            if (g.free) continue;     // outside the envelope: it ends with its window
             g.live = false;
             g.left = 0;
         }

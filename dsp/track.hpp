@@ -238,6 +238,13 @@ public:
     // That ratio, for tests (1 at rest; a synth overriding set_pitch_mod leaves it at 1).
     float pitch_mod_ratio() const { return pitch_mod_ratio_; }
 
+    // What rounding left out of an LFO or a mod slot on a WAVE machine's POS, in counts of the
+    // byte (Engine::run_lfos): the byte still moves in whole counts, as everything else reads it,
+    // and the WAVE pair add this to the position, so a slow sweep glides through the frames
+    // instead of stepping an eighth of a frame at a time. 0 at rest, and every other machine
+    // ignores it.
+    virtual void set_pos_mod(float counts) { (void)counts; }
+
     // Frames a clock tick (96 PPQN) at the tempo now: what a machine with a tempo-synced setting
     // of its own (the WAVE pair's SCN SPD) times itself by. The engine calls it whenever the tempo
     // changes and when a track takes the machine; control rate. Most machines ignore it.

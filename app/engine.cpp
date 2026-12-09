@@ -212,6 +212,15 @@ bool Engine::step_waves() {
         const uint8_t table = status_.heard_table[t].load(std::memory_order_relaxed);
         if (table != Status::kNotHeard) wanted |= 1u << (table & (kWaveTables - 1));
     }
+    // The tables the tracks sound first; once they are all in, the rest of the library, a piece
+    // at a time in the same 2 ms of a pass (engine review, 2026-12-09: a table took 0.3 s or more
+    // to build while its track played the sub alone, at every TBL lock, scene or LFO on TBL that
+    // reached one not yet built). A project with no WAVE track still builds nothing.
+    bool heard_in = true;
+    for (int t = 0; t < kWaveTables; t++) {
+        if (((wanted >> t) & 1u) && !waves_.resident(t)) heard_in = false;
+    }
+    if (wanted != 0 && heard_in) wanted = (1u << kWaveTables) - 1u;
     waves_.want(wanted);
     return waves_.step();
 }
@@ -570,10 +579,13 @@ void Engine::prepare_chain(int track) {
     // heard; unmoved they are the kit's fields (mix_params_from_kit).
     // Send C, the chorus.
     mix.chorus = float(chorus_send_sanitized(params.v[kMixChorus])) * (1.0f / float(kChorusSendMax));
-    // WID on a mono track widens its highs in the chain; a POLY track's WID is its voices' and
-    // a GRAIN track's its grains' (machine_plays_width).
+    // WID on a mono track widens its highs in the chain; a POLY track's WID is its voices', a
+    // GRAIN track's its grains' (machine_plays_width) and a SAMPLE track's playing a stereo file
+    // the file's own side (Sampler::stereo).
     if (machines_[track] != nullptr) machines_[track]->set_width(width_sanitized(params.v[kMixWidth]));
-    mix.width = machine_plays_width(machine_id_[track])
+    const bool plays_width = machine_plays_width(machine_id_[track]) ||
+                             (machines_[track] != nullptr && machines_[track]->stereo());
+    mix.width = plays_width
                     ? 0.0f
                     : float(width_sanitized(params.v[kMixWidth])) * (1.0f / float(kWidthMax));
     // DCK, in percent as the kit holds it; the source track never ducks under itself.
@@ -607,7 +619,7 @@ void Engine::prepare_chain(int track) {
         same_bytes(chain_prepared_[track].v, params.v, kParams)) {
         return;
     }
-    mixer_.chain(track).prepare(params, mix, tone);
+    mixer_.chain(track).prepare(params, mix, tone, tone);   // a synth's clips: block its DC
     chain_prepared_[track] = params;
     chain_prepared_mix_[track] = mix;
     chain_prepared_valid_[track] = true;
@@ -5081,15 +5093,21 @@ void Engine::fire(const StepEvent &event) {
             // here, and gets the fold the comment above says a MONO part does not.
             const uint8_t packed = folding.tracks[track].steps[event.step].chord;
             uint8_t notes[kChordMaxNotes];
+            // In unison (WID 64-127, core/width.hpp) every note takes two voices, so the machine
+            // holds half as many notes, and the cap halves with it. Capped at six, a MIN7 in
+            // unison reached the machine as four notes, and its fourth took the root's pair: the
+            // bottom note went, where the cap exists to keep the bottom notes.
+            polys_[track]->set_width(width_sanitized(sounding(track).v[kMixWidth]));
+            const int note_cap = PolyMachine::kVoices / polys_[track]->voices_per_note();
             // `event.note` and not `note`: `chord_expand` folds the root itself, so handing it
             // an already-folded note would be a second fold -- harmless, since folding a note
             // that is in the scale returns it, but it would hide which side owns the rule.
             int voiced = chord_expand(event.note, packed, key_root_now, key_scale_now, notes,
-                                      PolyMachine::kVoices);
+                                      note_cap);
             // And the notes that were played into the step beside its own (core/stepnotes.hpp),
             // folded like the rest of the chord, within the same six voices.
             voiced = with_extra_notes(folding, track, event.step, notes, voiced, key_root_now,
-                                      key_scale_now, true, PolyMachine::kVoices);
+                                      key_scale_now, true, note_cap);
             for (int i = 0; i < voiced && moves; i++) {
                 notes[i] = transpose_apply(notes[i], transpose_, transpose_semis_, key_root_now,
                                            key_scale_now);
@@ -5196,6 +5214,9 @@ void Engine::run_lfos(uint32_t frames, bool running, uint32_t position, float fr
         lfo_restart_[t] = false;
 
         float pitch_mod = 0.0f;
+        // POS on a WAVE machine as the LFO and the slots move it, unrounded, in counts: -1 while
+        // nothing moves it. The machine is handed what the byte's rounding left out.
+        float pos_exact = -1.0f;
         // The mod slots (core/modslot.hpp): either on keeps `modulated_`, and one on LFO keeps
         // the LFO running though its own DEP or DST is off. With neither, as before.
         const KitModSlot *const mod = project_.kit.tracks[t].mod;
@@ -5266,11 +5287,18 @@ void Engine::run_lfos(uint32_t frames, bool running, uint32_t position, float fr
                     // rate").
                     pitch_mod = lfo_pitch_semis(value, s.depth);
                 } else {
+                    // POS on a WAVE machine: the byte moves as before and the machine gets the
+                    // rest of the count (Machine::set_pos_mod), so a sweep glides.
+                    if (machine_is_wave(uint8_t(id)) && s.dest == kWavePosSlot) {
+                        const float exact = float(target) + lfo_counts(value, s.depth, span);
+                        pos_exact = exact < 0.0f ? 0.0f : (exact > 127.0f ? 127.0f : exact);
+                    }
                     target = moved;
                 }
             }
             // After the LFO, so a slot moves the byte from where the LFO left it.
-            run_mod_slots(t, s, value, cycles, restart, va_filter, insert_chain, pitch_mod);
+            run_mod_slots(t, s, value, cycles, restart, va_filter, insert_chain, pitch_mod,
+                          machine_is_wave(uint8_t(id)) ? &pos_exact : nullptr);
             modulating_[t] = true;
         }
         if (!slots) {
@@ -5297,6 +5325,13 @@ void Engine::run_lfos(uint32_t frames, bool running, uint32_t position, float fr
             tick_frames_sent_[t] = samples_per_tick_;
         }
         pitch_mod_[t] = pitch_mod;
+        // POS's fraction of a count (WAVE only; 0 when nothing moves it), as the pitch is sent.
+        const float pos_mod = pos_exact < 0.0f ? 0.0f : pos_exact - float(modulated_[t].v[kWavePosSlot]);
+        if (pos_mod != sent_pos_[t] || machine != pos_mod_machine_[t]) {
+            if (machine != nullptr) machine->set_pos_mod(pos_mod);
+            pos_mod_machine_[t] = machine;
+            sent_pos_[t] = pos_mod;
+        }
     }
 }
 
@@ -5304,7 +5339,8 @@ void Engine::run_lfos(uint32_t frames, bool running, uint32_t position, float fr
 // the LFO's settings and this block's advance, which ENV runs its own one-shot on; `restart` is
 // a note since the last block. A slot that is off costs one test.
 void Engine::run_mod_slots(int t, const LfoSettings &lfo, float lfo_value, float cycles,
-                           bool restart, bool va_filter, bool insert_chain, float &pitch_mod) {
+                           bool restart, bool va_filter, bool insert_chain, float &pitch_mod,
+                           float *pos_exact) {
     const KitModSlot *const mod = project_.kit.tracks[t].mod;
     // Each note: ENV from its start, a new RND. Only for a slot that reads them, so an unused
     // source costs nothing.
@@ -5340,6 +5376,12 @@ void Engine::run_mod_slots(int t, const LfoSettings &lfo, float lfo_value, float
             continue;
         }
         uint8_t &target = modulated_[t].v[slot.dest];
+        if (pos_exact != nullptr && slot.dest == kWavePosSlot) {
+            // POS on a WAVE machine, unrounded too (run_lfos): from where the LFO left it.
+            const float from = *pos_exact < 0.0f ? float(target) : *pos_exact;
+            const float exact = from + value * float(slot.depth);
+            *pos_exact = exact < 0.0f ? 0.0f : (exact > 127.0f ? 127.0f : exact);
+        }
         target = mod_apply(target, value, slot.depth,
                            lfo_cutoff_floor(slot.dest, va_filter, insert_chain));
     }
@@ -5598,8 +5640,8 @@ void Engine::process(const float *in, float *out, uint32_t frames) {
         float *mono = mixer_.scratch();
         enaga_clear(mono, int(frames));
         // A POLY or GRAIN track with a width renders in stereo (core/width.hpp): its voices or
-        // grains each at their place, through a stereo chain. Everything after the chain is as
-        // a mono track's.
+        // grains each at their place, through a stereo chain; so does a SAMPLE track playing a
+        // stereo file, as its pair. Everything after the chain is as a mono track's.
         Machine *wide = machine->stereo() ? machine : nullptr;
         float *right = wide != nullptr ? mixer_.scratch_right() : nullptr;
         if (wide != nullptr) {
@@ -5800,7 +5842,7 @@ void Engine::process(const float *in, float *out, uint32_t frames) {
     const float fallen = meter_ * kMeterFall;
     meter_ = peak > fallen ? peak : fallen;
     status_.meter_milli.store(to_milli(meter_), std::memory_order_relaxed);
-    status_.comp_gain_milli.store(to_milli(mixer_.compressor_gain()), std::memory_order_relaxed);
+    status_.comp_gain_milli.store(to_milli(mixer_.compressor_reduction()), std::memory_order_relaxed);
     if (peak >= 1.0f) status_.bump_limit_seen();
 
     // And where the pattern is in its pass: a subtraction from the boundary resolve_tick keeps,

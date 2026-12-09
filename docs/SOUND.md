@@ -105,9 +105,10 @@ and often a falling sub tail. The model's own click is a 1 ms gate, whose spectr
 1, 2 and 3 kHz, and DRT moves the waveform but barely the spectrum. So the PNCH page adds the
 missing layers rather than changing the reference's knobs:
 
-- **KNK / KND**: a second pitch envelope, `f0 * (1 + 3.5*FMA*fm_env + 15*KNK*knock_env)`, with a
-  1-16 ms time constant. The knock starts up to four octaves over the body and is gone before
-  FMD's sweep is.
+- **KNK / KND**: a second pitch envelope, `f0 * (1 + 3.5*FMA*fm_env + 30*KNK*knock_env)`, with a
+  1-16 ms time constant. The knock starts up to five octaves over the body (about 1.5 kHz on a
+  49 Hz kick) and is gone before FMD's sweep is. A project saved before the reach doubled
+  (2026-12-09) opens with KNK halved, so its kicks knock as they did.
 - **TCK**: white noise band-passed at 3 kHz (Q 0.7) under a 1.5 ms envelope, added after TON so
   the body's low-pass never dulls it. Its own noise generator, so the click's never moves.
 - **DRP**: f0 falls towards `2^-DRP` of itself on the amplitude's time constant (control rate).

@@ -273,6 +273,89 @@ void strata_hat_back(float *restrict buf, const float *restrict env, int n, enag
     *high = th;
 }
 
+void strata_hat_squares_apart(float *restrict squares, float *restrict noise, int n,
+                              uint32_t *restrict phase, const uint32_t *restrict step,
+                              const float *restrict scale, uint32_t sample_hold_step,
+                              uint32_t *hold_phase, float *hold, uint32_t *rng) {
+    uint32_t p0 = phase[0], p1 = phase[1], p2 = phase[2];
+    uint32_t p3 = phase[3], p4 = phase[4], p5 = phase[5];
+    const uint32_t s0 = step[0], s1 = step[1], s2 = step[2];
+    const uint32_t s3 = step[3], s4 = step[4], s5 = step[5];
+    const float k0 = scale[0], k1 = scale[1], k2 = scale[2];
+    const float k3 = scale[3], k4 = scale[4], k5 = scale[5];
+    uint32_t u0 = HAT_FOLD(p0), u1 = HAT_FOLD(p1), u2 = HAT_FOLD(p2);
+    uint32_t u3 = HAT_FOLD(p3), u4 = HAT_FOLD(p4), u5 = HAT_FOLD(p5);
+    uint32_t clock = *hold_phase;
+    uint32_t state = *rng;
+    float held = *hold;
+    int i;
+    for (i = 0; i < n; i++) {
+        p0 += s0;
+        p1 += s1;
+        p2 += s2;
+        p3 += s3;
+        p4 += s4;
+        p5 += s5;
+        {
+            const uint32_t f0 = HAT_FOLD(p0), f1 = HAT_FOLD(p1), f2 = HAT_FOLD(p2);
+            const uint32_t f3 = HAT_FOLD(p3), f4 = HAT_FOLD(p4), f5 = HAT_FOLD(p5);
+            squares[i] = (k0 * (float)(int32_t)(f0 - u0) + k1 * (float)(int32_t)(f1 - u1)) +
+                         (k2 * (float)(int32_t)(f2 - u2) + k3 * (float)(int32_t)(f3 - u3)) +
+                         (k4 * (float)(int32_t)(f4 - u4) + k5 * (float)(int32_t)(f5 - u5)) - 0.01f;
+            u0 = f0;
+            u1 = f1;
+            u2 = f2;
+            u3 = f3;
+            u4 = f4;
+            u5 = f5;
+        }
+        {
+            const uint32_t before = clock;
+            const uint32_t next = xorshift_step(state);
+            int edge;
+            clock += sample_hold_step;
+            edge = clock < before;
+            state = edge ? next : state;
+            held = edge ? enaga_bipolar(next) : held;
+            noise[i] = held;
+        }
+    }
+    phase[0] = p0;
+    phase[1] = p1;
+    phase[2] = p2;
+    phase[3] = p3;
+    phase[4] = p4;
+    phase[5] = p5;
+    *hold_phase = clock;
+    *hold = held;
+    *rng = state;
+}
+
+void strata_hat_back_air(float *restrict squares, const float *restrict noise,
+                         const float *restrict env, int n, enaga_svf *band,
+                         const enaga_svf_coefficients *band_c, enaga_svf *high,
+                         const enaga_svf_coefficients *high_c, float trigger_level, float before,
+                         float after, float noise_level) {
+    const enaga_svf_coefficients kb = *band_c, kh = *high_c;
+    enaga_svf tb = *band, th = *high;
+    float low, mid, top;
+    int i;
+    for (i = 0; i < n; i++) {
+        const float s = squares[i];
+        const float z = noise[i];
+        enaga_svf_step(&tb, &kb, s + (z - s) * before, &low, &mid, &top);
+        {
+            const float y = mid + (noise_level * z - mid) * after;
+            const float x = y * env[i] * trigger_level;
+            enaga_svf_step(&th, &kh, enaga_soft_clip(x > 0.0f ? 4.0f * x : 0.1f * x), &low, &mid,
+                           &top);
+        }
+        squares[i] = top;
+    }
+    *band = tb;
+    *high = th;
+}
+
 /* ---- shared ---- */
 
 void strata_rng_skip(uint32_t *state, int n) {

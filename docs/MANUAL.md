@@ -105,14 +105,16 @@ arpeggiator stay as they were, and so does a MID track's page.
 Every track has **16 parameters on four pages** of four, one parameter per encoder A-D, then a
 fifth and a sixth page for its LFO and its arpeggiator (below), and last the **MIX** page, the
 track's mixer settings (section 5). Between the arpeggiator and MIX come the machine's own pages:
-ENV and OSC on the VA, WAVE and FM4 machines, then SCAN on WAVE and OPS on FM4; PNCH, TAIL and
-TAPS on KICK; CLAP on SNARE; CYM on HAT; NOIS on PERC (section 3). A kick has ten pages, a
+ENV and OSC on the VA, WAVE and FM4 machines, then SCAN on WAVE, OPS on FM4 and ANLG on the VAs; PNCH, TAIL and
+TAPS on KICK; CLAP on SNARE; CYM and AIR on HAT; NOIS on PERC (section 3). A kick has ten pages, a
 SAMPLE track seven.
 
 - **SRC** and **AMP** belong to the machine and change meaning with it (section 3).
 - **FLTR** and **FX** belong to the insert chain: FLTR = DRV drive, CUT cutoff, RES resonance,
   MOD filter mode (OFF, LP12, LP24, BP12, BP24, HP12, HP24); FX = LOF lo-fi, PAN, SNA send A
-  (delay), SNB send B (reverb).
+  (delay), SNB send B (reverb). DRV (and SAT on the synths) is a soft clip that behaves like a
+  tube stage: a quiet sound comes through nearly clean, and the harder it is played or driven,
+  the more warmth (even harmonics) it gets.
 - **The synth machines (MNO, PLY, WMN, WPL) have one filter, their own.** On them FLTR shows the
   voice's filter: CUT, RES, ENV and FDE (its decay). The insert filter shrinks to one knob,
   **TON** on SRC: 64 is flat, lower darkens (a low-pass down to 250 Hz), higher thins (a
@@ -350,6 +352,21 @@ CUT low, RES about 100, ENV up, DEC short, accents on a few steps.
 A project saved before the page existed loads `SAW OFF 102 000`: its VAs keep the saw and the sub
 but lose the old voice's fixed synced pulse, so they sound a little rounder and darker than they
 did. Turn OS2 to 114 (`S+19`) for something close to the old bite.
+
+### Analog drift: the ANLG page
+
+After OSC, past two empty pages, **VA MONO** and **VA POLY** have **ANLG**, with one knob so far:
+
+- **A, DRF**: drift. Each oscillator's pitch wanders on its own, slowly and smoothly, a little
+  under a second a swing: about 3 cents at 50, as an old polysynth's tuning moves, twice that at
+  100, closer to a tape's. Two detuned oscillators beat unevenly rather than in a fixed rhythm,
+  and a held chord breathes. On **VA POLY** each voice also gets its own cutoff, up to 12% either
+  side of CUT at 50 and 30% at 127, as each voice card of an old polysynth sounded a little
+  different. `OFF` (0) holds every oscillator in tune and every voice alike.
+
+Each note starts its wander from the same place on the same voice, so a pattern sounds the same
+every time round. The SOUNDS presets set DRF to suit them: a little on the acid lines and the sub,
+most on the pads, strings and drones. A project saved before the page existed loads `OFF`.
 
 ### Patterns, banks and the project
 
@@ -731,7 +748,7 @@ distorted. Two voices, so a ratchet does not cut itself off.
 | --- | --- | --- | --- | --- |
 | SRC | **TUN** pitch, 25-120 Hz (55 Hz at 64) | **FMA** pitch-sweep amount, up to about +26 semitones | **FMD** sweep time, 8-128 ms | **CLK** click level |
 | AMP | **DEC** decay, 20-640 ms time constant | **TON** body low-pass: thud to open | **DRT** dirt: clean sine to soft-clipped | **LVL** |
-| PNCH | **KNK** knock: a fast second sweep, up to four octaves over the body | **KND** knock time, 1-16 ms | **TCK** tick: a 3 kHz click at the very front | **DRP** drop: the pitch keeps falling, up to an octave (in cents) |
+| PNCH | **KNK** knock: a fast second sweep, up to five octaves over the body | **KND** knock time, 1-16 ms | **TCK** tick: a 3 kHz click at the very front | **DRP** drop: the pitch keeps falling, up to an octave (in cents) |
 | TAIL | **CHK** choke: `OFF`, or the next hit cuts this one over 60 ms down to 1 ms | **RMB** rumble | **RLN** rumble length, 0.1-1.2 s | **HLD** hold: the body at full level for up to 400 ms before DEC |
 | TAPS | **TAP** ghost hits: `OFF`, or the first ghost's level | **TDV** division: 1/32, 1/16, 1/8T, 1/8, 1/4 | **TFB** each ghost against the last, 20-75% | **TDC** a ghost's length, 10-120 ms |
 
@@ -742,7 +759,8 @@ where the classic click lives. Add DRV on FLTR for more 909 grit.
 on top of the 909 body: KNK is the mid punch you feel in the first few milliseconds, TCK the top
 click that cuts through on small speakers, DRP the fall that makes a long kick deep rather than a
 held note. All four at 0 is the kick as it always was, so older projects sound the same. The
-SOUNDS TECHNO, WHOUSE, HEAVY, MINIM and FAT use the page; RUMBLE uses DRP.
+SOUNDS TECHNO, WHOUSE, HEAVY, MINIM and FAT use the page; RUMBLE uses DRP. A project saved before
+KNK reached five octaves opens with its KNK values halved, which is the knock it had.
 
 **TAIL** (the eighth page) is what happens after the hit. **CHK** is a choke: sample-based techno
 kicks are cut off at the next beat, which is what lets a long, held body sit under a
@@ -772,12 +790,15 @@ A 909-style snare: a tuned pair under filtered noise, with a clap mode. Two voic
 | --- | --- | --- | --- | --- |
 | SRC | **TUN** 90-439 Hz (200 Hz at 64) | **SNP** snappy: body to noise | **TON** noise band, ±2 octaves | **CLP** clap: under 43 off, 43-84 three bursts, 85+ four |
 | AMP | **DEC** decay | **SPR** clap spread, 2-40 ms between bursts | **BDY** longer body tail | **LVL** |
-| CLAP | **BRS** bursts in clap mode: 0 CLP's own count, else 2, 3, 4 or 5 | **HUM** uneven gaps: each one SPR ± up to half, at random, so the clap sounds played rather than clocked | **VBR** velocity to brightness: soft hits darker, hard hits crack (up to ±19 semitones on the noise band) | - |
+| CLAP | **BRS** bursts in clap mode: 0 CLP's own count, else 2, 3, 4 or 5 | **HUM** uneven gaps: each one SPR ± up to half, at random, so the clap sounds played rather than clocked | **VBR** velocity to brightness: soft hits darker, hard hits crack (up to ±19 semitones on the noise band) | **BND** opens the clap's noise band: 0 as SNP sets it, up to a wide crack |
 
 The factory clap is CLP 64 with SNP high and SPR around 10 ms. **CLAP** is the seventh EDIT page
 (where the synths have ENV): all three at 0 is the clap as it always was. A loose techno clap is
 BRS 4-5, SPR 8-12 ms, HUM 40-80; VBR with velocity or accent on the steps makes a ghost clap
-quieter and darker at once. BRS and HUM act only in clap mode (CLP 43 and up); VBR on any hit.
+quieter and darker at once. SNP narrows the clap's noise band as it rises, so a snappy clap
+honks at TON's pitch; **BND** widens the band towards the top (its level held), and the clap
+becomes a broad crack with air above it, as a sampled clap has. BRS, HUM and BND act only in clap
+mode (CLP 43 and up); VBR on any hit. The SOUNDS clap CRACK is TCLAP with BND at the top.
 
 ### HAT
 
@@ -799,12 +820,20 @@ track 3 cuts track 4's ring short at **CHO**'s speed.
 | SRC | **TUN** 180-940 Hz | **TON** band-pass, 150 Hz-9.6 kHz | **NOI** squares to noise | **DTN** detune: near unison, 808 (64), clangy |
 | AMP | **DEC** decay, 7 ms-0.9 s | **CHO** how fast a choke cuts it, 2-120 ms | **CHK** choke group, 0-4 (shown; the choke itself is track 3 onto track 4) | **LVL** |
 | CYM | **TLV** tail level, 0 off | **TDC** tail decay, 0.2-6 s | **THP** tail high-pass, 1.5-12 kHz | **OPN** a long step's decay, 7 ms-0.9 s, 0 off |
+| AIR | **AIR** where NOI's noise joins: 0 ahead of the band-pass, up to all of it behind | - | - | - |
 
 **CYM** (the seventh EDIT page) adds the second band a ride or crash has and a hat does not: the
 same metallic source, high-passed and given its own, much longer decay, under the band-passed
 ping. TLV 0 is the hat as it always was. A ride is a short DEC with TLV 50-70, TDC around 90 and
 THP 30-60; a crash is TON high, TLV 90-110 and TDC 110 and up. The tail takes the hit's accent and
 is cut by a choke like the ping.
+
+**AIR** (the page after CYM) decides where NOI's noise joins. At 0 the noise goes through TON's
+band-pass with the squares, so a noisy hat whistles at the band's pitch. Turned up, a share of
+the noise goes behind the band-pass instead, untuned: a hiss over the metal, the way a sampled
+hat sounds. AIR needs NOI: with NOI at 0 it changes nothing, and it does most with NOI 60 and up.
+The level stays within about 1 dB at TON 70-86. CYM's tail keeps its sound. SOUNDS AIRY and
+AIROPN are a closed and an open hat with AIR at the top.
 
 ### PRC: PERC
 
@@ -843,6 +872,14 @@ With **SLC 1** the sample is one-shot and the trig note transposes it. With **SL
 window is cut into equal slices and the **note picks the slice**: C4 (60) is slice 1, C#4 slice
 2, and so on, so a chopped loop lies across the notes in order. The factory LOOP track uses 8
 slices. Loop modes repeat the window or the slice.
+
+**Cut edges.** Where STA, LEN, a slice or a zone's END cuts the sample inside its file, the cut
+does not click. A one-shot fades over its last 1.3 ms. A loop crossfades its last frames, up to
+10 ms or a quarter of the loop, into the frames just before its start, so the seam lands on the
+start's own value; a loop that starts on the file's first frame fades out at its end instead.
+Played in reverse, a cut start fades in over 0.33 ms. A forward start plays as it is, because it
+is usually a transient; a loop under 11 ms is a waveform and keeps its seam; a whole file keeps
+its own edges.
 
 **STA and LEN open PREP.** Push **B** or **C** (the STA or LEN knob) on the SRC page to set the
 start and end on the waveform instead, in PREP (below): the markers snap to zero crossings and
@@ -988,12 +1025,17 @@ grains in the air, `HOLD`, a share in `%`.
 | SRC | **POS** position in the sample | **SIZ** grain size, 8-680 ms | **DEN** grains in the air, X0.3-X8.0: under X1 leaves gaps (a stutter), X2 and up is a smooth cloud | **SPR** spray, 0-500 ms: chorus, cloud, wash |
 | AMP | **DEC** 5 ms-15 s; 127 = `HOLD` | **PIT** ±24 whole semitones | **SHP** grain shape: smooth to plucked | **LVL** |
 | ENV | **ATK** attack, 0 (none) to 5 s | **SUS** sustain: 0 leaves DEC in charge; up holds the cloud while a KEYS pad or the step's LEN lasts | **REL** release, 180 ms-10 s | |
-| OSC | **SCN** scan: the read head moves from POS while the note sounds, `OFF` to 200% of real time (100% at 90) | **PSP** pitch spray: 1-63 detunes each grain by up to a semitone (`D25`), 64-127 sends up to half the grains an octave up (`OCT25`, a shimmer) | | |
+| OSC | **SCN** scan: the read head moves from POS while the note sounds, `OFF` to 200% of real time (100% at 90) | **PSP** pitch spray: 1-63 detunes each grain by up to a semitone (`D25`), 64-127 sends up to half the grains an octave up (`OCT25`, a shimmer) | **INT** where PSP's shimmer goes: `UP` an octave, `DOWN` an octave, `BOTH` in turn, `DARK` a fourth under the note and an octave down in turn | |
 
 **Where to start:** press **OK** in EDIT for the GRN SOUNDS list (below), or switch a track to GRN,
 which loads CLOUD. Then turn POS to the part of the sample you want. Rough guide: SIZ around 75 ms
 and DEN X3 or more for a cloud, SIZ 250 ms and up with little SPR for a pad or a freeze, DEN under
 X1 with SHP up for stutters and chops, SCN for a stretch.
+
+**A shimmer that sinks.** PSP 64 and up sends a share of the grains an octave up, a bright
+halo. INT turns it over: `DOWN` puts that share an octave under the note, `DARK` a fourth under
+and an octave under in turn, so the cloud gets deeper and darker instead of brighter. The UNDER
+sound starts there. INT does nothing while PSP detunes (1-63) or is off.
 
 SCN is free-running, not tempo-locked. To make a cloud move in time, **lock POS on steps**, or
 motion record a sweep of POS. The trig note transposes, so a cloud plays chromatically.
@@ -1018,7 +1060,7 @@ RES up squelches instead of ringing at one level. VA POLY and the WAVE machines 
 
 | Page | A | B | C | D |
 | --- | --- | --- | --- | --- |
-| SRC | **TUN** ±24 semitones | **MOD** voice filter: 0-63 LP24, 64-95 LP12, 96-111 BP12, 112-127 HP12 | **TON** tone: 64 flat, lower darker, higher thinner | **SAT** saturation after the filter: 0 off, up to +24 dB into an asymmetric clip |
+| SRC | **TUN** ±24 semitones | **MOD** voice filter: 0-63 LP24, 64-95 LP12, 96-111 BP12, 112-127 HP12 | **TON** tone: 64 flat, lower darker, higher thinner | **SAT** saturation after the filter: 0 off, up to +24 dB into a tube-like clip |
 | FLTR | **CUT** cutoff, 35 Hz-12 kHz | **RES** resonance | **ENV** filter envelope amount, up to +66 semitones | **FDE** filter decay: 0 follows DEC (0.55 x DEC), 1-127 its own, 15 ms-2.4 s |
 | AMP | **DEC** decay, 15 ms-2.4 s | **ACC** accent sweep: 0 off | **GLD** glide, 0-0.5 s | **LVL** |
 | ENV | **ATK** attack | **SUS** sustain: 0 = one-shot | **REL** release | **FSU** filter sustain |
@@ -1088,7 +1130,7 @@ slide and glide on WMN, chords and the shared 12-voice budget on WPL.
 | --- | --- | --- | --- | --- |
 | SRC | **TBL** the table, eight counts each (shown by name) | **POS** position, frame 0-15 | **TON** as MNO | **SAT** as MNO |
 | FLTR | **CUT** cutoff, LP24 | **RES** resonance | **ENV** filter envelope amount | **FDE** as MNO |
-| AMP | **DEC** as MNO | WMN: **ACC** as MNO | **MOT** envelope to position: 64 off, up to +15 or -15 frames | **LVL** |
+| AMP | **DEC** as MNO | WMN: **ACC** as MNO; WPL: **SFM** FM from the sub, below | **MOT** envelope to position: 64 off, up to +15 or -15 frames | **LVL** |
 | ENV | **ATK** | **SUS** | **REL** | **FSU** as MNO |
 | OSC | **WRP** bends the cycle (0 = none; high notes bend less, to stay clean) | **DET** a second, detuned copy: OFF, up to 60 cents | **SUB** sub level | WMN: **GLD** glide; WPL: **DRV** drive |
 | SCAN | **MOD** scan mode (OFF and nine more, below) | **SPD** speed: 0-63 free (0.06-32 Hz, 28 = 1 Hz), 64-127 synced to the tempo, as the LFO's RAT | **END** where the scan heads, frame 0-15 as POS | **CRV** the curve: 64 LIN, above it slow to start, below it fast |
@@ -1116,7 +1158,12 @@ The tables, from TBL 0 up:
 
 MOT above 64 moves the position up as the filter envelope rises and back as it falls; below 64 it
 moves it down. With PLK at POS 127 and MOT 0, each note starts bright and dulls like a string.
-The SOUNDS list (OK on MACHINE) has 14 WMN and 14 WPL starting points.
+The SOUNDS list (OK on MACHINE) has 15 WMN and 18 WPL starting points.
+
+**SFM** (WPL, AMP knob B) frequency-modulates the wavetable from a triangle an octave below each
+voice, as "FM from sub" does on a software wavetable synth. Low settings add weight an octave
+under the note without brightening it; from about 90 it growls and chews, with the octave below as
+loud as the note. 0 is off. GRLSTB in SOUNDS is a dark stab built on it.
 
 <p><img src="screens/edit_scan.png" width="256" alt="EDIT, the SCAN page on WAVE MONO: PING between POS and END"></p>
 
@@ -1150,7 +1197,8 @@ and a scene can store them.
 Four sine operators in the eight classic 4-operator algorithms: e-pianos, bells, glass, brass,
 organs and FM basses. Six voices with chords, like PLY, in the same shared 12-voice budget. The
 operators come in two pairs so it stays dialable: the carriers sit at **CAR**, the modulators at
-**RAT** (plus **FIN**), and **DET** pulls the second of each pair sharp. **IDX** is how bright
+**RAT** (plus **FIN**), and **DET** detunes the second of each pair against the first (where both
+pairs sound, the voice stays centred on its note). **IDX** is how bright
 the tone is; the index has its own envelope, faster than the volume's, so a note strikes bright
 and mellows as it rings (**IEN** says how much).
 
@@ -1159,8 +1207,8 @@ and mellows as it rings (**IEN** says how much).
 | SRC | **ALG** algorithm `A1`-`A8` | **RAT** modulator ratio: 0.5 1 2 3 3.5 4 7 14 | **IDX** FM index (brightness) | **FBK** operator 4 feeding back on itself: a saw-like buzz, to noise |
 | AMP | **DEC** decay, 15 ms to 8 s | **IEN** how much of IDX the index envelope moves (0 = a fixed timbre) | **VEL** velocity to index: harder is brighter (velocity always reaches the level) | **LVL** |
 | ENV | **ATK** | **SUS** (0 = one-shot) | **REL** | **ISU** index sustain: where the brightness settles while held |
-| OSC | **DET** second pair sharp: `OFF`, up to `D25` cents | **FIN** fine ratio, ±0.5 around RAT (`0` at 64) | **BRT** keytrack: high notes get less index, so they stay sweet | **CAR** carrier ratio: 1, 0.5, 2, 3, 4 |
-| OPS | **WAV** the modulators' wave: `SIN`, `SIN2`, `HALF`, `DBL` | **ACC** how much brighter an accented note is | `---` | `---` |
+| OSC | **DET** second pair detuned: `OFF`, up to `D25` cents | **FIN** fine ratio, ±0.5 around RAT (`0` at 64) | **BRT** keytrack: high notes get less index, so they stay sweet | **CAR** carrier ratio: 1, 0.5, 2, 3, 4 |
+| OPS | **WAV** the modulators' wave: `SIN`, `SIN2`, `HALF`, `DBL` | **ACC** how much brighter an accented note is | **RT4** operator 4's own ratio: `RAT` (0) or 0.5 to 14 | **DC4** operator 4's index decay: `OFF` (0) or up to 32 times faster |
 
 The algorithms: `A1` one stack 4>3>2>1 (the brightest), `A2` 3 and 4 into 2 into 1, `A3` 3>2>1
 with 4 into 1, `A4` 4>3>1 with 2 into 1, `A5` two pairs 2>1 and 4>3 (the e-piano), `A6` 4 into
@@ -1189,6 +1237,15 @@ with ACC up it is brighter as well, as a key struck harder is: the index rises w
 its value at 127. At 0 an accent only changes the level. Notes without an accent do not hear the
 knob, and high notes stay inside the same limit that holds IDX. EPIANO, BASS, BLIP and DUBSTB
 come with ACC up; put accents on a few steps of a bass line or a chord riff to hear it.
+
+**RT4** and **DC4** give operator 4 a life of its own, as on a DX7, where each operator has its
+ratio and envelope. RT4 at `RAT` (0) keeps it at RAT's ratio, as it always was; turned up it
+picks one of twelve ratios, RAT's and the inharmonic 1.41 for bells and metal, and 5, 9 and 11
+for tines. Operator 4 keeps the same reach in frequency as operator 2, so a high ratio is a
+bright ding over the note, not a wall of sidebands. DC4 shortens operator 4's index decay against
+IEN's, up to 32 times at 127: a strike that is gone while the body rings. `OFF` (0) decays with
+the rest. On `A5`, the two pairs, it is the classic electric piano: the body pair at 1:1 and the
+tine pair at 14:1 with a fast fall. DXEP and TUBBEL in SOUNDS are built on them.
 
 High notes at high IDX are held back so they stay clean: in a stack the sidebands multiply, and
 past a point they would fold back as harsh, out-of-tune tones. The cap looks at the whole chain
@@ -1285,18 +1342,18 @@ and VA POLY's held PAD, STRING and SWELL under the stabs.
 | Machine | Sounds |
 | --- | --- |
 | KCK | TECHNO (the factory kick; modern techno: full sweep, click and drive, the most knock; a held body cut at the next hit), 909 (the 909-style kick), 808 (long boom), DEEP (rounder, darker), PUNCH (short, hard, driven), DIST (industrial, distorted), SOFT (dub, no click), RUMBLE (a rumble layer for a second kick track: no click, driven, low-passed; duck it from the main kick), TIGHT (short, clicky), BOOM (ambient: slow drop, longest tail), HARD (hard techno, fully driven), WHOUSE (TECHNO with a longer body), HEAVY (a massive warehouse kick: slow wide sweep, held sub, cut at the next hit; loud, pull its fader down), MINIM (TECHNO with a shorter body), FAT (TECHNO with a long body that falls into the sub: the fat rumble kick) |
-| SNR | CLAP (the factory clap), 909SN, 808SN, CLAP4 (four bursts, the smack at 1-2 kHz), RIMSN (a snare rim tick), DIRTY (noisy, driven), SHORT (a tight clap), TIGHT (a short snare), NOISE (a long noise wash), DARK (a dark, driven clap), TCLAP (the techno clap: three bursts, the smack at 1-2 kHz), CLHAT and OPHAT (closed and open hats on the snare's noise: the broad, bright hats of modern techno, where HAT's 808 model is narrow) |
-| HAT | CLOSED, OPEN (the factory pair), TIGHT, 808HH (pure squares), SHAKE (a shaker), RIDE (long, clangy), TRASH (noisy, metallic), DARK (a dark closed hat), TICK (shortest), SIZZLE (long, bright, noisy), SHIMMR (a ringing metallic cymbal) |
+| SNR | CLAP (the factory clap), 909SN, 808SN, CLAP4 (four bursts, the smack at 1-2 kHz), RIMSN (a snare rim tick), DIRTY (noisy, driven), SHORT (a tight clap), TIGHT (a short snare), NOISE (a long noise wash), DARK (a dark, driven clap), TCLAP (the techno clap: three bursts, the smack at 1-2 kHz), CRACK (TCLAP with its band opened: a wide crack, no honk), CLHAT and OPHAT (closed and open hats on the snare's noise: the broad, bright hats of modern techno, where HAT's 808 model is narrow) |
+| HAT | CLOSED, OPEN (the factory pair), TIGHT, 808HH (pure squares), SHAKE (a shaker), RIDE (long, clangy), TRASH (noisy, metallic), DARK (a dark closed hat), TICK (shortest), SIZZLE (long, bright, noisy), SHIMMR (a ringing metallic cymbal), AIRY and AIROPN (closed and open, the noise over the band: a hiss with no whistle) |
 | PRC | RIM (the factory rim), TOM, COWBEL, BELL, BLIP, CONGA, METAL, CLAVE, ZAP (a falling laser), DUBTOM (low, long, for the delay), CHIME (glassy, ringing), KNOCK (a metallic tick) |
-| MNO | ROLL (the factory bass), ACID (squelching 303 line; write it around C3), ACIDSQ (the same on a square), FAT (detuned saws, sub and drive), REESE (wide detuned band-pass), SUB (deep, near-sine), PLUCK, GROWL (band-pass mid bass), GLIDE (portamento), SYNC (sync lead), LEAD (square lead with glide), DRONE (SUS up: holds each note for its LEN), DUBBAS (dub bass: closed, deep, held), RUBBER (the offbeat techno bass), ACIDLD (modern acid lead: held open and squelching, for drive and delay), LADDER (a Minimoog-style rolling bass: two saws, sub, driven), DRKRSE (a dark beating reese, no sub), DARKLD (the melodic techno lead: thin synced pulse, held open, driven; reverb and delay up) |
+| MNO | ROLL (the factory bass), ACID (squelching 303 line; write it around C3), ACIDSQ (the same on a square), FAT (detuned saws, sub and drive), REESE (wide detuned band-pass), SUB (deep, near-sine), PLUCK, GROWL (band-pass mid bass), GLIDE (portamento), SYNC (sync lead), LEAD (square lead with glide), DRONE (SUS up: holds each note for its LEN), DUBBAS (dub bass: closed, deep, held), RUBBER (the offbeat techno bass), ACIDLD (modern acid lead: held open and squelching, for drive and delay), LADDER (a Minimoog-style rolling bass: two saws, sub, driven), DRKRSE (a dark beating reese, no sub), DARKLD (the melodic techno lead: thin synced pulse, held open, driven; reverb and delay up), SUBRSE (REESE an octave up over a steady sub at the note) |
 | PLY | STAB (the factory stab), PAD (A05's pad), STRING, KEYS, RAVE (best with 5TH OCT chords), PLUCK, BRASS, DUBCHD (darker, longer dub chord), WARM (a warm pad), SWELL (opens as it swells), HOOVER (wide driven rave chord), ORGAN, TSTAB (the techno stab: one saw a voice, no sub, bright, high-passed off the bass), SUPRPL (a wide detuned pluck for arps; dotted-eighth delay), BIGSTB (the big peak-time rave stab, held for LEN; play it as 5TH or MIN chords), SOFTPD (a soft melodic-house pad), DEEPKY (soft, detuned melodic keys) |
-| WMN | SWEEP, RESO (a resonant sweep), GROWL, FORMNT (formant), DIGI (digital), VOWEL, WARP, FMBASS (FM bass), ACIDWV (acid on a wavetable), HARMBS (harmonics bass), FOLD (fold lead), TINE (a bell pluck) |
-| WPL | PAD, EPIANO (electric piano), BELL, MALLET, PLUCK, CHOIR, PWMPAD (a PWM pad), GLASS (a crystalline pad), DIGPAD (digital pad), RESOPD (a resonant pad), STAB (a warm dub stab), VOXSTB (a vowel stab), DRIFT, SWIRL, GLASPL (a glassy pluck for arps), AIRPAD (an airy PWM pad, held open) |
-| FM4 | EPIANO, BELL, BASS, BRASS, ORGAN, MALLET, PAD, GLASS, BLIP (the bleep), CHIME (1:14, ringing), DUBSTB (a dub stab), DRONE (held, slow index), REED (hollow, held), HORN (nasal, held), TINE (glassy, ringing), AIRKEY (airy chord keys with a long ring) |
-| GRN | CLOUD (where to start), PAD (swells, holds for LEN), FREEZE (one moment held), SHIMMR (a third of the grains an octave up), DRIFT (a slow scan), STRTCH (half speed, own pitch), STUTTR (gapped plucked grains), CHOPS (short percussive grains for POS locks), HAZE (a dense wide wash), GLITCH (sparse sprayed plucks), TAPE (a worn slow scan) |
+| WMN | SWEEP, RESO (a resonant sweep), GROWL, FORMNT (formant), DIGI (digital), VOWEL, WARP, FMBASS (FM bass), ACIDWV (acid on a wavetable), HARMBS (harmonics bass), FOLD (fold lead), TINE (a bell pluck), SCANLD (a scanned lead), WOBBLE (a wobble bass, synced), REESE (a wavetable reese, held) |
+| WPL | PAD, EPIANO (electric piano), BELL, MALLET, PLUCK, CHOIR, PWMPAD (a PWM pad), GLASS (a crystalline pad), DIGPAD (digital pad), RESOPD (a resonant pad), STAB (a warm dub stab), VOXSTB (a vowel stab), DRIFT, SWIRL, GLASPL (a glassy pluck for arps), AIRPAD (an airy PWM pad, held open), DRKPAD (a dark vowel pad), GRLSTB (a stab growling an octave down: SFM) |
+| FM4 | EPIANO, BELL, BASS, BRASS, ORGAN, MALLET, PAD, GLASS, BLIP (the bleep), CHIME (1:14, ringing), DUBSTB (a dub stab), DRONE (held, slow index), REED (hollow, held), HORN (nasal, held), TINE (glassy, ringing), AIRKEY (airy chord keys with a long ring), DXEP (the DX electric piano: a tine's ding over the body), TUBBEL (a tubular bell) |
+| GRN | CLOUD (where to start), PAD (swells, holds for LEN), FREEZE (one moment held), SHIMMR (a third of the grains an octave up), UNDER (the shimmer a fourth and an octave down), DRIFT (a slow scan), STRTCH (half speed, own pitch), STUTTR (gapped plucked grains), CHOPS (short percussive grains for POS locks), HAZE (a dense wide wash), GLITCH (sparse sprayed plucks), TAPE (a worn slow scan) |
 
 Most lists are longer than the screen: they scroll as the cursor moves. PAD, STRING, KEYS, BRASS,
-FAT, REESE, ACID, SYNC, LEAD, DRONE, ACIDLD, LADDER, DRKRSE, DARKLD, SUPRPL, BIGSTB, SOFTPD,
+FAT, REESE, SUBRSE, ACID, SYNC, LEAD, DRONE, ACIDLD, LADDER, DRKRSE, DARKLD, SUPRPL, BIGSTB, SOFTPD,
 DEEPKY, GLASPL and AIRPAD sustain (the ENV page's SUS is up), so their notes last as long as
 each step's LEN: give the steps long LENs, or hear PAD on A05. A loaded sound is a change to the
 kit like turning knobs: it is saved with the project, and FUNC+CLR does not undo it (AS WAS does).
@@ -2033,6 +2090,12 @@ the project; the switches are a performance move and are not: a project always o
 band in. A knob turned to the bottom is saved, so a project saved that way reopens with the band
 out: look for `KILL` on the EQ page.
 
+**CMP** (MST page, B) is the master's glue compressor, before PSH: it listens to the mix's
+average level, not its peaks, and turning it up lowers its threshold (-12 dB to -22 dB) and
+raises its ratio (to 4:1) together, over a soft knee, with 10 ms attack and 250 ms release, and
+gives back what it takes on a typical mix. The factory's `38` takes about 1 dB on the beat, 1.5
+on the kicks; `127` about 4.5. The MST page shows what it takes as `GR`.
+
 **PSH** (EQ page, D: `+0DB` to `+12DB`) pushes the whole mix into the limiter. Commercial techno
 is mastered dense: about 8 dB between its peaks and its average, where a STRATA mix sits near
 12, and LVL stops at unity, so nothing else drives the limiter. A few dB (`+2DB` to `+4DB`) brings
@@ -2047,11 +2110,12 @@ older project opens, PSH adds nothing.
 master stages:
 
 - **CLP**, a soft clipper (A: `OFF`, `+1DB` to `+12DB`). It sits after PSH and before the
-  limiter, drives the mix into a smooth curve by that much and brings it back down by the same,
-  so the quiet parts pass untouched and only the peaks are rounded off. That is how mastered
-  techno gets its last couple of dB of density without the limiter pumping: turn CLP up until
-  the kick's front just starts to soften (`+4DB` to `+6DB`), then raise PSH to bring the level
-  back up. It is anti-aliased, so even at the top it does not fizz.
+  limiter and drives the mix into a smooth curve by that much; the curve's ceiling is full
+  scale, so the peaks are rounded off just under it and the rest comes out louder by the drive.
+  That is how mastered techno gets its last couple of dB of density without the limiter
+  pumping: turn CLP up until the kick's front just starts to soften (`+4DB` to `+6DB`), then
+  take PSH down until the level is where you want it. It is anti-aliased, so even at the top it
+  does not fizz.
 - **MNO**, mono lows (B: `OFF`, `40HZ` to `200HZ`). Below this the mix is mono: a wide pad, a
   chorus or a stereo sample keeps its width above the corner and folds to the middle under it.
   Clubs play their lows in mono, and stereo lows cancel there. `120HZ` suits most techno.
@@ -2061,10 +2125,11 @@ Both are `OFF` in a new project and in every older one, and cost nothing when of
 - **LUD**, LOUD (C: `OFF`, `1` to `127`), is the one knob for all of this. It turns PSH, CLP, MNO
   and the drum bus's GLU together along one curve, tuned on the factory beat so each click is
   about as much louder as the last: `OFF` is the master with none of them, `40` the factory
-  master (A01 at -13 LUFS), `127` about -7 LUFS with the peaks still under -2 dB. MNO comes in
-  first and stays near 85 Hz, CLP and GLU rise slower than PSH. Turn a stage on its own page and
-  LUD reads `OWN`: the next turn of LUD puts all four back on the curve, from where PSH is. LUD
-  stores nothing of its own, so a project sounds the same in any build.
+  master (A01 at -12.5 LUFS), `127` about -7 LUFS. MNO comes in first and stays near 85 Hz; PSH,
+  CLP and GLU climb together, CLP slowest. Turn a stage on its own page and LUD reads `OWN`: the
+  next turn of LUD puts all four back on the curve, near the level PSH had. LUD stores nothing of
+  its own: the four bytes are the setting. A project saved before CLP's ceiling was full scale
+  opens with its master moved to keep its loudness (on the curve, the same LUD).
 
 **DRUMS**, the page between CLIP and MST, is the drum bus. Every KICK, SNARE, HAT and PERC track's
 dry sound (after its own insert chain, before the master) is summed there and treated as one
@@ -2273,18 +2338,24 @@ Each send has a second mode for long, washy sounds. They sit on the MIXER pages 
 send, `DLY+` after `DLY` and `REV+` after `REV`. **Push A** on either page (or turn A) flips the
 mode; the old mode's echoes ring out underneath, so a switch never clicks.
 
+In both delay modes, DLY's **TON** darkens and ROUTE's **LCT** (C, 20 Hz to 1 kHz) thins the
+echoes, more with every repeat, so a long tail stays clear of the kick and the bass. In the
+classic mode they shape the first echo as well.
+
 - **LONG delay** (`DLY+`, A: `CLAS` / `LONG`). The echo time is DLY's division times **MUL**
   (B: `X1` to `X8`), up to **12 s**: `1/1 X4` is four bars. The page shows the time in
   milliseconds. **WOW** (C) is a slow tape wobble on the repeats; **DIF** (D) smears each repeat
   a little more than the last, so echoes turn into a wash after a few passes. The first echo is
-  always clean and on the beat. FBK, TON, LVL and PNG work as in the classic mode, and ROUTE's
-  **LCT** (C) cuts the lows from the repeats so a long tail stays clear of the kick and bass.
+  always clean and on the beat. FBK, TON, LVL, PNG and ROUTE's **LCT** work as in the classic
+  mode.
   Turning the time while it rings bends the echoes like tape, rather than jumping.
 - **HALL reverb** (`REV+`, A: `ROOM` / `HALL`). A bigger, softer tail that moves slowly, so even
   a 30 s DEC never rings metallic. **SIZ** (B) is the size of the space, **MOD** (C) how much the
   tail drifts, **SHM** (D) feeds the tail back an octave up: a rising shimmer over held chords.
-  DEC, DMP, HPF and LVL work as in the classic mode, and D>R sends the LONG delay into the HALL
-  for the biggest wash.
+  SIZ changes the space and leaves the level alone. DEC, HPF and LVL work as in the classic mode;
+  **DMP** darkens the HALL as a real room does: the highs die sooner and the first reflections
+  are darker, while the body rings for the whole DEC, so a dark hall stays full rather than
+  turning to a low rumble. D>R sends the LONG delay into the HALL for the biggest wash.
 - **RDK, the reverb duck** (`ROUTE`, D: 0-100%). The reverb's return rides the kit's sidechain
   duck (MIXER `DUCK`: which track fires it, and its attack, hold and release). This is the
   rumble-techno move: send the kick into a long, dark reverb (REV: HPF low, DMP high, a long DEC;
@@ -2329,7 +2400,15 @@ plays the same grains at any WID, only spread out, so a dense cloud with SPR up 
 wash and a sparse one scatters left and right. A stereo sample is still read as its middle: the
 place is the grain's. PAN, the sends, a bounce and a freeze work as on a wide POLY track.
 
-**On every other machine** (the drums, VA and WAVE MONO, SAMPLE, STRING), WID widens the
+**On SAMPLE with a stereo file**, WID plays the file's own two channels: 127 is the file as
+recorded, lower values bring the sides in towards the middle, and 0 is the mono sum SAMPLE plays
+otherwise. The middle is the same at any WID, so a stereo loop or pad keeps its level and its
+mono sound. A mono file, or a file too long to load whole that streams from the card, is widened
+as on the other machines (below). PAN, the sends, a bounce and a freeze work as on a wide POLY
+track. A kit saved before this release with WID up on a stereo SAMPLE track opens playing the
+file's channels where it widened the highs.
+
+**On every other machine** (the drums, VA and WAVE MONO, SAMPLE with a mono file, STRING), WID widens the
 track's **highs** and leaves its lows in the middle: everything above about 150 Hz is copied 12 ms
 late, added to the left and taken from the right. 1-127 is how much, with no zones: a hat, clap,
 ride or stab at 40-80 sounds wide, while the kick's and the bass's lows stay mono. Played in mono
@@ -2388,10 +2467,13 @@ track sends to it.
 - **CHO 1-4** and **CHO 5-8** (MIXER, after ROUTE): A-D are each track's chorus send, OFF to 127,
   shown as a bar standing up from the bottom of its strip. **Push A-D** throws a strip between
   OFF and half (64), the quick way to try it on a track. A strip says `T7 CHORUS 64` as it moves.
-- **CHO**: **RAT** (A) the sweep's speed, 0.05 to 5 Hz (slow is a lush ensemble, fast a warble);
-  **DEP** (B) how far the sweep swings, up to 5 ms either side of 8 ms; **LVL** (C) the chorus's
-  return; **C>R** (D) how much of the chorus goes on into the reverb. The page draws the two
-  sweeps, left and right a quarter turn apart, which is what makes a mono track come back wide.
+- **CHO**: **RAT** (A) the sweep's speed, 0.05 to 5 Hz (slow is a lush ensemble, fast a warble;
+  0.5 Hz is the classic Juno chorus); **DEP** (B) how far the sweep swings, from 1.7 ms up to
+  9 ms (64 is the Juno's 2-5 ms); **LVL** (C) the chorus's return; **C>R** (D) how much of the
+  chorus goes on into the reverb. It works like the bucket-brigade chorus of an old polysynth:
+  the two sides sweep in opposite directions at an even speed, so the detune holds steady
+  instead of wobbling, and its top end is soft. The page draws the two sweeps and their range
+  in ms.
 
 The send is post-fader, as SNA and SNB are. Unlike them it is a kit setting rather than a
 parameter, because every track's 32 parameter slots are taken: a lock, a scene or the LFO does not

@@ -32,7 +32,7 @@ the top of `docs/UNIT_CHECKLIST.md` is the next pass.
 | `tools/build.sh` | links. Last measured image (cl6x, 2026-11-28): payload 1,833,672 bytes, bss 1,684,400 (at `af72cfa`); no BOOT / MCU / SPI sections. `tests/test_memory.cpp` reads these two figures from here, so update both together |
 | `tools/scenarios.sh` | `--changed` is a PR's set (CLAUDE.md, "The check loop"); with no names, every emulator scenario, run on Roland's PC only; each full pass and its worst peak is in `docs/SCENARIO_LOG.md`, what each change cost in `docs/BUDGET.md`. Every run fails a peak more than 1 point over its baseline in `tests/load_baselines.txt` (`--accept` takes the last run's). `tools/profile_guest.py` gives a scenario's guest profile by function, `tools/profile_unit.sh` the unit's ("Profiling on the unit") |
 | unit | v0.3.1 and builds from `main` boot and play. Load on the top line (2026-11-27, main after #208): A01 15-28%, GENERATE on all tracks 40-60%, so the unit reads about 1.2-1.8x the emulator on a light beat and 2.0-2.4x on dense parts (`docs/BUDGET.md`, "GENERATE on every track"). MAX readings from SETUP are still owed |
-| memory | init takes **103.92 MiB of a 120 MiB heap**: 16.08 MiB spare against an 8 MiB headroom rule. `tests/test_memory.cpp` itemises it. Never checked on the unit |
+| memory | init takes **105.17 MiB of a 120 MiB heap**: 14.83 MiB spare against an 8 MiB headroom rule (16 WAVE table slots since 2026-12-09). `tests/test_memory.cpp` itemises it. Never checked on the unit |
 | milestones | M0–M7 code-complete; every load and feel exit criterion waits for the unit (`docs/PLAN.md`) |
 | VA POLY | 2.16 points per voice with cl6x, 3.82 GCC-only (emulator). **A shared budget of 12 voices across all tracks** (`Engine::kPolyVoiceBudget`), WAVE POLY and FM4 included, unison counting two a note; provisional until the unit's readings |
 | Enaga | pinned at release **v0.6.0 (`0caeebc`)** since the bump PR (2026-12-09); the unit must run Enaga 0.6.0 firmware for `main`, 0.5.0 for v0.8.0 (ABI 1 against 0: neither starts on the other's firmware). `tools/enaga_check.sh` passes |
@@ -57,8 +57,8 @@ the top of `docs/UNIT_CHECKLIST.md` is the next pass.
    fall after a second's worth of blocks under 55%), and the performance mixer's worst case
    (host estimate: about +2 points).
 4. **On Roland's PC, when there is time:** a full scenario pass after each batch of merges, logged
-   in `docs/SCENARIO_LOG.md`. Still owed from `docs/BUDGET.md`: WAVE's time to its first table
-   (E14) and `tools/ti_loops.py` on the FM loops (E15).
+   in `docs/SCENARIO_LOG.md`. Still owed from `docs/BUDGET.md`: `tools/ti_loops.py` on the FM
+   loops (E15).
 5. **Then, from the reference half of `docs/UNIT_CHECKLIST.md`**, the checks that decide whether a
    milestone stands: a start with no card, pulling the card during a save and during sample
    loading, swapping a sample on a sounding track, the M5 30-minute jam, and M7's hour locked to

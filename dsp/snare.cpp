@@ -59,6 +59,10 @@ constexpr float kToOnePercent = 4.60517019f;
 // and is back in tune to within a few cents in 20 ms. drumloops.h has the loop.
 constexpr float kSnap = 0.35f;
 constexpr float kSnapSeconds = 0.006f;
+// BND at the top: the clap's noise band at Q 0.8 (1/Q here), where SNP's Q is up to 2.5 (engine
+// review of 2026-12-09: at 2.5 every clap was a pitched honk at 2.5-3 kHz, 10 dB over library
+// claps there and short of them below and above).
+constexpr float kClapBandK = 1.25f;
 
 // The rational soft sine both oscillators run through -- a triangle folded by 2x/(1+|x|), whose
 // reciprocal is a short run of multiplies on the C674x, not a division -- is the hot loop, so it
@@ -96,6 +100,9 @@ inline float root(float x) { return x <= 0.0f ? 0.0f : exp2(0.5f * log2(x)); }
 //           sounds played by hands rather than clocked
 //  26  VBR  velocity to brightness: the noise band moves up to +-19 semitones with how hard the
 //           hit is (0 at velocity 102), so soft claps are dark and hard ones crack
+//  27  BND  the clap's noise band opened: its Q from SNP's (0.5 + 2 x SNP) towards 0.8 at the
+//           top, so the band is a wide crack and air rather than a honk at the cutoff. Clap mode
+//           only; 0 is the clap as it was (engine review, 2026-12-09)
 
 void Snare::init(float sample_rate) {
     rate_ = sample_rate > 1.0f ? sample_rate : 48000.0f;
@@ -142,6 +149,12 @@ void Snare::prepare(const TrackParams &params) {
     if (clap_bursts_ > 0 && bursts_override_ > 0) clap_bursts_ = bursts_override_;
     hum_ = params.unit(kAsrFirst + 1);
     vbr_semis_ = params.unit(kAsrFirst + 2) * 24.0f;
+    // BND: the clap's band opened, and its noise made up for what the narrower band's resonance
+    // gave it. A resonant low-pass passes white noise in proportion to its Q, so the gain is the
+    // root of the Q's ratio: +4.9 dB at SNP 127 and BND 127. 1 at BND 0, untouched.
+    const uint8_t band_knob = params.get(kAsrFirst + 3);
+    clap_band_k_ = noise_k_ + (kClapBandK - noise_k_) * params.unit(kAsrFirst + 3);
+    clap_band_gain_ = band_knob == 0 ? 1.0f : root(clap_band_k_ * reciprocal(noise_k_));
     const float spread_s = 0.002f + 0.038f * params.unit(9);
     burst_frames_ = int(spread_s * rate_);
     if (burst_frames_ < 1) burst_frames_ = 1;
@@ -303,7 +316,8 @@ void Snare::run(Voice &v, float *out, int n) {
     const float dp_b = clamp(f0_norm * v.ratio, 0.0f, 0.5f);
     const float drum_lp = clamp(3.0f * f0_norm, 0.0f, 1.0f);
     const float band = clamp(35.0f * f0_norm * tone_ratio_ * v.bright, 0.001f, 0.49f);
-    const SvfCoefficients band_coefficients = SvfCoefficients::from_g(tan_pi(band), noise_k_);
+    const float k = v.ratio == kClapRatio ? clap_band_k_ : noise_k_;   // BND, in clap mode
+    const SvfCoefficients band_coefficients = SvfCoefficients::from_g(tan_pi(band), k);
     const float hp = clamp(10.0f * f0 * v.bright, 20.0f, 0.49f * rate_);
     const float hp_coefficient = OnePole::coefficient(hp, rate_);
 
@@ -330,7 +344,8 @@ void Snare::run(Voice &v, float *out, int n) {
     const EnvelopeShape &shape = v.hold > 0 ? noise_hold_shape_
                                             : (v.bursts > 0 ? burst_shape_ : noise_tail_shape_);
     v.noise.render(env_, n, shape);
-    enaga_mix_product(mix_, noise_, env_, n, noise_gain_ * v.trigger_level);
+    const float noise_gain = v.ratio == kClapRatio ? noise_gain_ * clap_band_gain_ : noise_gain_;
+    enaga_mix_product(mix_, noise_, env_, n, noise_gain * v.trigger_level);
 
     if (v.fade > 0) {
         strata_mix_ramp(out, mix_, n, out_gain_ * v.gain, -out_gain_ * kFadeStep);

@@ -473,6 +473,8 @@
         if (index >= kScnFirst) {
             if (machine_is_kick(engine_.machine_id(track))) return kKickTapNames[index - kScnFirst];
             if (machine_is_fm(engine_.machine_id(track))) return kFmOpsNames[index - kScnFirst];
+            if (machine_reads_drift(engine_.machine_id(track))) return kVaAnlgNames[index - kScnFirst];
+            if (machine_reads_air(engine_.machine_id(track))) return kHatAirNames[index - kScnFirst];
             if (!machine_reads_scn(engine_.machine_id(track))) return "---";
             return kScnNames[index - kScnFirst];
         }
@@ -602,10 +604,14 @@
                 append_seconds(out, grain_release_seconds(value));
                 return true;
             case kAsrFirst + 3:
-            case kOscFirst + 2:
             case kOscFirst + 3:
                 append(out, "---");
                 return true;
+            case kOscFirst + 2: {
+                static const char *const kIntervals[4] = {"UP", "DOWN", "BOTH", "DARK"};
+                append(out, kIntervals[int(grain_interval(value))]);
+                return true;
+            }
             case kOscFirst + 0:
                 if (value == 0) {
                     append(out, "OFF");
@@ -668,6 +674,14 @@
             case kScnFirst + 1:   // ACC: a plain amount (the WAVE pair's SPD is a rate here)
                 append_number(out, value);
                 return true;
+            case kScnFirst + 2:   // RT4: RAT's ratio at 0, else its own
+                if (value == 0) append(out, "RAT");
+                else append_ratio(out, fm_ratio_b(value));
+                return true;
+            case kScnFirst + 3:   // DC4: OFF follows IEN's decay
+                if (value == 0) append(out, "OFF");
+                else append_number(out, value);
+                return true;
             default:
                 return false;
         }
@@ -692,6 +706,13 @@
         if (index == 3 && engine_.machine_id(selected_) == uint8_t(MachineId::sample) &&
             slices_man(selected_)) {
             append(out, "MAN");
+            return;
+        }
+        // The VAs' DRF and HAT's AIR: OFF at 0, the oscillators in tune, the hat as it was.
+        if (index == kScnFirst && value == 0 &&
+            (machine_reads_drift(engine_.machine_id(selected_)) ||
+             machine_reads_air(engine_.machine_id(selected_)))) {
+            append(out, "OFF");
             return;
         }
         // MIX: OFF at 0 for WID, CHO and SLP as MIXER shows them; WID on a POLY track with U
@@ -804,8 +825,15 @@
                 }
                 return;
             }
-            if (index == kAsrFirst + 3) {
-                append(out, "---");
+            if (index == kAsrFirst + 3 && !snare) {
+                // HAT's OPN: off at 0, else the open hit's decay, a number as DEC is (dsp/hat.cpp).
+                if (value == 0) {
+                    append(out, "OFF");
+                } else {
+                    append_number(out, value);
+                }
+            } else if (snare && index == kAsrFirst + 3 && value == 0) {
+                append(out, "OFF");   // BND: the clap's band as SNP sets it
             } else if (snare && index == kAsrFirst) {
                 // BRS: CLP's own count at 0, else 2-5 bursts (dsp/snare.cpp).
                 if (value == 0) append(out, "CLP");

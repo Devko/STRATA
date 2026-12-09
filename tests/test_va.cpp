@@ -9,6 +9,7 @@
 #include "check.hpp"
 
 #include <cstring>
+#include <initializer_list>
 
 #include <enaga/abi.h>
 
@@ -1607,7 +1608,7 @@ float sat_peak(bool sat, int mode, float k, float amplitude, float *out, int n) 
         }
         if (sat) {
             strata_va_back_sat(out + i, work, 16, mode, &a, &c1, &b, &c2, 0.0f, 0.0f, &amp, &shape,
-                               0.01f, 100.0f, 0.0f);
+                               0.01f, 100.0f, 0.0f, 1.0f);
         } else {
             strata_va_back(out + i, work, 16, mode, &a, &c1, &b, &c2, 0.0f, 0.0f, &amp, &shape,
                            0.01f, 100.0f, 0.0f);
@@ -1670,4 +1671,275 @@ TEST(va_only_va_mono_has_the_saturating_filter) {
     wave.prepare(p);
     CHECK(!wave.settings().filter_sat);
     CHECK(!VaSettings::make(p, 48000.0f, 1.0f / 48000.0f).filter_sat);   // what VA POLY shares
+}
+
+// The saturating filter gives way at the same level whatever the cutoff (dsp/va.cpp, kSatRefG).
+// A clip on the band-pass memory every sample damps in proportion to the samples a cycle, so at a
+// low cutoff it took far more of the resonance than at a high one, at the same level: a line's
+// squelch went as its sweep came down, whatever RES said.
+namespace {
+
+// The voice's band-pass, a saw with its fourth harmonic on the cutoff, RES 80, held: the RMS of
+// the last half second, saturating over linear, in dB. By scale the linear filter gives the same
+// level at every cutoff, so any difference between two cutoffs is the clip's.
+float sat_ratio_db(uint8_t cut, float note) {
+    TrackParams p{};
+    for (int i = 0; i < kParams; i++) p.set(i, 64);
+    p.set(1, 100);                                  // BP12: the output is the resonance
+    p.set(2, cut);
+    p.set(3, 80);
+    p.set(8, 127);
+    p.set(9, 0);                                    // no sweep: the cutoff stays put
+    p.set(page_first(Page::asr) + 1, 127);          // SUS: held
+    for (int i = 0; i < 4; i++) p.set(page_first(Page::osc) + i, 0);   // one saw, no sub, no DRV
+    VaSettings s = VaSettings::make(p, 48000.0f, 1.0f / 48000.0f);
+    double sum[2] = {0.0, 0.0};
+    static float out[16], work[16], env[16];
+    for (int sat = 0; sat < 2; sat++) {
+        s.filter_sat = sat == 1;
+        VaVoice v;
+        v.reset();
+        v.set_note(1.0f, false, false);
+        v.set_target(note);
+        v.set_pitch(note);
+        v.gate_on();
+        for (int i = 0; i < 48000; i += 16) {
+            for (float &x : out) x = 0.0f;
+            v.run(s, out, 16, work, env);
+            if (i >= 24000) for (float x : out) sum[sat] += double(x) * double(x);
+        }
+    }
+    return 10.0f * enaga::dsp::log10(float(sum[1] / sum[0]));
+}
+
+}  // namespace
+
+TEST(va_the_saturating_filter_gives_way_at_one_level_at_every_cutoff) {
+    // CUT 47 is 303 Hz and 107 4.78 kHz, 47.7 semitones apart; each note has its fourth harmonic
+    // on its cutoff. With the clip at a full share every sample: -7.0 dB at 303 Hz, -2.1 at
+    // 4.78 kHz.
+    const float low = sat_ratio_db(47, 38.57f);
+    const float high = sat_ratio_db(107, 86.29f);
+    CHECK(low < 0.0f);                  // it still saturates
+    CHECK(high < 0.0f);
+    CHECK(low - high < 1.0f && high - low < 1.0f);
+}
+
+// --- DRF, the ANLG page's drift (dsp/va.cpp, kDriftMax) --------------------------------------
+
+namespace {
+
+// The pitch of a nearly pure tone, in cents against `hz`, over windows of `window` samples:
+// upward zero crossings found to a fraction of a sample by linear interpolation, then the cycles
+// between a window's first and last crossing over the time they took. Returns the windows filled.
+int pitch_trace(const float *x, int n, int window, float hz, float *cents, int most) {
+    int filled = 0;
+    for (int w = 0; w < most && (w + 1) * window <= n; w++) {
+        float first = -1.0f, last = -1.0f;
+        int cycles = -1;
+        for (int i = w * window + 1; i < (w + 1) * window; i++) {
+            if (x[i - 1] < 0.0f && x[i] >= 0.0f) {
+                const float at = float(i - 1) + x[i - 1] / (x[i - 1] - x[i]);
+                if (first < 0.0f) first = at;
+                last = at;
+                cycles++;
+            }
+        }
+        if (cycles < 2) break;
+        const float measured = float(cycles) * kRate / (last - first);
+        cents[filled++] = 1200.0f * enaga::dsp::log2(measured / hz);
+    }
+    return filled;
+}
+
+// A saw with no sub, the 24 dB low-pass just over its fundamental: close enough to a sine that
+// its zero crossings are its period's.
+TrackParams drift_patch(uint8_t drf) {
+    TrackParams p = patch();
+    p.set(kMod, kLp24);
+    p.set(kCut, 50);                  // 35 Hz x 2^(8.42 x 50/127) = 350 Hz
+    p.set(kOscFirst + 2, 0);          // no sub
+    p.set(kScnFirst, drf);
+    return p;
+}
+
+float spread(const float *x, int n) {
+    float lo = x[0], hi = x[0];
+    for (int i = 1; i < n; i++) {
+        lo = x[i] < lo ? x[i] : lo;
+        hi = x[i] > hi ? x[i] : hi;
+    }
+    return hi - lo;
+}
+
+}  // namespace
+
+TEST(va_drf_0_holds_the_pitch_and_up_it_wanders_a_few_cents_slowly) {
+    const int blocks = blocks_for(1.9f);
+    const int from = int(0.1f * kRate);
+    const int window = int(0.1f * kRate);
+    const float hz = 440.0f * enaga::dsp::semitones(60.0f - 69.0f);
+    float still[18], low[18], high[18];
+    int counts[3] = {};
+    const uint8_t knobs[3] = {0, 50, 127};
+    float *traces[3] = {still, low, high};
+    for (int k = 0; k < 3; k++) {
+        const TrackParams p = drift_patch(knobs[k]);
+        VaMono va;
+        va.init(kRate);
+        va.prepare(p);
+        va.trigger(hit(60));
+        clear(g_a, blocks * kBlk);
+        render(va, p, g_a, blocks);
+        CHECK_NEAR(va.settings().drift, 0.010f * float(knobs[k]) / 127.0f, 1e-6f);
+        counts[k] = pitch_trace(g_a + from, blocks * kBlk - from, window, hz, traces[k], 18);
+        CHECK_EQ(counts[k], 18);
+    }
+    // In tune at 0 (the noise and the window's ends move a crossing by a fraction of a sample).
+    CHECK(spread(still, 18) < 0.6f);
+    for (int w = 0; w < 18; w++) CHECK(still[w] < 0.5f && still[w] > -0.5f);
+    // DRF 50: a few cents of wander, as an old polysynth's tuning; 127 more, never a detune.
+    CHECK(spread(low, 18) > 1.2f && spread(low, 18) < 6.0f);      // 2.7 when written
+    CHECK(spread(high, 18) > 3.5f && spread(high, 18) < 15.0f);   // 6.7
+    CHECK(spread(high, 18) > spread(low, 18));
+    // Slowly: a tenth of a second moves the pitch by much less than the whole wander, so it is a
+    // drift and not a vibrato.
+    float step = 0.0f;
+    for (int w = 1; w < 18; w++) {
+        const float d = high[w] - high[w - 1];
+        step = d > step ? d : (-d > step ? -d : step);
+    }
+    CHECK(step < 0.6f * spread(high, 18));
+}
+
+TEST(va_drf_restarts_its_path_with_each_note_so_a_pattern_repeats) {
+    // Two hits of the same note, each from silence, on the same voice: the same wander. The
+    // noise stream has moved on between them, so the pitch is compared, not the samples.
+    const TrackParams p = drift_patch(127);
+    const int blocks = blocks_for(0.8f);
+    const int window = int(0.1f * kRate);
+    const int from = int(0.05f * kRate);
+    const float hz = 440.0f * enaga::dsp::semitones(60.0f - 69.0f);
+    VaMono va;
+    va.init(kRate);
+    float first[7], second[7], other[7];
+    for (float *trace : {first, second}) {
+        va.prepare(p);
+        va.trigger(hit(60));
+        clear(g_a, blocks * kBlk);
+        render(va, p, g_a, blocks);
+        CHECK_EQ(pitch_trace(g_a + from, blocks * kBlk - from, window, hz, trace, 7), 7);
+        // Let it die away, so the next hit starts from silence.
+        va.kill_all();
+        clear(g_b, kCapture);
+        render(va, p, g_b, blocks_for(0.1f));
+        CHECK(!va.active());
+    }
+    for (int w = 0; w < 7; w++) CHECK_NEAR(first[w], second[w], 0.3f);
+    // Another note takes another path.
+    va.prepare(p);
+    va.trigger(hit(62));
+    clear(g_a, blocks * kBlk);
+    render(va, p, g_a, blocks);
+    CHECK_EQ(pitch_trace(g_a + from, blocks * kBlk - from, window,
+                         440.0f * enaga::dsp::semitones(62.0f - 69.0f), other, 7), 7);
+    float apart = 0.0f;
+    for (int w = 0; w < 7; w++) {
+        const float d = other[w] - first[w];
+        apart = d > apart ? d : (-d > apart ? -d : apart);
+    }
+    CHECK(apart > 0.5f);
+}
+
+// Hard sync restarts OSC 2 part way through a cycle, so the synced wave's mean is not 0; the
+// voice takes the known offset out (dsp/va.cpp, strata_va_fill). Without it a saw synced at
+// 1.49 times OSC 1 sat 12.7 dB under the voice's RMS as DC, which the low-pass passes and the
+// envelope turns into a thump at each note's start and end.
+namespace {
+
+// The voice held, filter open, no sweep: its mean over its RMS, in dB, over the second half second.
+float sync_dc_db(uint8_t wav, uint8_t os2) {
+    TrackParams p{};
+    for (int i = 0; i < kParams; i++) p.set(i, 64);
+    p.set(1, 70);                                   // LP12
+    p.set(2, 110);                                  // open: about 5.5 kHz
+    p.set(3, 0);
+    p.set(8, 127);
+    p.set(9, 0);
+    p.set(page_first(Page::asr) + 1, 127);          // SUS: held
+    p.set(page_first(Page::osc) + 0, wav);
+    p.set(page_first(Page::osc) + 1, os2);          // 64-127: OSC 2 synced
+    p.set(page_first(Page::osc) + 2, 0);
+    p.set(page_first(Page::osc) + 3, 0);
+    const VaSettings s = VaSettings::make(p, 48000.0f, 1.0f / 48000.0f);
+    VaVoice v;
+    v.reset();
+    v.set_note(1.0f, false, false);
+    v.set_target(48.0f);
+    v.set_pitch(48.0f);
+    v.gate_on();
+    static float out[16], work[16], env[16];
+    double sum = 0.0, sq = 0.0;
+    int count = 0;
+    for (int i = 0; i < 48000; i += 16) {
+        for (float &x : out) x = 0.0f;
+        v.run(s, out, 16, work, env);
+        if (i < 24000) continue;
+        for (float x : out) {
+            sum += double(x);
+            sq += double(x) * double(x);
+            count++;
+        }
+    }
+    const double mean = sum / count, rms2 = sq / count;
+    return 10.0f * enaga::dsp::log10(float(mean * mean / rms2));
+}
+
+}  // namespace
+
+TEST(va_hard_sync_leaves_no_dc) {
+    CHECK(sync_dc_db(0, 82) < -40.0f);      // a saw synced at 1.49 times OSC 1
+    CHECK(sync_dc_db(0, 110) < -40.0f);     // and at 2.75
+    CHECK(sync_dc_db(40, 100) < -40.0f);    // a square at 2.21
+    CHECK(sync_dc_db(0, 0) < -40.0f);       // and the unsynced voice, as it was
+}
+
+TEST(va_the_saturating_filters_state_stays_within_the_clip_at_every_share) {
+    // VA_SAT scales the clip's cubic by `sat` (the cutoff's share) and clamps what it scales, so
+    // however hard a resonance is fed and however low the share, the band-pass memory stops at
+    // 1.5 - sat / 2: a low cutoff's clip is gentler, never unbounded.
+    const float g = 0.05f;
+    const float a1 = enaga_reciprocal(1.0f + g * (g + 1.0f));
+    const enaga_svf_coefficients c1 = {a1, g * a1, g * g * a1, 1.0f};
+    const float k = 0.02f;      // Q of 50
+    const float b1 = enaga_reciprocal(1.0f + g * (g + k));
+    const enaga_svf_coefficients c2 = {b1, g * b1, g * g * b1, k};
+    enaga_envelope_shape shape{};
+    shape.attack = 0.5f;
+    shape.sustain = 1.0f;
+    shape.release = 0.1f;
+    const float shares[] = {0.05f, 0.2f, 0.5f, 1.0f};
+    for (const float sat : shares) {
+        for (int mode = STRATA_VA_LP24; mode <= STRATA_VA_HP12; mode++) {
+            enaga_svf a{0.0f, 0.0f}, b{0.0f, 0.0f};
+            enaga_envelope amp{};
+            amp.stage = ENAGA_ENV_SUSTAIN;
+            amp.level = 1.0f;
+            float phase = 0.0f, worst = 0.0f;
+            for (int block = 0; block < 600; block++) {
+                float work[16], out[16] = {};
+                for (int j = 0; j < 16; j++) {
+                    phase += 760.0f / 48000.0f;     // about the corner
+                    phase -= phase >= 1.0f ? 1.0f : 0.0f;
+                    work[j] = 4.0f * (2.0f * phase - 1.0f);
+                }
+                strata_va_back_sat(out, work, 16, mode, &a, &c1, &b, &c2, 0.0f, 0.0f, &amp, &shape,
+                                   0.01f, 1.0f, 0.0f, sat);
+                const float s = b.s1 < 0.0f ? -b.s1 : b.s1;
+                worst = s > worst ? s : worst;
+                for (int j = 0; j < 16; j++) CHECK(out[j] == out[j]);
+            }
+            CHECK(worst <= 1.5f - 0.5f * sat + 1e-5f);
+        }
+    }
 }

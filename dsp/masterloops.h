@@ -23,6 +23,9 @@ extern "C" {
  * test, which is why it is one pass and not two. */
 float strata_master_peak(const float *left, const float *right, int n);
 
+/* The sum of both channels' squares over the block: CMP's detector (buses.cpp). */
+float strata_master_power(const float *left, const float *right, int n);
+
 /* The compressor's gain and the output level as one ramped pass. `gain` steps by `step` BEFORE
  * each sample, as buses.cpp's loop did, so a block whose gain has not moved is still exact. */
 void strata_master_ramp(float *left, float *right, int n, float gain, float step);
@@ -71,14 +74,13 @@ void strata_duck_mix(float *dst, const float *src, const float *duck, float dept
 
 /* CLP, the master's soft clipper (buses.hpp), first-order antiderivative anti-aliased (ADAA):
  * u = drive * x through enaga_soft_clip's curve, f(u) = u - (4/27) u^3 up to |u| = 1.5 and +-1
- * beyond (unity slope at 0, flat at the ceiling), then times `inv_drive`, so a quiet signal
- * passes at unity and only the peaks are rounded off. ADAA replaces f(u[n]) with
- * (F(u[n]) - F(u[n-1])) / (u[n] - u[n-1]), F the antiderivative, which takes most of the
- * clipper's aliasing away for half a sample of delay; where u barely moves it falls back to f of
- * the midpoint. `prev` holds the last u of each channel (2 floats). Branch-free; the division is
- * enaga_reciprocal's estimate. */
-void strata_master_clip(float *left, float *right, int n, float drive, float inv_drive,
-                        float *prev);
+ * beyond (unity slope at 0, flat at the ceiling). The ceiling is full scale whatever the drive:
+ * CLP drives the mix into the curve, and PSH before it is set lower for the same loudness (LOUD,
+ * core/loud.cpp). ADAA replaces f(u[n]) with (F(u[n]) - F(u[n-1])) / (u[n] - u[n-1]), F the
+ * antiderivative, which takes most of the clipper's aliasing away for half a sample of delay;
+ * where u barely moves it falls back to f of the midpoint. `prev` holds the last input of each
+ * channel (2 floats). Branch-free; the division is enaga_reciprocal's estimate. */
+void strata_master_clip(float *left, float *right, int n, float drive, float *prev);
 
 /* Mono below a frequency (MNO): the side, (L - R) / 2, through two 12 dB SVF high-passes
  * (`c` is an enaga_svf_coefficients as a1 a2 a3 k), then L = mid + side and R = mid - side.

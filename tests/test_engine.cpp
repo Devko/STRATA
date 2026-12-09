@@ -561,6 +561,34 @@ TEST(engine_a_chord_type_of_none_is_one_note) {
     CHECK_EQ(poly().voice_note(5), 60 + 17);
 }
 
+// In unison (WID 64-127) each note takes two voices, so a chord gets three notes, and they are its
+// bottom three, as a six-note cap keeps a chord's bottom six. Capped at six, a MIN7 reached the
+// machine as four notes and the fourth stole the root's pair: the chord lost its bass.
+TEST(engine_a_unison_chord_keeps_its_bottom_notes) {
+    Engine &engine = clean();
+    (void)engine;
+    post(Cmd::set_root, 0, 0, 0);                        // C
+    post(Cmd::set_scale, 0, 0, uint8_t(Scale::minor));
+    strata::test::post_delta(Cmd::set_width, kPoly, 0, 0, 100);
+    put_trig(kPoly, 0);
+    set_chord(kPoly, 0, ChordType::min7);                // 60 63 67 70
+    FakeHost::the().set_running(true);
+    FakeHost::the().deliver_tick(0, 0);
+    pump();
+    CHECK_EQ(poly().busy_voices(), 6);
+    int held[4] = {0, 0, 0, 0};
+    const uint8_t notes[4] = {60, 63, 67, 70};
+    for (int v = 0; v < 6; v++) {
+        for (int i = 0; i < 4; i++) held[i] += poly().voice_note(v) == notes[i] ? 1 : 0;
+    }
+    CHECK_EQ(held[0], 2);                                // the root, as a unison pair
+    CHECK_EQ(held[1], 2);
+    CHECK_EQ(held[2], 2);
+    CHECK_EQ(held[3], 0);                                // the seventh is what does not fit
+    strata::test::post_delta(Cmd::set_width, kPoly, 0, 0, -127);
+    pump();
+}
+
 TEST(engine_a_chords_notes_are_folded_into_the_scale) {
     Engine &engine = clean();
     (void)engine;
@@ -1062,7 +1090,12 @@ TEST(engine_a_trigless_step_applies_its_locks_without_starting_a_note) {
     pump();
     CHECK_EQ(int(uint8_t(triggers(kPoly) - after_note)), 0);   // no second note
     CHECK_EQ(poly().busy_voices(), 1);                         // and no second voice
-    CHECK_EQ(pump(4), 0.0f);                                   // but the lock took it silent
+    // But the lock took it silent: the voice is, and what is left is the chain's DC blocker
+    // settling from the offset the note's clipped wave carried (chain.cpp, dc_block_), an 8 Hz
+    // decay 40 dB under the note.
+    CHECK(pump(4) < 0.01f);
+    pump(100);
+    CHECK(pump(4) < 1e-4f);                                    // a decay, not a held note
     CHECK_EQ(playhead(kPoly), 1);
 }
 
@@ -3577,6 +3610,9 @@ TEST(engine_a_send_setting_reaches_the_sound) {
     strata::test::set_send_byte(uint8_t(SendField::delay_seconds), 0);
     strata::test::set_send_byte(uint8_t(SendField::delay_level), 127);
     strata::test::set_send_byte(uint8_t(SendField::delay_feedback), 0);
+    // LCT at 20 Hz: the low cut in the feedback would take a kick's repeats away, and this is
+    // about the feedback reaching the sound.
+    strata::test::set_send_byte(uint8_t(SendField::delay_low_cut_hz), 0);
 
     post(Cmd::set_param, 0, 0, kSendA, 127);
     post(Cmd::trigger_note, 0, 0, 60, 127);

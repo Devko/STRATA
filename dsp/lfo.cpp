@@ -91,6 +91,10 @@ uint8_t lfo_apply(uint8_t base, float value, uint8_t depth, uint8_t floor, float
     return uint8_t(next < lowest ? lowest : (next > 127 ? 127 : next));
 }
 
+float lfo_counts(float value, uint8_t depth, float span) {
+    return value * float(depth > 127 ? 127 : depth) * (span * (1.0f / 127.0f));
+}
+
 float lfo_pitch_semis(float value, uint8_t depth) {
     // The same counts lfo_apply would move TUN by, unrounded, times TUN's 24/64 semitone a count.
     const float counts = value * float(depth > 127 ? 127 : depth) * (kLfoSpan * (1.0f / 127.0f));

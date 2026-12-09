@@ -101,8 +101,9 @@ void factory_kit(Kit &kit) {
     // KICK: SOUNDS' TECHNO (core/sounds.cpp), the second review's pick (2026-11-30). Until then
     // the kit had the 909-ish kick (SOUNDS' 909), 11-25 dB short of library techno kicks in the
     // attack; TECHNO is the preset closest to them and one of the two that passed Roland's blind
-    // tests as a sample. TUN 55 is 49.2 Hz, G1, the fifth of C: the usual place for a kick in a
-    // minor key. Its fader is set further down, by render.
+    // tests as a sample. Its tail lands on G1 (49.1 Hz, TUN 68 with DRP's fall; engine review,
+    // 2026-12-09), the fifth of C: the usual place for a kick in a minor key. Its fader is set
+    // further down, by render.
     (void)sound_preset_apply(uint8_t(MachineId::kick), 0, kit.tracks[kKick].params);
 
     // CLAP: the SNARE machine in clap mode (CLP 64 = three bursts), mostly noise (SNP 100), the
@@ -154,6 +155,8 @@ void factory_kit(Kit &kit) {
     // Hz (SUB 80, a little less), CUT 58, FDE 45 (the sweep's own 130 ms) and DRV 30 for the top.
     set(kit.tracks[kBass], {64, 40, 58, 56}, {46, 72, 18, 127});
     set_osc(kit.tracks[kBass], {0, 0, 80, 30});
+    // DRF 30 (the ANLG page): the oscillator's slow wander, as ROLL's (2026-12-09).
+    kit.tracks[kBass].params[kKitScnFirst] = 30;
 
     // CHORD (VA POLY): a dub stab. MOD 70 is the 12 dB low-pass, CUT 70 = 870 Hz, a short
     // decay (DEC 66: 15 ms * 2^(7.32 * 0.52) = 210 ms) with some envelope, and DET 28 to spread
@@ -163,6 +166,8 @@ void factory_kit(Kit &kit) {
     // against the library's stabs; now no sub, CUT 78 (1 kHz), a little drive, TON 78 (52 Hz).
     set(kit.tracks[kChord], {64, 70, 78, 36}, {66, 56, 28, 93});
     set_osc(kit.tracks[kChord], {0, 0, 0, 30});   // a saw a voice
+    // DRF 40: each voice drifts and has its own cutoff, a chord of six boards (STAB's, 2026-12-09).
+    kit.tracks[kChord].params[kKitScnFirst] = 40;
     kit.tracks[kChord].params[kSna] = 72;
     kit.tracks[kChord].params[kSnb] = 64;
 
@@ -235,12 +240,12 @@ void factory_mixer(ProjectSettings &s) {
     for (int i = kSendFieldsV1; i < kSendFields; i++) s.sends[i] = defaults.sends[i];
     // The master as ProjectSettings{} has it (flat DJ filter, gentle glue, the limiter, unity),
     // with the 2026-11-29 stages turned up as the showcase projects have them. Set by rendering
-    // A01-A05 and the chain before and after (tools/showcases): PSH +2.3 dB into the soft clip,
-    // which then holds the peaks at -1.5 dB (CLP 16), the lows in mono under 85 Hz (MNO 60), and
-    // the drum bus (the KICK, SNARE, HAT and PERC tracks) driven a little, glued under the kick
-    // and its tail lifted a little (OTT). The beat comes out 2.4 dB louder with 3.8 dB less
-    // crest. Each stage costs a fraction of a point (docs/BUDGET.md).
-    s.master[kFactoryPush] = 40;
+    // A01-A05 and the chain before and after (tools/showcases): PSH +1.9 dB into the soft clip,
+    // which drives it 1.5 dB more (CLP 16) with its ceiling at full scale, the lows in mono under
+    // 85 Hz (MNO 60), and the drum bus (the KICK, SNARE, HAT and PERC tracks) driven a little,
+    // glued under the kick and its tail lifted a little (OTT): LOUD 40 (core/loud.hpp), A01 at
+    // -12.3 LUFS. Each stage costs a fraction of a point (docs/BUDGET.md).
+    s.master[kFactoryPush] = 20;
     s.master[kFactoryClip] = 16;
     s.master[kFactoryMonoLow] = 60;
     s.master[kFactoryDrumDrive] = 24;

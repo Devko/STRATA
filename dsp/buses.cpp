@@ -29,17 +29,22 @@
 #include "masterloops.h"
 #include "chainloops.h"
 #include "filterloops.h"
+#include "sendloops.h"
 
 #include <cstddef>
 
 namespace strata {
 namespace {
 
-// The chorus's sweep range, and how many blocks it runs on unfed: its lines hold at most 13 ms
-// (8 ms plus 5 ms of depth), which is 10 blocks of 64 at 48 kHz; 16 leaves room.
+// The chorus's sweep range, and how many blocks it runs on unfed: its line holds at most 9 ms
+// (1.66 ms plus 7.3 ms of depth), which is 7 blocks of 64 at 48 kHz; 16 leaves room. Its sweep
+// and tone are the Juno-60 chorus's (sendloops.h).
 constexpr float kChorusRateLowHz = 0.05f;
 constexpr float kChorusRateHighHz = 5.0f;
 constexpr int kChorusTailBlocks = 16;
+constexpr float kChorusShortestSeconds = 0.00166f;
+constexpr float kChorusSpanSeconds = 0.00732f;
+constexpr float kChorusToneHz = 8000.0f;
 
 // RDR RLP, the reverb return's rumble stage: drive up to 16x (+24 dB), the 24 dB low-pass from
 // 250 Hz (bright enough to keep a body) down to 60 Hz (the sub alone). The low-pass is two
@@ -560,10 +565,21 @@ constexpr float kDjResonanceSpan = 0.35f;
 
 // Glue compressor: a 4:1 knee above -6 dB at full amount, 10 ms attack and 150 ms release,
 // smoothed once a block.
-constexpr float kCompressorThreshold = 0.5f;
-constexpr float kCompressorSlope = 0.75f;   // 1 - 1/4
+// CMP, the master's glue: a bus compressor on the mix's RMS (20 ms), before PSH. The knob moves
+// the threshold down from -10 to -24 dB RMS and the ratio up from 1.3:1 to 4:1 together, over a
+// 6 dB soft knee, with makeup for what it takes on a mix at about -14 dB RMS; 10 ms attack, 250 ms
+// release, as an SSL bus compressor's. The one before it watched the block's peak against -6 dB
+// and moved a mix by 0.07 dB on average (the engine review of 2026-12-09).
+constexpr float kDbPerOctave = 6.0206f;
+constexpr float kOctavesPerDb = 0.16609640f;
+constexpr float kCompressorThresholdTopDb = -12.0f;
+constexpr float kCompressorThresholdSpanDb = 10.0f;
+constexpr float kCompressorSlope = 0.75f;   // 1 - 1/4 at the top
+constexpr float kCompressorKneeDb = 6.0f;
+constexpr float kCompressorMakeupRefDb = -15.0f;
+constexpr float kCompressorRmsRate = 50.0f;          // 1 / 20 ms
 constexpr float kCompressorAttackRate = 100.0f;      // 1 / 10 ms
-constexpr float kCompressorReleaseRate = 6.6667f;    // 1 / 150 ms
+constexpr float kCompressorReleaseRate = 4.0f;       // 1 / 250 ms
 
 // Kill EQ: each band's gain moves this far to its target per block (64 frames), so a kill is
 // -6 dB after 1.3 ms, -40 dB after 9 ms and gone after 13 ms -- quick enough to land on the one,
@@ -588,14 +604,19 @@ void Mixer::init(float sample_rate) {
 
     // The only allocation in this file, and the reason init() belongs in App::init().
     delay_.init(kMaxDelaySeconds, sample_rate);
+    delay_hp_[0] = delay_hp_[1] = 0.0f;
     // Two delay times: with ping-pong the echoes swap sides each pass and repeat every second.
     freeze_.init(sample_rate, 2.0f * kMaxDelaySeconds);
     reverb_.init(sample_rate);
     // The ambient modes' own lines (dsp/ambient.hpp): 4.4 MiB for 12 s of stereo, 0.55 MiB of hall.
     long_delay_.init(sample_rate);
     hall_.init(sample_rate);
-    // The chorus's two lines: about 17 ms each, 2 x 1024 floats.
-    chorus_.init(sample_rate);
+    // The chorus's line: 21 ms of the mono feed, 1024 floats.
+    bbd_ = strata_bbd{};
+    bbd_.ring = new float[STRATA_BBD_RING];
+    if (bbd_.ring != nullptr) {
+        for (int i = 0; i < STRATA_BBD_RING; i++) bbd_.ring[i] = 0.0f;
+    }
 
     duck_.init(sample_rate);
     for (int t = 0; t < kTracks; t++) {
@@ -654,6 +675,8 @@ void Mixer::resolve_sends(const SendSettings &sends) {
     const float seconds = ed::clamp(sends.delay_seconds, 0.001f, kMaxDelaySeconds);
     const float feedback = ed::clamp(sends.delay_feedback, 0.0f, 0.95f);
     delay_.set(seconds, feedback, ed::clamp(sends.delay_tone, 0.0f, 1.0f), sends.delay_ping_pong);
+    // ROUTE's LCT: the high-pass in the feedback, as LONG has (sendloops.h).
+    delay_cut_ = enaga_one_pole_coefficient(ed::clamp(sends.delay_low_cut_hz, 20.0f, 1000.0f), rate_);
     delay_loop_frames_ = int(seconds * rate_) * (sends.delay_ping_pong ? 2 : 1);
     delay_level_ = ed::clamp(sends.delay_level, 0.0f, 4.0f);
     delay_to_reverb_ = ed::clamp(sends.delay_to_reverb, 0.0f, 1.0f);
@@ -674,8 +697,13 @@ void Mixer::resolve_sends(const SendSettings &sends) {
               sends.reverb_shimmer, hall_tail_ == 0);
 
     // --- send C: the chorus --------------------------------------------------------------------
-    chorus_.set(ed::clamp(sends.chorus_rate_hz, kChorusRateLowHz, kChorusRateHighHz),
-                ed::clamp(sends.chorus_depth, 0.0f, 1.0f));
+    // A BBD ensemble (sendloops.h): the triangle's 0-1-0 is two ramps a turn, so the phase steps
+    // twice the rate. DEP 64 sweeps 1.66 to 5.3 ms, the Juno-60's chorus I; DEP 127 to 9 ms.
+    const float chorus_rate = ed::clamp(sends.chorus_rate_hz, kChorusRateLowHz, kChorusRateHighHz);
+    bbd_block_.step = 2.0f * chorus_rate * ed::reciprocal(rate_);
+    bbd_block_.min_frames = ed::clamp(kChorusShortestSeconds * rate_, 64.0f, 1000.0f);
+    bbd_block_.span_frames = kChorusSpanSeconds * rate_ * ed::clamp(sends.chorus_depth, 0.0f, 1.0f);
+    bbd_block_.lp = enaga_one_pole_coefficient(kChorusToneHz, rate_);
     chorus_level_ = ed::clamp(sends.chorus_level, 0.0f, 1.0f);
     chorus_to_reverb_ = ed::clamp(sends.chorus_to_reverb, 0.0f, 1.0f);
     reverb_duck_ = ed::clamp(sends.reverb_duck, 0.0f, 1.0f);
@@ -735,6 +763,15 @@ void Mixer::resolve_sends(const SendSettings &sends) {
     hall_tail_blocks_ = int(hall_tail_s * blocks_per_second) + 1;
 }
 
+float Mixer::compressor_curve_db(float level_db) const {
+    const float over = level_db - compressor_threshold_db_;
+    const float half = 0.5f * kCompressorKneeDb;
+    if (over <= -half) return 0.0f;
+    if (over >= half) return compressor_slope_ * over;
+    const float into = over + half;
+    return compressor_slope_ * into * into * (0.5f / kCompressorKneeDb);
+}
+
 void Mixer::resolve_master(const MasterSettings &master_settings) {
     // --- master: the one-knob DJ filter ------------------------------------------------------
     const float dj = ed::clamp(master_settings.dj, -1.0f, 1.0f);
@@ -756,13 +793,24 @@ void Mixer::resolve_master(const MasterSettings &master_settings) {
 
     // --- master: the glue compressor ---------------------------------------------------------
     const float compressor = ed::clamp(master_settings.compressor, 0.0f, 1.0f);
+    const bool compressor_was_on = compressor_on_;
     compressor_on_ = compressor > 0.0f;
-    compressor_slope_ = compressor * kCompressorSlope;
-    compressor_inv_threshold_ = ed::reciprocal(kCompressorThreshold);
+    // The ratio rises with the square root of the knob, so a little CMP is already a gentle
+    // 1.3:1 rather than nothing; the threshold falls in a line.
+    const float root = ed::sqrt(compressor);
+    compressor_slope_ = kCompressorSlope * root;
+    compressor_threshold_db_ = kCompressorThresholdTopDb - kCompressorThresholdSpanDb * root;
+    compressor_makeup_db_ = compressor_curve_db(kCompressorMakeupRefDb);
+    compressor_inv_makeup_ = compressor_on_ ? ed::exp2(-compressor_makeup_db_ * kOctavesPerDb) : 1.0f;
     const float block_s = float(kMaxFrames) * ed::reciprocal(rate_);
+    compressor_rms_rate_ = 1.0f - ed::exp(-block_s * kCompressorRmsRate);
     compressor_attack_ = 1.0f - ed::exp(-block_s * kCompressorAttackRate);
     compressor_release_ = 1.0f - ed::exp(-block_s * kCompressorReleaseRate);
     if (!compressor_on_) compressor_gain_ = 1.0f;
+    if (compressor_on_ && !compressor_was_on) {
+        compressor_power_ = 0.0f;
+        compressor_gain_ = ed::exp2(compressor_makeup_db_ * kOctavesPerDb);
+    }
 
     // --- master: the soft limiter and the output level ---------------------------------------
     // The threshold is what moves; the ceiling is always +-1, because the excess above the
@@ -818,9 +866,9 @@ void Mixer::resolve_master(const MasterSettings &master_settings) {
 
     // --- master: CLP and MNO, each bypassed outright at 0 ------------------------------------
     clip_drive_ = ed::clamp(master_settings.clip, 1.0f, 4.0f);
-    clip_inv_drive_ = ed::reciprocal(clip_drive_);
     const bool clip_was_on = clip_on_;
     clip_on_ = clip_drive_ > 1.0f;
+    clip_gain_ = clip_on_ ? clip_drive_ : 1.0f;
     if (clip_on_ && !clip_was_on) clip_prev_[0] = clip_prev_[1] = 0.0f;
     const bool mono_was_on = mono_low_on_;
     mono_low_on_ = master_settings.mono_low_hz > 0.0f;
@@ -994,7 +1042,8 @@ void Mixer::finish_block(float *out, int frames) {
             // The wet signal on its own: the reverb wants it, or the freeze records or replaces it.
             enaga_clear(wet_l_, n);
             enaga_clear(wet_r_, n);
-            delay_.process(feed, send_a_right_, wet_l_, wet_r_, n, 1.0f);
+            strata_classic_delay(&delay_.state_, delay_hp_, delay_cut_, feed, send_a_right_, wet_l_,
+                                 wet_r_, n, 1.0f);
             if (freezing) freeze_.process(wet_l_, wet_r_, n);
             enaga_mix(mix_l_, wet_l_, n, delay_level_);
             enaga_mix(mix_r_, wet_r_, n, delay_level_);
@@ -1008,7 +1057,8 @@ void Mixer::finish_block(float *out, int frames) {
             }
         } else {
             // Nothing needs the wet signal on its own, so the delay writes straight into the mix.
-            delay_.process(feed, send_a_right_, mix_l_, mix_r_, n, delay_level_);
+            strata_classic_delay(&delay_.state_, delay_hp_, delay_cut_, feed, send_a_right_, mix_l_,
+                                 mix_r_, n, delay_level_);
         }
     }
 
@@ -1036,15 +1086,15 @@ void Mixer::finish_block(float *out, int frames) {
 
     // --- send C: the chorus -------------------------------------------------------------------
     // Wet only, as the other sends are: the track's dry sound is already on the bus, and the two
-    // together are the chorus. Run while fed and for a few blocks after, until its lines (13 ms at
-    // the most) have emptied; idle, it costs nothing. One mono feed into both lines -- they read
-    // a quarter turn apart, which is the width.
-    if (n > 0 && chorus_tail_ > 0) {
+    // together are the chorus. Run while fed and for a few blocks after, until its line (9 ms at
+    // the most) has emptied; idle, it costs nothing. One mono line read twice, the two sides'
+    // sweeps in antiphase, which is the width.
+    if (n > 0 && chorus_tail_ > 0 && bbd_.ring != nullptr) {
         chorus_tail_--;
         if (chorus_to_reverb_ > 0.0f) {
             enaga_clear(wet_l_, n);
             enaga_clear(wet_r_, n);
-            chorus_.process(send_c_, send_c_, wet_l_, wet_r_, n, 1.0f);
+            strata_bbd_process(&bbd_, &bbd_block_, send_c_, wet_l_, wet_r_, n, 1.0f);
             enaga_mix(mix_l_, wet_l_, n, chorus_level_);
             enaga_mix(mix_r_, wet_r_, n, chorus_level_);
             const float into_reverb = chorus_to_reverb_ * 0.5f;
@@ -1053,7 +1103,7 @@ void Mixer::finish_block(float *out, int frames) {
             if (hall_mode_) hall_tail_ = hall_tail_blocks_;
             else reverb_tail_ = reverb_tail_blocks_;
         } else {
-            chorus_.process(send_c_, send_c_, mix_l_, mix_r_, n, chorus_level_);
+            strata_bbd_process(&bbd_, &bbd_block_, send_c_, mix_l_, mix_r_, n, chorus_level_);
         }
     }
 
@@ -1232,8 +1282,12 @@ void Mixer::master(int n) {
 
     // --- the glue compressor: one gain a block, smoothed ---------------------------------------
     if (compressor_on_) {
-        const float over = peak * compressor_inv_threshold_;
-        const float target = over > 1.0f ? ed::exp2(-compressor_slope_ * ed::log2(over)) : 1.0f;
+        // The mean square of both sides over 20 ms, in dB; the curve's reduction less the makeup.
+        const float power = strata_master_power(mix_l_, mix_r_, n) * ed::reciprocal(float(2 * n));
+        compressor_power_ += compressor_rms_rate_ * (power - compressor_power_);
+        const float level_db = kDbPerOctave * 0.5f * ed::log2(compressor_power_ + 1e-12f);
+        const float gain_db = compressor_makeup_db_ - compressor_curve_db(level_db);
+        const float target = ed::exp2(gain_db * kOctavesPerDb);
         const float coefficient = target < compressor_gain_ ? compressor_attack_ : compressor_release_;
         compressor_gain_ += coefficient * (target - compressor_gain_);
     } else {
@@ -1254,17 +1308,17 @@ void Mixer::master(int n) {
     master_gain_ = to;
 
     // --- CLP: the soft clipper, after PSH and before the limiter ------------------------------
-    // It rounds the peaks and passes the rest at unity, so the limiter after it has less to do.
-    // Each output sample is at most the larger of this input and the one before it, so the
-    // limiter's skip test below is still a test of what reaches it.
+    // It drives the mix into a curve whose ceiling is full scale, so the limiter after it has
+    // less to do. Its output can be louder than its input by the drive, so the limiter's skip
+    // test below allows for that.
     if (clip_on_) {
-        strata_master_clip(mix_l_, mix_r_, n, clip_drive_, clip_inv_drive_, clip_prev_);
+        strata_master_clip(mix_l_, mix_r_, n, clip_drive_, clip_prev_);
     }
 
     // --- the soft limiter --------------------------------------------------------------------
     // Unity below the threshold, so a quiet master is bit-exact and the stage is skipped
     // outright when the block cannot reach the threshold even at the louder end of the ramp.
-    if (peak * largest(from, to) > limit_threshold_) {
+    if (peak * largest(from, to) * clip_gain_ > limit_threshold_) {
         strata_master_limit(mix_l_, mix_r_, n, limit_threshold_, limit_headroom_,
                             limit_inv_headroom_);
     }

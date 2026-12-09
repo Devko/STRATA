@@ -126,6 +126,23 @@ constexpr float kResFloorOctaves = -6.0589f;   // log2(kResFloorK / 2)
 // k rises by kResLimitDamp per unit of excess.
 constexpr float kResLimitSq = 0.4f;
 constexpr float kResLimitDamp = 0.08f;
+// VA MONO's saturating filter (valoops.h): the clip's share of each sample is g / kSatRefG, held
+// at 1 above it. A clip on the state every sample damps in proportion to the samples a cycle,
+// while the filter's own damping goes with g, so at a full share at every cutoff a resonance at
+// 150 Hz gave way at a tenth of the level one at 4 kHz did (6-8 dB under the linear filter at a
+// third of full scale, against 1-2). 0.25 is g at about 3.7 kHz: from there up nothing changes.
+constexpr float kSatRefG = 0.25f;
+constexpr float kInvSatRefG = 1.0f / kSatRefG;
+// DRF, the ANLG page's knob (VaSettings::drift): each oscillator's pitch wanders on its own. The
+// path is a new random point every kDriftSteps control steps (96 x 16 frames, 32 ms) smoothed by
+// a one-pole of kDriftCoef a step (a time constant of 770 steps, 0.26 s): a slow, smooth wander
+// below 1 Hz rather than a vibrato, its points -1 .. 1 but the path itself mostly within +-0.3.
+// kDriftMax scales it at DRF 127: 0.010, a ratio, so DRF 50 (0.0039) wanders about 3 cents peak
+// to peak, an old polysynth's tuning, and DRF 100 twice that, a tape's. On VA POLY the same knob
+// spreads the voices' cutoffs, up to kCutSpreadMax (vapoly.cpp): each voice its own card.
+constexpr float kDriftMax = 0.010f;
+constexpr int kDriftSteps = 96;
+constexpr float kDriftCoef = 0.0013f;
 
 // DRV: the gain into the filter's input clip, 0.6 at 0 (the oscillator sum stays almost clean)
 // to 6 at 127, and how much of it also lifts the post-filter clip.
@@ -358,6 +375,13 @@ float va_resonance_k(uint8_t value) {
 
 int va_wave_table(uint8_t value) { return int(value) >> 3; }
 
+// SFM: up to 0.35 turns, on a square law so the low half of the knob is the weight under a note
+// (0.09 at 64) and the top the growl (an octave-down partial as loud as the note from about 0.3).
+float va_wave_sub_fm(uint8_t value) {
+    const float u = float(value) * (1.0f / 127.0f);
+    return 0.35f * u * u;
+}
+
 float va_wave_position(uint8_t value) {
     return float(value) * (float(kWaveFrames - 1) / 127.0f);
 }
@@ -525,6 +549,9 @@ VaSettings VaSettings::make(const TrackParams &params, float rate, float inv_rat
     s.level_noise = kLevelNoise * makeup;
     s.accent_osc2 = accent2 * makeup;
     s.accent_noise = kLevelNoiseAccent * makeup;
+    // DRF (the ANLG page, slot 40): the WAVE pair spends the slot on SCN's MOD, so make_wave
+    // takes it back out.
+    s.drift = kDriftMax * params.unit(kScnFirst);
     return s;
 }
 
@@ -539,10 +566,13 @@ VaSettings VaSettings::make_wave(const TrackParams &params, float rate, float in
     p.set(page_first(Page::osc) + 1, 0);
     if (mono) p.set(page_first(Page::osc) + 3, 0);
     VaSettings s = make(p, rate, inv_rate);
+    s.drift = 0.0f;     // slot 40 is SCN's MOD here, and the readers do not drift
 
     s.table = va_wave_table(params.get(0));
     s.position = va_wave_position(params.get(1));
     s.motion = va_wave_motion(params.get(10));
+    // SFM on WAVE POLY's free FLTR byte; WAVE MONO spends it on ACC.
+    s.sub_fm = mono ? 0.0f : va_wave_sub_fm(params.get(kSlotSweep));
 
     // WRP: the phase bend's knee moves from the middle (none) to 2% of the cycle.
     const float wrp = params.unit(Page::osc, 0);
@@ -582,6 +612,8 @@ VaSettings VaSettings::make_wave(const TrackParams &params, float rate, float in
 void VaVoice::reset_phases() {
     wave_phase1_ = 0;
     wave_phase2_ = 0;
+    wave_sub1_ = 0;
+    wave_sub2_ = 0;
     wave_pos_ = -1.0f;
     scan_phase_ = 0.0f;
     scan_u_ = 0.0f;
@@ -628,6 +660,17 @@ void VaVoice::gate_on() {
     if (!sounding()) {
         sweep_charge_ = 0.0f;
         sweep_factor_ = 1.0f;
+        // DRF starts its path again from the voice's seed and the note, at a point on it rather
+        // than at 0: a voice starts off in its own place, and the same note on the same voice in
+        // the same place every time, so a pattern's hits do not change from one loop to the next.
+        uint32_t h = (voice_seed_ ^ (uint32_t(int(target_ * 8.0f)) * 0x9E3779B1u)) * 2246822519u;
+        h ^= h >> 13;
+        drift_rng_ = h | 1u;
+        drift1_ = drift_draw();
+        drift2_ = drift_draw();
+        aim1_ = drift_draw();
+        aim2_ = drift_draw();
+        drift_left_ = kDriftSteps;
     }
     amp_.gate_on();        // from the level it is at: resetting it under a note is a click
     fenv_.gate_on(true);   // the sweep always starts from closed, however loud the old note was
@@ -639,6 +682,13 @@ void VaVoice::gate_on() {
         scan_to_ = -1.0f;      // the random modes draw their first frame on the first step
         scan_left_ = -1;       // and every mode works its shape out afresh
     }
+}
+
+float VaVoice::drift_draw() {
+    drift_rng_ ^= drift_rng_ << 13;
+    drift_rng_ ^= drift_rng_ >> 17;
+    drift_rng_ ^= drift_rng_ << 5;
+    return float(int32_t(drift_rng_)) * (1.0f / 2147483648.0f);
 }
 
 // SCN's shape at `phase`, 0-1, after CRV (va.cpp's header, "SCN"). The random modes draw from
@@ -757,10 +807,30 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
         dt2_ = clamp(dt0_ * s.ratio2, 1e-5f, 0.45f);
         inv2_ = reciprocal(dt2_);
     }
-    const float dt1 = dt1_;
-    const float inv1 = inv1_;
-    const float dt2 = dt2_;
-    const float inv2 = inv2_;
+    float dt1 = dt1_;
+    float inv1 = inv1_;
+    float dt2 = dt2_;
+    float inv2 = inv2_;
+    float dt_sub = 0.5f * dt0_, inv_sub = 2.0f * inv0_;
+    // DRF: each oscillator off by its own slowly wandering ratio, the sub following OSC 1 (it is
+    // OSC 1 divided down). At most 0.01, so dt (1 + d) and inv_dt (1 - d) agree to d^2, 1e-4,
+    // and inv_dt only scales the band-limiting step: six multiplies a control step, no reciprocal.
+    if (s.drift > 0.0f) {
+        if (--drift_left_ <= 0) {
+            aim1_ = drift_draw();
+            aim2_ = drift_draw();
+            drift_left_ = kDriftSteps;
+        }
+        drift1_ += kDriftCoef * (aim1_ - drift1_);
+        drift2_ += kDriftCoef * (aim2_ - drift2_);
+        const float a = s.drift * drift1_, b = s.drift * drift2_;
+        dt1 *= 1.0f + a;
+        inv1 *= 1.0f - a;
+        dt2 *= 1.0f + b;
+        inv2 *= 1.0f - b;
+        dt_sub *= 1.0f + a;
+        inv_sub *= 1.0f - a;
+    }
 
     // Accent opens the filter two ways: the base cutoff lifts, and the sweep above it reaches
     // further. No key tracking on the monos, deliberately -- the machine this follows has a
@@ -814,6 +884,12 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
         g *= track_;
         if (g > kMaxG) g = kMaxG;
     }
+    // DRF's voice cards (VA POLY): each voice's cutoff its own fixed fraction off the knob's,
+    // after the shared cache, which every voice of a chord still reads.
+    if (s.cut_spread > 0.0f) {
+        g *= 1.0f + s.cut_spread * cut_unit_;
+        if (g > kMaxG) g = kMaxG;
+    }
 
     // ACC, the accent sweep (the constants above): the charge follows the filter envelope while
     // the note is accented and drains otherwise, and lifts the cutoff by its own factor on g, as
@@ -857,7 +933,24 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
     // see the phase this slice starts from.
     const float level2 = accent_ ? s.level_osc2 + s.accent_osc2 : s.level_osc2;
     const float noise = accent_ ? s.level_noise + s.accent_noise : s.level_noise;
-    enaga_clear(work, n);
+    // Hard sync restarts OSC 2 part way through its cycle, so the cycles it plays are not whole
+    // and their mean is not 0: a saw at 1.49 times OSC 1 sits 0.17 of its level below zero. That
+    // offset passes the low-pass, tilts the soft clip after it and rides the envelope as a thump
+    // at each note's start and end. It is known exactly -- r = the fraction of a cycle the
+    // restart cuts, over the R cycles a master cycle holds -- so the slice starts at minus it
+    // instead of at 0, and costs what the clear did.
+    if (s.osc2 == VaOsc2::sync && s.table < 0) {
+        const float ratio = dt2 * inv1;                       // R: OSC 2's cycles per OSC 1's
+        const float r = ratio - float(int(ratio));
+        float part = r * (r - 1.0f);                          // the saw's 2x - 1 over [0, r)
+        if (s.wave == Wave::pulse) {
+            const float w = clamp(s.width, 0.05f, 0.95f);     // as Enaga clamps it
+            part = (r < w ? r : w + w - r) + (1.0f - w - w) * r;
+        }
+        strata_va_fill(work, n, -level2 * part * dt1 * inv2);  // dt1 / dt2 is 1 / R
+    } else {
+        enaga_clear(work, n);
+    }
     if (s.table >= 0) {
         render_wave(s, work, n, fenv, level2);
     } else {
@@ -867,7 +960,7 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
         osc1_.render_add(work, n, s.wave, dt1, inv1, s.level_osc1, s.width);
         if (s.osc2 == VaOsc2::detune) osc2_.render_add(work, n, s.wave, dt2, inv2, level2, s.width);
     }
-    if (s.level_sub > 0.0f) sub_.render_add(work, n, Wave::triangle, 0.5f * dt0_, 2.0f * inv0_, s.level_sub);
+    if (s.level_sub > 0.0f) sub_.render_add(work, n, Wave::triangle, dt_sub, inv_sub, s.level_sub);
     rng_.add_noise(work, n, noise);
 
     float target = s.out_gain * (kVelocityFloor + (1.0f - kVelocityFloor) * velocity_) *
@@ -898,10 +991,11 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
         s.mode == VaMode::lp24 ? SvfCoefficients::from_g(g, kStageOneK) : c2;
     if (s.filter_sat) {
         // VA MONO: the fused loop with the saturating filter (valoops.h).
+        const float sat = g < kSatRefG ? g * kInvSatRefG : 1.0f;
         strata_va_back_sat(out, work, n, int(s.mode), &svf_a_.state_, &c1, &svf_b_.state_, &c2,
                            s.pre_drive, s.inv_pre_drive, &amp_.state_,
                            accent_ ? &s.amp_shape_accent : &s.amp_shape, s.drive, gain_,
-                           (target - gain_) * inv_n_);
+                           (target - gain_) * inv_n_, sat);
         (void)env;
     } else {
 #if STRATA_VA_FUSED
@@ -987,6 +1081,7 @@ void VaVoice::render_wave(const VaSettings &s, float *work, int n, float fenv, f
     const float invs[2] = {inv1_, inv2_};
     const float levels[2] = {s.level_osc1, level2};
     uint32_t *phases[2] = {&wave_phase1_, &wave_phase2_};
+    uint32_t *subs[2] = {&wave_sub1_, &wave_sub2_};
     const int readers = s.osc2 == VaOsc2::detune ? 2 : 1;
     for (int r = 0; r < readers; r++) {
         // The mip level for the fastest the cycle is read: WRP's squeezed half, not the note
@@ -1006,14 +1101,18 @@ void VaVoice::render_wave(const VaSettings &s, float *work, int n, float fenv, f
                 warp.k2 = 0.5f * reciprocal(1.0f - warp.knee);
             }
         }
-        const int mip = wave_mip_for(dts[r] * speed);
+        // SFM reads the cycle up to 1 + 2 x its depth as fast, at the triangle's steepest.
+        const int mip = wave_mip_for(dts[r] * speed * (1.0f + 2.0f * s.sub_fm));
         const int16_t *a = lib->frame_at(slot, base, mip);
         const int16_t *b = lib->frame_at(slot, base + 1, mip);
         const uint32_t inc = uint32_t(dts[r] * 4294967296.0f);
         const float ga0 = levels[r] * sa * (1.0f - f0), gb0 = levels[r] * sb * f0;
         const float ga1 = levels[r] * sa * (1.0f - f1), gb1 = levels[r] * sb * f1;
         const float dga = (ga1 - ga0) * inv_n_, dgb = (gb1 - gb0) * inv_n_;
-        if (s.warped) {
+        if (s.sub_fm > 0.0f) {
+            strata_wave_add_pm(work, n, a, b, kWaveMipBits[mip], phases[r], inc, ga0, gb0, dga, dgb,
+                               subs[r], inc >> 1, s.sub_fm, &warp);
+        } else if (s.warped) {
             strata_wave_add_warp(work, n, a, b, kWaveMipBits[mip], phases[r], inc, ga0, gb0, dga, dgb,
                                  &warp);
         } else {
@@ -1060,6 +1159,8 @@ void VaMono::prepare(const TrackParams &params) {
     settings_.filter_sat = !wave_;
     settings_.vel_cut_semis = wave_ ? kVelCutWaveMono : kVelCutVaMono;
     settings_.pitch_mod = pitch_mod_;
+    pos_base_ = settings_.position;
+    if (pos_mod_ != 0.0f) settings_.position = pos_base_ + pos_mod_;
     // ACC (slot 7, the accent sweep): MONO only, as the 303 it comes from. Its depth rides on RES.
     const float acc = params.unit(kSlotSweep);   // core/project.hpp: the FLTR page's last byte (D8)
     settings_.sweep_semis = acc * kSweepSemis * (kSweepResFloor + (1.0f - kSweepResFloor) * params.unit(3));

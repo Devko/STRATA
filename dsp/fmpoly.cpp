@@ -16,6 +16,8 @@ void FmPoly::init(float sample_rate) {
     defaults.set(kOscFirst + 3, 0);
     defaults.set(kScnFirst, 0);   // WAV: the sine
     defaults.set(kScnFirst + 1, 0);   // ACC: an accent is level only
+    defaults.set(kScnFirst + 2, 0);   // RT4: operator 4 at RAT's ratio
+    defaults.set(kScnFirst + 3, 0);   // DC4: operator 4's index falls with the others'
     prepare(defaults);
 }
 

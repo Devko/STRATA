@@ -20,7 +20,8 @@
 # an overrun.
 #
 # Keys (third_party/enaga/include/enaga/abi.h): F5 = 22 (PLAY). The press must come LATE
-# (tests/scenario_m1.sh): the project load at start runs first.
+# (tests/scenario_m1.sh): the project load at start runs first, and a press made while it holds
+# the main loop is lost (at 400 M it was, once init took 6 M cycles longer), hence 450 M.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -65,7 +66,7 @@ done
 
 echo "running the emulator for $CYCLES cycles: a project whose chain plays its PERF lane ..."
 python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" --card-mib 8 "${files[@]}" \
-    --key 22@400000000 > "$LOG" 2>&1 || {
+    --key 22@450000000 > "$LOG" 2>&1 || {
     echo "FAIL: emulate.py exited non-zero" >&2
     tail -30 "$LOG" >&2
     exit 1

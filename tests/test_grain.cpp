@@ -2065,6 +2065,42 @@ TEST(grain_a_spawn_takes_a_free_grain_and_steals_only_the_one_furthest_through) 
     CHECK_EQ(wrong, 0);
 }
 
+TEST(grain_a_retrigger_at_atk_0_leaves_the_grains_in_the_air_where_they_were) {
+    // A decaying cloud (ATK 0) retriggered while grains are still in the air: the envelope jumps
+    // back to full on each trig, and the grains already sounding finish at the level they had,
+    // so the output has no step -- a 220 Hz cloud moves a few per cent of its peak a sample.
+    // Before, every grain in the air jumped with the envelope: a step of half the cloud's peak
+    // on each trig of CLOUD at DEC 80 on eighths, and of 15% on STUTTR's on sixteenths.
+    fill_sine(g_mono, kSrcFrames, 1, 220.0f, kRate, 0.5f);
+    struct Shape { uint8_t siz, den, shp, dec; int every; };
+    for (const Shape &k : {Shape{84, 104, 0, 80, ENAGA_SAMPLE_RATE / 8},
+                           Shape{70, 20, 90, 74, ENAGA_SAMPLE_RATE / 16}}) {
+        Granular g;
+        g.init(kRate);
+        g.set_sample(g_mono, uint32_t(kSrcFrames), 1, kRate);
+        TrackParams p = plain();
+        p.set(1, k.siz);
+        p.set(2, k.den);
+        p.set(9, k.shp);
+        p.set(10, k.dec);
+        clear(g_out, kCapture);
+        for (int b = 0; b < kCapture / kBlk; b++) {
+            const int at = ((b * kBlk + k.every - 1) / k.every) * k.every - b * kBlk;
+            if (at < kBlk) g.trigger(hit(Granular::kRootNote, 127, uint32_t(at)));
+            g.prepare(p);
+            g.render_add(g_out + b * kBlk, kBlk);
+        }
+        const float top = peak(g_out, kCapture);
+        float step = 0.0f;
+        for (int i = 1; i < kCapture; i++) {
+            const float d = g_out[i] - g_out[i - 1];
+            step = d > step ? d : (-d > step ? -d : step);
+        }
+        CHECK(top > 0.01f);
+        CHECK(step < 0.06f * top);
+    }
+}
+
 // --- the CPU guard's pool (set_grain_limit, core/cpuguard.hpp) --------------------------------
 
 TEST(grain_the_guard_limit_thins_the_cloud_and_never_steals) {
@@ -2152,6 +2188,66 @@ TEST(grain_the_guard_limit_at_the_full_pool_changes_nothing) {
         b.render_add(g_other + (k % 100) * kBlk, kBlk);
     }
     CHECK(__builtin_memcmp(g_out, g_other, sizeof(float) * 100 * kBlk) == 0);
+}
+
+// 10 ms mean squares of x[from, to): the quietest and the loudest, for a held cloud's steadiness.
+void window_levels(const float *x, int from, int to, float &quietest, float &loudest) {
+    quietest = 1e30f;
+    loudest = 0.0f;
+    for (int w = from; w + 480 <= to; w += 480) {
+        float e = 0.0f;
+        for (int i = w; i < w + 480; i++) e += x[i] * x[i];
+        quietest = e < quietest ? e : quietest;
+        loudest = e > loudest ? e : loudest;
+    }
+}
+
+TEST(grain_a_smaller_pool_thins_a_held_cloud_without_holes) {
+    // CLOUD's SIZ and DEN (150 ms grains, four in the air) held over a constant, so the output is
+    // the sum of the windows. Under the guard's pools of 3 and 2 the grains are spread a pool's
+    // worth a grain length: evenly spaced Hann grains sum to a steady level. Left at DEN's hop,
+    // the pool filled at once and every spawn after it was skipped until a slot freed, so the
+    // grains came in pairs with a hole after them: 10 ms windows 60 dB under the loudest.
+    fill_const(g_mono, kSrcFrames, 1, 16000);
+    for (int limit : {3, 2}) {
+        Granular g;
+        g.init(kRate);
+        g.set_sample(g_mono, uint32_t(kSrcFrames), 1, kRate);
+        g.set_grain_limit(limit);
+        TrackParams p = plain();
+        p.set(1, 84);
+        p.set(2, 104);
+        g.prepare(p);
+        g.trigger(hit());
+        clear(g_out, kCapture);
+        render_blocks(g, p, g_out, kCapture / kBlk);
+        float quietest = 0.0f, loudest = 0.0f;
+        window_levels(g_out, kCapture / 4, kCapture, quietest, loudest);
+        CHECK(loudest > 0.0f);
+        CHECK(quietest > 0.25f * loudest);     // within 6 dB, where it was 60 dB
+        CHECK(g.live_grains() <= limit);
+    }
+}
+
+TEST(grain_a_skipped_spawn_under_the_pool_asks_again_when_a_grain_ends) {
+    // With SPR's onset jitter an onset can still come while the pool is full. It is asked for
+    // again when the oldest grain ends, so the level stays steady with the jitter at its widest.
+    fill_const(g_mono, kSrcFrames, 1, 16000);
+    Granular g;
+    g.init(kRate);
+    g.set_sample(g_mono, uint32_t(kSrcFrames), 1, kRate);
+    g.set_grain_limit(2);
+    TrackParams p = plain();
+    p.set(1, 84);
+    p.set(2, 104);
+    p.set(3, 127);
+    g.prepare(p);
+    g.trigger(hit());
+    clear(g_out, kCapture);
+    render_blocks(g, p, g_out, kCapture / kBlk);
+    float quietest = 0.0f, loudest = 0.0f;
+    window_levels(g_out, kCapture / 4, kCapture, quietest, loudest);
+    CHECK(quietest > 0.02f * loudest);         // within 17 dB at the widest jitter, where it was 33
 }
 
 TEST(grain_the_guard_limit_is_clamped_to_the_pool) {
@@ -2348,6 +2444,78 @@ TEST(grain_pitch_spray_octave_sends_its_share_of_grains_up_an_octave) {
     CHECK(grain_pitch_spray_mode(0) == GrainSpray::off);
     CHECK(grain_pitch_spray_mode(63) == GrainSpray::detune);
     CHECK(grain_pitch_spray_mode(64) == GrainSpray::octave);
+}
+
+// INT sends PSP's octave share elsewhere: DOWN an octave, BOTH in turn, DARK a fourth under the
+// note and an octave down in turn. UP (0-31) is PSP as it always was (the test above).
+TEST(grain_interval_sends_the_octave_share_down_both_ways_or_dark) {
+    fill_sine(g_mono, kSrcFrames, 1, 300.0f, kRate, 0.5f);
+    const float fourth_down = 0.74915354f;
+    struct Want { uint8_t knob; float up, down, fourth; };
+    const Want wants[4] = {{0, 0.5f, 0.0f, 0.0f}, {40, 0.0f, 0.5f, 0.0f},
+                           {80, 0.25f, 0.25f, 0.0f}, {127, 0.0f, 0.25f, 0.25f}};
+    for (const Want &want : wants) {
+        Granular g;
+        g.init(kRate);
+        g.set_sample(g_mono, uint32_t(kSrcFrames), 1, kRate);
+        TrackParams p = plain();
+        p.set(1, 20);
+        p.set(2, 100);
+        p.set(kOscFirst + 1, 127);                  // half the grains moved
+        p.set(kOscFirst + 2, want.knob);
+        g.trigger(hit());
+        int up = 0, down = 0, fourth = 0, all = 0;
+        for (int b = 0; b < 1500; b++) {
+            g.prepare(p);
+            clear(g_out, kBlk);
+            g.render_add(g_out, kBlk);
+            for (int i = 0; i < Granular::kGrains; i++) {
+                if (!g.grain_live(i)) continue;
+                if (g.grain_remaining(i) <= g.grain_length() - kBlk) continue;
+                const strata_grain &s = g.grain_state(i);
+                const float step = float(s.istep) + float(s.fstep) * (1.0f / float(STRATA_GRAIN_FRAC_ONE));
+                const bool unity = step == 1.0f;
+                const bool is_up = step == 2.0f;
+                const bool is_down = step == 0.5f;
+                const bool is_fourth = step > fourth_down - 2e-5f && step < fourth_down + 2e-5f;
+                CHECK(unity || is_up || is_down || is_fourth);
+                up += is_up ? 1 : 0;
+                down += is_down ? 1 : 0;
+                fourth += is_fourth ? 1 : 0;
+                all++;
+            }
+        }
+        CHECK(all > 200);
+        CHECK_NEAR(float(up) / float(all), want.up, 0.03f);
+        CHECK_NEAR(float(down) / float(all), want.down, 0.03f);
+        CHECK_NEAR(float(fourth) / float(all), want.fourth, 0.03f);
+    }
+    CHECK(grain_interval(0) == GrainInterval::up);
+    CHECK(grain_interval(31) == GrainInterval::up);
+    CHECK(grain_interval(32) == GrainInterval::down);
+    CHECK(grain_interval(64) == GrainInterval::both);
+    CHECK(grain_interval(96) == GrainInterval::dark);
+    CHECK(grain_interval(127) == GrainInterval::dark);
+}
+
+// INT reads only PSP's octave zone: with PSP detuning, any INT renders the same samples.
+TEST(grain_interval_leaves_the_detune_zone_alone) {
+    fill_sine(g_mono, kSrcFrames, 1, 300.0f, kRate, 0.5f);
+    static float a[kBlk * 400];
+    static float b[kBlk * 400];
+    for (int run = 0; run < 2; run++) {
+        Granular g;
+        g.init(kRate);
+        g.set_sample(g_mono, uint32_t(kSrcFrames), 1, kRate);
+        TrackParams p = plain();
+        p.set(kOscFirst + 1, 40);
+        p.set(kOscFirst + 2, run == 0 ? 0 : 120);
+        g.trigger(hit());
+        float *out = run == 0 ? a : b;
+        clear(out, kBlk * 400);
+        render_blocks(g, p, out, 400);
+    }
+    for (int i = 0; i < kBlk * 400; i++) CHECK_EQ(a[i], b[i]);
 }
 
 TEST(grain_pitch_spray_detune_stays_inside_its_width) {

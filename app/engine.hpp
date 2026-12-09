@@ -372,8 +372,11 @@ public:
     // nothing to do. A WAVE voice plays its sub alone until its table is in.
     bool step_waves();
     const WaveLibrary &waves() const { return waves_; }
-    // Slots for tables: one per track, so eight WAVE tracks on eight tables all play.
-    static constexpr int kWaveSlots = kTracks;
+    // Slots for tables: one for every table (2.5 MiB; one per track was 1.25), so once a WAVE
+    // track is in the project every table is built in the background and none is ever evicted:
+    // a TBL lock, an LFO on TBL or a turn of the knob never plays the sub alone while a table
+    // builds (step_waves).
+    static constexpr int kWaveSlots = kWaveTables;
 
     // --- streaming (app/storage.hpp, "Streaming") ---
 
@@ -927,7 +930,8 @@ private:
     // note's random value (RND, drawn when a note starts), ENV's own one-shot cycle -- the LFO's
     // shape and RAT, run from each note whatever TRIG says -- and each slot's value this block.
     void run_mod_slots(int track, const LfoSettings &lfo, float lfo_value, float cycles,
-                       bool restart, bool va_filter, bool insert_chain, float &pitch_mod);
+                       bool restart, bool va_filter, bool insert_chain, float &pitch_mod,
+                       float *pos_exact);
     uint8_t mod_velocity_[kTracks] = {};
     float mod_pressure_[kTracks] = {};
     float mod_random_[kTracks] = {};
@@ -943,6 +947,11 @@ private:
     Machine *tick_frames_machine_[kTracks] = {};
     // What the machine was last handed: the LFO's semitones plus VariSpeed's.
     float sent_pitch_[kTracks] = {};
+    // And of POS on a WAVE track, the fraction of a count the byte's rounding left out
+    // (Machine::set_pos_mod), with the machine it went to.
+    float sent_pos_[kTracks] = {};
+    Machine *pos_mod_machine_[kTracks] = {};
+    static constexpr int kWavePosSlot = 1;   // POS, SRC's second byte on the WAVE pair
     // VariSpeed (Cmd::set_varispeed): the amount, its semitones for the machines, and the ratio
     // the delay's beat is divided by so its echoes keep to the faster or slower clock.
     int8_t vari_tenths_ = 0;

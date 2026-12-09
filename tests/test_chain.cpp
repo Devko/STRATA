@@ -367,7 +367,9 @@ TEST(chain_drive_is_asymmetric) {
     }
     CHECK(high > 0.0f);
     CHECK(low < 0.0f);
-    CHECK(high > -low * 1.1f);     // the positive half is driven harder: even harmonics
+    // The clip is biased (chainloops.h): the positive side reaches its shoulder first and tops
+    // out lower, which is where the even harmonics come from.
+    CHECK(-low > high * 1.1f);
 }
 
 TEST(chain_drive_leaves_no_dc) {
@@ -442,6 +444,45 @@ TEST(chain_drive_coming_back_on_starts_its_dc_blocker_afresh) {
     toggled.process(mono_a, kFrames, a.out());
     cold.process(mono_b, kFrames, b.out());
     for (int i = 0; i < kFrames; i++) CHECK_NEAR(a.l[i], b.l[i], 1e-6f);
+}
+
+TEST(chain_a_synth_track_without_sat_takes_out_dc) {
+    // A synth track's voice can leave DC (its DRV's clip, VA MONO's saturating filter: engine
+    // review, 2026-12-09), so with SAT at 0 the chain runs the drive's DC blocker on its own: a
+    // held offset under a tone is gone in a few tens of milliseconds. A drum track's chain has no
+    // clip ahead of it and passes the offset, sample for sample as it always did.
+    TrackParams p = neutral_params();
+    p.set(kPan, kPanLeft);
+    p.set(kRes, 0);                       // slot 6: SAT on a synth track, RES on a drum's
+    p.set(kDrv, 0);
+    ChainMix mix;
+    InsertChain synth, drum;
+    synth.init(kRate);
+    drum.init(kRate);
+    Buses a, b;
+    float mono_a[kFrames], mono_b[kFrames];
+    double sum_a = 0.0, sum_b = 0.0;
+    int counted = 0;
+    for (int block = 0; block < 600; block++) {
+        fill_signal(Signal::sine, mono_a, kFrames, block, 0.3f);
+        for (int i = 0; i < kFrames; i++) mono_a[i] += 0.1f;
+        for (int i = 0; i < kFrames; i++) mono_b[i] = mono_a[i];
+        a.clear();
+        b.clear();
+        synth.prepare(p, mix, true, true);
+        drum.prepare(p, mix, false);
+        synth.process(mono_a, kFrames, a.out());
+        drum.process(mono_b, kFrames, b.out());
+        if (block >= 300) {
+            for (int i = 0; i < kFrames; i++) {
+                sum_a += a.l[i];
+                sum_b += b.l[i];
+            }
+            counted += kFrames;
+        }
+    }
+    CHECK(sum_b / counted > 0.05);                       // the drum's chain keeps the offset
+    CHECK(std::fabs(sum_a / counted) < 0.02 * (sum_b / counted));
 }
 
 // --- lo-fi -----------------------------------------------------------------------------------
@@ -1462,21 +1503,29 @@ StereoEnergy shaped(const SendSettings &sends, const MasterSettings &master, flo
 }
 }  // namespace
 
-TEST(mixer_clip_rounds_the_peaks_and_leaves_a_quiet_signal_alone) {
+// CLP drives the mix into a curve whose ceiling is full scale (2026-12-09): a quiet signal comes
+// out louder by the drive, a loud one is rounded under full scale with a lower crest factor. The
+// CLP before it brought the drive back down after the curve, so its ceiling fell to -12 dB at the
+// top and the limiter after it had nothing left to do (the engine review of 2026-12-09).
+TEST(mixer_clip_drives_into_a_full_scale_ceiling) {
     const SendSettings sends = silent_sends();
     MasterSettings off = transparent_master();
+    off.limit = 0.98f;   // the limiter out of the way
     MasterSettings on = off;
     on.clip = 4.0f;    // CLP at the top, +12 dB of drive
-    // Quiet (-26 dB): within 1% either way, the curve is nearly a line down there.
-    const StereoEnergy q_off = shaped(sends, off, 100.0f, 0.05f, kPanCentre, 40, 40, 20);
-    const StereoEnergy q_on = shaped(sends, on, 100.0f, 0.05f, kPanCentre, 40, 40, 20);
-    CHECK_NEAR(q_on.left / q_off.left, 1.0f, 0.02f);
-    // Loud: the peaks come down more than the energy does, which is a lower crest factor.
+    // Quiet (-40 dB): 16 times the energy, the curve nearly a line down there.
+    const StereoEnergy q_off = shaped(sends, off, 100.0f, 0.01f, kPanCentre, 40, 40, 20);
+    const StereoEnergy q_on = shaped(sends, on, 100.0f, 0.01f, kPanCentre, 40, 40, 20);
+    CHECK_NEAR(q_on.left / q_off.left, 16.0f, 0.5f);
+    // Loud (-6 dB, driven to +6 dB): the peaks stay under full scale and the crest falls.
     const StereoEnergy l_off = shaped(sends, off, 100.0f, 0.5f, kPanCentre, 40, 40, 20);
     const StereoEnergy l_on = shaped(sends, on, 100.0f, 0.5f, kPanCentre, 40, 40, 20);
-    CHECK(l_on.peak < 0.8f * l_off.peak);
+    CHECK(l_on.peak <= 1.0f);
+    CHECK(l_on.peak > 0.95f);
     const float crest_off = l_off.peak * l_off.peak * float(20 * kFrames) / l_off.left;
     const float crest_on = l_on.peak * l_on.peak * float(20 * kFrames) / l_on.left;
+    std::printf("    CLP top: quiet x%.2f, loud peak %.3f, crest %.2f against %.2f\n",
+                double(q_on.left / q_off.left), double(l_on.peak), double(crest_on), double(crest_off));
     CHECK(crest_on < 0.85f * crest_off);
     CHECK_NEAR(master_value_from_byte(uint8_t(MasterField::clip), 0), 1.0f, 1e-6);
     CHECK_NEAR(master_value_from_byte(uint8_t(MasterField::clip), 127), 4.0f, 1e-3);
@@ -2449,8 +2498,13 @@ TEST(chain_sat_drives_a_synth_track) {
         const float r = sat.l[i] - fit * off.l[i];
         residual += r * r;
     }
+    std::printf("    SAT 100: residual %.1f dB, level %.1f dB\n", 10.0 * __builtin_log10(double(residual / total)),
+                10.0 * __builtin_log10(double(total / clean)));
     CHECK(residual > 0.01f * total);                 // harmonics: more than -20 dB of them
-    CHECK(total > 0.5f * clean && total < 2.5f * clean);   // and within about 3-4 dB of the level
+    // And within about 4 dB of the level: this sine is hot (-14 dB), deep in the clip, where the
+    // biased curve's lower positive side costs a dB or two; a synth at its usual -25 dB into the
+    // chain keeps its level within half a dB.
+    CHECK(total > 0.4f * clean && total < 2.5f * clean);
 }
 
 TEST(chain_ton_is_flat_at_64_a_low_pass_below_and_a_high_pass_above) {

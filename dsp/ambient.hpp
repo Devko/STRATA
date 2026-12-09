@@ -97,6 +97,7 @@ private:
     strata_hall state_{};
     strata_hall_block block_{};
     float target_[STRATA_HALL_LINES] = {};
+    float level_gain_ = 1.0f;   // SIZ's and DMP's level corrections
     std::size_t bytes_ = 0;
 };
 

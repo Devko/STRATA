@@ -640,8 +640,8 @@
             return fm[slot];
         }
         if (machine_is_grain(id)) {
-            // Scan and pitch spray (dsp/grain.hpp); the last two are free.
-            static const char *const grain[kOscParams] = {"SCN", "PSP", "---", "---"};
+            // Scan, pitch spray and its interval (dsp/grain.hpp); the last is free.
+            static const char *const grain[kOscParams] = {"SCN", "PSP", "INT", "---"};
             return grain[slot];
         }
         if (!machine_is_wave(id)) return kOscNames[slot];

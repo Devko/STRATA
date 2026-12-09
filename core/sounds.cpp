@@ -39,7 +39,11 @@ namespace {
 constexpr SoundPreset kKickPresets[] = {
     // The factory kick (2026-11-30): TECHNO, described with its family below. First in the list
     // because a new KICK track takes the list's first sound (machine_defaults_apply).
-    {"TECHNO", {55, 127, 56, 127}, {70, 127, 20, 0}, {72, 100, 60, 95}, {127, 50, 40, 30}, {90, 0, 0, 41}},
+    // TUN 68 rather than 55 (engine review, 2026-12-09): DRP's fall pulls the tail under TUN's
+    // note, so at 55 the tail sat on 41.8 Hz (E1 +26 cents), between the keys; at 68 the body
+    // starts at 57.8 Hz and the tail over 250-450 ms lands on 49.1 Hz, G1, the fifth of C. The
+    // family (MINIM, WHOUSE, FAT) is retuned the same way; HEAVY, with no DRP, was on G1 already.
+    {"TECHNO", {68, 127, 56, 127}, {70, 127, 20, 0}, {72, 100, 60, 95}, {127, 50, 40, 30}, {90, 0, 0, 41}},
     // The 909-ish kick the factory kit had until 2026-11-30: 27 ms pitch drop, 280 ms to -40 dB,
     // a little drive, a wider sweep and the PNCH page's knock and tick (2026-11-29).
     {"909", {55, 90, 56, 72}, {28, 127, 20, 0}, {72, 60, 44, 127}, {110, 50, 40, 0}, NO_OSC},
@@ -91,7 +95,7 @@ constexpr SoundPreset kKickPresets[] = {
     // blind tests against library kicks (Roland, 2026-11-28): TECHNO and this passed as samples;
     // variants with heavier drive or a big pitch fall were caught every time. So the family keeps
     // TECHNO's recipe.
-    {"WHOUSE", {55, 127, 56, 127}, {70, 127, 20, 0}, {102, 100, 60, 93}, {127, 50, 40, 30}, {60, 0, 0, 0}},
+    {"WHOUSE", {66, 127, 56, 127}, {70, 127, 20, 0}, {102, 100, 60, 93}, {127, 50, 40, 30}, {60, 0, 0, 0}},
     // Heavy: matched to the one library kick Roland singled out in the blind tests
     // (2026-11-28: "basically the thing we would need"), a massive layered techno kick that
     // sweeps from about 300 Hz over 50 ms and holds its sub near full level for 300 ms before it
@@ -102,12 +106,12 @@ constexpr SoundPreset kKickPresets[] = {
     // than LVL, which would take the drive's density with it.
     {"HEAVY", {55, 127, 72, 127}, {90, 127, 20, 0}, {110, 100, 127, 80}, {127, 100, 40, 0}, {100, 100, 80, 90}},
     // Minimal: TECHNO with a shorter body (DEC 75). Leaves room for a rolling bass between hits.
-    {"MINIM", {55, 127, 56, 127}, {70, 127, 20, 0}, {75, 100, 60, 121}, {127, 50, 40, 30}, NO_OSC},
+    {"MINIM", {68, 127, 56, 127}, {70, 127, 20, 0}, {75, 100, 60, 121}, {127, 50, 40, 30}, NO_OSC},
     // Fat: TECHNO with TAIL's hold (HLD 90: the body at full level for about 280 ms, as RY
     // Divinity's layered kicks hold their sub) and its rumble (low noise and the note swelling
     // after each hit, into the chain's drive), cut at the next hit by CHK. The hold is the one
     // change to TECHNO's recipe, which three blind tests showed is what passes as a sample.
-    {"FAT", {55, 127, 56, 127}, {70, 127, 20, 0}, {95, 100, 60, 74}, {127, 50, 40, 30}, {100, 100, 80, 90}},
+    {"FAT", {67, 127, 56, 127}, {70, 127, 20, 0}, {95, 100, 60, 74}, {127, 50, 40, 30}, {100, 100, 80, 90}},
 };
 
 // --- SNARE: TUN SNP TON CLP / DEC SPR BDY LVL (dsp/snare.cpp) ------------
@@ -151,6 +155,10 @@ constexpr SoundPreset kSnarePresets[] = {
     // (BRS 70) at uneven gaps (HUM 50), and the band up (TON 40) for the 4-8 kHz the library's
     // claps have (14-18 dB short before).
     {"TCLAP", {40, 127, 40, 64}, FLAT, {48, 22, 10, 106}, {70, 50, 0, 0}, NO_OSC},
+    // TCLAP with its band opened (BND 127, the engine review of 2026-12-09): the noise at Q 0.8
+    // instead of SNP's 2.5, a wide crack with air over it where TCLAP honks at its band. The
+    // level is the same (BND makes its noise up).
+    {"CRACK", {40, 127, 40, 64}, FLAT, {48, 22, 10, 106}, {70, 50, 0, 127}, NO_OSC},
     // Hats on the snare's noise (the techno benchmark, 2026-11-28). Modern techno hats are
     // broadband noise rising to 8 kHz with real energy from 1 kHz up; HAT's 808 model is a narrow
     // band over six squares, and its CLOSED scores 33 against them (mean dB off, attack + loop).
@@ -203,6 +211,12 @@ constexpr SoundPreset kHatPresets[] = {
     // sections. The body about a second and the rest of the ring in CYM's tail (TLV 100, TDC 90),
     // the band lower with noise: it had nothing under 2 kHz and rang for four seconds.
     {"SHIMMR", {80, 90, 90, 110}, FLAT, {100, 100, 64, 37}, {100, 90, 30, 0}, NO_OSC},
+    // AIR (the engine review of 2026-12-09): the noise joins after the band-pass, so the band is
+    // the metal and the noise is untuned air over it rather than a whistle at the band. A closed
+    // and an open hat, the band higher (TON 105) and more noise, as the review rendered them;
+    // LVL matched to CLOSED and OPEN (measured on the machine, 300 blocks).
+    {"AIRY", {64, 105, 110, 64}, FLAT, {22, 64, 64, 86}, NO_ASR, NO_OSC, {127, 0, 0, 0}},
+    {"AIROPN", {64, 105, 110, 64}, FLAT, {60, 50, 64, 72}, NO_ASR, NO_OSC, {127, 0, 0, 0}},
 };
 
 // --- PERC: TUN RAT IDX IDD / DEC SWP SWT LVL (dsp/perc.cpp) ---------------
@@ -258,6 +272,9 @@ constexpr SoundPreset kPercPresets[] = {
 // 64-127 sync (S+0 to S+24); SUB the triangle an octave down; DRV the drive into the filter.
 // TON (slot 5) above 64 is a 12 dB high-pass after the voice: 74 is about 40 Hz, 76 45 Hz, 80 60 Hz.
 // FDE (slot 4) gives the filter its own decay, DEC's curve: 40 is about 75 ms, 50 110 ms, 70 250 ms.
+// The last four bytes are the ANLG page: DRF, the oscillators' drift (2026-12-09), about 3 cents
+// of slow wander at 50. A little on everything, most on the held sounds (DRONE 70), least on the
+// acid lines and the sub, which a real one holds in tune.
 //
 // The preset review of 2026-11-29 played every bass on a rolling 16th line at C2 (the factory
 // patterns' register) against RY Oblivion's bass loops at 135 BPM, and the leads and acid lines
@@ -271,7 +288,8 @@ constexpr SoundPreset kPercPresets[] = {
 constexpr SoundPreset kMonoPresets[] = {
     // The factory bass: 24 dB at 450 Hz with some resonance, a short three-octave "wow" on its
     // own filter decay, the sub under it for the weight and TON 72 under the sub's rumble.
-    {"ROLL", {64, 40, 58, 56}, {45, 72, 0, 0}, {46, 72, 18, 127}, NO_ASR, {0, 0, 80, 30}},
+    {"ROLL", {64, 40, 58, 56}, {45, 72, 0, 0}, {46, 72, 18, 127}, NO_ASR, {0, 0, 80, 30},
+     {30, 0, 0, 0}},
     // Acid: the 303 move. CUT 40 (about 220 Hz) with the resonance up, the envelope wide, the saw
     // driven hard into the filter. SUS holds each note for its LEN, so DEC is only the filter's
     // sweep: accent and slide do the rest. A raw saw, no sub. Write the line around C3: the
@@ -280,46 +298,57 @@ constexpr SoundPreset kMonoPresets[] = {
     // loudest and 500 Hz-1 kHz 23 dB under the references: a dull bass rather than acid. FDE 50
     // holds the sweep open a little longer than the old tie: 1-4 kHz of the line 2-5 dB closer
     // to the acid loops (2026-11-29).
-    {"ACID", {64, 20, 40, 90}, {50, 64, 0, 0}, {50, 80, 0, 70}, {0, 100, 8, 0}, {0, 0, 0, 90}},
+    {"ACID", {64, 20, 40, 90}, {50, 64, 0, 0}, {50, 80, 0, 70}, {0, 100, 8, 0}, {0, 0, 0, 90},
+     {20, 0, 0, 0}},
     // The same line on a square: hollower, rubberier. FDE 50 and more drive, as ACID.
-    {"ACIDSQ", {64, 20, 44, 90}, {50, 64, 0, 0}, {50, 80, 0, 65}, {0, 100, 8, 0}, {40, 0, 0, 100}},
+    {"ACIDSQ", {64, 20, 44, 90}, {50, 64, 0, 0}, {50, 80, 0, 65}, {0, 100, 8, 0}, {40, 0, 0, 100},
+     {20, 0, 0, 0}},
     // A thick bass: two saws 14 cents apart, the sub under them, driven hard into a 24 dB filter
     // that opens higher (CUT 58) and closes slowly (FDE 70). Holds for its LEN. It was the sub at
     // the top into a filter at 220 Hz: 2-8 kHz 30-50 dB under the bass loops. Now within 6 dB of
     // them up to 2 kHz, the sub's rumble under 45 Hz high-passed (TON 76).
-    {"FAT", {64, 30, 58, 36}, {70, 76, 0, 0}, {70, 60, 0, 93}, {0, 100, 24, 24}, {0, 30, 60, 100}},
+    {"FAT", {64, 30, 58, 36}, {70, 76, 0, 0}, {70, 60, 0, 93}, {0, 100, 24, 24}, {0, 30, 60, 100},
+     {40, 0, 0, 0}},
     // A reese: wider detune (46 cents), slower beating, long, driven hard so the beating grinds.
     // CUT 72 and the drive bring 2-4 kHz up about 40 dB, to the bass loops'; TON 78 keeps the sub
     // from booming under the kick. Drum and bass, dubstep, dark techno.
-    {"REESE", {64, 40, 72, 30}, {0, 78, 0, 0}, {80, 40, 0, 91}, {0, 110, 30, 60}, {0, 55, 40, 100}},
+    {"REESE", {64, 40, 72, 30}, {0, 78, 0, 0}, {80, 40, 0, 91}, {0, 110, 30, 60}, {0, 55, 40, 100},
+     {40, 0, 0, 0}},
     // A sub: 12 dB at 100 Hz, the triangle sub at full and little else. Weight under a busy kit.
-    {"SUB", {64, 70, 22, 0}, VOICE, {90, 10, 0, 96}, NO_ASR, {0, 0, 127, 0}},
+    {"SUB", {64, 70, 22, 0}, VOICE, {90, 10, 0, 96}, NO_ASR, {0, 0, 127, 0}, {16, 0, 0, 0}},
     // A pluck: a 33% pulse, brighter, short, a fast sweep with some bite. Lines and arps. FDE 40
     // and a little more drive and CUT for the top the synth loops have; TON 80 (60 Hz) thins the
     // low end a lead line does not need.
-    {"PLUCK", {64, 40, 58, 64}, {40, 80, 0, 0}, {30, 90, 0, 127}, NO_ASR, {64, 0, 0, 50}},
+    {"PLUCK", {64, 40, 58, 64}, {40, 80, 0, 0}, {30, 90, 0, 127}, NO_ASR, {64, 0, 0, 50},
+     {30, 0, 0, 0}},
     // A growl: the band-pass, nasal and hollow, driven in the voice. It was driven in the chain
     // too until D8 gave the synths one filter and no chain drive; LVL went to the top to make up
     // part of the level that took (about 9 dB at peak; it is still the quieter for it). Mid bass.
-    {"GROWL", {64, 100, 46, 40}, VOICE, {84, 60, 10, 127}, NO_ASR, {0, 20, 60, 80}},
+    {"GROWL", {64, 100, 46, 40}, VOICE, {84, 60, 10, 127}, NO_ASR, {0, 20, 60, 80}, {30, 0, 0, 0}},
     // A glide bass: portamento on every note (GLD 64, about 40 ms), a rounder filter, the sub,
     // its rumble under 45 Hz high-passed (TON 76).
-    {"GLIDE", {64, 40, 56, 50}, {0, 76, 0, 0}, {60, 70, 64, 120}, NO_ASR, {0, 0, 80, 16}},
+    {"GLIDE", {64, 40, 56, 50}, {0, 76, 0, 0}, {60, 70, 64, 120}, NO_ASR, {0, 0, 80, 16},
+     {30, 0, 0, 0}},
     // A sync lead: OSC 2 synced an octave and a bit above (S+14), held, a little glide. Play it
     // an octave or two up.
-    {"SYNC", {64, 70, 88, 30}, VOICE, {80, 40, 30, 57}, {0, 110, 40, 80}, {0, 100, 0, 40}},
+    {"SYNC", {64, 70, 88, 30}, VOICE, {80, 40, 30, 57}, {0, 110, 40, 80}, {0, 100, 0, 40},
+     {40, 0, 0, 0}},
     // A lead: a square with a slight detune, 12 dB, resonance and glide. Melodies.
-    {"LEAD", {64, 70, 78, 60}, VOICE, {70, 46, 36, 51}, {0, 115, 40, 90}, {40, 22, 0, 30}},
+    {"LEAD", {64, 70, 78, 60}, VOICE, {70, 46, 36, 51}, {0, 115, 40, 90}, {40, 22, 0, 30},
+     {50, 0, 0, 0}},
     // A drone: SUS up, so each note holds for its LEN; a slow attack and a long tail, the
     // filter held half open (FSU), two saws beating slowly. Long notes, one or two a bar.
-    {"DRONE", {64, 40, 60, 50}, VOICE, {80, 40, 20, 59}, {40, 110, 80, 64}, {0, 40, 60, 0}},
+    {"DRONE", {64, 40, 60, 50}, VOICE, {80, 40, 20, 59}, {40, 110, 80, 64}, {0, 40, 60, 0},
+     {70, 0, 0, 0}},
     // A dub bass: the 24 dB filter nearly closed, a soft sweep, the sub strong, held for its
     // LEN. Round and deep under a dub chord. A touch of drive and CUT 42 so it is heard on small
     // speakers too (it had nothing above 500 Hz), TON 74 under 40 Hz.
-    {"DUBBAS", {64, 30, 42, 20}, {0, 74, 0, 0}, {90, 30, 0, 75}, {0, 100, 30, 0}, {0, 0, 110, 40}},
+    {"DUBBAS", {64, 30, 42, 20}, {0, 74, 0, 0}, {90, 30, 0, 75}, {0, 100, 30, 0}, {0, 0, 110, 40},
+     {30, 0, 0, 0}},
     // A rubber bass: a square, short, resonant, a quick sweep. The offbeat techno bass. More
     // drive and its own filter decay (FDE 40) for bite, TON 76 under the kick.
-    {"RUBBER", {64, 40, 46, 80}, {40, 76, 0, 0}, {38, 80, 0, 127}, NO_ASR, {32, 0, 60, 70}},
+    {"RUBBER", {64, 40, 46, 80}, {40, 76, 0, 0}, {38, 80, 0, 127}, NO_ASR, {32, 0, 60, 70},
+     {30, 0, 0, 0}},
     // SIGNATURE (2026-12-06): four sounds after named styles, each fitted to reference one-shots
     // from RY Elysium's Afterlife-style Serum renders (harmonics 1-16, the envelope's first 1.2 s
     // and the brightness at 30 and 150 ms, all at the reference's own F) by a search over the
@@ -332,64 +361,89 @@ constexpr SoundPreset kMonoPresets[] = {
     // filter decay, RES just under self-oscillation and a little drive. Run it into the chain's
     // reverb and delay. 51 -> 15 against three acid one-shots (ACID, the closest older one, 51).
     // ACC 60, the accent sweep: accent a run of steps and each one opens further.
-    {"ACIDLD", {64, 20, 38, 89}, {72, 82, 0, 60}, {89, 100, 0, 79}, {4, 32, 8, 112}, {0, 0, 0, 15}},
+    {"ACIDLD", {64, 20, 38, 89}, {72, 82, 0, 60}, {89, 100, 0, 79}, {4, 32, 8, 112}, {0, 0, 0, 15},
+     {24, 0, 0, 0}},
     // A ladder bass after Stephan Bodzin's Minimoog lines: two saws a little apart over a strong
     // sub, the 24 dB filter low with moderate resonance, a medium sweep, a touch of glide, driven
     // hard. Held for its LEN. Put a slow LFO on CUT for his moving sequences. 17 -> 14.
-    {"LADDER", {64, 20, 40, 30}, {72, 74, 0, 0}, {48, 64, 20, 108}, {0, 86, 24, 30}, {0, 32, 88, 105}},
+    {"LADDER", {64, 20, 40, 30}, {72, 74, 0, 0}, {48, 64, 20, 108}, {0, 86, 24, 30}, {0, 32, 88, 105},
+     {45, 0, 0, 0}},
     // A dark reese for Moderat-style and broken techno: a pulse and a second oscillator 25 cents
     // apart beating slowly, the 24 dB filter half open with resonance, held open, driven. No sub:
     // put SUB or a second track under it. 18 -> 13.
-    {"DRKRSE", {64, 20, 76, 66}, {64, 76, 0, 0}, {56, 76, 0, 83}, {0, 98, 30, 115}, {60, 36, 0, 92}},
+    {"DRKRSE", {64, 20, 76, 66}, {64, 76, 0, 0}, {56, 76, 0, 83}, {0, 98, 30, 115}, {60, 36, 0, 92},
+     {45, 0, 0, 0}},
     // The Afterlife lead (Tale Of Us, Anyma): a thin pulse synced over its partner, the 12 dB
     // filter high with resonance, held, a long filter decay that stays open (FSU), a little glide
     // and real drive. Wants the reverb send up and the delay. 21 -> 13.
-    {"DARKLD", {64, 70, 88, 74}, {85, kToneFlat, 0, 0}, {84, 66, 30, 71}, {0, 84, 40, 105}, {75, 100, 22, 108}},
+    {"DARKLD", {64, 70, 88, 74}, {85, kToneFlat, 0, 0}, {84, 66, 30, 71}, {0, 84, 40, 105}, {75, 100, 22, 108},
+     {50, 0, 0, 0}},
+    // A reese with a steady sub (engine review, 2026-12-09): REESE's two saws 46 cents apart
+    // cancel their own fundamental, 24-35 dB deep, so its first harmonic dropped more than 10 dB
+    // a fifth of the time, and its sub sat at 22 Hz where TON took it out. Here the saws play an
+    // octave up (TUN 96) over the sub at the note (SUB 80), TON 72 keeping it: the fundamental is
+    // never more than 10 dB down and 60-120 Hz is 5 dB fuller. LVL 80 brings it back to REESE's
+    // loudness (K-weighted, held C2 and G2, host).
+    {"SUBRSE", {96, 40, 72, 30}, {0, 72, 0, 0}, {80, 40, 0, 80}, {0, 110, 30, 60}, {0, 55, 80, 100},
+     {40, 0, 0, 0}},
 };
 
 // --- VA POLY: TUN MOD CUT RES / DEC ENV DET LVL, ASR, OSC (dsp/vapoly.cpp) ----
 // Presets that hold (SUS above 0) have LVL well down: five voices held are far more energy than a
 // 200 ms stab (core/factory.cpp's A05 PAD measured it: 5 dB). A sub on every note of a chord is
 // mud, so only the stab and the keys keep a little.
+// DRF (the ANLG page, the last four bytes' first) drifts each voice and gives each its own
+// cutoff, up to 12% off at 50: most on the pads and strings (64-70), least on the organ (20).
 constexpr SoundPreset kPolyPresets[] = {
     // The factory stab: 12 dB at 1 kHz, 210 ms, a little detune, no sub, a little drive, TON 78
     // under it. The dub-techno chord.
-    {"STAB", {64, 70, 78, 36}, {0, 78, 0, 0}, {66, 56, 28, 93}, NO_ASR, {0, 0, 0, 30}},
+    {"STAB", {64, 70, 78, 36}, {0, 78, 0, 0}, {66, 56, 28, 93}, NO_ASR, {0, 0, 0, 30},
+     {40, 0, 0, 0}},
     // A05 PAD's sound: 0.4 s swell, 70% sustain, 2 s release, darker, wider: two saws a voice.
-    {"PAD", {64, 70, 58, 30}, VOICE, {96, 56, 80, 60}, {85, 89, 91, 0}, {0, 40, 0, 0}},
+    {"PAD", {64, 70, 58, 30}, VOICE, {96, 56, 80, 60}, {85, 89, 91, 0}, {0, 40, 0, 0},
+     {64, 0, 0, 0}},
     // Strings: brighter and wider than PAD, a slower swell, the filter held open (FSU).
-    {"STRING", {64, 70, 80, 16}, VOICE, {100, 30, 100, 72}, {95, 100, 96, 50}, {0, 50, 0, 0}},
+    {"STRING", {64, 70, 80, 16}, VOICE, {100, 30, 100, 72}, {95, 100, 96, 50}, {0, 50, 0, 0},
+     {64, 0, 0, 0}},
     // Keys: a quick attack, half sustain, a short release, on a square: an organ-ish comp.
-    {"KEYS", {64, 70, 64, 24}, VOICE, {80, 50, 40, 54}, {0, 64, 60, 30}, {40, 0, 40, 0}},
+    {"KEYS", {64, 70, 64, 24}, VOICE, {80, 50, 40, 54}, {0, 64, 60, 30}, {40, 0, 40, 0},
+     {40, 0, 0, 0}},
     // The rave stab: two saws a voice, open, a short decay, resonance, driven. 5TH OCT chords.
-    {"RAVE", {64, 64, 90, 56}, VOICE, {50, 70, 60, 103}, NO_ASR, {0, 45, 0, 50}},
+    {"RAVE", {64, 64, 90, 56}, VOICE, {50, 70, 60, 103}, NO_ASR, {0, 45, 0, 50}, {40, 0, 0, 0}},
     // A poly pluck: a 33% pulse, the 24 dB filter, a fast deep sweep. Arps and chord riffs.
     // Re-voiced 2026-11-29 against RY Oblivion's synth loops: CUT 66, FDE 40 and more drive for
     // 4-8 kHz (19-33 dB under them before, 7-10 now), TON 82 (70 Hz) to keep a chord's low notes
     // off the bass.
-    {"PLUCK", {64, 40, 66, 64}, {40, 82, 0, 0}, {40, 80, 30, 100}, NO_ASR, {64, 0, 0, 40}},
+    {"PLUCK", {64, 40, 66, 64}, {40, 82, 0, 0}, {40, 80, 30, 100}, NO_ASR, {64, 0, 0, 40},
+     {40, 0, 0, 0}},
     // Brass: a swell on two saws, the 24 dB filter opening with it and holding (FSU). Opened up
     // (CUT 76, ENV 60) and driven (2026-11-29): 4-8 kHz of a chord line had sat 36-61 dB under
     // RY Oblivion's stab loops, 17-27 now. TON 78 keeps the chord's low end off the bass.
-    {"BRASS", {64, 40, 76, 30}, {0, 78, 0, 0}, {70, 60, 50, 66}, {40, 100, 40, 60}, {0, 20, 0, 60}},
+    {"BRASS", {64, 40, 76, 30}, {0, 78, 0, 0}, {70, 60, 50, 66}, {40, 100, 40, 60}, {0, 20, 0, 60},
+     {50, 0, 0, 0}},
     // The dub chord: like STAB but darker, longer and more resonant, OSC 2 a little apart.
     // Put the delay send up and filter it.
     // A little more open, with more envelope (2026-11-29): its top was 20-30 dB short of the stabs.
-    {"DUBCHD", {64, 70, 68, 50}, VOICE, {80, 65, 30, 73}, NO_ASR, {0, 20, 40, 0}},
+    {"DUBCHD", {64, 70, 68, 50}, VOICE, {80, 65, 30, 73}, NO_ASR, {0, 20, 40, 0}, {50, 0, 0, 0}},
     // A warm pad: the 24 dB filter low, a slow swell and a long release, two saws a voice.
     // CUT 60 and ENV 45 (2026-11-29): still warm, but it had nothing above 1 kHz.
-    {"WARM", {64, 40, 60, 20}, VOICE, {100, 45, 70, 65}, {70, 100, 100, 30}, {0, 35, 20, 0}},
+    {"WARM", {64, 40, 60, 20}, VOICE, {100, 45, 70, 65}, {70, 100, 100, 30}, {0, 35, 20, 0},
+     {64, 0, 0, 0}},
     // A swell: a slow attack with the filter opening over it (ENV up, a long DEC). Ambient.
-    {"SWELL", {64, 70, 54, 40}, VOICE, {110, 90, 60, 72}, {95, 110, 100, 0}, {0, 45, 0, 0}},
+    {"SWELL", {64, 70, 54, 40}, VOICE, {110, 90, 60, 72}, {95, 110, 100, 0}, {0, 45, 0, 0},
+     {70, 0, 0, 0}},
     // A hoover-ish rave chord: two wide saws, driven, a little resonance, held.
-    {"HOOVER", {64, 64, 80, 40}, VOICE, {60, 60, 40, 72}, {10, 100, 40, 60}, {0, 60, 0, 60}},
+    {"HOOVER", {64, 64, 80, 40}, VOICE, {60, 60, 40, 72}, {10, 100, 40, 60}, {0, 60, 0, 60},
+     {50, 0, 0, 0}},
     // An organ: a square with the sub, the filter open, held while the key is. Chords.
-    {"ORGAN", {64, 70, 90, 10}, VOICE, {64, 0, 30, 57}, {0, 127, 20, 64}, {40, 0, 80, 0}},
+    {"ORGAN", {64, 70, 90, 10}, VOICE, {64, 0, 30, 57}, {0, 127, 20, 64}, {40, 0, 80, 0},
+     {20, 0, 0, 0}},
     // The techno stab (the benchmark, 2026-11-28, against Riemann's chords and RY Divinity's
     // stabs): STAB's sub under every voice is mud and its top stops short of 8 kHz. One saw a
     // voice, no sub, the filter higher (CUT 76) with a wider, shorter sweep, a little drive and TON
     // 80 (a high-pass near 60 Hz) to keep it off the kick and bass. Scores 5.5 where STAB scores 10.
-    {"TSTAB", {64, 70, 76, 40}, {0, 80, 0, 0}, {55, 75, 28, 102}, NO_ASR, {0, 0, 0, 30}},
+    {"TSTAB", {64, 70, 76, 40}, {0, 80, 0, 0}, {55, 75, 28, 102}, NO_ASR, {0, 0, 0, 30},
+     {40, 0, 0, 0}},
     // SIGNATURE (2026-12-06), fitted as VA MONO's are (core/sounds.cpp, VA MONO). Every fit
     // pushed OS2 to its widest detune: the references are many-saw unisons. MIX's WID unison
     // (64-127) did not bring them closer (the pluck and the stab measured 4-8 further off at 90),
@@ -398,19 +452,23 @@ constexpr SoundPreset kPolyPresets[] = {
     // A detuned pluck, as Ben Böhmer, Afterlife and RÜFÜS DU SOL use for arps: two saws at the
     // widest detune, the 24 dB filter bright with resonance, a short fall to a low sustain and a
     // release that lets the notes overlap. Under a dotted-eighth delay. 32 -> 17.
-    {"SUPRPL", {64, 40, 94, 97}, {77, 82, 0, 0}, {32, 10, 30, 72}, {0, 50, 74, 10}, {0, 63, 0, 0}},
+    {"SUPRPL", {64, 40, 94, 97}, {77, 82, 0, 0}, {32, 10, 30, 72}, {0, 50, 74, 10}, {0, 63, 0, 0},
+     {40, 0, 0, 0}},
     // The big rave stab of peak-time techno (Charlotte de Witte, Afterlife): two saws at the widest
     // detune, bright, resonant and driven, held for the step's LEN and cut short, then SAT 110
     // after the filter for the references' bite (the fit pinned it at the top of its range). Play
     // it as a fifth or a minor chord (CHORD 5TH, MIN). 30 -> 17.
-    {"BIGSTB", {64, 64, 90, 100}, {60, 78, 110, 0}, {118, 53, 56, 50}, {10, 127, 36, 57}, {0, 63, 0, 69}},
+    {"BIGSTB", {64, 64, 90, 100}, {60, 78, 110, 0}, {118, 53, 56, 50}, {10, 127, 36, 57}, {0, 63, 0, 69},
+     {40, 0, 0, 0}},
     // A soft melodic-house pad (Ben Böhmer, Lane 8): two saws apart, the filter warm with little
     // resonance and a gentle envelope, a slow swell and a long release, the sweep held (FSU).
     // Chorus send and a long reverb. 12 -> 11.
-    {"SOFTPD", {64, 70, 77, 15}, VOICE, {98, 33, 101, 60}, {65, 120, 96, 84}, {0, 56, 0, 46}},
+    {"SOFTPD", {64, 70, 77, 15}, VOICE, {98, 33, 101, 60}, {65, 120, 96, 84}, {0, 56, 0, 46},
+     {64, 0, 0, 0}},
     // Deep keys: a soft attack, a long fall, a narrow pulse and a detuned partner, resonant and
     // driven. Afterlife's sad chords and Böhmer's piano-ish comps. 45 -> 15.
-    {"DEEPKY", {64, 70, 56, 100}, {78, kToneFlat, 0, 0}, {119, 63, 40, 54}, {40, 25, 72, 40}, {90, 59, 40, 100}},
+    {"DEEPKY", {64, 70, 56, 100}, {78, kToneFlat, 0, 0}, {119, 63, 40, 54}, {40, 25, 72, 40}, {90, 59, 40, 100},
+     {50, 0, 0, 0}},
 };
 
 // --- WAVE MONO: TBL POS CUT RES / DEC ENV MOT LVL, ASR, OSC WRP DET SUB GLD (dsp/va.cpp) ----
@@ -470,6 +528,11 @@ constexpr SoundPreset kWaveMonoPresets[] = {
     // The filter higher with more envelope (2026-11-29).
     {"WOBBLE", {100, 20, 86, 50}, VOICE, {70, 55, 64, 100}, {0, 100, 20, 0}, {0, 0, 70, 0},
      {5, 96, 110, 64}},
+    // A reese on a wavetable (engine review, 2026-12-09): the CLASSIC table near its saw, two
+    // readers about 34 cents apart (DET 95), the sub at 45, held a bar, SCN SINE rocking POS so
+    // the beating moves as well as grinds.
+    {"REESE", {4, 85, 56, 30}, {0, 76, 0, 0}, {100, 25, 64, 120}, {0, 110, 20, 0}, {0, 95, 45, 0},
+     {7, 76, 100, 64}},
 };
 
 // --- WAVE POLY: TBL POS CUT RES / DEC ENV MOT LVL, ASR, OSC WRP DET SUB DRV (dsp/vapoly.cpp) --
@@ -519,6 +582,14 @@ constexpr SoundPreset kWavePolyPresets[] = {
     // resonance and an envelope that brightens the swell and holds (FSU), driven a little.
     // The fit chose PWM over HARMONICS on its own. 17 -> 11.
     {"AIRPAD", {12, 82, 92, 50}, VOICE, {120, 71, 55, 60}, {63, 103, 91, 114}, {15, 48, 0, 79}},
+    // The engine review (2026-12-09). A dark pad: the vowel table low and slow, its 1-4 kHz about
+    // 12 dB under CHOIR's, drifting through the vowel frames by itself (SCN DRFT to the top
+    // frame, a slow free SPD), LVL at the held sounds' 72. Put WID about 40 on it.
+    {"DRKPAD", {92, 100, 58, 20}, VOICE, {100, 15, 64, 72}, {90, 100, 100, 40}, {0, 50, 30, 0},
+     {9, 8, 127, 64}},
+    // A growl stab: STAB's warm saw frames with SFM 80, FM from a triangle an octave under each
+    // voice, for weight and a chewing low end under a dark chord rather than a brighter top.
+    {"GRLSTB", {44, 50, 84, 30}, {0, 78, 0, 80}, {64, 50, 80, 88}, NO_ASR, {0, 20, 0, 0}},
 };
 
 // --- FM4: ALG RAT IDX FBK / DEC IEN VEL LVL, ASR ATK SUS REL ISU, OSC DET FIN BRT CAR ----------
@@ -531,7 +602,10 @@ constexpr SoundPreset kFmPresets[] = {
     // The index (95) and IEN at the top put the brightness in the strike, VEL makes a hard hit
     // bark, and a touch of feedback adds edge. At IDX 50 it had almost nothing above 1 kHz even
     // in its attack, an organ more than a piano (the sound review, 2026-11-27).
-    {"EPIANO", {72, 24, 95, 10}, FLAT, {96, 127, 120, 80}, NO_ASR, {30, 64, 60, 13},
+    // ISU 15 (engine review, 2026-12-09): a little of the index held after the strike, so the
+    // tine's second harmonic still rings at 1 s (-9 dB under the fundamental, where it had fallen
+    // to -57) and the note keeps its bell rather than turning into a sine.
+    {"EPIANO", {72, 24, 95, 10}, FLAT, {96, 127, 120, 80}, {0, 0, 0, 15}, {30, 64, 60, 13},
      {0, 40, 0, 0}},
     // A bell: 1:3.5, inharmonic, ringing for seconds while the index falls away.
     {"BELL", {72, 72, 60, 0}, FLAT, {115, 110, 60, 72}, NO_ASR, {40, 64, 30, 13}},
@@ -588,9 +662,16 @@ constexpr SoundPreset kFmPresets[] = {
     // (EPIANO, built for the classic bark, 62).
     {"AIRKEY", {5, 24, 95, 56}, FLAT, {116, 96, 120, 57}, {30, 0, 70, 42}, {75, 64, 60, 13},
      {0, 40, 0, 0}},
+    // RT4 and DC4, operator 4's own ratio and index decay (the engine review, 2026-12-09). A DX
+    // electric piano: EPIANO with operator 4 at 14:1 (RT4 127) and its index falling about four
+    // times as fast as the body's (DC4 30): the tine's ding over the strike, gone before the note.
+    {"DXEP", {72, 24, 95, 10}, FLAT, {96, 127, 120, 80}, NO_ASR, {30, 64, 60, 13}, {0, 40, 127, 30}},
+    // A tubular bell: BELL with operator 4 at the inharmonic 1.41 (RT4 25) and a quicker decay
+    // (DC4 50): the clang of the strike over the long hum.
+    {"TUBBEL", {72, 72, 60, 0}, FLAT, {115, 110, 60, 72}, NO_ASR, {40, 64, 30, 13}, {0, 0, 25, 50}},
 };
 
-// --- GRAIN: POS SIZ DEN SPR / PIT SHP DEC LVL / ATK SUS REL --- / SCN PSP (dsp/grain.cpp) ----
+// --- GRAIN: POS SIZ DEN SPR / PIT SHP DEC LVL / ATK SUS REL --- / SCN PSP INT (dsp/grain.cpp) -
 // POS and PIT are never written (sound_preset_writes): where in YOUR sample the cloud reads, and
 // the key it is tuned to, belong to the sample, not to the sound. The 0 and 64 here are only
 // placeholders. Levels: a sustained cloud of a normalised sample near the VA POLY pads.
@@ -601,10 +682,14 @@ constexpr SoundPreset kGrainPresets[] = {
     // A pad: long grains, little spray, a slow swell that holds while the key or LEN does and
     // fades over three seconds.
     {"PAD", {0, 100, 104, 26}, FLAT, {64, 0, 127, 124}, {70, 127, 85, 0}, {0, 20, 0, 0}},
-    // A freeze: the moment at POS held for ever -- long grains, dense, almost no spray.
-    {"FREEZE", {0, 108, 120, 6}, FLAT, {64, 0, 127, 108}, {40, 0, 90, 0}, {0, 10, 0, 0}},
+    // A freeze: the moment at POS held for ever -- long grains, dense, a little spray to keep
+    // the grains from combing.
+    {"FREEZE", {0, 108, 120, 18}, FLAT, {64, 0, 127, 108}, {40, 0, 90, 0}, {0, 10, 0, 0}},
     // A shimmer: the pad with a third of its grains an octave up, a longer release.
     {"SHIMMR", {0, 100, 112, 30}, FLAT, {64, 10, 127, 124}, {80, 120, 100, 0}, {0, 104, 0, 0}},
+    // The shimmer turned over: a share of the grains a fourth under the note and an octave down
+    // in turn (INT DARK), for a cloud that sinks instead of shining.
+    {"UNDER", {0, 100, 112, 30}, FLAT, {64, 10, 127, 124}, {80, 120, 100, 0}, {0, 112, 112, 0}},
     // A drift: a slow scan through the sample (7% of real time) under a wide spray and detune.
     // It never repeats; lock POS per bar to give it a shape.
     {"DRIFT", {0, 96, 110, 60}, FLAT, {64, 0, 127, 112}, {60, 0, 80, 0}, {24, 30, 0, 0}},
@@ -682,14 +767,19 @@ uint64_t sound_preset_writes(uint8_t machine) {
         case MachineId::kick: return kSrcFltrAmp | kAsrBits | kOscBits;   // PNCH and CUT (dsp/kick.hpp)
         // SNARE's CLAP and HAT's CYM pages (slots 24-26). HAT's slot 27, OPN, is how the track
         // plays its long steps rather than a sound, so a preset keeps it, as it keeps CHK.
-        case MachineId::snare: return kSrcFltrAmp | kDrumPageBits;
+        case MachineId::snare: return kSrcFltrAmp | kAsrBits;   // CLAP and BND (dsp/snare.cpp)
         case MachineId::perc: return kSrcFltrAmp | kDrumPageBits;   // NOIS (dsp/perc.hpp)
-        case MachineId::hat: return (kSrcFltrAmp | kDrumPageBits) & ~(uint64_t(1) << kHatChoke);
+        // And AIR, the first of the SCN slots (dsp/hat.cpp); the other three are not read.
+        case MachineId::hat:
+            return (kSrcFltrAmp | kDrumPageBits | (uint64_t(1) << kSoundScnFirst)) &
+                   ~(uint64_t(1) << kHatChoke);
+        // And DRF, the first of the SCN slots (the ANLG page); the other three are not read.
         case MachineId::va_mono:
-        case MachineId::va_poly: return kSrcFltrAmp | kAsrBits | kOscBits;
+        case MachineId::va_poly:
+            return kSrcFltrAmp | kAsrBits | kOscBits | (uint64_t(1) << kSoundScnFirst);
         // And WAV and ACC, the first two of the SCN slots (dsp/fm.hpp); the other two are not read.
         case MachineId::fm:
-            return kSrcFltrAmp | kAsrBits | kOscBits | (uint64_t(3) << kSoundScnFirst);
+            return kSrcFltrAmp | kAsrBits | kOscBits | kScnBits;   // WAV ACC RT4 DC4
         case MachineId::wave_mono:
         case MachineId::wave_poly: return kSrcFltrAmp | kAsrBits | kOscBits | kScnBits;
         case MachineId::grain:
@@ -709,8 +799,12 @@ uint8_t value_of(const SoundPreset &s, int p, uint8_t machine) {
     if (p >= kSoundAsrFirst && p < kSoundAsrFirst + 4) return s.asr[p - kSoundAsrFirst];
     if (p >= kSoundOscFirst && p < kSoundOscFirst + 4) return s.osc[p - kSoundOscFirst];
     if (p >= kSoundScnFirst && p < kSoundScnFirst + 4) {
-        // FM4's OPS knobs are their own numbers: left out is SIN and no accent lift.
-        if (machine == uint8_t(MachineId::fm)) return s.scn[p - kSoundScnFirst];
+        // FM4's OPS knobs and the VAs' ANLG are their own numbers: left out is SIN and no
+        // accent lift, or no drift.
+        if (machine == uint8_t(MachineId::fm) || machine_reads_drift(machine) ||
+            machine_reads_air(machine)) {
+            return s.scn[p - kSoundScnFirst];
+        }
         const bool scans = s.scn[0] != 0 || s.scn[1] != 0 || s.scn[2] != 0 || s.scn[3] != 0;
         return scans ? s.scn[p - kSoundScnFirst] : kKitScnDefault[p - kSoundScnFirst];
     }

@@ -148,6 +148,10 @@ uint8_t lfo_apply(uint8_t base, float value, uint8_t depth, uint8_t floor = 0,
 // add to their pitch when the LFO is on TUN, so a slow sweep glides instead of stepping.
 float lfo_pitch_semis(float value, uint8_t depth);
 
+// lfo_apply's offset unrounded, in counts: what the engine takes the rounded byte from to hand a
+// WAVE machine the rest of a POS sweep (Machine::set_pos_mod).
+float lfo_counts(float value, uint8_t depth, float span = kLfoSpan);
+
 // The cutoff floor: an LFO on a cutoff stops at about 100 Hz, so a deep sweep dips the sound
 // instead of shutting it off (backlog D9). The bytes follow the two cutoff curves:
 //   FLTR CUT (dsp/chain.cpp):        20 Hz * 2^(9.8138 * 30 / 127) =  99.7 Hz

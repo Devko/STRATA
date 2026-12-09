@@ -256,6 +256,31 @@ void hall_energies(HallReverb &h, const float *edges, int count, double *out) {
     }
 }
 
+// A sine burst of `hz` for the first 0.2 s, faded in and out by a Hann window so its edges add
+// no low end of their own, then the tail's energy over [from, to) seconds.
+void hall_tone_energies(HallReverb &h, float hz, const float *edges, int count, double *out) {
+    float in[kFrames], l[kFrames], r[kFrames];
+    int edge = 0;
+    for (int k = 0; k < count - 1; k++) out[k] = 0.0;
+    const int total = int(edges[count - 1] * kRate);
+    const int burst = int(0.2f * kRate);
+    for (int at = 0; at < total; at += kFrames) {
+        for (int i = 0; i < kFrames; i++) {
+            const float turns = float((at + i) % 48000) * hz * (1.0f / kRate);
+            const float window = 0.5f - 0.5f * enaga::dsp::cos_turns(float(at + i) / float(burst));
+            in[i] = at + i < burst ? 0.5f * window * enaga::dsp::sin_turns(turns) : 0.0f;
+            l[i] = 0.0f;
+            r[i] = 0.0f;
+        }
+        h.process(in, l, r, kFrames, 1.0f);
+        const float t = float(at) / kRate;
+        while (edge < count - 1 && t >= edges[edge + 1]) edge++;
+        if (edge < count - 1 && t >= edges[edge]) {
+            for (int i = 0; i < kFrames; i++) out[edge] += double(l[i]) * l[i] + double(r[i]) * r[i];
+        }
+    }
+}
+
 }  // namespace
 
 TEST(ambient_hall_decays_at_its_decay_time) {
@@ -274,6 +299,64 @@ TEST(ambient_hall_decays_at_its_decay_time) {
     hall_energies(long_hall, edges, 4, e);
     const double long_drop = 10.0 * __builtin_log10(e[2] / e[0]);
     CHECK(long_drop > -12.0);
+}
+
+// DMP is a high shelf in the loop, not a low-pass: a dark hall's mids ring for its DEC while its
+// highs die fast. The low-pass it replaced (the engine review of 2026-12-09) took a 4 s hall's
+// 1 kHz down in about 1 s at DMP 104; the shelf keeps it ringing over 2 s.
+TEST(ambient_hall_damping_shortens_the_highs_and_keeps_the_mids) {
+    const float edges[] = {0.4f, 0.6f, 1.4f, 1.6f};
+    double mid[3], high[3];
+    hall_tone_energies(hall(4.0f, 104.0f / 127.0f, 1.2f, 0.3f, 0.0f), 1000.0f, edges, 4, mid);
+    hall_tone_energies(hall(4.0f, 104.0f / 127.0f, 1.2f, 0.3f, 0.0f), 8000.0f, edges, 4, high);
+    const double mid_drop = 10.0 * __builtin_log10(mid[2] / mid[0]);
+    const double high_drop = 10.0 * __builtin_log10((high[2] + 1e-30) / high[0]);
+    std::printf("    hall DEC 4 s DMP 104 over 1 s: 1 kHz %.1f dB, 8 kHz %.1f dB\n", mid_drop,
+                high_drop);
+    CHECK(mid[0] > 1e-6);
+    CHECK(mid_drop > -36.0);   // a T60 over 1.7 s; the low-pass gave about -60
+    CHECK(high_drop < mid_drop - 25.0);
+
+    // Bright, the shelf is nearly open: 8 kHz rings almost as long as 1 kHz.
+    hall_tone_energies(hall(4.0f, 0.0f, 1.2f, 0.3f, 0.0f), 1000.0f, edges, 4, mid);
+    hall_tone_energies(hall(4.0f, 0.0f, 1.2f, 0.3f, 0.0f), 8000.0f, edges, 4, high);
+    CHECK(10.0 * __builtin_log10(high[2] / high[0]) > 10.0 * __builtin_log10(mid[2] / mid[0]) - 8.0);
+}
+
+// The shelf keeps a dark hall's mids, so the level follows DMP to keep the hall as loud as the
+// low-pass had it (hall_level, ambient.cpp, fitted on a pink burst K-weighted). DMP is a tone,
+// not a level: a low-mid's first second stays within 4 dB from DMP 0 to 127 (hall_level takes
+// 2.7 dB at 127, where the mids it no longer damps make up the loudness).
+TEST(ambient_hall_damping_leaves_the_level_alone) {
+    const float edges[] = {0.0f, 1.0f};
+    double low = 1e30, high = 0.0;
+    for (int dmp = 0; dmp <= 127; dmp += 127 / 4) {
+        double e[1];
+        hall_tone_energies(hall(4.0f, float(dmp) / 127.0f, 1.2f, 0.3f, 0.0f), 300.0f, edges, 2, e);
+        low = e[0] < low ? e[0] : low;
+        high = e[0] > high ? e[0] : high;
+    }
+    std::printf("    hall DMP 0 to 127: %.1f dB apart\n", 10.0 * __builtin_log10(high / low));
+    CHECK(low > 1e-4);
+    CHECK(10.0 * __builtin_log10(high / low) < 4.0);
+}
+
+// SIZ is the room's size, not a level: at a given decay a network's power goes as 1 / its line
+// length, so without a correction the hall fell about 7 dB from the smallest SIZ to the largest
+// (the engine review of 2026-12-09). The same impulse at three sizes stays within 2.5 dB.
+TEST(ambient_hall_size_leaves_the_level_alone) {
+    const float sizes[] = {HallReverb::kMinSize, 1.2f, HallReverb::kMaxSize};
+    const float edges[] = {0.0f, 3.0f};
+    double low = 1e30, high = 0.0;
+    for (float size : sizes) {
+        double e[1];
+        hall_energies(hall(2.5f, 0.3f, size, 0.3f, 0.0f), edges, 2, e);
+        std::printf("    hall size %.2f: %.1f dB\n", double(size), 10.0 * __builtin_log10(e[0]));
+        low = e[0] < low ? e[0] : low;
+        high = e[0] > high ? e[0] : high;
+    }
+    CHECK(low > 1e-4);
+    CHECK(10.0 * __builtin_log10(high / low) < 2.5);
 }
 
 // What init() reports it took, for tests/test_memory.cpp's itemised heap: the eight lines, the

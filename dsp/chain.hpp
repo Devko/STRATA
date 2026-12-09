@@ -136,7 +136,12 @@ public:
     // is TON alone, slot 5: 64 skips it, below 64 a 12 dB low-pass from 18 kHz down to 250 Hz,
     // above it a 12 dB high-pass from 20 Hz up to 1.5 kHz (core/project.hpp has the curves).
     // Slots 4 and 7 are the machine's (FDE, and ACC on the monos).
-    void prepare(const TrackParams &params, const ChainMix &mix, bool tone = false);
+    //
+    // `block_dc`: the machine's voice can leave DC (a synth's own clips: the engine passes it with
+    // `tone` on a track), so with the drive off its DC blocker still runs. Not on the line input,
+    // which keeps its unity path.
+    void prepare(const TrackParams &params, const ChainMix &mix, bool tone = false,
+                 bool block_dc = false);
 
     // Runs the chain over the machine's mono block IN PLACE (the caller's buffer is scratch) and
     // adds the result into `out`. Call prepare() first.
@@ -217,8 +222,11 @@ private:
 
     // drive
     bool drive_on_ = false;
+    // The DC blocker without the drive: a synth track (prepare's tone) with SAT at 0. Its state
+    // is dc_ and dc_r_, the drive's, as the two never run together.
+    bool dc_block_ = false;
     float sat_makeup_ = 1.0f;          // SAT's gain back, on the fader (chain.cpp, kSatMakeup)
-    float drive_pos_ = 1.0f, drive_neg_ = 1.0f;
+    float drive_gain_ = 1.0f, drive_scale_ = 1.0f, drive_offset_ = 0.0f;   // chainloops.h
     float dc_[2] = {0.0f, 0.0f};   // the DC blocker after the clip: last input, last output
     float dc_r_[2] = {0.0f, 0.0f};  // and the right side's, for process_pair
 

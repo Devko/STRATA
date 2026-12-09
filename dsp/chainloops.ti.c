@@ -27,6 +27,33 @@ void strata_chain_drive(float *restrict mono, int n, float positive, float negat
     dc[1] = y1;
 }
 
+void strata_chain_dc_block(float *restrict mono, int n, float pole, float *dc) {
+    float x1 = dc[0], y1 = dc[1];
+    int i;
+    for (i = 0; i < n; i++) {
+        const float x = mono[i];
+        y1 = x - x1 + pole * y1;
+        x1 = x;
+        mono[i] = y1;
+    }
+    dc[0] = x1;
+    dc[1] = y1;
+}
+
+void strata_chain_drive_bias(float *restrict mono, int n, float gain, float bias, float scale,
+                             float offset, float pole, float *dc) {
+    float x1 = dc[0], y1 = dc[1];
+    int i;
+    for (i = 0; i < n; i++) {
+        const float c = scale * (enaga_soft_clip(mono[i] * gain + bias) - offset);
+        y1 = c - x1 + pole * y1;
+        x1 = c;
+        mono[i] = enaga_clamp(y1, -1.0f, 1.0f);
+    }
+    dc[0] = x1;
+    dc[1] = y1;
+}
+
 void strata_chain_lofi(float *restrict mono, int n, uint32_t increment, float levels, float step,
                        float ceiling, uint32_t *phase, float *hold) {
     uint32_t p = *phase;

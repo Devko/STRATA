@@ -120,12 +120,15 @@ private:
     float drum_gain_ = 0.7f;       // sqrt(1 - snappy)
     float noise_gain_ = 0.7f;      // sqrt(snappy)
     float noise_k_ = 1.0f;         // 1 / (0.5 + 2 * snappy)
+    float clap_band_k_ = 1.0f;     // BND: noise_k_ towards 1 / 0.8 in clap mode
+    float clap_band_gain_ = 1.0f;  // and its noise's make-up
     float tone_ratio_ = 1.0f;      // TON, as a ratio on the reference's 35 * f0
     int hold_frames_ = 2640;       // 0.04 + 0.03 * decay seconds
     int clap_bursts_ = 0;          // CLP: 0 for a snare, else 3 or 4
     int burst_frames_ = 480;       // SPR
-    // The CLAP page (slots 24-26, 2026-11-29): BRS's burst count (0 leaves CLP's), HUM's
-    // unevenness as a fraction of the gap, VBR's semitones of noise band per unit of velocity.
+    // The CLAP page (slots 24-26, 2026-11-29; BND, slot 27, is clap_band_k_ above): BRS's burst
+    // count (0 leaves CLP's), HUM's unevenness as a fraction of the gap, VBR's semitones of noise
+    // band per unit of velocity.
     int bursts_override_ = 0;
     float hum_ = 0.0f;
     float vbr_semis_ = 0.0f;

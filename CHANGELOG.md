@@ -72,9 +72,127 @@ the project file format or the controls.
   POLY) drives the sound after the voice's filter, for the bite of a stab or a lead. ACC (AMP,
   knob B, on VA MONO and WAVE MONO) is the acid box's accent sweep: accented notes swell the
   filter, and a run of accents climbs higher each time. Both are 0 in every existing project.
+- **DRF, analog drift on the VAs.** A new EDIT page, ANLG, on VA MONO and VA POLY: DRF lets
+  each oscillator's pitch wander slowly by a few cents, and on VA POLY gives each voice its own
+  cutoff, as an old polysynth's voice cards did. A held chord breathes and detuned saws beat
+  unevenly. Each note starts its wander from the same place, so a pattern repeats exactly. The
+  SOUNDS presets and the factory bass and chord set it; existing projects load it off.
+- **SFM, FM from the sub on WAVE POLY** (AMP, knob B): a triangle an octave under each voice
+  frequency-modulates the wavetable, for weight and growl an octave down rather than more top.
+  New SOUNDS for WAVE POLY: GRLSTB, a dark stab built on it, and DRKPAD, a dark pad drifting
+  through the vowel table.
+- **RT4 and DC4 on FM4** (OPS, knobs C and D): operator 4's own ratio, among twelve including the
+  inharmonic 1.41 and 5, 9 and 11, and its own index decay, up to 32 times faster than the rest.
+  The DX electric piano's tine and a tubular bell's clang, which one shared envelope could not
+  make. New SOUNDS DXEP and TUBBEL. Existing projects load both at 0, the machine as it was.
+- **INT on GRAIN** (OSC, knob C): where PSP's octave shimmer goes. UP is the octave up it always
+  was; DOWN, BOTH, and DARK, a fourth under the note and an octave down in turn, make a cloud
+  that sinks instead of shining. New GRN sound UNDER. Existing projects load it UP.
+- **Stereo files in stereo on SAMPLE.** With the track's WID up, a stereo file plays its own two
+  channels, the side scaled by WID (127 is the file as recorded, 0 the mono sum), through a stereo
+  insert chain; its middle is the mono track's. A mono file or a streamed one is widened in the
+  chain as before. A kit with WID up on a stereo SAMPLE track plays the file's channels where it
+  widened the highs.
+- **AIR on HAT** (a page of its own after CYM): moves NOI's noise from in front of the band-pass
+  to behind it, so a noisy hat hisses over the metal instead of whistling at TON's pitch. New HAT
+  sounds AIRY and AIROPN. Existing projects load it at 0, the hat as it was.
+- **BND on SNARE's CLAP page** (knob D): opens the clap's noise band, which SNP narrows into a
+  honk, towards a wide crack at the same level. Clap mode only. New SNR sound CRACK. Existing
+  projects load it at 0.
+
+### Changed
+
+- **The techno kicks' tails are in key.** TECHNO (the factory kick), MINIM, WHOUSE and FAT start
+  higher (TUN 68, 68, 66, 67), so their pitch falls onto G1, the fifth of C, where it ended
+  between E1 and F1. New SOUNDS on MNO, SUBRSE (REESE's saws an octave up over a steady sub at
+  the note: the fundamental no longer drops out), and on WMN, REESE. FM4 EPIANO keeps a little
+  index after the strike (ISU 15), so the tine still rings at a second. A saved project keeps its
+  sounds.
+- **WAVE builds every table in the background.** Once a WAVE track's own tables are ready the
+  rest of the library follows, a little each pass, and stays: a TBL lock, a scene or an LFO on TBL
+  no longer plays the sub alone while a table builds. 1.25 MiB more memory; nothing in a project
+  with no WAVE track.
+- **KICK's knock reaches twice as far.** KNK at the top now starts the knock about five octaves
+  over the body (near 1.5 kHz on a 49 Hz kick), where sample-library techno kicks put their
+  pitched click; the techno presets that use it hit harder in the 1-2 kHz range. A project, user
+  sound, scene or lock saved before this opens with KNK at half its old value, which is the same
+  knock, so existing kicks sound as they did and have room to go further.
+- **HALL damping darkens like a real room.** DMP shortens the highs and leaves the body ringing
+  for the whole DEC, and darkens the first reflections as much as the tail: at DMP 104 a 4 s hall
+  rang 1 s at 1 kHz and now rings 2.6 s, with its highs as dark as before. A dark hall stays full
+  instead of turning to a low rumble, at about the same loudness. SIZ no longer changes the
+  level: a large hall was up to 7 dB quieter than a small one at the same DEC. Existing halls keep
+  their settings and sound fuller; one at SIZ 0 is about 5 dB quieter, one at SIZ 120 about
+  1.5 dB louder.
+
+- **The classic delay's repeats lose their lows.** ROUTE's LCT, until now only for the LONG
+  delay, cuts the lows in the classic delay's feedback too, so its repeats thin out pass by pass
+  as they darken instead of piling up under the kick. TON and LCT shape the first echo as well
+  (it used to be unfiltered). LCT's default, 120 Hz, applies to existing projects.
+- **The chorus is a BBD ensemble**, after the Juno-60's: the two sides sweep in opposite
+  directions at an even speed between 1.7 ms and up to 9 ms, and the top end is soft. The detune
+  holds steady instead of wobbling (half the pitch movement at the same DEP) and the width is
+  wider. RAT and DEP keep their ranges; DEP 64 at 0.5 Hz is the Juno's chorus I.
+
+- **CMP compresses.** The master's glue compressor listened to the block's peak against -6 dB
+  and moved a mix by 0.07 dB. It is now a bus compressor on the mix's average level: the knob
+  lowers the threshold (-12 to -22 dB) and raises the ratio (to 4:1) together, over a soft knee,
+  10 ms attack, 250 ms release, with makeup. The factory 38 takes about 1 dB on the beat.
+- **CLP's ceiling is full scale.** CLP brought its drive back down after the curve, so a harder
+  CLP lowered the ceiling (-3 dB at LUD 127) and the limiter had nothing to catch. CLP now adds
+  its drive and the peaks round off just under full scale; LUD's curve sets PSH lower for the
+  same loudness, with 1.5 to 2.8 dB more punch between the peaks and the average. A project saved
+  before opens with its master moved to keep its loudness: on the LUD curve, the same position;
+  off it, PSH less CLP's drive.
+
+- **DRV and SAT warm up with the level.** The insert chain's drive was a different gain on each
+  half of the wave, which put the same even harmonics (-22 dB) on a whisper as on a full-level
+  hit. It is now a clip biased off zero, as a tube stage is: a quiet sound comes through nearly
+  clean (-37 dB), a loud or hard-driven one gets warmer (-20 dB). Light settings keep their
+  level; a hot signal driven hard comes out a dB or so quieter. The drum bus's DRV is unchanged.
 
 ### Fixed
 
+- **VA hard sync left a DC offset.** A synced OSC 2 restarts part way through its cycle, so its
+  mean was off zero (a saw synced at 1.49 times OSC 1 sat 0.17 of its level below it), which
+  thumped at each note's ends. The voice takes the known offset out.
+- **Synth tracks carried DC from their own clips.** VA DRV and VA MONO's saturating filter tilt
+  an asymmetric wave off zero (up to -25 dB of its level on a square), and with SAT at 0 nothing
+  removed it. A VA or WAVE track's chain runs its 8 Hz DC blocker with SAT at 0 too.
+- **SAMPLE clicked where a window is cut inside its file.** A one-shot cut by LEN, a slice or a
+  zone's END stopped on whatever value it had reached, a loop jumped from its end to its start,
+  and a reversed cut started on a step. A cut end fades over 1.3 ms, a loop's seam crossfades into
+  the frames before its start (up to 10 ms), and a reversed cut start fades in over 0.33 ms. A
+  forward start, a loop under 11 ms and a whole file play as they did.
+- **KICK's choke let a held hit come back.** With HLD up (HEAVY, FAT), a hit cut by CHK returned
+  at full level when the choke's fade ended and rang under the next hit until HLD ran out. A
+  choke cuts it for good, so HEAVY and FAT stop at the next beat as their descriptions say.
+- **KICK rolls landed late under a slow CHK.** A hit taking over a voice that CHK was still
+  fading waited for the fade, up to 60 ms at CHK 1, so a fast ratchet played unevenly. Every hit
+  lands on its step.
+- **A VA POLY chord in unison lost its root.** With WID in the unison half, each note takes two
+  voices, and a four-note chord dropped its bottom note (Fm9 played as Ab Eb G). The bottom notes
+  are the ones that stay.
+- **VA MONO's resonance gave way early at low cutoffs.** The filter's saturation squashed a
+  resonance at 300 Hz three times harder than one at 5 kHz, so acid lines in the bass register
+  lost their squelch first. It gives way at the same level at every cutoff; ACID and ACIDSQ come
+  out about 1 dB louder.
+- **An LFO or MOD slot on a WAVE track's POS stepped.** A slow sweep moved through the frames in
+  small steps, heard as grit on bright tables (SYN, DGT, FLD). It glides.
+- **FM4 clicked on a note struck again while it rang.** A repeated note or a common tone held
+  across legato chords snapped its brightness to nothing for an instant. The tone carries on.
+- **FM4's level zippered under an LFO.** LVL moved by the track LFO, a scene or a turn stepped
+  once a block. It ramps.
+- **FM4 with DET sat sharp on algorithms 5 to 8**, up to 12.5 cents at full DET. The detune
+  spreads either side of the note.
+- **FM4 folded over on algorithms 2 to 7 at high IDX.** From C4 up, the pairs and branched chains
+  at IDX 100 and more made inharmonic tones as loud as the note. They stay clean; GLASS on C6 and
+  HORN on C5 and C6 are a little darker.
+- **GRAIN clicked when retriggered at ATK 0.** Grains still sounding from the last note jumped
+  back to full level (STUTTR, CHOPS, GLITCH on every step). They play out where they were.
+- **GRAIN left holes in a held cloud under the CPU guard.** With fewer grains allowed, they
+  bunched together with gaps between, down to near silence at the guard's last level. The cloud
+  thins evenly.
 - **The PERF lane lost its place after a STOP and PLAY in a section's later pass.** The chain
   goes on from the pass it was on, but the lane started the section's moves again from its first
   pass, so a FILL on the section's last bar never came and the first pass's moves played twice.

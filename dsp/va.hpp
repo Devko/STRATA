@@ -99,8 +99,11 @@ float va_resonance_k(uint8_t value);
 // dsp/wavetable.hpp has the tables). Their knobs, for the screen as well as for `make_wave`.
 int va_wave_table(uint8_t value);            // TBL: 0-15, eight counts each
 float va_wave_position(uint8_t value);       // POS: the frame, 0-15, fractional
+// Frames a POS count is: what Machine::set_pos_mod's counts are multiplied by.
+constexpr float va_wave_position_per_count() { return 15.0f / 127.0f; }
 float va_wave_motion(uint8_t value);         // MOT: frames the filter envelope adds, -15 to +15
 float va_wave_detune_cents(uint8_t value);   // DET: the spread between the two readers, 0 is OFF
+float va_wave_sub_fm(uint8_t value);         // SFM: turns of FM from the sub, 0 to 0.35
 
 // SCN, the WAVE pair's wavetable scan (va.cpp, "SCN"): each note moves its position from POS to
 // END by itself, in one of these modes. The numbers are what MOD stores (format decision C), so
@@ -204,7 +207,12 @@ struct VaSettings {
     // The wavetable, on the WAVE pair: `table` -1 is the two VA oscillators instead. OSC 2's
     // detune (osc2, ratio1, ratio2, level_osc2) is read as a second reader of the same frames.
     int table = -1;
-    float position = 0.0f;             // POS, in frames
+    // POS, in frames. The machine adds the LFO's and the mod slots' fraction of a count to it
+    // (Machine::set_pos_mod), after make; at rest it is the byte's position to the bit.
+    float position = 0.0f;
+    // SFM (WAVE POLY, slot 7): turns of phase modulation from a triangle an octave under each
+    // reader, 0 for none (bit for bit: the plain loops).
+    float sub_fm = 0.0f;
     float motion = 0.0f;               // MOT: frames added at filter envelope 1
     bool warped = false;               // WRP above 0
     strata_wave_warp warp{0.5f, 1.0f, 1.0f};
@@ -231,6 +239,15 @@ struct VaSettings {
     // oscillators are tuned, so it moves a held note too. 0 adds exactly nothing, bit for bit.
     // The MACHINE sets it, after make, for the same reason as the glide.
     float pitch_mod = 0.0f;
+
+    // DRF (the ANLG page, slot 40; the engine review of 2026-12-09): each oscillator's pitch
+    // wanders on its own, scaled by `drift` (a ratio: 0.0039 at DRF 50 wanders about 3 cents peak
+    // to peak), slowly, on a path each note restarts from the voice's seed and its note, so every
+    // hit of a pattern is the same hit. `cut_spread` puts each voice's cutoff its own fixed
+    // fraction off the knob's (VA POLY, which sets it after make). 0 and 0 are the voice as it
+    // was, bit for bit; the WAVE pair keeps both at 0.
+    float drift = 0.0f;
+    float cut_spread = 0.0f;
 };
 
 // --- one voice ------------------------------------------------------------
@@ -331,7 +348,13 @@ public:
     // Each voice of a polyphonic machine needs its own noise stream. Six voices sharing one
     // seed would add six copies of the same signal coherently -- six times one voice's noise
     // instead of the root of six, and correlated rather than noise.
-    void seed(uint32_t value) { rng_ = enaga::dsp::Random(value); }
+    void seed(uint32_t value) {
+        rng_ = enaga::dsp::Random(value);
+        voice_seed_ = value;
+        uint32_t h = value * 2654435761u;
+        h ^= h >> 15;
+        cut_unit_ = float(int32_t(h)) * (1.0f / 2147483648.0f);   // -1 .. 1, this voice's own
+    }
 
     void set_note(float velocity, bool accent, bool slide);
     // The scan's 0-1 travel as of the last slice, for tests and the screen.
@@ -400,6 +423,16 @@ private:
     float sweep_charge_ = 0.0f;
     float sweep_factor_ = 1.0f;         // semitones(sweep_semis x charge) as last worked out
 
+    // DRF (VaSettings::drift): the two oscillators' wander, -1 .. 1, the points each glides to,
+    // the control steps to the next point, and the generator, which gate_on restarts from the
+    // voice's seed and the note.
+    uint32_t voice_seed_ = 0x1F3B9A7Du;
+    uint32_t drift_rng_ = 1u;
+    float drift1_ = 0.0f, drift2_ = 0.0f, aim1_ = 0.0f, aim2_ = 0.0f;
+    int drift_left_ = 0;
+    float cut_unit_ = 0.0f;             // the voice's place in cut_spread, -1 .. 1
+    float drift_draw();
+
     // The oscillators' increments and their reciprocals, as of the last control step, and the
     // pitch and rate they came from. A held note does not glide -- VA POLY never does, VA MONO
     // only while GLD is moving it -- so most control steps would recompute a semitones() and two
@@ -427,6 +460,7 @@ private:
     // position ramps across the slice instead of stepping (-1: a new note, no ramp).
     void render_wave(const VaSettings &s, float *work, int n, float fenv, float level2);
     uint32_t wave_phase1_ = 0, wave_phase2_ = 0;
+    uint32_t wave_sub1_ = 0, wave_sub2_ = 0;   // SFM: the two readers' modulators' phases
     float wave_pos_ = -1.0f;
 
     // SCN: the cycles run since the note started (gate_on restarts it unless the note slid), the
@@ -469,6 +503,10 @@ public:
     void set_pitch_mod(float semis) override {
         pitch_mod_ = semis;
         settings_.pitch_mod = semis;
+    }
+    void set_pos_mod(float counts) override {
+        pos_mod_ = wave_ ? counts * va_wave_position_per_count() : 0.0f;
+        settings_.position = pos_mod_ != 0.0f ? pos_base_ + pos_mod_ : pos_base_;
     }
     void set_tick_frames(float frames) override;
 
@@ -521,6 +559,8 @@ private:
 
     float glide_s_ = 0.0f;              // GLD, for the accessor
     float pitch_mod_ = 0.0f;            // the LFO on TUN, kept across prepare
+    float pos_mod_ = 0.0f;              // and on POS (WAVE MONO), in frames
+    float pos_base_ = 0.0f;             // the POS byte's own position, as prepare made it
     float tick_frames_ = 0.0f;          // frames a clock tick, for a synced SCN SPD
     bool wave_ = false;                 // WAVE MONO
     bool first_note_ = true;            // nothing to glide from yet

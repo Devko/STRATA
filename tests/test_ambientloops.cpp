@@ -253,6 +253,7 @@ TEST(ambientloops_the_hall_in_passes_is_bit_exact_against_the_frame_loop) {
         h[k].lfo_c = 1.0f;
         h[k].shimmer_phase = 0.3f;
         h[k].shimmer_out = 0.1f;
+        h[k].tone_y = -0.2f;
         for (int j = 0; j < STRATA_HALL_LINES; j++) {
             h[k].length[j] = lengths[j];
             h[k].damp[j] = 0.01f * float(j);
@@ -261,8 +262,13 @@ TEST(ambientloops_the_hall_in_passes_is_bit_exact_against_the_frame_loop) {
     strata_hall_block b{};
     const int diffuse[STRATA_HALL_DIFFUSERS] = {241, 347, 461, 587};
     for (int j = 0; j < STRATA_HALL_DIFFUSERS; j++) b.diffuse_len[j] = diffuse[j];
-    for (int j = 0; j < STRATA_HALL_LINES; j++) b.gain[j] = 0.95f - 0.02f * float(j);
+    for (int j = 0; j < STRATA_HALL_LINES; j++) {
+        b.gain[j] = 0.55f - 0.02f * float(j);
+        b.gain_hi[j] = 0.4f - 0.01f * float(j);
+    }
     b.damping = 0.6f;
+    b.tone = 0.7f;
+    b.tone_keep = 0.3f;
     b.mod = 40.0f;
     b.rot_c = 0.99999f;
     b.rot_s = 0.0044721f;

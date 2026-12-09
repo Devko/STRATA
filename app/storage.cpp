@@ -2749,6 +2749,9 @@ bool Storage::load_file(int index, int32_t got) {
     Project &project = engine_->project_for_load();
 
     if (index == kFileProject) {
+        // The pages' generation of this project's files, until KIT.BIN says otherwise
+        // (kit_read): scenes, macros and step locks follow it (kit_page_upgrade).
+        load_pages_ = kKitPagesWritten;
         if (got < 0) {
             finish_job(enaga::files::error_name(got));
             return false;
@@ -2766,7 +2769,7 @@ bool Storage::load_file(int index, int32_t got) {
             error_ = enaga::files::error_name(got);
             return true;
         }
-        const SerializeResult res = kit_read(project.kit, file_, uint32_t(got));
+        const SerializeResult res = kit_read(project.kit, file_, uint32_t(got), &load_pages_);
         if (res != SerializeResult::ok) error_ = serialize_result_name(res);
         return true;
     }
@@ -2784,6 +2787,10 @@ bool Storage::load_file(int index, int32_t got) {
                                                  engine_->macros_for_load(), file_,
                                                  uint32_t(got));
         if (res != SerializeResult::ok) error_ = serialize_result_name(res);
+        if (res == SerializeResult::ok) {
+            perform_pages_upgrade(engine_->scenes_for_load(), engine_->macros_for_load(),
+                                  project.kit, load_pages_);
+        }
         engine_->performance_changed();
         return true;
     }
@@ -2801,6 +2808,7 @@ bool Storage::load_file(int index, int32_t got) {
         }
         int refused = 0;
         const SerializeResult res = bank_read(project, bank, file_, uint32_t(got), &refused);
+        if (res == SerializeResult::ok) bank_pages_upgrade(project, bank, load_pages_);
         if (res != SerializeResult::ok) {
             error_ = serialize_result_name(res);
         } else if (refused > 0) {

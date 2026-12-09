@@ -705,3 +705,205 @@ TEST(fm_index_cap_counts_the_waves_harmonics) {
     // The default is the sine's.
     CHECK(fm_index_cap(0, f, 0.0f, 1.0f, 1.0f) == sine);
 }
+
+TEST(fm_a_note_re_struck_while_it_sounds_does_not_step_its_index) {
+    // A pad with an attack, held, re-struck in place (a repeated note, a common tone held across
+    // two chords: the machine retriggers a sounding voice of the same note). The amplitude
+    // carries on from its level; the index used to restart from nothing with no ramp, a step in
+    // the modulation under a sounding carrier: a click, as loud as the note itself on a bright
+    // held pad (engine review 2026-12-09). No sample-to-sample step around the re-strike may be
+    // more than half again the largest in the 100 ms before it.
+    TrackParams p = fm_params();
+    p.set(0, 5 * 16);            // ALG 6: one modulator under three carriers
+    p.set(1, 24);                // RAT 1
+    p.set(2, 100);               // IDX
+    p.set(9, 110);               // IEN
+    p.set(kOscFirst + 1, 64);    // FIN 0
+    p.set(kAsrFirst + 0, 90);    // ATK: a swell
+    p.set(kAsrFirst + 1, 127);   // SUS: held
+    p.set(kAsrFirst + 3, 127);   // FSU: the index held too
+    const FmSettings s = FmSettings::make(p, kRate, 1.0f / kRate);
+    FmVoice v;
+    v.reset();
+    v.set_note(53.0f, 100.0f / 127.0f);
+    v.gate_on();
+    static float out[96000];
+    for (float &x : out) x = 0.0f;
+    render(v, s, out, 48000);
+    CHECK(v.sounding());
+    v.set_note(53.0f, 100.0f / 127.0f);
+    v.gate_on();
+    render(v, s, out + 48000, 48000);
+    float before = 0.0f, at = 0.0f;
+    for (int i = 48000 - 4800; i < 48000 - 16; i++) {
+        const float d = std::fabs(out[i] - out[i - 1]);
+        before = d > before ? d : before;
+    }
+    for (int i = 48000 - 16; i < 48000 + 480; i++) {
+        const float d = std::fabs(out[i] - out[i - 1]);
+        at = d > at ? d : at;
+    }
+    CHECK(before > 0.0f);
+    CHECK(at < 1.5f * before);
+}
+
+TEST(fm_a_level_change_under_a_sounding_note_ramps_across_a_slice) {
+    // LVL moved between two slices of a held note (a knob turn, a scene, or the track LFO, which
+    // moves the byte once a block): the voice's level must ramp there across the next slice, as
+    // the VA voice's gain does, not step. A step under a sounding note is a click, and the LFO's
+    // run of them a zipper at the block rate (-37 to -47 dB under a tremolo; engine review
+    // 2026-12-09).
+    TrackParams p = fm_params();
+    p.set(8, 127);                       // DEC long: the envelope all but still over the test
+    p.set(kAsrFirst + 1, 127);           // SUS: held
+    const FmSettings loud = FmSettings::make(p, kRate, 1.0f / kRate);
+    p.set(11, 40);
+    const FmSettings quiet = FmSettings::make(p, kRate, 1.0f / kRate);
+    const int n = FmVoice::kControl;
+    static float a[4 * FmVoice::kControl], b[4 * FmVoice::kControl];
+    float env[FmVoice::kControl];
+    // `a` holds LVL 127 throughout; `b` drops to 40 after two slices.
+    FmVoice va, vb;
+    for (FmVoice *v : {&va, &vb}) {
+        v->reset();
+        v->set_note(57.0f, 100.0f / 127.0f);
+        v->gate_on();
+    }
+    for (float &x : a) x = 0.0f;
+    for (float &x : b) x = 0.0f;
+    for (int k = 0; k < 4; k++) {
+        va.run(loud, a + k * n, n, env);
+        vb.run(k < 2 ? loud : quiet, b + k * n, n, env);
+    }
+    for (int i = 0; i < 2 * n; i++) CHECK(a[i] == b[i]);   // the same note until the turn
+    const float drop = quiet.out_gain / loud.out_gain;      // about 0.1
+    // The first sample after the turn is still near the old level, the slice's last at the new.
+    const int first = 2 * n, last = 3 * n - 1;
+    CHECK(std::fabs(a[first]) > 1e-3f && std::fabs(a[last]) > 1e-3f);
+    CHECK(b[first] / a[first] > 1.0f - 0.15f * (1.0f - drop));
+    CHECK_NEAR(b[last] / a[last], drop, 1e-3f);
+    // And it stays there.
+    for (int i = 3 * n; i < 4 * n; i++) {
+        if (std::fabs(a[i]) > 1e-3f) CHECK_NEAR(b[i] / a[i], drop, 1e-3f);
+    }
+}
+
+TEST(fm_detune_spreads_either_side_of_the_note_on_the_algorithms_with_two_carrier_halves) {
+    // DET pulls operators 3 and 4 sharp. On the two pairs (5), and on 6 to 8 where operator 3
+    // or 4 is a carrier beside 1 or 2, the ear hears the beating mix at its mean, so a voice
+    // that only pulls one side sharp sits sharp of the note: 12.5 cents at DET 127 on the
+    // pairs, enough to beat against an in-tune bass (engine review 2026-12-09). The note's
+    // power-weighted mean frequency is the note, within a cent, on every algorithm.
+    constexpr int det = kAsrFirst + kAsrParams;   // the OSC page's first byte, DET
+    for (int alg = 0; alg < kFmAlgorithms; alg++) {
+      for (uint8_t rat : {uint8_t(16), uint8_t(40)}) {   // RAT 1, and 2: off the note
+        TrackParams p = fm_params();
+        p.set(0, uint8_t(alg * 16 + 8));
+        p.set(8, 127);                  // DEC long
+        p.set(kAsrFirst + 1, 127);      // SUS: held
+        p.v[det] = 127;
+        p.v[det + 1] = 64;              // FIN 0
+        p.set(1, rat);                  // RAT 1: on 6 to 8 operators 2 and 4 sound at the note too
+        const FmSettings s = FmSettings::make(p, kRate, 1.0f / kRate);
+        FmVoice v;
+        v.reset();
+        v.set_note(69.0f, 100.0f / 127.0f);
+        v.gate_on();
+        static float out[96000];
+        for (float &x : out) x = 0.0f;
+        render(v, s, out, 96000);
+        // Power over 420-460 Hz in quarter-hertz bins, from 0.5 s on (past the attack).
+        double sum = 0.0, weighted = 0.0;
+        for (int k = 0; k <= 160; k++) {
+            const double hz = 420.0 + 0.25 * k;
+            const double a = harmonic(out + 24000, 72000, hz);
+            sum += a * a;
+            weighted += a * a * hz;
+        }
+        const double cents = 1200.0 * std::log2(weighted / sum / 440.0);
+        if (std::fabs(cents) >= 1.0) std::printf("    alg %d rat %d: %.2f cents\n", alg + 1, rat, cents);
+        CHECK(std::fabs(cents) < 1.0);
+      }
+    }
+}
+
+TEST(fm_every_algorithm_at_full_index_keeps_its_folds_under_5k_down) {
+    // The cap held the stack (ALG 1) to its claim, but the limit it was measured on let a plain
+    // pair fold tones 2-8 dB under the loudest harmonic below 5 kHz at RAT 3-14 and full IDX,
+    // and the branched chains 19-24 dB (engine review 2026-12-09). On A3, A4 and A5 at IDX
+    // 127, RAT 1, 3 and 7, every modulating algorithm's strongest fold under 5 kHz is 35 dB or
+    // more under its loudest harmonic. 4,800 frames: every harmonic of A3-A5 lands on a bin.
+    static float out[9600];
+    for (int alg = 0; alg < 7; alg++) {
+        for (uint8_t rat : {uint8_t(20), uint8_t(56), uint8_t(100)}) {   // RAT 1, 3, 7
+            for (int note : {57, 69, 81}) {
+                TrackParams p = fm_params();
+                p.set(0, uint8_t(alg * 16 + 8));
+                p.set(1, rat);
+                p.set(2, 127);
+                p.set(kAsrFirst + 1, 127);   // SUS: hold
+                p.set(kOscFirst + 1, 64);    // FIN 0
+                const FmSettings s = FmSettings::make(p, kRate, 1.0f / kRate);
+                FmVoice v;
+                v.reset();
+                v.set_note(float(note), 1.0f);
+                v.gate_on();
+                for (float &x : out) x = 0.0f;
+                render(v, s, out, 9600);
+                const float *x = out + 4800;
+                const int step = note == 57 ? 22 : note == 69 ? 44 : 88;   // the note's bins
+                double harm = 0.0, fold = 0.0;
+                for (int bin = 1; bin <= 500; bin++) {
+                    double re = 0.0, im = 0.0;
+                    for (int i = 0; i < 4800; i++) {
+                        const double w = 2.0 * M_PI * bin * i / 4800.0;
+                        re += x[i] * std::cos(w);
+                        im += x[i] * std::sin(w);
+                    }
+                    const double e = re * re + im * im;
+                    if (bin % step == 0) harm = e > harm ? e : harm;
+                    else fold = e > fold ? e : fold;
+                }
+                const double db = 10.0 * std::log10(fold / harm + 1e-30);
+                if (db >= -45.0) std::printf("    alg %d rat %d note %d: fold %.1f dB\n", alg + 1, rat, note, db);
+                CHECK(db < -35.0);
+            }
+        }
+    }
+}
+
+TEST(fm_rt4_and_dc4_at_0_are_the_machine_as_it_was_and_up_give_op4_its_own_ratio_and_decay) {
+    // The engine review of 2026-12-09. The two-pair algorithm with operator 4 at 14:1 and its
+    // index falling fast: a tine over the body pair. At 0 both knobs leave every byte of the
+    // output as it was (the golden renders, which play them at 0, pin that).
+    TrackParams p = fm_params();
+    p.set(0, 4 * 16);            // ALG 5
+    p.set(1, 24);                // RAT 1
+    p.set(2, 95);                // IDX
+    p.set(8, 110);               // DEC: a long ring
+    p.set(9, 127);               // IEN: the index falls away
+    p.set(kOscFirst + 1, 64);    // FIN 0
+    const FmSettings s0 = FmSettings::make(p, kRate, 1.0f / kRate);
+    CHECK(s0.ratio[3] == s0.ratio[1]);
+    CHECK(s0.index_b == 1.0f);
+    p.set(kScnFirst + 2, 127);   // RT4 14
+    p.set(kScnFirst + 3, 64);    // DC4: about a sixth of the shared index decay
+    const FmSettings s1 = FmSettings::make(p, kRate, 1.0f / kRate);
+    CHECK(s1.ratio[3] == 14.0f);
+    CHECK_NEAR(s1.index_b, 1.0f / 14.0f, 1e-6f);   // the same deviation as operator 2's
+    FmVoice v;
+    v.reset();
+    v.set_note(60.0f, 1.0f);
+    v.gate_on();
+    static float out[48000];
+    for (float &x : out) x = 0.0f;
+    render(v, s1, out, 48000);
+    // The tine's sidebands (13 and 15 times the note) strike, then fall long before the body's.
+    const double f0 = 261.6256;
+    const double tine_early = harmonic(out, 2400, 13.0 * f0);
+    const double tine_late = harmonic(out + 14400, 4800, 13.0 * f0);
+    const double body_late = harmonic(out + 14400, 4800, 2.0 * f0);
+    CHECK(tine_early > 0.002);
+    CHECK(tine_late < 0.01 * tine_early);
+    CHECK(body_late > 10.0 * tine_late);
+}

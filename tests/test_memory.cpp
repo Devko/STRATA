@@ -280,12 +280,20 @@ TEST(memory_wave_tables_are_built_only_when_a_track_sounds_one_and_allocate_noth
     g_engine.commands().post(command);
     for (float &x : out) x = 0.0f;
     g_engine.process(nullptr, out, uint32_t(ENAGA_BLOCK_FRAMES));
+    // The table the track sounds comes first, then the rest of the library in the background
+    // (Engine::step_waves), every table in a slot of its own, still allocating nothing.
+    const int table = va_wave_table(g_engine.sounding(6).get(0));
     int pieces = 0;
-    while (g_engine.step_waves() && pieces <= WaveLibrary::kMostSteps) pieces++;
-    g_counting = false;
-    CHECK_EQ(g_allocations, 0);
+    while (!g_engine.waves().resident(table) && g_engine.step_waves() &&
+           pieces <= WaveLibrary::kMostSteps) {
+        pieces++;
+    }
     CHECK(pieces >= 1 + WaveLibrary::kStoreSteps && pieces <= WaveLibrary::kMostSteps);
     CHECK_EQ(g_engine.waves().builds(), 1);
-    const int table = va_wave_table(g_engine.sounding(6).get(0));
     CHECK(g_engine.waves().resident(table));
+    while (g_engine.step_waves() && pieces <= kWaveTables * WaveLibrary::kMostSteps) pieces++;
+    g_counting = false;
+    CHECK_EQ(g_allocations, 0);
+    CHECK_EQ(g_engine.waves().builds(), kWaveTables);
+    for (int t = 0; t < kWaveTables; t++) CHECK(g_engine.waves().resident(t));
 }

@@ -60,10 +60,14 @@ constexpr float kTransientTau = 0.005f;
 // noise would still add is under 3e-6 of full scale per unit of CLK, -110 dB, under the last
 // bit of a 16-bit file. About 64 ms after the hit at tau = 5 ms; the body rings on far longer.
 constexpr float kTransientFloor = 3.0e-6f;
-// PNCH (kick.hpp). KNK at the top adds 15 x f0 to the increment at the hit: with TUN's 49 Hz the
-// knock starts near 780 Hz, the top of the references' 250 Hz-1 kHz punch. Its time constant
-// runs 1-16 ms (KND), against FMD's 8-128 ms: the knock is over before the body's sweep is.
-constexpr float kKnockMax = 15.0f;
+// PNCH (kick.hpp). KNK at the top adds 30 x f0 to the increment at the hit: with TUN's 49 Hz the
+// knock starts near 1.5 kHz, where the library's techno kicks start their pitched click (KRMB:
+// 3.6 kHz falling to 290 Hz in 6 ms). It was 15 (780 Hz) until the engine review of 2026-12-09
+// measured the factory kick's attack 5-10 dB short of them at 1-2 kHz; a kit, scene, lock or
+// sound from before it opens with KNK halved (kKitPagesKnockWide, core/project.hpp), so it
+// knocks as it did. Its time constant runs 1-16 ms (KND), against FMD's 8-128 ms: the knock is
+// over before the body's sweep is.
+constexpr float kKnockMax = 30.0f;
 constexpr float kKnockTauLow = 0.001f;
 constexpr float kKnockTauOctaves = 4.0f;
 // The tick: noise high-passed at 3 kHz under a 1.5 ms envelope, kTickGain at TCK's top, set by
@@ -293,6 +297,12 @@ void Kick::trigger(const Trig &trig) {
         v.fade_step = kFadeStep;
         v.gain = 1.0f;
     }
+    // A voice a slow CHK is already fading (up to 60 ms): the new hit waits no longer than the
+    // declick, so a ratchet or flam faster than the choke still lands on its frames.
+    if (v.fade > int(trig.frame) + kFadeFrames) {
+        v.fade = int(trig.frame) + kFadeFrames;
+        v.fade_step = v.gain * reciprocal(float(v.fade));
+    }
     v.next = trig;
     v.wait = int(trig.frame);
     if (v.wait < v.fade) v.wait = v.fade;
@@ -310,10 +320,6 @@ void Kick::kill_all() {
         v.pending = false;
         v.wait = 0;
         silence(v);
-        // HLD's body is not on the envelope silence() kills: it would ring under the next hit.
-        v.held = false;
-        v.hold_level = 0.0f;
-        v.hold_left = 0;
     }
     // And the swells beside the voices: TAIL's rumble and the TAPS run.
     rumble_slow_ = rumble_fast_ = 0.0f;
@@ -423,6 +429,12 @@ void Kick::start(Voice &v) {
 void Kick::silence(Voice &v) {
     v.amp.kill();
     v.transient.kill();
+    // HLD's body is not on the envelope above: left as it was, a voice that a choke or a steal
+    // faded to zero came straight back at full gain once its fade ended, and rang under the next
+    // hit (HEAVY and FAT, at -7 and -10 dB).
+    v.held = false;
+    v.hold_level = 0.0f;
+    v.hold_left = 0;
     v.hold = 0;
     v.gate = 0;
     v.fade = 0;

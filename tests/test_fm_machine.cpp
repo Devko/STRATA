@@ -306,8 +306,10 @@ TEST(fm_machine_epiano_strikes_bright_and_mellows) {
     const int w = int(0.03f * kRate);
     const double strike = brightness(g_out, w);
     const double ring = brightness(g_out + int(0.3f * kRate), w);
-    // Before: 0.0051 against 0.0014, a strike only 3.6x the ring. Now 0.020 against 0.0014.
-    CHECK(strike > 8.0 * ring);
+    // Before: 0.0051 against 0.0014, a strike only 3.6x the ring. Then 0.020 against 0.0014; with
+    // ISU 15 (engine review, 2026-12-09) the ring keeps a little of the index, its bell, and
+    // reads 0.0028: the strike 7.5x the ring, still twice the old dull piano's contrast.
+    CHECK(strike > 6.0 * ring);
     CHECK(strike > 0.01);
 }
 
@@ -335,6 +337,8 @@ TEST(fm_machine_plays_its_rest_patch_before_the_first_prepare) {
     rest.set(kOscFirst + 2, 0);
     rest.set(kOscFirst + 3, 0);
     rest.set(kScnFirst, 0);                              // WAV: the sine
+    rest.set(kScnFirst + 2, 0);                          // RT4: RAT's
+    rest.set(kScnFirst + 3, 0);                          // DC4: the shared decay
     for (int pass = 0; pass < 2; pass++) {
         g_fm.init(kRate);
         if (pass == 1) g_fm.prepare(rest);

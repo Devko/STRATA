@@ -82,6 +82,10 @@ using enaga::dsp::clamp;
 constexpr float kKeyTrack = 0.75f;
 
 constexpr float kDetuneSemis = 0.25f;
+// DRF's voice cards (dsp/va.cpp, kDriftMax): each voice's cutoff a fixed fraction off the knob's,
+// its own, up to 30% at DRF 127 (12% at 50, two semitones either way). The voices of a chord then
+// sound like six slightly different boards rather than one copied six times.
+constexpr float kCutSpreadMax = 0.30f;
 
 // Per-slot offsets, in units of DET. Slot 0 is exactly in tune, because the allocator hands out
 // free voices in order and so a single note -- a melody on this machine, or the root of a
@@ -169,7 +173,10 @@ void VaPoly::prepare(const TrackParams &params) {
     // share it, so less than the mono, and WAVE POLY's tables carry their own brightness.
     settings_.vel_cut_semis = wave_ ? 14.0f : 18.0f;
     settings_.pitch_mod = pitch_mod_;
+    pos_base_ = settings_.position;
+    if (pos_mod_ != 0.0f) settings_.position = pos_base_ + pos_mod_;
     settings_.key_track = kKeyTrack;
+    settings_.cut_spread = wave_ ? 0.0f : kCutSpreadMax * params.unit(kScnFirst);
 
     // Everything in the filter cache was derived from the settings that have just been replaced,
     // so it goes with them. This is the ONE thing that has to happen for a stale coefficient to
@@ -382,7 +389,7 @@ void VaPoly::render_add_stereo(float *left, float *right, int frames) {
 const char *VaPoly::param_name(int index) const {
     static const char *const wave[kParams] = {
         "TBL", "POS", "CUT", "RES",      // SRC: the wavetable and the filter (LP24)
-        "FDE", "TON", "SAT", "---",      // filter decay, and the chain's TON and SAT (D8)
+        "FDE", "TON", "SAT", "SFM",      // filter decay, the chain's TON and SAT (D8), FM from the sub
         "DEC", "ENV", "MOT", "LVL",      // AMP: MOT, the filter envelope moving POS
         "---", "---", "---", "---",
     };

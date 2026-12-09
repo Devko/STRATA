@@ -662,6 +662,49 @@ TEST(lfo_one_shot_is_an_envelope_on_each_note) {
     lfo(LfoWave::saw, 63, 0, kDest);
 }
 
+TEST(lfo_on_pos_glides_through_a_wave_machines_frames) {
+    // An LFO on a WAVE machine's POS moved only the byte: the position went in whole counts, an
+    // eighth of a frame each, and a slow sweep across contrasting frames (SYNC, DIGITAL, PWM)
+    // buzzed at the rate the byte stepped. The byte still moves as it did -- the screen, the
+    // memo and the slots read it -- and the machine is handed the rest of the count, so the
+    // voices read the LFO's own position.
+    Engine &engine = fresh();
+    constexpr int kWave = 5;
+    constexpr int kPos = 1;
+    post(Cmd::set_machine, kWave, 0, uint8_t(MachineId::wave_mono));
+    post(Cmd::set_param, kWave, 0, uint8_t(kPos), 64);
+    post(Cmd::set_param, kWave, 0, 8, 127);          // DEC: a note that outlasts the loop below
+    post(Cmd::set_param, kWave, 0, uint8_t(kLfoWave), lfo_wave_byte(LfoWave::sine));
+    post(Cmd::set_param, kWave, 0, uint8_t(kLfoRate), 20);
+    post(Cmd::set_param, kWave, 0, uint8_t(kLfoDepth), 100);
+    post(Cmd::set_param, kWave, 0, uint8_t(kLfoDest), lfo_dest_byte(kPos));
+    post(Cmd::trigger_note, kWave, 0, 48, 100);      // a sounding voice: an idle machine is not prepared
+    pump(4);
+    CHECK_EQ(int(engine.machine_id(kWave)), int(MachineId::wave_mono));
+    const auto *wave = static_cast<const VaMono *>(engine.machine(kWave));
+    int off_grid = 0;
+    for (int i = 0; i < 200; i++) {
+        pump();
+        const float value = engine.lfo_value(kWave);
+        const uint8_t byte = engine.sounding(kWave).v[kPos];
+        CHECK_EQ(int(byte), int(lfo_apply(64, value, 100)));   // the byte as it always moved
+        float exact = 64.0f + value * 100.0f * (64.0f / 127.0f);
+        exact = exact < 0.0f ? 0.0f : (exact > 127.0f ? 127.0f : exact);
+        // The voices' position is the LFO's, not the byte's.
+        CHECK_NEAR(wave->settings().position, exact * (15.0f / 127.0f), 1e-4f);
+        if (wave->settings().position != va_wave_position(byte)) off_grid++;
+    }
+    CHECK(off_grid > 150);
+
+    // Off: back on the byte, to the bit.
+    post(Cmd::set_param, kWave, 0, uint8_t(kLfoDepth), 0);
+    post(Cmd::trigger_note, kWave, 0, 48, 100);
+    pump(2);
+    CHECK_EQ(wave->settings().position, va_wave_position(64));
+    post(Cmd::set_param, kWave, 0, uint8_t(kLfoDest), 0);
+    pump();
+}
+
 TEST(lfo_on_tune_glides_on_a_synth_and_steps_the_byte_elsewhere) {
     Engine &engine = fresh();
     constexpr int kVa = 5;                           // VA MONO in the rig's kit

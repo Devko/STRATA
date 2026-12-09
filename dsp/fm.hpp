@@ -83,6 +83,12 @@ float fm_wave_band(int wave);
 // times their frequency wide before any modulation.
 float fm_index_cap(int algorithm, const float f[4], float feedback, float limit,
                    float wave_band = 1.0f);
+// The same for one pair of the two-pair algorithm (5) alone: pair 0 is 2 > 1, pair 1 is 4 > 3.
+// With RT4 the pairs sit at different ratios and each takes its own cap.
+float fm_pair_cap(int pair, const float f[4], float feedback, float limit, float wave_band = 1.0f);
+// RT4 (OPS knob C, slot 42): operator 4's own ratio. 0 is "RAT's" (the ratio it always had);
+// past it, twelve ratios in zones (0.5 1 1.41 2 3 3.5 4 5 7 9 11 14).
+float fm_ratio_b(uint8_t value);
 
 struct FmSettings {
     // Reads SRC 0-3, AMP 8-11, the ASR page, the OSC page and the first SCN slot (WAV). Control rate, once per block.
@@ -90,6 +96,15 @@ struct FmSettings {
 
     enaga::dsp::EnvelopeShape amp_shape{};
     enaga::dsp::EnvelopeShape index_shape{};   // stepped once per control slice
+    // DC4 (OPS knob D, slot 43; the engine review of 2026-12-09): operator 4's index envelope,
+    // its decay up to 32 times shorter. With DC4 at 0 it is index_shape itself, so the two
+    // envelopes step to the same values bit for bit.
+    enaga::dsp::EnvelopeShape index_b_shape{};
+    // Operator 4's index against the others': 1 at RT4 0, else RAT / RT4 (the same frequency
+    // deviation: a modulator twice as high gets half the index, so its band stays the width IDX
+    // sets and a 14:1 tine is a ding, not a wall of sidebands).
+    float index_b = 1.0f;
+    bool split_pairs = false;     // RT4 up on the two-pair algorithm: each pair its own cap
     int algorithm = 0;
     int wave = 0;                 // WAV, the modulator pair's table
     float accent_index = 0.0f;    // ACC, 0-1: how far an accent lifts the index (x2 at 1)
@@ -126,6 +141,7 @@ public:
     void gate_off() {
         amp_.gate_off();
         index_env_.gate_off();
+        index_env_b_.gate_off();
     }
     bool released() const { return amp_.stage() == enaga::dsp::Envelope::release; }
     bool sounding() const {
@@ -148,7 +164,7 @@ public:
     float last_index(int op) const { return op >= 2 && op <= 4 ? index_[op - 2] : 0.0f; }
 
 private:
-    enaga::dsp::Envelope amp_, index_env_;
+    enaga::dsp::Envelope amp_, index_env_, index_env_b_;
     strata_fm_state state_{};
     float note_ = 60.0f;
     float velocity_ = 1.0f;
@@ -158,6 +174,8 @@ private:
     // fm_index_cap for the note and settings it was computed for: recomputed only when one of
     // them moves, which is a note start or a knob turn, not every slice.
     float cap_ = 0.0f;
+    float cap_b_ = 0.0f;          // operator 4's links' (cap_ unless split_pairs)
+    bool cap_split_ = false;
     float cap_note_ = -1.0f;
     float cap_ratio_[4] = {};
     float cap_feedback_ = -1.0f;
@@ -166,10 +184,14 @@ private:
     int cap_wave_ = -1;
     int wave_ = 0;            // the table this note reads: WAV, or the sine where WAV would fold
     int wave_asked_ = -1;
-    bool fresh_ = true;       // the first slice of a note: no ramp from the last note's index
+    bool fresh_ = true;       // the first slice of a note from silence: no ramp from the last index
+    bool new_note_ = true;    // a gate_on since the last slice: WAV is chosen for the note again
     int choke_left_ = 0;
     float choke_step_ = 0.0f;
     float choke_gain_ = 1.0f;
+    // The output level the last slice ended on (LVL, velocity, accent), so a change of it ramps
+    // across the next slice instead of stepping: -1 when the voice starts from silence.
+    float level_ = -1.0f;
 };
 
 }  // namespace strata

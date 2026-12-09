@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # GRAIN emulator scenario: track 8 (the factory SAMPLE track) is switched to GRAIN on keys alone,
 # which loads the CLOUD sound (core/sounds.cpp, machine_defaults_apply); OK in EDIT then opens
-# GRAIN's SOUNDS list (on GRAIN, OK in MACHINE is the sample browser), PAD and SHIMMR load while
-# the beat plays, and the beat keeps running inside the load target with no overruns. SHIMMR is
-# the costliest preset: dense, long grains, half of them read at twice the rate.
+# GRAIN's SOUNDS list (on GRAIN, OK in MACHINE is the sample browser), PAD and UNDER load while
+# the beat plays, and the beat keeps running inside the load target with no overruns. UNDER is
+# SHIMMR, the costliest preset (dense, long grains, a third of them moved), with INT DARK: its
+# share a fourth and an octave down in turn. A grain costs the same at any step.
 #
 # Observable through Enaga's log: `mch 8 GRN` for the switch, `scr SOUNDS` and `snd <name>` for
 # the list (app/app.hpp).
@@ -11,11 +12,12 @@
 # Keys (third_party/enaga/include/enaga/abi.h): F5 = 22 PLAY, F8 = 28 EDIT, F1 = 19 FUNC,
 # OK = 23, DOWN = 25, CLR = 30. EDIT's DOWN walks the track (seven presses: track 1 -> 8);
 # F1+F8 opens MACHINE, whose DOWN walks the machine list (SMP 4 -> GRN 5: one press). The list
-# opens on CLOUD, the sound the switch loaded; DOWN, OK loads PAD; DOWN twice, OK loads SHIMMR.
+# opens on CLOUD, the sound the switch loaded; DOWN, OK loads PAD; DOWN three times (FREEZE,
+# SHIMMR, UNDER), OK loads UNDER.
 # The first press comes late: the panel link is not streaming in the first ~200 M cycles.
 #
 # --wide (tests/scenario_grainwide.sh) goes on to MIXER's WID 5-8 and pushes D: track 8's WID
-# steps to 48, logged as `T8 WIDTH 48`, and SHIMMR's grains each take a place between the
+# steps to 48, logged as `T8 WIDTH 48`, and UNDER's grains each take a place between the
 # speakers, through the stereo insert chain. Its peak against this scenario's is what a wide
 # cloud costs (docs/BUDGET.md). F7 = 21 MIXER, SELECT_RIGHT = 9 (six presses: TRK 5-8, DCK 1-4,
 # DCK 5-8, DUCK, WID 1-4, WID 5-8), PUSH_D = 3.
@@ -56,7 +58,7 @@ if [ "$WIDE" -eq 1 ]; then
     wide+=(--key 3@1420000000)
 fi
 
-echo "running the emulator for $CYCLES cycles: play, track 8 to GRN, SOUNDS, PAD, SHIMMR ..."
+echo "running the emulator for $CYCLES cycles: play, track 8 to GRN, SOUNDS, PAD, UNDER ..."
 python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
     --key 22@300000000 \
     --key 28@340000000 \
@@ -67,7 +69,7 @@ python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
     --key 28@680000000 \
     --key 23@720000000 \
     --key 25@760000000 --key 23@800000000 \
-    --key 25@840000000 --key 25@880000000 --key 23@920000000 \
+    --key 25@840000000 --key 25@865000000 --key 25@890000000 --key 23@920000000 \
     --key 30@960000000 \
     "${wide[@]}" \
     > "$LOG" 2>&1 || {
@@ -111,7 +113,7 @@ check("run int" in log or len(log) == 16, "the transport started", f"log={log}")
 check("mch 8 GRN" in log, "track 8 reached GRAIN", f"log={log}")
 check("scr SOUNDS" in log, "OK in EDIT opened GRAIN's SOUNDS", f"log={log}")
 loads = [line for line in log if line.startswith("snd ")]
-check(loads == ["snd PAD", "snd SHIMMR"], "PAD, then SHIMMR loaded in order", f"lines={loads}")
+check(loads == ["snd PAD", "snd UNDER"], "PAD, then UNDER loaded in order", f"lines={loads}")
 screens = [line for line in log if line.startswith("scr ")]
 if os.environ.get("WIDE") == "1":
     check("scr EDIT" in " ".join(screens), "CLR went back to EDIT", f"screens={screens}")

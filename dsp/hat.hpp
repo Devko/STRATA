@@ -144,6 +144,11 @@ private:
     float base_hz_ = kNominalHz;              // TUN
     float ratio_[kOscillators] = {};          // DTN, applied to kRatio
     float noisiness_ = 0.0f;                  // NOI
+    // AIR (the SCN slots' first, on a page of its own): the share of NOI's noise that joins after
+    // the band-pass instead of before it. 0 is the hat as it was, bit for bit.
+    float air_ = 0.0f;
+    float noise_before_ = 0.0f;               // NOI x (1 - AIR): crossfaded in ahead of the band
+    float noise_after_ = 0.0f;                // NOI^2 x AIR: of kAirNoise x the noise, behind it
     float sample_hold_ratio_ = 32.0f;         // 16 + 16 * (1 - NOI)
     float decay_ = 0.5f;                      // DEC, for the trigger level
     float out_gain_ = 0.25f;                  // LVL
@@ -162,6 +167,7 @@ private:
 
     float mix_[kBlock] = {};
     float env_[kBlock] = {};
+    float noise_[kBlock] = {};   // AIR up: the clocked noise, apart from the squares
 };
 
 }  // namespace strata

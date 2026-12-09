@@ -595,7 +595,7 @@ constexpr Text kMixer[kHelpMixerPages] = {
                     "SEND  EDIT FX SNB", nullptr}},
     {"MIXER REV+:", {"A TYP ROOM OR HALL", "B SIZ SIZE", "C MOD SWEEP", "D SHM SHIMMER",
                      "PUSH A  FLIPS TYP", nullptr}},
-    {"MIXER ROUTE:", {"A PNG PING-PONG", "B D>R DELAY TO REVERB", "C LCT LONG LOW CUT",
+    {"MIXER ROUTE:", {"A PNG PING-PONG", "B D>R DELAY TO REVERB", "C LCT DELAY LOW CUT",
                       "D RDK REVERB DUCK", "RUMBLE: KICK IN REV", nullptr}},
     {"MIXER CHO 1-4:", {"A-D  CHORUS SEND 1-4", "PUSH  OFF OR HALF", "RATE DEPTH ON CHO",
                         "SAVED IN THE KIT", nullptr}},
@@ -673,10 +673,10 @@ constexpr const char *kSampleAsrWords[4] = {"", "SUSTAIN", "RELEASE", ""};
 // KICK's PNCH page (dsp/kick.hpp): the knock, its time, the tick and the fall.
 constexpr const char *kKickPunchWords[4] = {"KNOCK", "KNOCK TIME", "TICK", "PITCH DROP"};
 // SNARE's CLAP and HAT's CYM pages (dsp/snare.hpp, dsp/hat.hpp).
-constexpr const char *kSnareClapWords[4] = {"BURSTS", "UNEVEN GAPS", "VEL > BRIGHT", ""};
+constexpr const char *kSnareClapWords[4] = {"BURSTS", "UNEVEN GAPS", "VEL > BRIGHT", "WIDE NOISE BAND"};
 constexpr const char *kHatCymWords[4] = {"TAIL LEVEL", "TAIL DECAY", "TAIL HIGH-PASS", "OPEN DECAY"};
 constexpr const char *kPercNoiseWords[4] = {"NOISE MIX", "NOISE DECAY", "NOISE COLOUR", ""};
-constexpr const char *kGrainOscWords[4] = {"SCAN SPEED", "PITCH SPRAY", "", ""};
+constexpr const char *kGrainOscWords[4] = {"SCAN SPEED", "PITCH SPRAY", "OCT INTERVAL", ""};
 // The WAVE pair's SCAN page (dsp/va.cpp, "SCN").
 constexpr const char *kScnWords[4] = {"SCAN MODE", "SCAN SPEED", "SCAN END FRAME", "SCAN CURVE"};
 constexpr int kScanHelpPage = 10;
@@ -802,6 +802,7 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
             if (machine_is_snare(place.machine)) {
                 add_row(rows, count, "ALL 0  THE OLD CLAP");
                 add_row(rows, count, "IN CLAP MODE: CLP UP");
+                add_row(rows, count, "BND  OPENS THE BAND");
                 break;
             }
             if (machine_is_hat(place.machine)) {
@@ -824,6 +825,7 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
             if (machine_is_grain(place.machine)) {
                 add_row(rows, count, "SCN 0  STILL  90 = 1X");
                 add_row(rows, count, "PSP 1-63 DET 64+ OCT");
+                add_row(rows, count, "INT UP DOWN BOTH DARK");
             } else if (machine_is_fm(place.machine)) {
                 add_row(rows, count, "DET 0  NO DETUNE");
                 add_row(rows, count, "BRT  DULLER UP HIGH");
@@ -849,6 +851,22 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
                 add_row(rows, count, "HALF NASAL  EVEN");
                 add_row(rows, count, "DBL  GLASSY");
                 add_row(rows, count, "ACC: ACCENTS BRIGHTER");
+                add_row(rows, count, "RT4 DC4: OP 4 ALONE");
+                break;
+            }
+            if (machine_reads_drift(place.machine)) {
+                add_row(rows, count, "DRF: SLOW OSC DRIFT");
+                add_row(rows, count, "DRF 50  A FEW CENTS");
+                if (place.machine == uint8_t(MachineId::va_poly)) {
+                    add_row(rows, count, "EACH VOICE OWN CUTOFF");
+                }
+                add_row(rows, count, "DRF 0  IN TUNE");
+                break;
+            }
+            if (machine_reads_air(place.machine)) {
+                add_row(rows, count, "AIR: NOISE PAST BAND");
+                add_row(rows, count, "NO WHISTLE  NOI UP");
+                add_row(rows, count, "AIR 0  THE OLD HAT");
                 break;
             }
             add_row(rows, count, "POS TO END EACH NOTE");
@@ -866,6 +884,9 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
     }
     if (page == 0 && machine_is_wave(place.machine)) add_row(rows, count, "TBL 16 TABLES  8 EACH");
     if (page == 2 && machine_is_wave(place.machine)) add_row(rows, count, "MOT 64 OFF  +UP -DOWN");
+    if (page == 2 && place.machine == uint8_t(MachineId::wave_poly)) {
+        add_row(rows, count, "SFM  SUB-OCTAVE FM");
+    }
     if (page == 0 && machine_is_fm(place.machine)) add_row(rows, count, "ALG 8 IS AN ORGAN");
     if (page == 2 && machine_is_fm(place.machine)) add_row(rows, count, "IEN 0  STEADY INDEX");
     if (page == 2 && machine_is_grain(place.machine)) add_row(rows, count, "DEC 127  HOLDS");
@@ -891,6 +912,8 @@ void edit_title(const char *screen, const HelpPlace &place, char title[kHelpChar
                        : page == 7 && machine_is_kick(place.machine)             ? "TAIL"
                        : page == kScanHelpPage && machine_is_kick(place.machine) ? "TAPS"
                        : page == kScanHelpPage && machine_is_fm(place.machine)   ? "OPS"
+                       : page == kScanHelpPage && machine_reads_drift(place.machine) ? "ANLG"
+                       : page == kScanHelpPage && machine_reads_air(place.machine) ? "AIR"
                                                                                  : kEditPageNames[page];
     Line(title).add(screen).add(" ").add(name).add(" ").add(machine_name(place.machine));
 }
@@ -1127,10 +1150,11 @@ const char *help_param_words(uint8_t machine, int index) {
         case 1:
             // A VA's or WAVE's slots 4-7 are FDE TON SAT ACC (D8); its FLTR page shows FDE with
             // CUT RES ENV (edit_slot), and the words follow the slot, not the page. ACC is the
-            // monos' alone.
+            // monos' alone; WAVE POLY's fourth is SFM, FM from the sub.
             if (machine_has_voice_filter(machine)) {
                 const bool mono = machine == uint8_t(MachineId::va_mono) ||
                                   machine == uint8_t(MachineId::wave_mono);
+                if (slot == 3 && machine == uint8_t(MachineId::wave_poly)) return "FM FROM THE SUB";
                 return slot == 3 && !mono ? "" : kVoiceFilterWords[slot];
             }
             return kFltrWords[slot];
@@ -1153,7 +1177,13 @@ const char *help_param_words(uint8_t machine, int index) {
                 static const char *const taps[4] = {"GHOST HITS", "DIVISION", "EACH TO NEXT", "GHOST LENGTH"};
                 return taps[slot];
             }
-            if (machine_is_fm(machine)) return slot == 0 ? "MODULATOR WAVE" : slot == 1 ? "ACCENT TO INDEX" : "";
+            if (machine_is_fm(machine)) {
+                static const char *const ops[4] = {"MODULATOR WAVE", "ACCENT TO INDEX", "OP 4 RATIO",
+                                                   "OP4 INDEX DECAY"};
+                return ops[slot];
+            }
+            if (machine_reads_drift(machine)) return slot == 0 ? "ANALOG DRIFT" : "";
+            if (machine_reads_air(machine)) return slot == 0 ? "NOISE ON TOP" : "";
             return machine_reads_scn(machine) ? kScnWords[slot] : "";
         case kMixHelpPage: return kMixWords[slot];
         default: return "";

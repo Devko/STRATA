@@ -12891,11 +12891,67 @@ TEST(ui_fm4s_ninth_page_is_ops_and_wav_names_its_waves) {
     pump();
     CHECK_EQ(int(app_engine().params(0).v[kScnFirst + 1]), 5);
     check_layout(app, "EDIT OPS, FM4 with ACC turned");
-    // The two free knobs do nothing.
-    const uint8_t before = app_engine().params(0).v[kScnFirst + 2];
-    app.on_encoder(2, +5);
+    // RT4 and DC4, the last two: operator 4's own ratio (RAT at 0, then the ratio it picks) and
+    // its index decay (OFF at 0, the shared one).
+    post_cmd_track_param(0, kScnFirst + 2, 0);
+    post_cmd_track_param(0, kScnFirst + 3, 0);
+    pump(4);
+    CHECK(screen_has(app, "RT4"));
+    CHECK(screen_has(app, "DC4"));
+    CHECK(screen_has(app, "RAT"));
+    app.on_encoder(2, +20);
+    app.on_encoder(3, +30);
     pump();
-    CHECK_EQ(int(app_engine().params(0).v[kScnFirst + 2]), int(before));
+    CHECK(app_engine().params(0).v[kScnFirst + 2] > 0);
+    CHECK(app_engine().params(0).v[kScnFirst + 3] > 0);
+    CHECK(!screen_has(app, "RAT"));
+    check_layout(app, "EDIT OPS, FM4 with RT4 and DC4 turned");
+    key(ENAGA_KEY_F4);
+}
+
+TEST(ui_hats_ninth_page_is_air_and_the_clap_page_has_bnd) {
+    // HAT reads the SCN page's first slot as AIR (dsp/hat.cpp): the page is AIR, OFF at 0, and
+    // the other three knobs are free. SNARE's CLAP page has BND as its fourth knob, and HAT's CYM
+    // page shows OPN as OFF or its number.
+    Strata &app = fresh();
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::hat));
+    pump(4);
+    post_cmd_track_param(0, kScnFirst, 0);
+    pump(4);
+    key(ENAGA_KEY_F8);                                // EDIT, track 1
+    goto_edit_page(app, Page::scn);
+    CHECK_EQ(UiProbe::param_page(app), int(Page::scn));
+    check_layout(app, "EDIT AIR, HAT at 0");
+    CHECK(screen_has(app, "AIR"));
+    CHECK(screen_has(app, "OFF"));
+    CHECK(screen_has(app, "AIR 0: NOISE IN THE BAND"));
+    CHECK(!screen_has(app, "NOT ON THIS MACHINE"));
+    CHECK(!screen_has(app, "SPD"));
+    app.on_encoder(0, +10);
+    pump();
+    CHECK(app_engine().params(0).v[kScnFirst] > 0);
+    CHECK(screen_has(app, "AIR  NOISE OVER THE METAL"));
+    check_layout(app, "EDIT AIR, HAT turned up");
+    // CYM: OPN reads OFF at 0 and its number above.
+    post_cmd_track_param(0, kAsrFirst + 3, 0);
+    pump(4);
+    goto_edit_page(app, Page::asr);
+    CHECK(screen_has(app, "OPN"));
+    CHECK(screen_has(app, "OFF"));
+    key(ENAGA_KEY_F4);
+
+    // SNARE: BND on the CLAP page.
+    post_track(Cmd::set_machine, 0, uint8_t(MachineId::snare));
+    pump(4);
+    post_cmd_track_param(0, kAsrFirst + 3, 0);
+    pump(4);
+    key(ENAGA_KEY_F8);
+    goto_edit_page(app, Page::asr);
+    CHECK(screen_has(app, "BND"));
+    app.on_encoder(3, +12);
+    pump();
+    CHECK(app_engine().params(0).v[kAsrFirst + 3] > 0);
+    check_layout(app, "EDIT CLAP, SNARE with BND");
     key(ENAGA_KEY_F4);
 }
 

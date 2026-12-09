@@ -863,6 +863,26 @@ TEST(kick_knock_puts_the_mid_punch_into_the_attack) {
     CHECK(finite_within(knock, 9600, 4.0f));
 }
 
+TEST(kick_knock_at_the_top_reaches_twice_as_far_as_half_of_it) {
+    // KNK's reach is 30 x f0 (engine review 2026-12-09): 127 starts the knock about an octave
+    // over 64, the old top, which an older kit's 127 opens as. Measured over the first 5 ms above
+    // 1.6 kHz against the kick without a knock: 156 times at 127 (27 at the old reach) and about
+    // a sixth of that at 64.
+    static float plain[9600], half[9600], top[9600];
+    TrackParams p = kick_909();
+    p.set(3, 0);                 // CLK off: its click is broadband
+    p.set(kAsrFirst + 1, 40);    // KND: short
+    kick_hit(p, plain);
+    p.set(kAsrFirst + 0, 64);
+    kick_hit(p, half);
+    p.set(kAsrFirst + 0, 127);
+    kick_hit(p, top);
+    const float base = energy_above(plain, 0, 240, 1600.0f);
+    CHECK(energy_above(top, 0, 240, 1600.0f) > 80.0f * base);
+    CHECK(energy_above(top, 0, 240, 1600.0f) > 4.0f * energy_above(half, 0, 240, 1600.0f));
+    CHECK(finite_within(top, 9600, 4.0f));
+}
+
 TEST(kick_tick_is_a_top_click_that_is_over_in_milliseconds) {
     // TCK: noise high-passed at 2 kHz under a 1.5 ms envelope. The first 5 ms above 2 kHz grows
     // by well over 10 dB; after 30 ms the tick adds nothing measurable.
@@ -1071,6 +1091,78 @@ TEST(kick_choke_cuts_a_ringing_hit_at_the_next_one) {
     CHECK_NEAR(kick_choke_seconds(1), 0.060f, 1e-4);
     CHECK_NEAR(kick_choke_seconds(127), 0.001f, 1e-4);
     CHECK_EQ(kick_choke_seconds(0), 0.0f);
+}
+
+TEST(kick_choke_cuts_a_held_hit_too) {
+    // CHK with HLD up (HEAVY and FAT have both): the choke fades the held body out at the next
+    // hit and it stays out. The fade used to end in silence(), which left HLD's envelope alone,
+    // so the choked voice came back at full gain a few ms later and rang under the new hit.
+    static float choked[19200], second[19200];
+    TrackParams p = kick_909();
+    p.set(3, 0);                 // CLK off: no noise, so the renders line up exactly
+    p.set(8, 110);               // a long DEC after the hold
+    p.set(kOscFirst + 3, 127);   // HLD: 400 ms, so the first hit is still held at the second
+    p.set(kOscFirst, 100);       // CHK: a fade of a few ms
+    auto render = [&](float *out, bool first) {
+        Kick m;
+        m.init(kRate);
+        m.prepare(p);
+        clear(out, 19200);
+        if (first) m.trigger(hit(60, 110, 0));
+        for (int b = 0; b < 19200 / kBlk; b++) {
+            if (b * kBlk == 9600) m.trigger(hit(60, 110, 0));
+            m.prepare(p);
+            m.render_add(out + b * kBlk, kBlk);
+        }
+    };
+    render(choked, true);
+    render(second, false);
+    float rest = 0.0f, alone = 0.0f;
+    for (int i = 9600 + 2400; i < 19200; i++) {
+        rest += (choked[i] - second[i]) * (choked[i] - second[i]);
+        alone += second[i] * second[i];
+    }
+    CHECK(alone > 1e-3f);
+    CHECK(rest < 1e-9f * alone);   // nothing of the first hit is left 50 ms after the second
+    CHECK(finite_within(choked, 19200, 4.0f));
+}
+
+TEST(kick_choke_does_not_delay_a_fast_hit) {
+    // CHK at its slowest (a 60 ms fade) under hits 20 ms apart, as a ratchet plays them: the
+    // third hit steals the voice the second hit's choke is fading. It starts on its own frame
+    // (after the 0.5 ms declick), not when that fade ends 40 ms later.
+    static float abc[9600], ab[9600], lone[9600];
+    TrackParams p = kick_909();
+    p.set(3, 0);              // CLK off: no noise, so the renders line up exactly
+    p.set(kOscFirst, 1);      // CHK: 60 ms
+    auto render = [&](float *out, int hits) {
+        Kick m;
+        m.init(kRate);
+        m.prepare(p);
+        clear(out, 9600);
+        for (int b = 0; b < 9600 / kBlk; b++) {
+            const int f = b * kBlk;
+            if (f / 960 < hits && f % 960 == 0) m.trigger(hit(60, 110, 0));
+            m.prepare(p);
+            m.render_add(out + f, kBlk);
+        }
+    };
+    render(abc, 3);
+    render(ab, 2);
+    render(lone, 1);
+    // The third hit is what the three-hit render has over the two-hit one; over its first
+    // 10 ms, from just after the declick, it holds a whole kick's attack, the lone hit's.
+    float dot = 0.0f, third = 0.0f, attack = 0.0f;
+    for (int i = 48; i < 48 + 480; i++) {
+        const float d = abc[1920 + i] - ab[1920 + i];
+        dot += d * lone[i];
+        third += d * d;
+        attack += lone[i] * lone[i];
+    }
+    CHECK(attack > 1e-3f);
+    CHECK(third > 0.5f * attack);
+    CHECK(dot > 0.0f && dot * dot > 0.81f * third * attack);   // the same shape: correlation 0.9
+    CHECK(finite_within(abc, 9600, 4.0f));
 }
 
 TEST(kick_rumble_adds_a_low_tail_that_each_hit_ducks) {
@@ -1400,6 +1492,123 @@ TEST(hat_cym_tail_rings_on_after_the_ping) {
     CHECK(finite_within(g_other, blocks * kBlk, 4.0f));
     // The tail is high: far more crossings than the ping's body alone would give.
     CHECK(sign_changes(g_other + from, kBlk * 50) > 600);
+}
+
+namespace {
+
+// One hat hit with `p` on a fresh machine (the noise from the same seed), `blocks` into `out`.
+void hat_hit(const TrackParams &p, float *out, int blocks) {
+    Hat m;
+    m.init(kRate);
+    m.prepare(p);
+    m.trigger(hit(60, 110));
+    clear(out, blocks * kBlk);
+    render_blocks(m, p, out, blocks);
+}
+
+// Energy through a Q 4 band-pass at `hz` (a TPT state-variable filter): a crude analyser.
+float band_energy(const float *x, int n, float hz) {
+    const float g = enaga::dsp::tan_pi(hz / kRate), k = 0.25f;
+    const float a1 = 1.0f / (1.0f + g * (g + k)), a2 = g * a1, a3 = g * a2;
+    float ic1 = 0.0f, ic2 = 0.0f, sum = 0.0f;
+    for (int i = 0; i < n; i++) {
+        const float v3 = x[i] - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
+        ic1 = 2.0f * v1 - ic1;
+        ic2 = 2.0f * v2 - ic2;
+        sum += v1 * v1;
+    }
+    return sum;
+}
+
+}  // namespace
+
+// HAT's AIR (engine review, 2026-12-09): NOI's noise joins after the band-pass instead of being
+// tuned by it. CLOSED's band (TON 86, about 2.5 kHz) with NOI 110: at AIR 0 the hat is mostly the
+// band; at 127 the share above 8 kHz grows several times. Without noise AIR changes nothing, and
+// 0 is the hat as it was (the goldens), sample for sample.
+TEST(hat_air_puts_the_noise_over_the_band_and_needs_noise) {
+    TrackParams p = uniform(64);
+    p.set(1, 86);                    // TON
+    p.set(2, 110);                   // NOI
+    p.set(8, 30);                    // DEC
+    p.set(kScnFirst, 0);
+    const int blocks = 150;
+    hat_hit(p, g_buffer, blocks);
+    p.set(kScnFirst, 127);
+    hat_hit(p, g_other, blocks);
+    const int n = blocks * kBlk;
+    const float top_old = energy_above(g_buffer, 0, n, 8000.0f) / energy(g_buffer, n);
+    const float top_air = energy_above(g_other, 0, n, 8000.0f) / energy(g_other, n);
+    CHECK(top_air > 2.0f * top_old);
+    CHECK(finite_within(g_other, n, 4.0f));
+    // NOI 0: AIR moves nothing.
+    p.set(2, 0);
+    p.set(kScnFirst, 0);
+    hat_hit(p, g_buffer, blocks);
+    p.set(kScnFirst, 127);
+    hat_hit(p, g_other, blocks);
+    for (int i = 0; i < n; i++) CHECK_EQ(g_buffer[i], g_other[i]);
+}
+
+// The CYM tail keeps its old source with AIR up: the squares crossfaded towards the noise, so a
+// ride's ring is the same; only the ping changes.
+TEST(hat_air_leaves_the_cym_tail_as_it_was) {
+    TrackParams p = uniform(64);
+    p.set(2, 100);
+    p.set(8, 5);                     // a very short ping
+    p.set(kAsrFirst + 0, 100);       // TLV
+    p.set(kAsrFirst + 1, 110);       // TDC
+    p.set(kAsrFirst + 2, 40);        // THP
+    p.set(kAsrFirst + 3, 0);
+    const int blocks = 400;
+    p.set(kScnFirst, 0);
+    hat_hit(p, g_buffer, blocks);
+    p.set(kScnFirst, 127);
+    hat_hit(p, g_other, blocks);
+    // Past the ping (DEC 5: gone within 100 ms) the two are the same tail.
+    const int from = int(0.3f * kRate);
+    float diff = 0.0f;
+    for (int i = from; i < blocks * kBlk; i++) diff += (g_buffer[i] - g_other[i]) * (g_buffer[i] - g_other[i]);
+    CHECK(diff < 1e-6f * energy(g_buffer + from, blocks * kBlk - from));
+}
+
+// SNARE's BND (engine review, 2026-12-09): in clap mode it opens the noise band from SNP's Q
+// towards 0.8. At SNP 127 the clap's noise peaks at its band (about 6 kHz here) 11 dB over 2 kHz;
+// at BND 127 about 4 dB, with its level made up to within a dB. A snare (CLP off) ignores it,
+// and 0 is the clap as it was.
+TEST(snare_clap_band_opens_in_clap_mode_only) {
+    TrackParams p = uniform(64);
+    p.set(0, 52);                    // TUN
+    p.set(1, 127);                   // SNP: Q 2.5, the honk, and no drum under the noise
+    p.set(3, 64);                    // clap mode
+    p.set(kAsrFirst + 0, 0);
+    p.set(kAsrFirst + 1, 0);
+    p.set(kAsrFirst + 2, 0);
+    const int blocks = 200;
+    const int n = blocks * kBlk;
+    auto clap = [&](uint8_t band, float *out) {
+        p.set(kAsrFirst + 3, band);
+        Snare m;
+        m.init(kRate);
+        m.prepare(p);
+        m.trigger(hit(60, 110));
+        clear(out, n);
+        render_blocks(m, p, out, blocks);
+    };
+    clap(0, g_buffer);
+    clap(127, g_other);
+    const float honk_old = band_energy(g_buffer, n, 6350.0f) / band_energy(g_buffer, n, 2000.0f);
+    const float honk_wide = band_energy(g_other, n, 6350.0f) / band_energy(g_other, n, 2000.0f);
+    CHECK(honk_old > 8.0f);
+    CHECK(honk_wide < honk_old / 3.0f);
+    const float level = energy(g_other, n) / energy(g_buffer, n);
+    CHECK(level > 0.7f && level < 1.4f);
+    CHECK(finite_within(g_other, n, 4.0f));
+    // A snare: the same samples at any BND.
+    p.set(3, 0);
+    clap(0, g_buffer);
+    clap(127, g_other);
+    for (int i = 0; i < n; i++) CHECK_EQ(g_buffer[i], g_other[i]);
 }
 
 // HAT's OPN (review of 2026-11-30, proposal 3): 0 is off, a long trig plays as the hat always

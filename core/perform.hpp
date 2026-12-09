@@ -368,6 +368,12 @@ SerializeResult perform_write(const SceneSet &scenes, const MacroSet &macros, ui
 SerializeResult perform_read(SceneSet &scenes, MacroSet &macros, const uint8_t *buffer,
                              uint32_t size);
 
+// A PERFORM.BIN saved beside a kit of machine pages' generation `generation` (kit_read's
+// `pages`, core/project.hpp): each scene's stored byte and each macro target's range on a page
+// its track's machine in `kit` reads since then goes back to what it played (kit_page_upgrade).
+// A generation that is current changes nothing.
+void perform_pages_upgrade(SceneSet &scenes, MacroSet &macros, const Kit &kit, uint8_t generation);
+
 // An empty set: every scene storing nothing, every macro target disabled.
 void perform_init(SceneSet &scenes, MacroSet &macros);
 

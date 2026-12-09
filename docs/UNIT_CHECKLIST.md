@@ -3998,3 +3998,71 @@ on Enaga 0.6.0.
   at the first click even when the top line reads under 90%. STOP, PLAY: `CLICKS 0` again.
   Clicks seen / highest GUARD: `____` / `____`. `____`
 - BENCH (W137): `BENCH.TXT`'s header ends `GUARD  OVER`, and every case's OVER reads 0. `____`
+
+**W143. The engine review's fixes (5 min).** A01 playing.
+- Track 1 (KICK), HEAVY from SOUNDS, CHK 100: each hit stops at the next beat, no boom ringing
+  under it. CHK 1 with a 1/32 ratchet on one step: the roll is even and ends before the next
+  beat. `____`
+- Track 7 (VA POLY), WID 100, a MIN7 chord on a step (track menu, CHORD): four notes with the
+  root at the bottom, not three high ones. `____`
+- Track 6 (VA MONO), ACID with RES 100, CUT 40-60: the squelch is there in the low register, as
+  strong as with CUT 100. `____`
+- A WAVE POLY track, table SYN, LFO on POS at depth 60, slowest rate: the wave sweeps smoothly,
+  no grit. `____`
+- An FM4 track, PAD, legato chords that share a note: no click on the shared note. LFO on LVL,
+  fast: a tremolo without a buzz. `____`
+- A GRAIN track, STUTTR on every step: no click on each retrigger. `____`
+
+
+**W144. The engine review's sound picks (10 min).** A01 playing, headphones.
+- HALL: send the chord to it, DMP 104, DEC 100: the tail stays full and long, dark on top, no
+  low rumble alone. SIZ 0 against 120: about the same loudness. `____`
+- The classic delay with FBK up: the repeats thin out in the lows as they darken; ROUTE LCT 0
+  brings the lows back. `____`
+- The chorus (CHO send on the chord, RAT 0.5 Hz, DEP 64): a wide, steady shimmer, no pitch
+  wobble. `____`
+- MASTER CMP from 0 to 127: the beat pumps a little more and holds together; CLP up: louder and
+  rounder, never crackling. An older project sounds as loud as it did. `____`
+- An insert DRV on the bass, 40 then 110: quiet notes come through clean, loud ones warm up.
+  `____`
+- Track 7 (VA POLY), EDIT past OSC to ANLG: DRF reads 40. A held MIN7 chord, DRF 0 then 100: the
+  chord starts to breathe and the voices differ a little in brightness; 0 is still and even.
+  Track 6 (VA MONO) DRF 100 on a held note: a slow, gentle wander, no vibrato. `____`
+- Track 7 to WAVE POLY (MACHINE), SOUNDS GRLSTB on a MIN chord: a dark stab with a growl under
+  it. AMP knob B, SFM, from 0 to 127: weight an octave down first, then a chewing growl; it does
+  not get brighter. SETUP MAX against SFM 0: `____ %` `____`
+- An FM4 track, SOUNDS DXEP: an electric piano with a bright ding on each strike that dies
+  before the body. TUBBEL: a bell's clang over a long hum. On EPIANO, OPS RT4 from `RAT` up: the
+  tine moves; DC4 up: it gets shorter. An older project with FM4 sounds as it did. `____`
+- A GRAIN track with a sample, SOUNDS SHIMMR, then UNDER: the halo above the cloud turns into
+  weight under it. OSC knob C, INT, through UP DOWN BOTH DARK: the share moves up, down, both,
+  then a fourth and an octave down. An older project with GRAIN shimmers up as it did. `____`
+- KICK, SOUNDS TECHNO: the attack clicks higher and harder than before (1-2 kHz), the body as it
+  was. PNCH KNK from 64 to 127: the knock climbs. An older project with a TECHNO kick opens
+  with KNK 64 and sounds as it did; its scenes and locks on KNK are halved too. `____`
+- A HAT track, SOUNDS SIZZLE, then the AIR page (after CYM) turned from OFF up: the whistle at
+  TON's pitch goes and a hiss sits over the metal, at about the same level. With NOI at 0, AIR does
+  nothing. SOUNDS AIRY and AIROPN: closed and open hats with the hiss. An older project's hats
+  sound as they did. `____`
+- A SNARE track, SOUNDS TCLAP, then CRACK: the honk at 2-3 kHz turns into a broad crack. On TCLAP,
+  CLAP page knob D, BND, from OFF up: the same opening, the level held. In snare mode (CLP under
+  43) BND changes nothing. `____`
+- A SAMPLE track with a sustained sound (a pad or a bass note), PLY forward loop, STA 20 and LEN
+  about 10: the loop's seam no longer clicks. PLY forward, LEN about 40: the cut end fades instead
+  of stopping dead. PLY reverse, LEN 40: no click at the start. The factory LOOP's slices play as
+  they did. `____`
+- A SAMPLE track with a stereo file (a wide pad or a stereo loop), MIXER WID 5-8 from 0 to 127:
+  the file opens out to its own left and right, with no level jump and no tinny highs; at 0 it is
+  mono. A mono file at WID 100 is widened in the highs as before. A freeze and a bounce of the wide
+  track sound as it played. `____`
+- A VA MONO track, OSC page OS2 in its sync half (64 and up), short notes: no thump at each
+  note's start and end. SOUNDS DARKLD and ACIDSQ sound as they did, with no low rumble under a
+  held note. `____`
+- A project with a WAVE track, played for ten seconds, then TBL locked to a different table on
+  each of four steps (or an LFO on TBL): every step plays its table at once, none only the sub
+  for a moment. A project without a WAVE track loads and plays as before. `____`
+- A new project's factory beat with the bass: the kick's tail sits on the bass's key (a G under
+  C minor) rather than a little flat of F. SOUNDS on the kick: TECHNO, MINIM, WHOUSE and FAT the
+  same. MNO SOUNDS REESE then SUBRSE on a held low note: the same loudness, SUBRSE's low end steady
+  instead of pulsing in and out. WMN SOUNDS REESE: a held, beating bass. FM4 EPIANO: the tine
+  still rings a second after the strike. `____`

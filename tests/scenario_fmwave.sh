@@ -9,6 +9,8 @@
 #   SELECT_LEFT x2                                  -> the pages wrap: MIX, then scr EDIT OPS
 #   turn A 3                                        -> WAV SIN SIN2 HALF DBL
 #   turn B 60                                       -> ACC up: accents lift the index
+#   turn C 10, D 10                                 -> RT4 and DC4 up: operator 4's own ratio and
+#                                                      index envelope (control rate only)
 #
 # Keys (third_party/enaga/include/enaga/abi.h): F5 = 22 PLAY, F8 = 28 EDIT, F1 = 19 FUNC,
 # DOWN = 25, SELECT_LEFT = 8. Encoders 0 and 1 are A and B. The first press comes late: the
@@ -51,6 +53,7 @@ python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
     --key 25@620000000 --key 25@650000000 --key 25@680000000 --key 25@710000000 \
     --key 28@750000000 \
     --key 8@830000000 --key 8@870000000 --turn 0:3@950000000 --turn 1:60@1100000000 \
+    --turn 2:10@1400000000 --turn 3:10@1460000000 \
     > "$LOG" 2>&1 || {
     echo "FAIL: emulate.py exited non-zero" >&2
     tail -30 "$LOG" >&2
