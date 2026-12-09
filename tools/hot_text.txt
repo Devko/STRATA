@@ -1,7 +1,7 @@
 # Functions an audio block runs, in the order a block first runs them (BENCH: A01, A04, A05,
 # AMB, GEN). Written by tools/hot_text.py; tools/enaga_cached.py links them first in .text.
 # A function section's name without ".text." (cl6x's ".text:NAME" matches a C name too), or
-# an archive member's .text. 153 sections, 185884 bytes in a GCC build.
+# an archive member's .text. 151 sections, 183744 bytes in a GCC build.
 _ZN5enaga6detail5audioEPvPKfPfm
 _ZN12_GLOBAL__N_16Strata5audioEPKfPfm
 _ZN6strata6Engine7processEPKfPfm
@@ -29,7 +29,6 @@ _ZN6strata8TapeStop4holdEb
 _ZN6strata5Mixer11begin_blockEi
 enaga_clear
 _ZN6strata4Duck6renderEPfi
-strata_duck_curve
 _ZNK6strata4Kick6activeEv
 _ZN6strata6Engine15prepare_machineEi
 _ZN6strata6Engine13prepare_chainEi
@@ -51,9 +50,9 @@ _ZN6strata5Mixer11add_throughERNS_11InsertChainEPfS3_S3_S3_S3_b
 _ZN6strata11InsertChain7processEPfiRKNS_8ChainOutE
 _ZN6strata11InsertChain7processEPfiRKNS_8ChainOutE.part.0.constprop.0
 strata_chain_drive_bias
-_ZN6strata11InsertChain15clear_slap_stepEv
 enaga_ramp_stereo_add
 _ZNK6strata5Snare6activeEv
+_ZN6strata11InsertChain11forget_slapEv
 _ZNK6strata3Hat6activeEv
 _ZN6strata3Hat10render_addEPfi
 _ZN6strata3Hat12render_voiceERNS0_5VoiceEPfi
@@ -85,8 +84,8 @@ strata_master_ramp
 enaga_add
 strata_classic_delay
 strata_biquad_inplace
-enaga_reverb_process
-reverb_chunk
+strata_reverb_process
+reverb_chunk16
 _ZN6strata5Mixer6masterEi
 _ZN6strata5Mixer7kill_eqEi
 strata_master_mono_low
@@ -108,8 +107,15 @@ strata_scope_decimate
 _ZN6strata7Capture7processEPKfi
 _ZNK6strata9Scheduler8playheadEi
 _ZN6strata6Engine13publish_heardEv
+_ZN6strata6Engine13publish_wavesEv.part.0
+_ZNK6strata7Machine12envelope_nowERhRf
+_ZNK6strata6VaMono12envelope_nowERhRf
+_ZNK6strata7Sampler12envelope_nowERhRf
+memset
+memcmp
+_ZNK6strata7Sampler9wave_viewERNS_8WaveViewE
 _ZN6strata7MidiOut9end_blockEm
-_ZN6strata7Sampler8BarClock7advanceEib
+_ZN6strata7Sampler13advance_clockEib
 _ZNK6strata9UndoStack5depthEv
 _ZNK6strata9UndoStack10redo_depthEv
 _ZN6strata6Engine18publish_lock_stateEv
@@ -140,14 +146,6 @@ _ZN6strata6VaPoly10render_addEPfi
 _ZN6strata6VaPoly11render_slotEiPfi
 _ZN6strata7VaVoice3runERKNS_10VaSettingsEPfiS4_S4_PNS_13VaFilterCacheE
 strata_va_back
-_ZN6strata6VaPoly17render_add_stereoEPfS1_i
-_ZN6strata6Engine13publish_wavesEv.part.0
-_ZNK6strata7Machine12envelope_nowERhRf
-_ZNK6strata6VaMono12envelope_nowERhRf
-_ZNK6strata7Sampler12envelope_nowERhRf
-memset
-memcmp
-_ZNK6strata7Sampler9wave_viewERNS_8WaveViewE
 envelope_steps
 _ZN6strata9LongDelay7processEPKfPfS3_if
 strata_long_delay_process
