@@ -1491,7 +1491,7 @@
         }
         canvas.text(kX, 48, name_entry_.text(), 15);
         for (int i = 0; i < kChars; i++) {
-            canvas.rect(kX + i * 6, 57, 5, 1, i == name_entry_.cursor() ? 15 : 4);
+            paint::fill(canvas.data(), kX + i * 6, 57, 5, 1, i == name_entry_.cursor() ? 15 : 4);
         }
         paint::small_text(canvas.data(), 0, 89, "A / LEFT RIGHT: MOVE", 10);
         paint::small_text(canvas.data(), 0, 97, "B / VALUE: CHARACTER", 10);

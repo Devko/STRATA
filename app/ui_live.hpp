@@ -155,18 +155,18 @@
         const int base = y + rows - 1;
         for (int t = 0; t < kTracks; t++) {
             const int x = t * 15 + 1;
-            canvas.rect(x, base + 1, 11, 1, 3);
+            paint::fill(canvas.data(), x, base + 1, 11, 1, 3);
             if (running) {
                 const uint32_t level = status.track_milli[t].load(std::memory_order_relaxed);
                 const int lit = paint::level_rows(level, rows, 36);
                 for (int r = 0; r < lit; r += 2) {
                     const uint8_t g = muted_[t] ? 4 : (r >= rows - rows / 4 ? 15 : 9);
-                    canvas.rect(x, base - r, 11, 1, g);
+                    paint::fill(canvas.data(), x, base - r, 11, 1, g);
                 }
             }
             paint::small_text(px, x, base + 3, machine_name(engine_.machine_id(t)),
                               muted_[t] ? 4 : (t == selected_ ? 15 : 8));
-            if (((rnd_marked >> t) & 1u) != 0) canvas.rect(x + 13, base + 5, 2, 2, 13);
+            if (((rnd_marked >> t) & 1u) != 0) paint::fill(canvas.data(), x + 13, base + 5, 2, 2, 13);
         }
     }
 
@@ -181,7 +181,7 @@
     // right of the row sits on it too.
     static void list_row(enaga::Canvas &canvas, int x, int y, const char *text, bool cursor, int grey) {
         if (cursor) {
-            canvas.rect(0, y - 1, 126, 8, 15);       // a row clear of the next line's text
+            paint::fill(canvas.data(), 0, y - 1, 126, 8, 15);       // a row clear of the next line's text
             canvas.text(x, y, text, 0);
         } else {
             canvas.text(x, y, text, uint8_t(grey));
@@ -192,7 +192,7 @@
 
     int draw_tab(enaga::Canvas &canvas, int x, const char *text, bool on, int grey = 8) {
         const int w = paint::small_width(text);
-        if (on) canvas.rect(x, 121, w + 4, 7, 15);
+        if (on) paint::fill(canvas.data(), x, 121, w + 4, 7, 15);
         paint::small_text(canvas.data(), x + 2, 122, text, on ? 0 : grey);
         return x + w + 4;                  // eight of EDIT's pages end inside the meter's edge
     }

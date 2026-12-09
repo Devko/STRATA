@@ -32,7 +32,69 @@ int lit_count() {
     return n;
 }
 
+// Enaga's Canvas::rect, pixel by pixel (third_party/enaga/include/enaga/app.hpp): what fill
+// must match exactly, because 209 rects on the screens moved to it.
+void reference_rect(uint8_t *px, int x, int y, int w, int h, uint8_t grey) {
+    for (int j = y; j < y + h; j++) {
+        for (int i = x; i < x + w; i++) {
+            if (unsigned(i) < unsigned(kWidth) && unsigned(j) < unsigned(kHeight)) {
+                px[j * kWidth + i] = grey;
+            }
+        }
+    }
+}
+
 }  // namespace
+
+TEST(paint_clear_sets_every_pixel_and_nothing_else) {
+    wipe();
+    for (int i = 0; i < kWidth * kHeight; i++) g_px[i] = uint8_t(i * 7);
+    clear(g_px);
+    CHECK_EQ(lit_count(), 0);
+    clear(g_px, 9);
+    int nines = 0;
+    for (int i = 0; i < kWidth * kHeight; i++) nines += g_px[i] == 9;
+    CHECK_EQ(nines, kWidth * kHeight);
+    CHECK(guards_clean());
+    // From an address that is not eight-aligned: the head and the tail go a byte at a time.
+    wipe();
+    clear(g_px + 3, 5);
+    CHECK_EQ(at(0, 0), 0);
+    CHECK_EQ(at(3, 0), 5);
+    CHECK_EQ(int(g_px[kWidth * kHeight + 2]), 5);    // the last of the shifted canvas, in the guard
+    CHECK_EQ(int(g_px[kWidth * kHeight + 3]), 0);
+}
+
+TEST(paint_fill_writes_the_same_pixels_as_enagas_rect) {
+    static uint8_t want[kWidth * kHeight];
+    // Every edge: inside, across each side and corner, wholly off, empty and negative sizes.
+    const int xs[] = {-200, -9, -1, 0, 1, 5, 60, 120, 126, 127, 128, 300};
+    const int ws[] = {-3, 0, 1, 2, 3, 4, 5, 7, 8, 9, 12, 13, 17, 128, 129, 400};
+    int checked = 0;
+    for (int x : xs) {
+        for (int w : ws) {
+            for (int y : xs) {
+                for (int h : ws) {
+                    if ((x + y + w + h) % 3 != 0) continue;      // a third of the grid is plenty
+                    wipe();
+                    for (int i = 0; i < kWidth * kHeight; i++) want[i] = 0;
+                    reference_rect(want, x, y, w, h, 11);
+                    fill(g_px, x, y, w, h, 11);
+                    int differ = 0;
+                    for (int i = 0; i < kWidth * kHeight; i++) differ += want[i] != g_px[i];
+                    CHECK_EQ(differ, 0);
+                    CHECK(guards_clean());
+                    checked++;
+                }
+            }
+        }
+    }
+    CHECK(checked > 3000);
+    // The grey as given, as Canvas::rect writes it: no clamp.
+    wipe();
+    fill(g_px, 0, 0, 1, 1, 200);
+    CHECK_EQ(at(0, 0), 200);
+}
 
 TEST(paint_plot_clips_to_the_screen_and_plot_max_keeps_the_brighter) {
     wipe();

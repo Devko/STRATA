@@ -51,7 +51,7 @@
             }
             const int up = int(overview.hi[x]) > 0 ? int(overview.hi[x]) * half / peak : 0;
             const int down = int(overview.lo[x]) < 0 ? -int(overview.lo[x]) * half / peak : 0;
-            canvas.rect(x, middle - up, 1, up + down + 1, 6);
+            paint::fill(canvas.data(), x, middle - up, 1, up + down + 1, 6);
         }
     }
 

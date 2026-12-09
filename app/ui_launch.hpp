@@ -370,9 +370,9 @@
                 const int x = kLaunchCellX + s * kLaunchCellPitch;
                 const uint8_t here = lane_source(shown_bank_, s);
                 if (here == playing) {
-                    canvas.rect(x, y - 1, 5, 6, 15);
+                    paint::fill(canvas.data(), x, y - 1, 5, 6, 15);
                 } else if (lane_has_part(s, t)) {
-                    canvas.rect(x + 1, y, 3, 4, 7);
+                    paint::fill(canvas.data(), x + 1, y, 3, 4, 7);
                 } else {
                     paint::plot(px, x + 2, y + 2, 4);
                 }

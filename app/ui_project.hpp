@@ -613,8 +613,8 @@
         *out = 0;
         canvas.text(0, 70, line, 15);
         const int bar = quantize() * 60 / 100;
-        canvas.rect(0, 80, 60, 5, 3);
-        if (bar > 0) canvas.rect(0, 80, bar, 5, 12);
+        paint::fill(canvas.data(), 0, 80, 60, 5, 3);
+        if (bar > 0) paint::fill(canvas.data(), 0, 80, bar, 5, 12);
 
         // What the frame's bottom line said before the tabs took it: the tracks sounding, the
         // held CPU maximum (since the last PLAY) and the device.

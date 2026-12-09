@@ -35,7 +35,7 @@
         if (frozen(selected_)) {
             // A frozen track plays its loop, not these knobs (dsp/frozen.hpp).
             draw_knob_line(canvas, kFootY, 0x8u);
-            canvas.rect(4, 54, 120, 13, 15);
+            paint::fill(canvas.data(), 4, 54, 120, 13, 15);
             canvas.text(7, 57, "FROZEN: TRACK MENU", 0);   // hold OK in GRID
             return;
         }
@@ -245,7 +245,7 @@
             lock_readout_track_ != selected_) {
             return false;
         }
-        canvas.rect(0, kFootY - 2, 125, 9, 15);
+        paint::fill(canvas.data(), 0, kFootY - 2, 125, 9, 15);
         return draw_lock_readout(canvas, kFootY - 1, 0);
     }
 
@@ -730,7 +730,7 @@
             placed_y[count] = ly;
             count++;
         }
-        canvas.rect(0, bottom, 120, 1, 6);
+        paint::fill(canvas.data(), 0, bottom, 120, 1, 6);
     }
 
     // Where the track's last note is along the curve: its stage, then along that stage's columns
@@ -862,7 +862,7 @@
     void draw_cut_marker(enaga::Canvas &canvas, float cut_hz, int letter) {
         const int cx = resp_x(cut_hz);
         if (cx < 0 || cx > 119) return;
-        canvas.rect(cx, kRespTop, 1, kRespBottom - kRespTop, 6);
+        paint::fill(canvas.data(), cx, kRespTop, 1, kRespBottom - kRespTop, 6);
         if (letter != 0) {
             const char text[2] = {char(letter), 0};
             paint::small_badge(canvas.data(), cx - 1 < 1 ? 1 : (cx - 1 > 117 ? 117 : cx - 1), kRespBottom - 7, text);
@@ -890,7 +890,7 @@
         draw_response_curve(px, cut_hz, q, mode, mode == 0 ? 6 : 15, true);
         if (mode != 0) draw_cut_marker(canvas, cut_hz, knob_letter(edit_index(1)));
         paint::small_text(px, 120 - paint::small_width(kChainModes[mode]), kRespTop + 1, kChainModes[mode], 9);
-        canvas.rect(0, kRespBottom, 120, 1, 6);
+        paint::fill(canvas.data(), 0, kRespBottom, 120, 1, 6);
     }
 
     // A synth's own filter (VA, WAVE): CUT RES ENV FDE, its mode on SRC's MOD. The curve at the
@@ -923,7 +923,7 @@
         draw_response_curve(px, now_hz > 12000.0f ? 12000.0f : now_hz, q, shown_mode, 15, true);
         draw_cut_marker(canvas, cut_hz, knob_letter(edit_index(0)));
         paint::small_text(px, 120 - paint::small_width(kChainModes[shown_mode]), kRespTop + 1, kChainModes[shown_mode], 9);
-        canvas.rect(0, kRespBottom, 120, 1, 6);
+        paint::fill(canvas.data(), 0, kRespBottom, 120, 1, 6);
     }
 
     // --- LFO: the shape with the LFO riding it, its output over time, and where it has its
@@ -1051,12 +1051,12 @@
             paint::small_text(px, 0, bar_y, "LFO OFF: SET DEP+DST", 7);
             return;
         }
-        canvas.rect(0, bar_y, 79, 5, 2);
+        paint::fill(canvas.data(), 0, bar_y, 79, 5, 2);
         if (dest >= 0) {
             const int now = running ? int(shown) : int(shown_param(dest).heard);
-            if (now > 0) canvas.rect(0, bar_y, now * 79 / 127, 5, running ? 12 : 6);
+            if (now > 0) paint::fill(canvas.data(), 0, bar_y, now * 79 / 127, 5, running ? 12 : 6);
             const int base = shown_param(dest).heard * 78 / 127;
-            canvas.rect(base, bar_y - 1, 1, 7, 15);
+            paint::fill(canvas.data(), base, bar_y - 1, 1, 7, 15);
         }
     }
 
@@ -1113,7 +1113,7 @@
                 if (cover[x] != 0) row[x] = shade[level[frame[x]]][cover[x]];
             }
         }
-        canvas.rect(0, 87, 120, 1, 3);
+        paint::fill(canvas.data(), 0, 87, 120, 1, 3);
         paint::small_text(px, 0, 90, "LIVE", 8);
         // While the track sounds the LIVE frame runs like a scope (its phase moves on with the
         // time) and the frame POS plays flares with the track's level.
@@ -1202,10 +1202,10 @@
             const int b = view.hi > view.lo ? int(view.hi) : a + 1;
             const int y0 = kGrainMid - kGrainAmp - 3;
             const int h = 2 * kGrainAmp + 7;
-            canvas.rect(a, y0, 1, h, 15);
-            canvas.rect(b, y0, 1, h, 15);
-            canvas.rect(a, y0, b - a, 1, 15);
-            canvas.rect(a, y0 + h - 1, b - a, 1, 15);
+            paint::fill(canvas.data(), a, y0, 1, h, 15);
+            paint::fill(canvas.data(), b, y0, 1, h, 15);
+            paint::fill(canvas.data(), a, y0, b - a, 1, 15);
+            paint::fill(canvas.data(), a, y0 + h - 1, b - a, 1, 15);
         }
         // The cloud, as the draft: three pitch lanes (+12, 0, -12), each grain a spark on one, by
         // PSP: an octave spray sends grains up and down an octave, a detune keeps them near the
@@ -1226,7 +1226,7 @@
             const int x = view.mark[i] + (15 - g) / 2;
             grain_glow_.plot(x, y, g);
         }
-        canvas.rect(0, kCloudTop - 8, 120, 1, 2);
+        paint::fill(canvas.data(), 0, kCloudTop - 8, 120, 1, 2);
         char line[16];
         char *out = line;
         append(out, "GRAINS ");
@@ -1269,7 +1269,7 @@
             const int up = int(overview.hi[x]) > 0 ? int(overview.hi[x]) * amp / peak : 0;
             const int down = int(overview.lo[x]) < 0 ? -int(overview.lo[x]) * amp / peak : 0;
             const bool in = !windowed || (x >= lo && x <= hi);
-            canvas.rect(x, mid - up, 1, up + down + 1, uint8_t(in ? inside : outside));
+            paint::fill(canvas.data(), x, mid - up, 1, up + down + 1, uint8_t(in ? inside : outside));
         }
     }
 
@@ -1277,7 +1277,7 @@
     void draw_no_file(enaga::Canvas &canvas, int mid) {
         if (storage_.has_overview(selected_)) return;
         const char *why = storage_.loading_track() == selected_ ? "LOADING" : "NO FILE";
-        canvas.rect(36, mid - 5, 47, 11, 0);
+        paint::fill(canvas.data(), 36, mid - 5, 47, 11, 0);
         canvas.text(39, mid - 3, why, 15);
     }
 
@@ -1297,18 +1297,18 @@
         for (int i = 0; i < WaveView::kMarks; i++) {
             if (view.mark[i] >= kWaveColumns || view.glow[i] == 0) continue;
             const int g = view.glow[i] > 15 ? 15 : view.glow[i];
-            canvas.rect(view.mark[i], top, 1, bottom - top + 1, uint8_t(g));
+            paint::fill(canvas.data(), view.mark[i], top, 1, bottom - top + 1, uint8_t(g));
             paint::dot(px, view.mark[i], kSampleMid, g);
         }
         if (view.lo < kWaveColumns && view.hi < kWaveColumns) {
-            canvas.rect(view.lo, top, 1, bottom - top + 1, 15);
-            canvas.rect(view.hi, top, 1, bottom - top + 1, 15);
+            paint::fill(canvas.data(), view.lo, top, 1, bottom - top + 1, 15);
+            paint::fill(canvas.data(), view.hi, top, 1, bottom - top + 1, 15);
             const char sta[2] = {knob_letter(edit_index(1)), 0};
             const char len[2] = {knob_letter(edit_index(2)), 0};
             if (sta[0] != 0) paint::small_badge(px, view.lo + 2 > 116 ? 116 : view.lo + 2, top, sta);
             if (len[0] != 0 && view.hi - 7 > view.lo + 8) paint::small_badge(px, view.hi - 5, top, len);
         }
-        canvas.rect(0, bottom + 2, 120, 1, 3);
+        paint::fill(canvas.data(), 0, bottom + 2, 120, 1, 3);
         draw_no_file(canvas, kSampleMid);
     }
 
@@ -1432,14 +1432,14 @@
             const int y0 = kMid - int(hi * float(kAmp) + 0.5f);
             const int y1 = kMid - int(lo * float(kAmp) - 0.5f);
             const int grey = head < 0 ? 11 : (c < head ? 15 : 6);
-            canvas.rect(c, y0, 1, y1 - y0 + 1, uint8_t(grey));
+            paint::fill(canvas.data(), c, y0, 1, y1 - y0 + 1, uint8_t(grey));
             if (c % 2 == 0) {
                 const int e = int(env_peak * float(kAmp) + 0.5f);
                 paint::plot_max(px, c, kMid - e - 1, 5);
                 paint::plot_max(px, c, kMid + e + 1, 5);
             }
         }
-        if (head >= 0 && head < kCols) canvas.rect(head, kMid - kAmp - 2, 1, 2 * kAmp + 5, 9);
+        if (head >= 0 && head < kCols) paint::fill(canvas.data(), head, kMid - kAmp - 2, 1, 2 * kAmp + 5, 9);
         char text[12];
         char *out = text;
         append_number(out, uint32_t(window * 1000.0f + 0.5f));
@@ -1592,11 +1592,11 @@
         int bus_lo = 120, bus_hi = 0;
         for (int op = 0; op < 4; op++) {
             if (((l.carriers >> op) & 1u) == 0) continue;
-            canvas.rect(l.x[op] + 5, l.y[op] + 9, 1, 4, 8);
+            paint::fill(canvas.data(), l.x[op] + 5, l.y[op] + 9, 1, 4, 8);
             bus_lo = l.x[op] + 5 < bus_lo ? l.x[op] + 5 : bus_lo;
             bus_hi = l.x[op] + 5 > bus_hi ? l.x[op] + 5 : bus_hi;
         }
-        canvas.rect(bus_lo, l.y[0] + 13, bus_hi - bus_lo + 1, 1, 8);
+        paint::fill(canvas.data(), bus_lo, l.y[0] + 13, bus_hi - bus_lo + 1, 1, 8);
         paint::small_text(px, bus_lo, l.y[0] + 15, "OUT", 8);
         for (int op = 0; op < 4; op++) {
             const bool carrier = ((l.carriers >> op) & 1u) != 0;
@@ -1608,10 +1608,10 @@
         if (fbk > 0.0f) {                                              // op 4 into itself
             const int x = l.x[3] + 11, y = l.y[3] + 4;
             const int g = 4 + int(fbk * 11.0f);
-            canvas.rect(x, y, 3, 1, uint8_t(g));
-            canvas.rect(x + 2, y - 7, 1, 7, uint8_t(g));
-            canvas.rect(l.x[3] + 5, y - 7, x - l.x[3] - 3, 1, uint8_t(g));
-            canvas.rect(l.x[3] + 5, y - 7, 1, 3, uint8_t(g));
+            paint::fill(canvas.data(), x, y, 3, 1, uint8_t(g));
+            paint::fill(canvas.data(), x + 2, y - 7, 1, 7, uint8_t(g));
+            paint::fill(canvas.data(), l.x[3] + 5, y - 7, x - l.x[3] - 3, 1, uint8_t(g));
+            paint::fill(canvas.data(), l.x[3] + 5, y - 7, 1, 3, uint8_t(g));
         }
 
         // What it plays: two cycles of the carrier under one modulator at RAT, the index now.
@@ -1643,11 +1643,11 @@
         constexpr int kBase = 92, kTall = 56;
         const auto x_of = [](float h) { return 4 + int(h * 14.0f + 0.5f); };
         for (int h = 0; h <= 8; h++) {
-            canvas.rect(x_of(float(h)), kBase + 1, 1, 2, 5);
+            paint::fill(canvas.data(), x_of(float(h)), kBase + 1, 1, 2, 5);
             const char n[2] = {char('0' + h), 0};
             paint::small_text(px, x_of(float(h)) - 1, kBase + 4, n, 8);
         }
-        canvas.rect(0, kBase, 120, 1, 6);
+        paint::fill(canvas.data(), 0, kBase, 120, 1, 6);
         static constexpr float kCar[5] = {1.0f, 0.5f, 2.0f, 3.0f, 4.0f};
         const int car_zone = int(live_value(kOscFirst + 3)) * 5 / 128;
         const float car = kCar[car_zone < 0 ? 0 : (car_zone > 4 ? 4 : car_zone)];
@@ -1663,13 +1663,13 @@
             const int rows = int(h * float(kTall) * 0.8f);
             if (rows < 1) break;
             const float up = car + float(k) * mod, down = car - float(k) * mod;
-            if (up <= 8.4f) canvas.rect(x_of(up), kBase - rows, 1, rows, 6);
-            if (down >= 0.0f) canvas.rect(x_of(down), kBase - rows, 1, rows, 6);
+            if (up <= 8.4f) paint::fill(canvas.data(), x_of(up), kBase - rows, 1, rows, 6);
+            if (down >= 0.0f) paint::fill(canvas.data(), x_of(down), kBase - rows, 1, rows, 6);
         }
-        canvas.rect(x_of(car), kBase - kTall, 2, kTall, 15);
+        paint::fill(canvas.data(), x_of(car), kBase - kTall, 2, kTall, 15);
         const float det = float(live_value(kOscFirst + 0)) * (25.0f / 127.0f) * 0.006f * 10.0f;
-        if (det > 0.0f) canvas.rect(x_of(car + det) + 2, kBase - kTall + 6, 1, kTall - 6, 9);
-        canvas.rect(x_of(mod), kBase - kTall * 2 / 3, 2, kTall * 2 / 3, 10);
+        if (det > 0.0f) paint::fill(canvas.data(), x_of(car + det) + 2, kBase - kTall + 6, 1, kTall - 6, 9);
+        paint::fill(canvas.data(), x_of(mod), kBase - kTall * 2 / 3, 2, kTall * 2 / 3, 10);
         paint::small_text(px, x_of(car) + 4, kBase - kTall, "CAR", 15);
         paint::small_text(px, x_of(mod) + 4 > 108 ? x_of(mod) - 14 : x_of(mod) + 4, kBase - kTall * 2 / 3, "MOD", 10);
     }
@@ -1691,14 +1691,14 @@
             const int to = from + reach < 0 ? 0 : (from + reach > 119 ? 119 : from + reach);
             const int y = kMid + kAmp + 5;
             if (to != from) {
-                canvas.rect(to > from ? from : to, y, (to > from ? to - from : from - to) + 1, 1, 12);
+                paint::fill(canvas.data(), to > from ? from : to, y, (to > from ? to - from : from - to) + 1, 1, 12);
                 const int dir = to > from ? -1 : 1;
                 paint::plot(px, to + dir, y - 1, 12);
                 paint::plot(px, to + dir, y + 1, 12);
                 paint::plot(px, to + 2 * dir, y - 2, 9);
                 paint::plot(px, to + 2 * dir, y + 2, 9);
             }
-            canvas.rect(from, kMid - kAmp - 2, 1, 2 * kAmp + 5, 15);
+            paint::fill(canvas.data(), from, kMid - kAmp - 2, 1, 2 * kAmp + 5, 15);
         }
         // The spray fan.
         constexpr int kFanY = 84, kFanX = 8;
@@ -1754,7 +1754,7 @@
         if (lof > 0.0f) {
             for (int x = 1; x < 120; x++) {
                 const int y0 = crushed[x - 1] >> 4, y1 = crushed[x] >> 4;
-                canvas.rect(x, y0 < y1 ? y0 : y1, 1, (y0 < y1 ? y1 - y0 : y0 - y1) + 1, 13);
+                paint::fill(canvas.data(), x, y0 < y1 ? y0 : y1, 1, (y0 < y1 ? y1 - y0 : y0 - y1) + 1, 13);
             }
         } else {
             paint::polyline(px, xs, crushed, 120, 13);
@@ -1788,8 +1788,8 @@
             const int x = 82 + s * 20;
             frame_rect(px, x, kTop, 13, kRows + 2, 3);
             const int rows = sends[s] * kRows / 127;
-            if (rows > 0) canvas.rect(x + 2, kTop + 1 + kRows - rows, 9, rows, 9);
-            if (rows > 0 && lit > 0) canvas.rect(x + 2, kTop + 1 + kRows - rows, 9, rows * lit / 8 > 0 ? (rows * lit / 8 < rows ? rows * lit / 8 : rows) : 1, 15);
+            if (rows > 0) paint::fill(canvas.data(), x + 2, kTop + 1 + kRows - rows, 9, rows, 9);
+            if (rows > 0 && lit > 0) paint::fill(canvas.data(), x + 2, kTop + 1 + kRows - rows, 9, rows * lit / 8 > 0 ? (rows * lit / 8 < rows ? rows * lit / 8 : rows) : 1, 15);
             paint::small_text(px, x + 1, kTop + kRows + 4, kNames[s], 8);
         }
     }
@@ -1844,11 +1844,11 @@
             const int each = (kCell - 1) / count;
             const int width = each * gate / 100 < 1 ? 1 : each * gate / 100;
             for (int r = 0; r < count; r++) {
-                canvas.rect(x + r * each, accent ? y - 1 : y, width, accent ? 4 : 3, uint8_t(grey));
+                paint::fill(canvas.data(), x + r * each, accent ? y - 1 : y, width, accent ? 4 : 3, uint8_t(grey));
             }
             if (i == current) paint::dot(px, x + width / 2, y + 1, 15);
         }
-        canvas.rect(0, kBottom + 1, 120, 1, 6);
+        paint::fill(canvas.data(), 0, kBottom + 1, 120, 1, 6);
         paint::small_text(px, 0, kBottom + 4, mode == 0 ? "OFF" : arp_rate_name(arp[1]), mode == 0 ? 5 : 9);
     }
 
@@ -1874,7 +1874,7 @@
             const char letter[2] = {char('A' + slot), 0};
             paint::small_text(px, 0, y, letter, 8);
             const bool empty = index < 0 || param_name_for(index)[0] == '-';
-            canvas.rect(8, y + 1, 112, 3, 2);
-            if (!empty && shown.heard > 0) canvas.rect(8, y + 1, shown.heard * 112 / shown.top, 3, shown.locked ? 15 : 11);
+            paint::fill(canvas.data(), 8, y + 1, 112, 3, 2);
+            if (!empty && shown.heard > 0) paint::fill(canvas.data(), 8, y + 1, shown.heard * 112 / shown.top, 3, shown.locked ? 15 : 11);
         }
     }

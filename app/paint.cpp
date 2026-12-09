@@ -50,6 +50,51 @@ int clamp_grey(int grey) { return grey < 0 ? 0 : (grey > 15 ? 15 : grey); }
 
 }  // namespace
 
+void clear(uint8_t *px, int grey) {
+    const uint8_t g = uint8_t(grey);
+    uint8_t *p = px;
+    uint8_t *const end = px + kWidth * kHeight;
+    while (p < end && (reinterpret_cast<uintptr_t>(p) & 7u) != 0) *p++ = g;
+    using Word = uint64_t __attribute__((may_alias));
+    const uint64_t word = uint64_t(g) * 0x0101010101010101ull;
+    Word *w = reinterpret_cast<Word *>(p);
+    for (int n = int(end - p) >> 3; n > 0; n--) *w++ = word;
+    for (p = reinterpret_cast<uint8_t *>(w); p < end; p++) *p = g;
+}
+
+// Four bytes at any address: the C674x stores a word at any byte (STNW), which GCC emits for a
+// type aligned to one byte.
+typedef uint32_t Bytes4 __attribute__((aligned(1), may_alias));
+
+// A row in word stores, the last one overlapping the one before, and a row under four pixels in
+// three byte stores: GRID's 5 x 6 cells take two stores a row. A byte loop here, unrolled, took
+// a branch for each remainder, and a taken branch costs six cycles on the C674x. (No optimize
+// attribute: on this function it makes tic6x GCC 13.3 fail, "in emit_nop_after".)
+void fill(uint8_t *px, int x, int y, int w, int h, uint8_t grey) {
+    const int x0 = x < 0 ? 0 : x;
+    const int x1 = x + w > kWidth ? kWidth : x + w;
+    const int y0 = y < 0 ? 0 : y;
+    const int y1 = y + h > kHeight ? kHeight : y + h;
+    if (x0 >= x1 || y0 >= y1) return;
+    uint8_t *row = px + y0 * kWidth + x0;
+    const int n = x1 - x0;
+    const int rows = y1 - y0;
+    if (n < 4) {
+        for (int r = 0; r < rows; r++, row += kWidth) {
+            row[0] = grey;
+            row[n >> 1] = grey;
+            row[n - 1] = grey;
+        }
+        return;
+    }
+    const uint32_t word = uint32_t(grey) * 0x01010101u;
+    const int words = (n - 1) >> 2;                     // the rest: one more, ending at x1
+    for (int r = 0; r < rows; r++, row += kWidth) {
+        for (int i = 0; i < words; i++) *reinterpret_cast<Bytes4 *>(row + 4 * i) = word;
+        *reinterpret_cast<Bytes4 *>(row + n - 4) = word;
+    }
+}
+
 void plot(uint8_t *px, int x, int y, int grey) {
     if (unsigned(x) < unsigned(kWidth) && unsigned(y) < unsigned(kHeight)) {
         px[y * kWidth + x] = uint8_t(clamp_grey(grey));

@@ -293,7 +293,7 @@
         const char *page = section_page_name(section_page_);
         paint::small_text(px, 125 - paint::small_width(page), 18, page, 10);
         for (int p = 0; p < kSectionPages; p++) {
-            canvas.rect(p * 42 + 2, 26, 40, 2, p == section_page_ ? 14 : 4);
+            paint::fill(canvas.data(), p * 42 + 2, 26, 40, 2, p == section_page_ ? 14 : 4);
         }
 
         for (int knob = 0; knob < 4; knob++) {
@@ -337,7 +337,7 @@
                 if ((mask >> t) & 1u) {
                     frame_rect(canvas, bx, 81, 7, 7, 6);
                 } else {
-                    canvas.rect(bx, 81, 7, 7, 12);
+                    paint::fill(canvas.data(), bx, 81, 7, 7, 12);
                 }
             }
         }

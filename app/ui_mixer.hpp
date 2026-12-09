@@ -1043,20 +1043,20 @@
                                const ShownParam &shown, uint8_t grey) {
         const int top = shown.top > 0 ? int(shown.top) : 127;
         const int bar = int(shown.heard) * width / top;
-        canvas.rect(x, y, bar < 1 ? 1 : bar, height, grey);
+        paint::fill(canvas.data(), x, y, bar < 1 ? 1 : bar, height, grey);
         // A random range: a dim line under the bar over the values the step can land on.
         if (shown.range != 0) {
             const int low = int(shown.heard) - int(shown.range);
             const int high = int(shown.heard) + int(shown.range);
             const int from = x + (low < 0 ? 0 : low) * (width - 1) / top;
             const int to = x + (high > top ? top : high) * (width - 1) / top;
-            canvas.rect(from, y + height, to - from + 1, 1, 7);
+            paint::fill(canvas.data(), from, y + height, to - from + 1, 1, 7);
         }
         if (!shown.locked || shown.heard == shown.base) return;
         const int tick = x + int(shown.base) * (width - 1) / top;
         canvas.pixel(tick, y - 1, 15);
         canvas.pixel(tick, y + height, 15);
-        canvas.rect(tick, y, 1, height, tick < x + bar ? 0 : 3);
+        paint::fill(canvas.data(), tick, y, 1, height, tick < x + bar ? 0 : 3);
     }
 
     void show_lock_readout(int index) {
