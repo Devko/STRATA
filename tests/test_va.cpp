@@ -1505,8 +1505,10 @@ TEST(va_a_choked_voice_fades_out_and_stops) {
 // The fused back half (dsp/valoops.ti.c, strata_va_back) against the three passes it replaced,
 // with the Enaga functions themselves as the reference: every filter mode, every envelope stage,
 // and slices in which the envelope changes stage (attack peaks into decay, decay settles into
-// sustain, release reaches zero and goes idle) -- the flags carried through the loop are the part
-// most easily got subtly wrong. Compared with memcmp, so even a -0.0 for a 0.0 fails.
+// sustain or, with sustain 0, ends idle, release reaches zero and goes idle) -- the flags carried
+// through the loop are the part most easily got subtly wrong. Compared with memcmp, so even a -0.0
+// for a 0.0 fails. The envelope's reference is enaga_envelope_step: since Enaga 0.6.0,
+// enaga_envelope_render computes a stage eight steps at a time, within about 1e-5 of the steps.
 TEST(va_the_fused_back_half_is_bit_exact_against_filter_envelope_and_tail) {
     constexpr int kN = 16;
     enaga_svf_coefficients c1, c2;
@@ -1518,7 +1520,7 @@ TEST(va_the_fused_back_half_is_bit_exact_against_filter_envelope_and_tail) {
         c2 = {b1, g * b1, g * g * b1, 0.1f};    // resonant: the soft clip gets pushed
     }
     // Fast enough that each stage boundary falls inside one 16-sample slice somewhere.
-    const enaga_envelope_shape shapes[] = {{0.3f, 0.2f, 0.0f, 0.25f}, {0.05f, 0.01f, 0.4f, 0.02f}};
+    const enaga_envelope_shape shapes[] = {{0.3f, 0.2f, 0.0f, 0.25f, 0}, {0.05f, 0.01f, 0.4f, 0.02f, 0}};
     const int starts[] = {ENAGA_ENV_ATTACK, ENAGA_ENV_DECAY, ENAGA_ENV_SUSTAIN, ENAGA_ENV_RELEASE,
                           ENAGA_ENV_IDLE};
     const float levels[] = {0.0f, 0.9f, 0.4f, 0.03f};
@@ -1533,7 +1535,7 @@ TEST(va_the_fused_back_half_is_bit_exact_against_filter_envelope_and_tail) {
             for (int start : starts) {
                 for (float level : levels) {
                     enaga_svf ra{0.01f, -0.02f}, rb{0.2f, 0.1f}, fa = ra, fb = rb;
-                    enaga_envelope ramp{start, level}, famp = ramp;
+                    enaga_envelope ramp{start, level, 0}, famp = ramp;
                     float rbus[kN], fbus[kN];
                     for (int i = 0; i < kN; i++) rbus[i] = fbus[i] = 0.25f - float(i) * 0.03f;
                     uint32_t seed = 0xC0FFEEu + uint32_t(mode * 131 + start * 7);
@@ -1558,7 +1560,7 @@ TEST(va_the_fused_back_half_is_bit_exact_against_filter_envelope_and_tail) {
                             enaga_svf_process(&rb, &c2, mode - STRATA_VA_LP12, ref_work, ref_work,
                                               n);
                         }
-                        enaga_envelope_render(&ramp, &shape, env, n);
+                        for (int i = 0; i < n; i++) env[i] = enaga_envelope_step(&ramp, &shape);
                         strata_va_tail(rbus, ref_work, env, n, 1.3f, gain, step);
                         // The fused kernel.
                         strata_va_back(fbus, work, n, mode, &fa, &c1, &fb, &c2, pre, inv_pre,
@@ -1590,9 +1592,9 @@ float sat_peak(bool sat, int mode, float k, float amplitude, float *out, int n) 
     const enaga_svf_coefficients c1 = {a1, g * a1, g * g * a1, 1.0f};
     const float b1 = enaga_reciprocal(1.0f + g * (g + k));
     const enaga_svf_coefficients c2 = {b1, g * b1, g * g * b1, k};
-    const enaga_envelope_shape shape = {0.5f, 0.0f, 1.0f, 0.1f};
+    const enaga_envelope_shape shape = {0.5f, 0.0f, 1.0f, 0.1f, 0};
     enaga_svf a{0.0f, 0.0f}, b{0.0f, 0.0f};
-    enaga_envelope amp{ENAGA_ENV_SUSTAIN, 1.0f};
+    enaga_envelope amp{ENAGA_ENV_SUSTAIN, 1.0f, 0};
     float peak = 0.0f;
     float phase = 0.0f;
     for (int i = 0; i < n; i += 16) {

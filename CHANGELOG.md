@@ -6,6 +6,14 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Changed
+
+- **Built for Enaga 0.6.0.** Enaga 0.6.0 refuses apps built for 0.5.0, so this STRATA needs
+  `enaga-v0.6.0-smpltrek.zip` from Enaga's release first, and STRATA 0.8.0 does not start on
+  0.6.0. Projects and kits are unchanged. Drum and synth voices with no sustain now end once they
+  have faded below -80 dB instead of idling on, which frees them a little sooner; the sound is
+  the same.
+
 ### Added
 
 - **The PERF lane: performance moves that play themselves.** A project can hold timed moves inside

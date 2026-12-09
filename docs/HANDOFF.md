@@ -35,7 +35,7 @@ the top of `docs/UNIT_CHECKLIST.md` is the next pass.
 | memory | init takes **105.17 MiB of a 120 MiB heap**: 14.83 MiB spare against an 8 MiB headroom rule (16 WAVE table slots since 2026-12-09). `tests/test_memory.cpp` itemises it. Never checked on the unit |
 | milestones | M0–M7 code-complete; every load and feel exit criterion waits for the unit (`docs/PLAN.md`) |
 | VA POLY | 2.16 points per voice with cl6x, 3.82 GCC-only (emulator). **A shared budget of 12 voices across all tracks** (`Engine::kPolyVoiceBudget`), WAVE POLY and FM4 included, unison counting two a note; provisional until the unit's readings |
-| Enaga | pinned at release **v0.5.0 (`5adbf62`)** since 2026-12-04; the unit must run Enaga 0.5.0 firmware. `tools/enaga_check.sh` passes |
+| Enaga | pinned at release **v0.6.0 (`0caeebc`)** since the bump PR (2026-12-09); the unit must run Enaga 0.6.0 firmware for `main`, 0.5.0 for v0.8.0 (ABI 1 against 0: neither starts on the other's firmware). `tools/enaga_check.sh` passes |
 | branches | work lands on `main` through PRs; merges need Roland's go-ahead in the thread |
 
 ## What to do next, in order
@@ -45,7 +45,7 @@ the top of `docs/UNIT_CHECKLIST.md` is the next pass.
    releases on its own: a release runs from its own thread (`docs/release/RELEASING.md`).
 1. **On the unit: W131-W133 first** (HALL's cost, USB OUT 1-8, ADD STARTERS: 0.8.0 is listed on
    the Apps page without them), then the walkthrough at the top of `docs/UNIT_CHECKLIST.md`:
-   N1-N7, the smoke test S1-S20 and the W items, on a cl6x build from `main` with Enaga 0.5.0
+   N1-N10, the smoke test S1-S20 and the W items, on a cl6x build from `main` with Enaga 0.6.0
    firmware.
 2. **Write the readings down where they belong**: unit rows in `docs/BUDGET.md` (BENCH on
    SETUP, W137, writes A01, GEN ALL and three more cases to `BENCH.TXT`; its table in "BENCH"
@@ -274,10 +274,19 @@ file-scope, never locals), `fresh()`, `pump()`, `pump_until_idle()`, `settle()`,
 ### 8. Upstream, and moving the Enaga pin
 
 [seawaffle/enaga#1](https://github.com/seawaffle/enaga/pull/1) is open: it keeps libgcc's unwinder
-out of an app's link. It is not in v0.5.0 either. **Never modify `third_party/enaga`**; Enaga bugs go
+out of an app's link. It is not in v0.6.0 either (its other items went into Enaga in v0.4.0). **Never modify `third_party/enaga`**; Enaga bugs go
 upstream with a failing case.
 
-The pin is **release v0.5.0 (`5adbf62`)** (moved from v0.4.0 on 2026-12-04, Roland's call; the
+The pin is **release v0.6.0 (`0caeebc`)** (moved from v0.5.0 on 2026-12-09, Roland's call; the
+emulator moved with it to smpltrek-re `d1941f3`, the commit Enaga 0.6.0's CI uses, as its firmware
+sleeps the core at IDLE and moves the panel's bytes by EDMA). v0.6.0 raises `ENAGA_ABI_VERSION` to
+1, so a STRATA built at v0.6.0 runs only on 0.6.0 firmware and v0.8.0 does not start on it; it
+renumbers the knob pushes (STRATA uses the names), makes `Envelope::render` work eight steps at a
+time and ends sustain-0 envelopes (the fused VA loop does the same, `dsp/valoops.ti.c`), and adds a
+background worker, overrun counts, data files for the Apps page and an on-unit profiler, none used
+yet. The toolchain is unchanged from v0.5.0. The check of what it brings is
+`/mnt/project-files/enaga/enaga-0.6.0-check.md` in the project. v0.5.0 had come from v0.4.0 on
+2026-12-04 (the
 emulator moved with it to smpltrek-re `4768bf3`, the commit Enaga 0.5.0's own CI uses, as 0.5.0's
 hang backstop needs its exception combiner). v0.5.0 keeps ABI 0, appends `usb_send`/`usb_outputs` to
 the host table (so a STRATA built at v0.5.0 refuses 0.4.0 firmware), and its GCC build script
