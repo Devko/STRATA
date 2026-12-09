@@ -159,6 +159,99 @@ jobs:
           path: ~/strata-build/cache
           key: scen-${{ matrix.compiler }}-${{ steps.pins.outputs.emulator }}-${{ steps.pins.outputs.enaga }}-${{ github.run_id }}-${{ strategy.job-index }}
 
+  # The unit model (tools/unit_predict.py; docs/BUDGET.md, "The unit model"): BENCH's five cases,
+  # one bar each, on the cl6x build in the emulator with tools/emulator/unit-model.patch, priced
+  # into the unit's peak, p99 and mean and written to the job summary. Report only until the
+  # model is fitted on cl6x: it is not part of the Scenarios check and its failure fails nothing.
+  # About 15 minutes on a runner: the patched core compiles (the stock one's work/ is not shared),
+  # the build mostly comes from main's cl6x cache, and the run itself is interpreted (the cache
+  # model sees every fetch, so no compiled blocks).
+  unit-model:
+    name: Unit model (cl6x, report only)
+    needs: plan
+    if: needs.plan.outputs.shards != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    continue-on-error: true
+    env:
+      STRATA_EMU_SLOTS: "0"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Pins
+        id: pins
+        run: |
+          echo "enaga=$(tools/fetch_enaga_toolchain.sh --tag)" >> "$GITHUB_OUTPUT"
+          echo "ticgt=$(tools/fetch_ti_cgt.sh --version)" >> "$GITHUB_OUTPUT"
+          echo "emulator=$(sed -nE 's/^STRATA_EMULATOR_COMMIT="([0-9a-f]+)"/\1/p' tools/env.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Toolchain cache
+        id: toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/strata-toolchain/tic6x
+          key: enaga-toolchain-${{ steps.pins.outputs.enaga }}
+
+      - name: Enaga's prebuilt toolchain
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: tools/fetch_enaga_toolchain.sh
+
+      - name: TI cl6x cache
+        id: ticgt
+        uses: actions/cache@v4
+        with:
+          path: ~/ti
+          key: ti-cgt-${{ steps.pins.outputs.ticgt }}
+
+      - name: TI cl6x
+        if: steps.ticgt.outputs.cache-hit != 'true'
+        run: tools/fetch_ti_cgt.sh
+
+      # Exit 3: the patch no longer applies to the pinned emulator. The clone stays stock, the
+      # prediction below says SKIP, and the summary shows git's reason.
+      - name: Emulator with the unit model
+        run: |
+          rc=0
+          tools/fetch_emulator.sh --unit-model 2> fetch.err || rc=$?
+          cat fetch.err >&2
+          if [ "$rc" -eq 3 ]; then
+            { echo '```'; cat fetch.err; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$rc" -ne 0 ]; then
+            exit "$rc"
+          fi
+
+      # main's cl6x objects and the emulator's decode cache, read only: this job saves nothing.
+      - name: Build cache (main's, read only)
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/strata-build/cache
+          key: scen-cl6x-${{ steps.pins.outputs.emulator }}-${{ steps.pins.outputs.enaga }}-${{ github.run_id }}
+          restore-keys: |
+            scen-cl6x-${{ steps.pins.outputs.emulator }}-${{ steps.pins.outputs.enaga }}-
+
+      - name: Predict the unit's BENCH
+        run: |
+          tools/unit_predict.sh --json unit-model.json --summary "$GITHUB_STEP_SUMMARY" \
+              --label "cl6x, ${GITHUB_SHA::7}" | tee unit-model.log
+          if grep -q '^SKIP' unit-model.log; then
+            { echo "### Unit model: skipped"; echo; grep '^SKIP' unit-model.log; echo; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            grep -q '^UNIT WORST' unit-model.log
+          fi
+
+      - name: Keep the figures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-model
+          path: |
+            unit-model.json
+            unit-model.log
+          if-no-files-found: ignore
+          retention-days: 30
+
   # One check to require, whatever the shard count: green when every shard passed or none ran.
   result:
     name: Scenarios

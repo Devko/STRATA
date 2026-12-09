@@ -183,6 +183,7 @@ def run(args):
         return f"no emulator at {os.environ.get('ENAGA_EMULATOR') or '(ENAGA_EMULATOR not set)'}"
     build_app = importlib.import_module("build_app")
     enaga_cached.wrap_build_app(build_app, paths)
+    enaga_cached.use_local_decode_cache()            # the scenarios' decode cache (CI restores main's)
     emulate = importlib.import_module("emulate")
     enaga_cached.wrap_firmware(emulate.firmware_build, paths)
     enaga_cached.wrap_block_inputs(emulate)          # keys at block boundaries, as every scenario's
