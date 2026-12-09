@@ -1,0 +1,410 @@
+diff --git a/emulator/core/cache.h b/emulator/core/cache.h
+index 4b7f42d..690300b 100644
+--- a/emulator/core/cache.h
++++ b/emulator/core/cache.h
+@@ -1,6 +1,8 @@
+ #ifndef SMPLTREK_EMULATOR_CACHE_H
+ #define SMPLTREK_EMULATOR_CACHE_H
+ #include <cstdint>
++#include <array>
++#include <cstdlib>
+ #include <unordered_map>
+ #include <vector>
+ 
+@@ -11,13 +13,31 @@
+ //   L2   four ways, 128-byte lines, allocates on a read or a write miss (4.3.2)
+ //   both replace the least recently used line of the set
+ //
+-// The sizes are the guest's own L1DCFG and L2CFG modes and the cacheable regions its MAR bits. Not modelled: freeze
+-// modes, L1P, the write buffer's merging, and a DMA or host write to a line the cache holds (the cache would then
++//   L1P  direct-mapped, 32-byte lines (one fetch packet); a miss reads the line from L2 like a data load (SPRUFK5A ch. 2)
++//
++// The sizes are the guest's own L1PCFG, L1DCFG and L2CFG modes and the cacheable regions its MAR bits. Not modelled:
++// freeze modes, the write buffer's merging, and a DMA or host write to a line the cache holds (the cache would then
+ // hold stale data on the chip; here the line just stays valid).
++//
++// Contexts (optional): with two marker PCs set (context_markers), a fetch of the entry marker starts context 1 (an
++// interrupt handler, say) and a fetch of the exit marker ends it. Every count is then also kept per context and per
++// stretch (one run of a context between two markers); each exit appends a record with the context-1 stretch and the
++// context-0 stretch before it. A miss on a line that the other context evicted last is counted as such, and the
++// distinct lines a stretch touched (its footprint) are counted per level.
+ class CacheModel {
+ public:
+     struct Row { uint64_t loads = 0, stores = 0, l1d_load_misses = 0, l1d_store_misses = 0, l2_load_misses = 0,
+                           l2_store_misses = 0, l2_writebacks = 0, uncached = 0; };
++    // Per-context and per-stretch counts. LINES_* are footprints: distinct lines touched in a stretch (any access,
++    // hit or miss). *_OTHER: misses on a line that the other context evicted last from that cache.
++    enum Count { FETCHES, L1P_MISSES, L1P_SEQ_MISSES, L2_CODE_MISSES, LOADS, STORES, L1D_LOAD_MISSES,
++                 L1D_STORE_MISSES, L2_LOAD_MISSES, L2_STORE_MISSES, L2_WRITEBACKS, L1D_VICTIMS, UNCACHED,
++                 L1P_MISSES_OTHER, L2_CODE_MISSES_OTHER, L2_DATA_MISSES_OTHER, L1D_MISSES_OTHER,
++                 LINES_L1P, LINES_L2_CODE, LINES_L1D, LINES_L2_DATA, CLASS_CYCLES, START_CYCLE, END_CYCLE, COUNTS };
++    // Per fetch-packet rows with code counts and the context split: FETCHES .. UNCACHED.
++    static constexpr unsigned ROW_COUNTS = UNCACHED + 1;
++    using Counts = std::array<uint64_t, COUNTS>;
++    using XRow = std::array<uint64_t, ROW_COUNTS>;
+ private:
+     struct Level {
+         unsigned ways, shift; uint32_t sets = 0;
+@@ -49,52 +69,160 @@ private:
+             }
+         }
+     };
+-    Level l1d{2, 6}, l2{4, 7};
+-    std::unordered_map<uint32_t, Row> rows;
++    Level l1p{1, 5}, l1d{2, 6}, l2{4, 7};
++    std::unordered_map<uint32_t, XRow> rows[2]; // by context, then fetch packet (or access) address
+     bool l2_ram = false; // part of L2 is RAM: 0x00800000 and 0x11800000 are then cached by L1D alone
+-    void level2(Row &row, uint32_t address, bool store) {
++    // Context tracking. Line attribution and footprints cover DDR (0xC0000000, 128 MiB) only: the one cacheable
++    // region a C6748 has outside the chip.
++    static constexpr uint32_t DDR = 0xC0000000u, DDR_BYTES = 0x08000000u;
++    unsigned context = 0;
++    uint32_t enter_pc = 0, exit_pc = 0, last_fetch = 0xffffffffu;
++    uint32_t stretch = 1;                 // the id of the stretch under way (footprint stamps)
++    Counts live[2]{}, totals[2]{}, main_before{};
++    std::vector<Counts> records;          // per exit: the context-1 stretch, then the context-0 stretch before it
++    std::vector<uint8_t> evictor_l1p, evictor_l1d, evictor_l2; // 1 + the context whose access evicted the line
++    std::vector<uint32_t> stamp_l1p, stamp_l2_code, stamp_l1d, stamp_l2_data;
++    static bool ddr(uint32_t at) { return at - DDR < DDR_BYTES; }
++    // Code marked by code_class (32-byte granules of DDR): the cycles from the issue of a packet there to the next
++    // issue are counted as CLASS_CYCLES (say, the loops another compiler would build).
++    std::vector<bool> code_marked;
++    uint64_t last_issue = 0; bool last_marked = false;
++    void count(unsigned what, uint64_t n = 1) { live[context][what] += n; }
++    void touch(std::vector<uint32_t> &stamps, uint32_t index, unsigned what) {
++        if (stamps[index] != stretch) { stamps[index] = stretch; count(what); }
++    }
++    void evicted(std::vector<uint8_t> &by, const Level::Line &old, unsigned shift) {
++        if (!old.tag) return;
++        uint32_t at = (old.tag - 1) << shift;
++        if (ddr(at)) by[(at - DDR) >> shift] = uint8_t(1 + context);
++    }
++    bool other(const std::vector<uint8_t> &by, uint32_t at, unsigned shift) const {
++        return ddr(at) && by[(at - DDR) >> shift] == 2 - context;
++    }
++    void level2(XRow &row, uint32_t address, bool store, bool code = false) {
+         if (auto *line = l2.find(address)) { line->dirty |= store; return; }
+-        ++(store ? row.l2_store_misses : row.l2_load_misses);
+-        if (l2.sets && l2.allocate(address, store).dirty) row.l2_writebacks++;
++        if (code) { row[L2_CODE_MISSES]++; count(L2_CODE_MISSES); if (other(evictor_l2, address, 7)) count(L2_CODE_MISSES_OTHER); }
++        else {
++            ++row[store ? L2_STORE_MISSES : L2_LOAD_MISSES]; count(store ? L2_STORE_MISSES : L2_LOAD_MISSES);
++            if (other(evictor_l2, address, 7)) count(L2_DATA_MISSES_OTHER);
++        }
++        if (!l2.sets) return;
++        auto old = l2.allocate(address, store);
++        evicted(evictor_l2, old, 7);
++        if (old.dirty) { row[L2_WRITEBACKS]++; count(L2_WRITEBACKS); }
+     }
+-    void line(Row &row, uint32_t at, bool store) {
++    void line(XRow &row, uint32_t at, bool store) {
+         bool internal = l2_ram && ((at >= 0x00800000u && at < 0x00840000u) || (at >= 0x11800000u && at < 0x11840000u));
+-        if (!internal && !cacheable[at >> 24]) { row.uncached++; return; }
++        if (!internal && !cacheable[at >> 24]) { row[UNCACHED]++; count(UNCACHED); return; }
++        if (ddr(at)) { touch(stamp_l1d, (at - DDR) >> 6, LINES_L1D); touch(stamp_l2_data, (at - DDR) >> 7, LINES_L2_DATA); }
+         if (auto *held = l1d.find(at)) { held->dirty |= store; return; }
+-        ++(store ? row.l1d_store_misses : row.l1d_load_misses);
++        ++row[store ? L1D_STORE_MISSES : L1D_LOAD_MISSES]; count(store ? L1D_STORE_MISSES : L1D_LOAD_MISSES);
++        if (!store && other(evictor_l1d, at, 6)) count(L1D_MISSES_OTHER);
+         if (!internal) level2(row, at, store);
+         if (store || !l1d.sets) return;
+         // The line replaced in L1D goes back to L2 if it was written (a victim writeback, SPRUFK5A 3.5.2).
+         auto old = l1d.allocate(at, false);
++        evicted(evictor_l1d, old, 6);
+         if (old.tag && old.dirty) {
+             uint32_t victim = (old.tag - 1) << 6;
++            row[L1D_VICTIMS]++; count(L1D_VICTIMS);
+             if (cacheable[victim >> 24]) level2(row, victim, true);
+         }
+     }
++    void close(uint64_t cycle) { live[context][END_CYCLE] = cycle; }
++    void open(unsigned next, uint64_t cycle) {
++        for (unsigned i = 0; i < COUNTS; i++) if (i != START_CYCLE && i != END_CYCLE) totals[context][i] += live[context][i];
++        context = next; live[context] = Counts{}; live[context][START_CYCLE] = cycle; stretch++;
++    }
+ public:
+     bool enabled = false;
+     std::vector<bool> cacheable = std::vector<bool>(256); // by MAR index, address >> 24
+     static uint32_t l1d_bytes(uint32_t mode) { return mode == 0 ? 0 : mode >= 4 ? 32768 : 2048u << mode; }
++    void l1p_mode(uint32_t mode) { l1p.resize(l1d_bytes(mode)); last_fetch = 0xffffffffu; }
++    // An execute packet at `pc` whose bytes end before `next` was fetched: each 32-byte fetch packet it spans goes
++    // through L1P (a packet in a loop buffer is not fetched and does not come here). Called once per issue.
++    void fetch(uint32_t pc, uint32_t next, uint64_t cycle) {
++        if (last_marked) count(CLASS_CYCLES, cycle - last_issue);
++        last_issue = cycle; last_marked = !code_marked.empty() && ddr(pc) && code_marked[(pc - DDR) >> 5];
++        if (pc == enter_pc && enter_pc) { if (context == 0) { close(cycle); main_before = live[0]; open(1, cycle); } }
++        else if (pc == exit_pc && exit_pc && context == 1) {
++            close(cycle); records.push_back(live[1]); records.push_back(main_before); open(0, cycle);
++        }
++        if (ignore_main && context == 0) { last_fetch = 0xffffffffu; return; }
++        uint32_t first = pc >> 5, last = (next > pc ? next - 1 : pc) >> 5;
++        for (uint32_t number = first; number <= last; number++) {
++            if (number == last_fetch) continue;
++            bool sequential = number == last_fetch + 1;
++            last_fetch = number;
++            uint32_t at = number << 5;
++            XRow &row = rows[context][pc];
++            row[FETCHES]++; count(FETCHES);
++            if (!cacheable[at >> 24]) continue;
++            if (ddr(at)) { touch(stamp_l1p, (at - DDR) >> 5, LINES_L1P); touch(stamp_l2_code, (at - DDR) >> 7, LINES_L2_CODE); }
++            if (!l1p.sets || l1p.find(at)) continue;
++            row[L1P_MISSES]++; count(L1P_MISSES);
++            if (sequential) count(L1P_SEQ_MISSES);
++            if (other(evictor_l1p, at, 5)) count(L1P_MISSES_OTHER);
++            level2(row, at, false, true);
++            evicted(evictor_l1p, l1p.allocate(at, false), 5);
++        }
++    }
++    void context_markers(uint32_t enter, uint32_t exit) { enter_pc = enter; exit_pc = exit; }
++    void code_class(uint32_t begin, uint32_t end) {
++        if (code_marked.empty()) code_marked.assign(DDR_BYTES >> 5, false);
++        for (uint32_t at = begin; at < end; at += 32) if (ddr(at)) code_marked[(at - DDR) >> 5] = true;
++    }
++    const std::vector<Counts> &blocks() const { return records; }
++    void blocks_clear() { records.clear(); }
++    const Counts &total(unsigned which) const { return totals[which]; }
++    const std::unordered_map<uint32_t, XRow> &context_rows(unsigned which) const { return rows[which & 1]; }
+     static uint32_t l2_bytes(uint32_t mode) { return mode == 0 ? 0 : mode >= 4 ? 262144 : 16384u << mode; }
+     // A mode change invalidates the cache (SPRUFK5A 3.3.4, 4.3.4).
+     void l1d_mode(uint32_t mode) { l1d.resize(l1d_bytes(mode)); }
+-    void l2_mode(uint32_t mode) { l2.resize(l2_bytes(mode)); l2_ram = l2_bytes(mode) < 262144; }
+-    void clear() { rows.clear(); }
++    void l2_mode(uint32_t mode) {
++        // What-if knob (not the chip): SMPLTREK_CACHE_L2_WAYS changes L2's associativity at the same size.
++        if (const char *w = std::getenv("SMPLTREK_CACHE_L2_WAYS")) l2.ways = unsigned(std::atoi(w));
++        l2.resize(l2_bytes(mode)); l2_ram = l2_bytes(mode) < 262144;
++    }
++    // What-if knob (not the chip): SMPLTREK_CACHE_IGNORE_MAIN=1 leaves context 0's accesses out of the caches, as if
++    // the main loop ran from memory of its own.
++    bool ignore_main = std::getenv("SMPLTREK_CACHE_IGNORE_MAIN") != nullptr;
++    void clear() {
++        rows[0].clear(); rows[1].clear(); records.clear(); live[0] = live[1] = totals[0] = totals[1] = main_before = Counts{};
++        context = 0; last_fetch = 0xffffffffu;
++        evictor_l1p.assign(DDR_BYTES >> 5, 0); evictor_l1d.assign(DDR_BYTES >> 6, 0); evictor_l2.assign(DDR_BYTES >> 7, 0);
++        stamp_l1p.assign(DDR_BYTES >> 5, 0); stamp_l2_code.assign(DDR_BYTES >> 7, 0);
++        stamp_l1d.assign(DDR_BYTES >> 6, 0); stamp_l2_data.assign(DDR_BYTES >> 7, 0);
++    }
+     void access(uint32_t pc, uint32_t address, uint32_t size, bool store) {
+-        Row &row = rows[pc];
+-        ++(store ? row.stores : row.loads);
++        if (ignore_main && context == 0) return;
++        XRow &row = rows[context][pc];
++        ++row[store ? STORES : LOADS]; count(store ? STORES : LOADS);
+         uint32_t last = (address + size - 1) & ~63u;
+         for (uint32_t at = address & ~63u;; at += 64) { line(row, at, store); if (at == last) break; }
+     }
+     // Block and global coherence operations. `keep` is a writeback that leaves the lines valid; an operation on L2
+     // acts on L1D as well (SPRUFK5A Tables 3-4, 3-5, 4-5, 4-6). Written-back data counts nowhere: no instruction
+     // caused it.
++    void invalidate_l1p(uint32_t begin, uint64_t end) { l1p.invalidate(begin, end, false, [](uint32_t) {}); last_fetch = 0xffffffffu; }
+     void coherence(bool level2_too, uint32_t begin, uint64_t end, bool keep) {
+         // An L1D line written back lands in L2 and makes that line dirty if L2 holds it.
+         l1d.invalidate(begin, end, keep, [&](uint32_t at) { if (auto *line = l2.find(at)) line->dirty = true; });
+         if (level2_too) l2.invalidate(begin, end, keep, [](uint32_t) {});
+     }
+-    const std::unordered_map<uint32_t, Row> &result() const { return rows; }
++    // The data counts by address, both contexts together (the interface before contexts and L1P).
++    std::unordered_map<uint32_t, Row> result() const {
++        std::unordered_map<uint32_t, Row> out;
++        for (const auto &map : rows) for (const auto &[pc, x] : map) {
++            if (!x[LOADS] && !x[STORES] && !x[L1D_VICTIMS]) continue;
++            Row &r = out[pc];
++            r.loads += x[LOADS]; r.stores += x[STORES]; r.l1d_load_misses += x[L1D_LOAD_MISSES];
++            r.l1d_store_misses += x[L1D_STORE_MISSES]; r.l2_load_misses += x[L2_LOAD_MISSES];
++            r.l2_store_misses += x[L2_STORE_MISSES]; r.l2_writebacks += x[L2_WRITEBACKS]; r.uncached += x[UNCACHED];
++        }
++        return out;
++    }
++    uint32_t l1p_size() const { return l1p.sets * 32; }
+     uint32_t l1d_size() const { return l1d.sets * 2 * 64; }
+     uint32_t l2_size() const { return l2.sets * 4 * 128; }
+ };
+diff --git a/emulator/core/core.cpp b/emulator/core/core.cpp
+index 71b2171..a4defaf 100644
+--- a/emulator/core/core.cpp
++++ b/emulator/core/core.cpp
+@@ -496,6 +496,7 @@ public:
+     uint64_t held[2] = {0, 0};
+     void cache_configure() {
+         data_cache.l1d_mode(board.cache_register(0x40) & 7); data_cache.l2_mode(board.cache_register(0) & 7);
++        data_cache.l1p_mode(board.cache_register(0x20) & 7);
+         for (unsigned index = 0; index < 256; index++) data_cache.cacheable[index] = board.cache_register(0x8000 + index * 4) & 1;
+     }
+     // The guest wrote a cache control register (SPRUFK5A Tables 3-4, 3-5, 4-5, 4-6). A block operation starts with
+@@ -503,6 +504,7 @@ public:
+     void cache_written(uint32_t off, uint32_t value) {
+         if (off == 0) return data_cache.l2_mode(value & 7);
+         if (off == 0x40) return data_cache.l1d_mode(value & 7);
++        if (off == 0x20) return data_cache.l1p_mode(value & 7);
+         if (off >= 0x8000) { data_cache.cacheable[(off - 0x8000) / 4] = value & 1; return; }
+         const uint64_t all = uint64_t(1) << 32;
+         switch (off) {
+@@ -510,6 +512,7 @@ public:
+         case 0x5004: case 0x5008: if (value & 1) data_cache.coherence(true, 0, all, false); return;   // L2WBINV, L2INV
+         case 0x5040: if (value & 1) data_cache.coherence(false, 0, all, true); return;       // L1DWB
+         case 0x5044: case 0x5048: if (value & 1) data_cache.coherence(false, 0, all, false); return;  // L1DWBINV, L1DINV
++        case 0x5028: if (value & 1) data_cache.invalidate_l1p(0, all); return;                       // L1PINV
+         }
+         uint32_t base = board.cache_register(off - 4); uint64_t end = uint64_t(base) + uint64_t(value & 0xffff) * 4;
+         if (!(value & 0xffff)) return;
+@@ -518,6 +521,7 @@ public:
+         case 0x4014: case 0x401c: data_cache.coherence(true, base, end, false); return;      // L2WIWC, L2IWC
+         case 0x4044: data_cache.coherence(false, base, end, true); return;                   // L1DWWC
+         case 0x4034: case 0x404c: data_cache.coherence(false, base, end, false); return;     // L1DWIWC, L1DIWC
++        case 0x4024: data_cache.invalidate_l1p(base, end); return;                             // L1PIWC
+         }
+     }
+     bool held_read(uint32_t address) const { return board.reserved_low_reads && (address < Board::RESERVED_END || emifa(address)); }
+@@ -2839,6 +2843,7 @@ public:
+                     if (decoded) decoded->executable = true;
+                 }
+                 if (!decoded || !valid(*decoded)) { decode_address = pc; return status = C6_DECODE; }
++                if (data_cache.enabled) [[unlikely]] data_cache.fetch(pc, decoded->next, cycles);
+                 // Ordinary packets need no loop state. In particular, do not initialize
+                 // a Loop's counters/vector on every instruction issue in the hot path.
+                 bool candidate = decoded->loop_control, resumed = false;
+@@ -3549,6 +3554,49 @@ int c6_cache_model_stats(void *handle, uint32_t *pcs, uint64_t *rows, uint32_t c
+         }
+     });
+ }
++int c6_cache_context(void *handle, uint32_t enter_pc, uint32_t exit_pc) {
++    auto m = static_cast<Machine *>(handle);
++    return guarded(m, [&] { m->data_cache.context_markers(enter_pc, exit_pc); });
++}
++int c6_cache_code_class(void *handle, uint32_t begin, uint32_t end) {
++    auto m = static_cast<Machine *>(handle);
++    return guarded(m, [&] { m->data_cache.code_class(begin, end); });
++}
++int c6_cache_blocks(void *handle, uint64_t *out, uint32_t capacity, uint64_t *fields) {
++    auto m = static_cast<Machine *>(handle);
++    return guarded(m, [&] {
++        const auto &records = m->data_cache.blocks();
++        fields[0] = CacheModel::COUNTS; fields[1] = records.size() / 2; fields[2] = m->data_cache.l1p_size();
++        if (!out) return;
++        uint32_t n = std::min<uint64_t>(capacity, records.size() / 2);
++        for (uint32_t i = 0; i < 2 * n; i++) std::copy(records[i].begin(), records[i].end(), out + size_t(i) * CacheModel::COUNTS);
++        if (n == records.size() / 2) m->data_cache.blocks_clear();
++    });
++}
++int c6_cache_totals(void *handle, uint64_t *out) {
++    auto m = static_cast<Machine *>(handle);
++    return guarded(m, [&] {
++        for (unsigned c = 0; c < 2; c++) {
++            const auto &t = m->data_cache.total(c);
++            std::copy(t.begin(), t.end(), out + c * CacheModel::COUNTS);
++        }
++    });
++}
++int c6_cache_rows(void *handle, uint32_t context, uint32_t *pcs, uint64_t *rows, uint32_t capacity, uint64_t *fields) {
++    auto m = static_cast<Machine *>(handle);
++    return guarded(m, [&] {
++        const auto &result = m->data_cache.context_rows(context);
++        fields[0] = CacheModel::ROW_COUNTS; fields[1] = result.size();
++        uint32_t index = 0;
++        if (!pcs) return;
++        for (const auto &[pc, row] : result) {
++            if (index == capacity) break;
++            pcs[index] = pc;
++            std::copy(row.begin(), row.end(), rows + size_t(index) * CacheModel::ROW_COUNTS);
++            index++;
++        }
++    });
++}
+ int c6_blocks(void *handle, uint32_t enabled, uint32_t heat) {
+     auto m = static_cast<Machine *>(handle);
+     return guarded(m, [&] {
+diff --git a/emulator/core/core.h b/emulator/core/core.h
+index 622f217..d6c05d7 100644
+--- a/emulator/core/core.h
++++ b/emulator/core/core.h
+@@ -117,6 +117,16 @@ int c6_stop_at(void *machine, uint32_t kind, uint32_t number, uint64_t count);
+    accesses to memory that is not cached. Call it with capacity 0 for the row count. */
+ int c6_cache_model(void *machine, uint32_t enabled);
+ int c6_cache_model_stats(void *machine, uint32_t *pcs, uint64_t *rows, uint32_t capacity, uint64_t *fields);
++/* Context and L1P extension (cache.h): c6_cache_context sets the entry and exit marker PCs; c6_cache_blocks copies
++   up to `capacity` records (each two rows of fields[0] counts: the context-1 stretch, then the context-0 stretch
++   before it; fields[1] = records held, fields[2] = L1P bytes) and drops them once all are copied;
++   c6_cache_totals: two rows of counts, contexts 0 and 1; c6_cache_rows: the per-address rows of one context
++   (fields[0] = counts a row, fields[1] = rows). */
++int c6_cache_context(void *machine, uint32_t enter_pc, uint32_t exit_pc);
++int c6_cache_code_class(void *machine, uint32_t begin, uint32_t end); /* CLASS_CYCLES: cycles spent in [begin, end) */
++int c6_cache_blocks(void *machine, uint64_t *out, uint32_t capacity, uint64_t *fields);
++int c6_cache_totals(void *machine, uint64_t *out);
++int c6_cache_rows(void *machine, uint32_t context, uint32_t *pcs, uint64_t *rows, uint32_t capacity, uint64_t *fields);
+ /* Timer64P1 as the watchdog. fields[9]: state (0 not in watchdog mode, 1 initial, 2 pre-active, 3 active,
+    4 service: A5C6 written and DA7E awaited, 5 timed out), services (A5C6 then DA7E while active), the cycle of the
+    last one (or of becoming active), the counter now, the period, writes ignored under write protection, whether
+diff --git a/emulator/cpu.py b/emulator/cpu.py
+index e985ba3..a7bb2a6 100644
+--- a/emulator/cpu.py
++++ b/emulator/cpu.py
+@@ -55,6 +55,11 @@ class CPU:
+             "stop_at": (C.c_int, [C.c_void_p, C.c_uint32, C.c_uint32, C.c_uint64]),
+             "cache_model": (C.c_int, [C.c_void_p, C.c_uint32]),
+             "cache_model_stats": (C.c_int, [C.c_void_p, C.POINTER(C.c_uint32), C.POINTER(C.c_uint64), C.c_uint32, C.POINTER(C.c_uint64)]),
++            "cache_context": (C.c_int, [C.c_void_p, C.c_uint32, C.c_uint32]),
++            "cache_code_class": (C.c_int, [C.c_void_p, C.c_uint32, C.c_uint32]),
++            "cache_blocks": (C.c_int, [C.c_void_p, C.POINTER(C.c_uint64), C.c_uint32, C.POINTER(C.c_uint64)]),
++            "cache_totals": (C.c_int, [C.c_void_p, C.POINTER(C.c_uint64)]),
++            "cache_rows": (C.c_int, [C.c_void_p, C.c_uint32, C.POINTER(C.c_uint32), C.POINTER(C.c_uint64), C.c_uint32, C.POINTER(C.c_uint64)]),
+             "watchdog_stats": (C.c_int, [C.c_void_p, C.POINTER(C.c_uint64)]),
+             "enable_board": (C.c_int, [C.c_void_p]),
+             "enable_board_profile": (C.c_int, [C.c_void_p, C.c_uint32]),
+@@ -488,6 +493,57 @@ class CPU:
+         return dict(enabled=bool(fields[0]), l1d_bytes=fields[1], l2_bytes=fields[2], rows=rows,
+                     total={name: sum(row[name] for row in rows) for name in self.CACHE_COUNTS})
+ 
++    # core/cache.h, enum Count
++    CACHE_CONTEXT_COUNTS = ("fetches", "l1p_misses", "l1p_seq_misses", "l2_code_misses", "loads", "stores",
++                            "l1d_load_misses", "l1d_store_misses", "l2_load_misses", "l2_store_misses", "l2_writebacks",
++                            "l1d_victims", "uncached", "l1p_misses_other", "l2_code_misses_other",
++                            "l2_data_misses_other", "l1d_misses_other", "lines_l1p", "lines_l2_code", "lines_l1d",
++                            "lines_l2_data", "class_cycles", "start_cycle", "end_cycle")
++
++    def cache_context(self, enter_pc, exit_pc):
++        """Fetching `enter_pc` starts context 1 and fetching `exit_pc` ends it (an interrupt handler's entry and
++        its last call, say): from then on the model keeps its counts per context and a record per exit."""
++        self.ensure_open()
++        self.checked(self.lib.c6_cache_context(self.handle, enter_pc, exit_pc))
++
++    def cache_code_class(self, begin, end):
++        """Counts the cycles spent in code at [begin, end) as class_cycles (each 32-byte granule it touches)."""
++        self.ensure_open()
++        self.checked(self.lib.c6_cache_code_class(self.handle, begin, end))
++
++    def cache_blocks(self):
++        """The records since the last call, oldest first, and drops them: a list of (context-1 stretch, the
++        context-0 stretch before it), each a dict of CACHE_CONTEXT_COUNTS."""
++        self.ensure_open()
++        fields = (C.c_uint64 * 3)()
++        self.checked(self.lib.c6_cache_blocks(self.handle, None, 0, fields))
++        counts, n = fields[0], fields[1]
++        if not n:
++            return []
++        out = (C.c_uint64 * (2 * n * counts))()
++        self.checked(self.lib.c6_cache_blocks(self.handle, out, n, fields))
++        names = self.CACHE_CONTEXT_COUNTS
++        rows = [dict(zip(names, out[i * counts:(i + 1) * counts])) for i in range(2 * n)]
++        return [(rows[2 * i], rows[2 * i + 1]) for i in range(n)]
++
++    def cache_totals(self):
++        self.ensure_open()
++        n = len(self.CACHE_CONTEXT_COUNTS)
++        out = (C.c_uint64 * (2 * n))()
++        self.checked(self.lib.c6_cache_totals(self.handle, out))
++        return [dict(zip(self.CACHE_CONTEXT_COUNTS, out[c * n:(c + 1) * n])) for c in range(2)]
++
++    def cache_rows(self, context):
++        """Per-address rows of one context: code counts by fetch packet address, data counts by access address."""
++        self.ensure_open()
++        fields = (C.c_uint64 * 2)()
++        self.checked(self.lib.c6_cache_rows(self.handle, context, None, None, 0, fields))
++        width, count = fields[0], fields[1]
++        pcs = (C.c_uint32 * max(count, 1))(); values = (C.c_uint64 * (width * max(count, 1)))()
++        self.checked(self.lib.c6_cache_rows(self.handle, context, pcs, values, count, fields))
++        names = self.CACHE_CONTEXT_COUNTS[:width]
++        return [dict(zip(names, values[i * width:(i + 1) * width]), pc=pcs[i]) for i in range(count)]
++
+     def enable_board(self, profile=0):
+         self.ensure_open()
+         if type(profile) is not int or profile not in (0, 1, 2):

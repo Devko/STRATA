@@ -5,6 +5,8 @@
 # The emulator is a plain clone, not a submodule: Enaga's tools take it by env var
 # (ENAGA_EMULATOR), and pinning a reverse-engineering repo as a submodule buys nothing.
 /third_party/smpltrek-re/
+# Its copy with the unit model's patch (tools/fetch_emulator.sh --unit-model).
+/third_party/smpltrek-re-unit/
 
 # Local environment overrides, e.g. ENAGA_TI_CGT or a different toolchain path.
 /tools/env.local.sh
