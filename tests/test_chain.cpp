@@ -760,8 +760,9 @@ TEST(chain_slap_rings_on_through_its_tail_and_then_stops) {
     }
     CHECK(heard > 0.01f);                // the echoes went on after the hit
     CHECK(blocks > 10 && blocks < 1000); // to -60 dB at 0.5 a pass: about 11 passes of 50 ms
-    // Then the idle chain clears its line a chunk a block, and a later hit's gap is silent.
-    for (int b = 0; b < 40; b++) chain.idle();
+    // Then the idle chain lets its line go (one block is enough: nothing is cleared), and a
+    // later hit's gap is silent.
+    chain.idle();
     float mono[kFrames];
     float gap = 0.0f;
     for (int b = 0; b < 30; b++) {
@@ -771,6 +772,43 @@ TEST(chain_slap_rings_on_through_its_tail_and_then_stops) {
         chain.process(mono, kFrames, buses.out());
         if (b > 0) gap = std::fmax(gap, peak_of(buses.l, kFrames));
     }
+    CHECK(gap < 1e-6f);
+}
+
+// The line is let go, not cleared (InsertChain::forget_slap): a time turned longer after the tail
+// reaches back into what the tail left in the line, and must hear silence there all the same.
+TEST(chain_slap_a_longer_time_after_the_tail_does_not_replay_the_old_echoes) {
+    ChainMix mix;
+    mix.slap = 1.0f;
+    mix.slap_frames = 2400.0f;
+    mix.slap_feedback = 0.7f;
+    static InsertChain chain;
+    run_slap_impulse(mix, 4, chain);
+    TrackParams p = neutral_params();
+    float silence[kFrames];
+    Buses buses;
+    int blocks = 0;
+    while (chain.tail() && blocks < 10000) {
+        for (int i = 0; i < kFrames; i++) silence[i] = 0.0f;
+        buses.clear();
+        chain.prepare(p, mix);
+        chain.process_tail(silence, kFrames, buses.out());
+        blocks++;
+    }
+    CHECK(!chain.tail());
+    chain.idle();
+    // Twice the time: the read now lands in the old echoes, written before the line was let go.
+    mix.slap_frames = 20000.0f;
+    float mono[kFrames];
+    float gap = 0.0f;
+    for (int b = 0; b < 300; b++) {
+        fill_signal(Signal::impulse, mono, kFrames, b, 1.0f);
+        buses.clear();
+        chain.prepare(p, mix);
+        chain.process(mono, kFrames, buses.out());
+        if (b > 0) gap = std::fmax(gap, peak_of(buses.l, kFrames));
+    }
+    CHECK(chain.slap_delay() > 15000.0f);   // it glided out there
     CHECK(gap < 1e-6f);
 }
 

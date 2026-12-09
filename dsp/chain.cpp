@@ -219,24 +219,19 @@ void InsertChain::allocate_slap() {
     slap_allocated_ = true;
     // The pool's memory is not promised to be zero: cleared now, at init, in one go.
     slap_dirty_ = false;
-    slap_clear_ = 0;
-    while (slap_clear_ >= 0) clear_slap_step();
+    float *buffer = slap_line_.state_.buffer;
+    for (uint32_t i = 0; i < slap_line_.capacity(); i++) buffer[i] = 0.0f;
+    slap_fresh_ = int(slap_line_.capacity());
 }
 
-void InsertChain::clear_slap_step() {
-    // A tail that is over, or a SLAP turned off: the line is cleared a chunk a block, so the next
-    // echo starts from silence and no block pays for the whole line at once.
-    if (slap_dirty_ && (!slap_on() || slap_tail_ <= 0) && slap_clear_ < 0) {
-        slap_clear_ = 0;
+void InsertChain::forget_slap() {
+    // A tail that is over, or a SLAP turned off: from here on the line reads as silence up to
+    // where it is written again, so the next echo starts from silence.
+    if (slap_dirty_ && (!slap_on() || slap_tail_ <= 0)) {
         slap_dirty_ = false;
+        slap_fresh_ = 0;
+        slap_bp_.reset();
     }
-    if (slap_clear_ < 0 || !slap_allocated_) return;
-    const int size = int(slap_line_.capacity());
-    float *buffer = slap_line_.state_.buffer;
-    const int end = slap_clear_ + kSlapClearChunk < size ? slap_clear_ + kSlapClearChunk : size;
-    for (int i = slap_clear_; i < end; i++) buffer[i] = 0.0f;
-    slap_clear_ = end >= size ? -1 : end;
-    if (slap_clear_ < 0) slap_bp_.reset();
 }
 
 void InsertChain::reset() {
@@ -426,13 +421,12 @@ void InsertChain::prepare(const TrackParams &params, const ChainMix &mix, bool t
                 : ed::clamp(-9.966f * ed::reciprocal(ed::log2(slap_feedback_)), 1.0f, 64.0f);
         slap_tail_frames_ = int((passes + 1.0f) * slap_delay_target_);
         if (!slap_on()) {
-            // From off: a line still being cleared is finished now (a rare quick re-toggle), and
-            // the time starts where it is set rather than gliding in from the last one.
+            // From off: the line is let go if it was not yet (a quick re-toggle), and the time
+            // starts where it is set rather than gliding in from the last one.
             if (slap_dirty_) {
-                slap_clear_ = 0;
                 slap_dirty_ = false;
+                slap_fresh_ = 0;
             }
-            while (slap_clear_ >= 0) clear_slap_step();
             slap_delay_ = slap_delay_target_;
             slap_bp_.reset();
         }
@@ -476,7 +470,7 @@ void InsertChain::process(float *mono, int frames, const ChainOut &out) {
         run_slap(mono, frames);
         slap_tail_ = slap_tail_frames_;
     } else {
-        clear_slap_step();
+        forget_slap();
     }
 
     // --- a bounce's tap: one copy, on one track, only while a take records it ------------------
@@ -532,7 +526,6 @@ void InsertChain::process(float *mono, int frames, const ChainOut &out) {
 }
 
 void InsertChain::run_slap(float *mono, int frames) {
-    slap_clear_ = -1;     // a note came back mid-clear: keep what is new
     if (frames != ramp_frames_) {
         ramp_frames_ = frames;
         inv_frames_ = ed::reciprocal(float(frames));
@@ -540,9 +533,15 @@ void InsertChain::run_slap(float *mono, int frames) {
     if (slap_delay_ == slap_delay_target_) {
         // Settled, which is nearly always: a plain block read at the whole delay.
         slap_line_.read(uint32_t(slap_delay_target_), slap_taps_, frames);
+        if (slap_fresh_ < int(slap_line_.capacity())) {
+            strata_slap_fresh(slap_taps_, nullptr, int(slap_delay_target_), slap_fresh_, frames);
+        }
     } else {
         strata_slap_glide(slap_delays_, frames, &slap_delay_, slap_delay_target_, kSlapGlide);
         slap_line_.read_linear(slap_delays_, slap_taps_, frames);
+        if (slap_fresh_ < int(slap_line_.capacity())) {
+            strata_slap_fresh(slap_taps_, slap_delays_, 0, slap_fresh_, frames);
+        }
         const float gap = slap_delay_ - slap_delay_target_;
         if (gap < 0.25f && gap > -0.25f) slap_delay_ = slap_delay_target_;   // arrived
     }
@@ -552,6 +551,8 @@ void InsertChain::run_slap(float *mono, int frames) {
     slap_gain_ = slap_target_;
     slap_line_.write(slap_taps_, frames);
     slap_dirty_ = true;
+    const int cap = int(slap_line_.capacity());
+    slap_fresh_ = slap_fresh_ < cap - frames ? slap_fresh_ + frames : cap;
 }
 
 void InsertChain::process_tail(float *silence, int frames, const ChainOut &out) {
@@ -620,7 +621,7 @@ void InsertChain::process_pair(float *left, float *right, int frames, const Chai
             right[i] += echo;
         }
     } else {
-        clear_slap_step();
+        forget_slap();
     }
     // A bounce's tap: the pair's middle before the duck, as process() takes it.
     if (out.tap != nullptr) {

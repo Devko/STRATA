@@ -172,7 +172,7 @@ public:
     // Clears it once, then costs a compare.
     void idle() {
         if (width_dirty_) clear_width();
-        clear_slap_step();
+        forget_slap();
     }
 
     // SLAP's echoes outlive the notes that made them. While tail() is true the engine keeps the
@@ -195,7 +195,6 @@ public:
     static constexpr float kSlapMaxSeconds = 0.66f;
     static constexpr float kSlapGlide = 0.0005f;
     static constexpr float kSlapFeedbackMax = 0.9f;
-    static constexpr int kSlapClearChunk = 4096;   // floats cleared a block once a tail is over
     bool slap_on() const { return slap_target_ > 0.0f || slap_gain_ > 0.0f; }
     // What the two lines took from the pool, for tests/test_memory.cpp.
     uint32_t line_bytes() const {
@@ -276,11 +275,14 @@ private:
 
     // slap
     void run_slap(float *mono, int frames);
-    void clear_slap_step();
+    // A tail that is over, or SLAP turned off: the line is let go. Nothing is cleared (128 KiB of
+    // stores, which on the unit are a DDR fill and a write-back each): the reads ignore what was
+    // written before (strata_slap_fresh), so the next echo starts from silence all the same.
+    void forget_slap();
     enaga::dsp::DelayLine slap_line_{};
     bool slap_allocated_ = false;
     bool slap_dirty_ = false;                   // the line holds sound
-    int slap_clear_ = -1;                       // the next float to clear, -1 none pending
+    int slap_fresh_ = 0;                        // frames written since the line was let go
     float slap_max_frames_ = 0.0f;
     float slap_target_ = 0.0f, slap_gain_ = 0.0f;
     float slap_delay_target_ = 0.0f, slap_delay_ = 0.0f;

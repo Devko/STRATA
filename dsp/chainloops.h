@@ -76,6 +76,12 @@ void strata_ramp_width_add(const float *mono, const float *side, float *out_l, f
  * DelayLine::read_linear. *current carries on. */
 void strata_slap_glide(float *delay, int n, float *current, float target, float rate);
 
+/* SLAP's line is never cleared (InsertChain::forget_slap): a tap reaching back past the `fresh`
+ * frames written since the line was let go reads silence, as a cleared line would. `delays` is
+ * each frame's delay when gliding (strata_slap_glide), or null with `delay` the whole delay of
+ * every frame (DelayLine::read). The newest frame written is 0 back. */
+void strata_slap_fresh(float *taps, const float *delays, int delay, int fresh, int n);
+
 /* SLAP's mix, in place: `mono` += gain * echo, and `taps` becomes what the line takes next,
  * mono (as it was) + feedback * echo. The gain ramps by `step` before each frame. */
 void strata_slap_mix(float *mono, float *taps, int n, float feedback, float *gain, float step);

@@ -135,6 +135,17 @@ void strata_slap_glide(float *restrict delay, int n, float *current, float targe
     *current = d;
 }
 
+void strata_slap_fresh(float *restrict taps, const float *restrict delays, int delay, int fresh,
+                       int n) {
+    int i;
+    if (delays != 0) {
+        /* read_linear's two taps are whole - i and one more back: both must be fresh. */
+        for (i = 0; i < n; i++) taps[i] = (int)delays[i] + 1 - i < fresh ? taps[i] : 0.0f;
+    } else {
+        for (i = 0; i < n; i++) taps[i] = delay - i < fresh ? taps[i] : 0.0f;
+    }
+}
+
 void strata_slap_mix(float *restrict mono, float *restrict taps, int n, float feedback,
                      float *gain, float step) {
     float g = *gain;
