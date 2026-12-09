@@ -4670,6 +4670,7 @@ void Engine::arp_hit(int track, ArpRun &run, uint32_t frame) {
     arp_play(track, note, run.velocity, accent, frame, gate_frames);
     if (count > 1) {
         run.ratchet_left = uint8_t(count - 1);
+        arp_ratchets_pending_ = true;
         run.ratchet_note = note;
         run.ratchet_gate = gate_frames;
         run.ratchet_spacing = each;
@@ -4702,7 +4703,17 @@ void Engine::arp_play(int track, uint8_t note, uint8_t velocity, bool accent, ui
 
 // The repeats of ratcheted slots that land in this block. A run that ended (its step's length,
 // a stop, OFF) takes its repeats with it.
+//
+// Every block, and nearly always with no repeat due anywhere: then the sixteen runs, one cache
+// line each, are not walked at all (arp_ratchets_pending_, set where a repeat is queued).
 void Engine::arp_ratchets(uint32_t frames) {
+    if (!arp_ratchets_pending_) {
+        arp_ratchets_done_ = true;
+        return;
+    }
+    // Cleared, then set again by any run still holding repeats after this block, and by an
+    // arp_hit that queues new ones while this walk runs.
+    arp_ratchets_pending_ = false;
     for (int t = 0; t < kTracks; t++) {
         ArpRun *runs[2] = {&seq_arp_[t], &held_arp_[t]};
         for (ArpRun *run : runs) {
@@ -4718,6 +4729,7 @@ void Engine::arp_ratchets(uint32_t frames) {
                 run->ratchet_countdown += run->ratchet_spacing;
             }
             run->ratchet_countdown -= float(frames);
+            if (run->ratchet_left != 0) arp_ratchets_pending_ = true;
         }
     }
     arp_ratchets_done_ = true;

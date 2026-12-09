@@ -225,6 +225,34 @@ TEST(arpkit_a_ratchet_repeats_the_note_inside_its_slot_stopped_or_running) {
     pump(4);
 }
 
+TEST(arpkit_every_slot_gets_its_ratchet_after_the_blocks_with_none_due) {
+    // arp_ratchets skips its walk over the runs while no repeat is queued (Engine's
+    // arp_ratchets_pending_): each slot's hit queues its repeat again, so eight slots of 2ALL
+    // play sixteen notes, each repeat half a slot after its hit, and none once the key is up.
+    start();
+    host().set_tempo(120.0f);
+    set_arp(1, 3);
+    set_ext(3, 5);                                     // RATCHET 2ALL
+    post(Cmd::trigger_note, 0, 0, 60, 100, 1);
+    pump();
+    const int slot = int(6000.0f / float(strata::test::kRigBlock));
+    const int half = int(3000.0f / float(strata::test::kRigBlock));
+    for (int s = 0; s < 8; s++) {
+        CHECK_EQ(note_ons(nullptr, nullptr, 64), 2 * s + 1);   // this slot's hit
+        for (int b = 0; b < half + 2; b++) pump();
+        CHECK_EQ(note_ons(nullptr, nullptr, 64), 2 * s + 2);   // and its repeat
+        for (int b = half + 2; b < slot; b++) pump();
+        pump();                                                 // over the slot line
+        if (note_ons(nullptr, nullptr, 64) == 2 * s + 2) pump(2);
+    }
+    post(Cmd::release_note, 0, 0, 60);
+    pump(400);
+    const int after = note_ons(nullptr, nullptr, 64);
+    CHECK(after >= 16 && after <= 17);                // the ninth slot's hit may have started
+    pump(400);
+    CHECK_EQ(note_ons(nullptr, nullptr, 64), after);  // nothing once the key is up
+}
+
 TEST(arpkit_settings_are_the_kits_and_a_value_past_a_table_is_off) {
     start();
     set_ext(0, int(ArpVar::converge));

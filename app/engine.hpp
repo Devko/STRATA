@@ -1252,6 +1252,9 @@ private:
     // Set once `arp_ratchets` has run in this block, so a hit after it counts its ratchet from
     // the next block's start and a hit before it (a command, a deferred step) from this one's.
     bool arp_ratchets_done_ = false;
+    // True while any run may hold ratchet repeats (arp_hit queues them): false lets arp_ratchets
+    // skip its walk over the sixteen runs, which every block made.
+    bool arp_ratchets_pending_ = false;
     uint32_t arp_runs_ = 0;      // runs started, for arp_new_seed
     uint32_t arp_new_seed(int track, int step);
     ArpSettings arp_settings(int track) const;
