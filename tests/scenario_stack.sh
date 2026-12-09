@@ -70,6 +70,7 @@ build_app = importlib.import_module("build_app")
 enaga_cached.wrap_build_app(build_app, paths)
 emulate = importlib.import_module("emulate")
 enaga_cached.wrap_firmware(emulate.firmware_build, paths)
+enaga_cached.wrap_block_inputs(emulate)     # keys at block boundaries, as every scenario's
 
 M = 1_000_000
 MS = emulate.MS
@@ -109,14 +110,14 @@ def go(cycles):
         left -= step
 
 def boot(limit=1500 * M):
-    # On until the app has started, then 20 M more: a key pressed before it listens is lost
-    # (tools/emu_drive.py, Drive.boot).
+    # On until the app has started, then to enaga_cached.first_input_cycle: a key pressed
+    # before it listens is lost (tools/emu_drive.py, Drive.boot).
     while "strata ready" not in log and done[0] < limit:
         go(10 * M)
     if "strata ready" not in log:
         print(f"  FAIL the app never said strata ready in {limit // M} M cycles")
         sys.exit(1)
-    go(20 * M)
+    go(enaga_cached.first_input_cycle(done[0]) - done[0])
 
 def tap(key, hold=12 * M):
     emu.key(key, True); go(hold); emu.key(key, False); go(14 * M)
