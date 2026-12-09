@@ -4082,3 +4082,15 @@ A cl6x build of this branch (or `main` once merged) on Enaga 0.6.0 firmware.
 - Code size against cycles: build with `STRATA_GCC_FLAGS=-Os tools/build.sh`, send it, BENCH;
   then `STRATA_GCC_FLAGS=-fno-unroll-loops STRATA_GCC_FLAGS_EXCEPT="chord.cpp generate.cpp"`.
   Peak / mean per case, -Os `____`, no unroll `____`. `____`
+
+**W146. The sends' lines in 16 bits (15 min, headphones).** A cl6x build of
+this branch on Enaga 0.6.0 firmware.
+- BENCH (SETUP, OK twice, 8 bars), peak / mean / OVER beside W145's: A01 `____`, A04 `____`,
+  A05 `____`, AMB `____`, GEN `____`. `____`
+- A01, then A05 with send B on HALL (MIXER, REV+), DEC long, SHM 0 and then up: the tail rings
+  as long as on `main`, with no hiss or grit as it dies away; the shimmer still rises.
+  `____`
+- A01 with send A on LONG, FBK high, then FRZ: the frozen loop holds without noise building up.
+  `____`
+- SLAP on a track, let it ring out, then play again: the first echo comes from silence, with
+  nothing of the old tail. `____`

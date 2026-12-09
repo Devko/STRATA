@@ -152,6 +152,41 @@ frame written: 192 L2 lines, every frame) leaves 8 to 9.5 of them. So the app's 
 points on one block in 37, and what the cache sees of it is its code (about 25 KiB a frame on
 GRID, 250 L2 misses), not its cycles.
 
+### The sends' lines in 16 bits (2026-12-09, emulator with a cache model, GCC-only, Enaga v0.6.0)
+
+The send effects stream their delay lines through L2 every block: each line is read at its
+length behind a write head, so every line costs about two new 128-byte L2 lines a block for
+the read and two for the write, and a miss is a DDR fill (the unit model's 250 cycles, 0.05
+points). Per 64-frame block in float: the classic reverb (eight lines, Enaga's, then four
+all-passes) about 4 KiB, HALL about 4 KiB plus the shifter's taps, LONG 1-2 KiB, the classic
+delay 1 KiB (Enaga's), the chorus nothing (its 4 KiB ring stays in L1D). SLAP cleared its line
+in chunks over the blocks after a tail ended, a burst of stores on one block in each.
+
+What was done, each its own commit:
+
+| Change | Sound | Unit-model points |
+| --- | --- | --- |
+| HALL and LONG lines in 16 bits (a float's top 16 bits for HALL; a half float with a 15-bit mantissa, scaled by 2^-106, for LONG's echoes); no shifter reads at SHM 0 | error 53-66 dB under the wet, no build-up | about -2 on AMB, -1.5 on GEN |
+| The classic reverb: STRATA's copy of Enaga's (the same arithmetic) on 16-bit lines | -64 dB under A01's mix | about -1.5 on A01 to A05 |
+| SLAP: a rung-out line is masked until written again, not cleared | bit-exact in the goldens | none in BENCH; removes the clear burst |
+| (not kept) the classic delay in 16 bits | 71 dB under the float | +1 net: the codec cost more than 3 L2 lines a block |
+
+`tools/unit_predict.py --bars 1` (the BENCH cases, GCC build, cl6x-class code scaled 1/2.6),
+unit mean / p99 / peak and L2 data misses a block:
+
+| Case | `f7894d1` | 16-bit + reverb + SLAP (`9619c2d`) |
+| --- | --- | --- |
+| A01 | 36.7 / 58.9 / 82.5, 111 | 35.0 / 56.0 / 79.9, 80 |
+| AMB | 49.0 / 76.5 / 99.1, 214 | 45.0 / 69.9 / 103.7, 136 |
+| GEN | 54.3 / 82.6 / 102.2, 233 | 50.3 / 74.5 / 95.4, 152 |
+
+HALL at 24 kHz inside (half-band filters, cubic taps) was built and measured too: about -1 point of
+compute on HALL patterns, lost in the run-to-run layout noise of about 1.5 points (A01, which runs
+no HALL code, moved as much), for a wet with nothing above 12 kHz and a slightly brighter late
+tail. Not kept. AMB's peak block is the main loop evicting the audio path's code (about 1,373 M
+cycles into the case), not a send. Memory: init 102.61 MiB of 120 (105.17 before): the 16-bit lines
+give back 2.56 MiB. A/B renders: the team's scratch folder (`rings/ab`). The unit's BENCH decides.
+
 ### The engine review's picks, #355 (2026-12-09, emulator, Enaga v0.6.0)
 
 After the merge onto Enaga 0.6.0 (emulator `d1941f3`), cl6x: `--changed` picked every scenario

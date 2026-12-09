@@ -12,6 +12,10 @@ the project file format or the controls.
   event and otherwise every 4 ms, instead of after every audio block: about a third of the code
   per pass on the beat (docs/BUDGET.md, "The main loop"). The playhead and other changes the
   audio side makes on its own show at most 4 ms later.
+- The send effects keep their delay lines in 16 bits: HALL, LONG and the classic reverb stream
+  half the bytes through the cache each block, and init takes 2.56 MiB less memory. The error is
+  over 50 dB under the effect. SLAP no longer clears its line after a tail; it ignores what is
+  left in it until written again (docs/BUDGET.md, "The sends' lines in 16 bits").
 
 ## [0.9.0] - 2026-12-09
 
