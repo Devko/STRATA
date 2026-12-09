@@ -2850,11 +2850,14 @@ names one.
 
 ## 8. Troubleshooting
 
-### The audio load: LOAD and MAX
+### The audio load: LOAD, MAX and CLICKS
 
-The top line's last figure, `23%`, is how much of each audio block the DSP used: the **load**.
-It changes every block, so it flickers. PROJECT's SETUP page holds **MAX** (`MAX 27.0%`): the
-highest block since PLAY was last pressed, so press PLAY to start a fresh reading.
+The top line's last figure, `23%`, is how much of each audio block the DSP used: the **load**,
+averaged over about a third of a second so it can be read. PROJECT's SETUP page holds **MAX**
+(`MAX 27.0%`): the highest single block since PLAY was last pressed, so press PLAY to start a
+fresh reading. Beside `OK TWICE: BENCH` it counts **CLICKS** since the same PLAY: blocks that ran
+past their time and were heard as a click (an overrun). `CLICKS 0` is the aim; the figure lights
+up when it is not 0.
 
 **BENCH** measures the same thing on a fixed set of music, for a figure that compares with the
 next card's. On SETUP, OK twice (`OK AGAIN: BENCH`) with the transport stopped: STRATA saves your
@@ -2863,8 +2866,8 @@ the bars D sets (8 to start, about 17 s a case at 130 BPM): `A01`, `A04` (PEAK),
 (A01 into the LONG delay and HALL reverb) and `GEN` (A01 with GEN ALL on every track). The screen
 shows each case's peak and mean as it finishes. At the end it writes
 `/ENAGA/DATA/STRATA/BENCH.TXT` and opens your project again, unsaved edits included: peak, mean
-and p99 (the load 99 blocks in 100 stay under) per case, the highest CPU guard level, which build
-it was (CL6X or GCC) and the device. CLR stops a run; the cases done are written and the rest read
+and p99 (the load 99 blocks in 100 stay under) per case, the highest CPU guard level, the clicks
+(`OVER`, overruns; a case with any failed), which build it was (CL6X or GCC) and the device. CLR stops a run; the cases done are written and the rest read
 `SKIPPED`. BENCH needs a card and the internal clock (`BENCH: NO CARD`, `BENCH: EXT CLOCK`, `BENCH:
 STOP FIRST`).
 
@@ -2876,7 +2879,8 @@ sound crackles:
   notes per chord (MIN rather than MIN11), or fewer POLY tracks. All POLY tracks share 12 voices,
   and a unison note (WID 64 and up) counts two.
 - **GRAIN** with high DEN is eight grains at once; lower DEN or use SAMPLE.
-- **The CPU guard** steps in on its own when the load stays high: the tabs' line shows
+- **The CPU guard** steps in on its own when the load stays high, or at once after a click:
+  the tabs' line shows
   `GUARD1` to `GUARD4` at its right, POLY chords get thinner (two voices fewer a step, the quietest fading
   out first) and GRAIN clouds get sparser. It steps back down one level a second once the load
   falls, and a second STOP clears it. Seeing `GUARD` often means the pattern asks for more than

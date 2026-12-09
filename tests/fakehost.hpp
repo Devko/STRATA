@@ -189,6 +189,14 @@ public:
     struct LedLevel { uint8_t r, g, b; };
     LedLevel led(int address) const { return led_level_[address]; }
     void set_audio_load(uint32_t per_mille);   // what enaga::audio_load() reports
+    // What enaga::audio_load_average() reports. Until set, it follows set_audio_load (a steady
+    // load averages to itself); reset() goes back to following.
+    void set_audio_load_average(uint32_t per_mille);
+    // enaga::audio_overruns() counts up from the app's start and never goes back, so the fake
+    // only adds to it, and reset() leaves it: an engine that remembers the last count must never
+    // see it fall.
+    void add_audio_overruns(uint32_t blocks) { audio_overruns_ += blocks; }
+    uint32_t audio_overruns() const { return audio_overruns_; }
     void set_device(uint32_t device);          // what enaga::system::device() reports; 0 after reset
 
     // Every `Canvas::text` call since the last `clear_text()`, in order. The real host draws the
@@ -344,6 +352,9 @@ private:
     static void record_small(int x, int y, const char *text, int grey);
     static uint32_t t_audio_load();
     static uint32_t t_audio_load_peak();
+    static uint32_t t_audio_load_average();
+    static uint32_t t_audio_load_max(int32_t reset);
+    static uint32_t t_audio_overruns();
     static void t_led(uint32_t led, uint32_t red, uint32_t green, uint32_t blue);
     static int32_t t_file_open(const char *path, uint32_t mode);
     static int32_t t_file_close(int32_t file);
@@ -451,6 +462,9 @@ private:
     int leds_ = 0;
     LedLevel led_level_[ENAGA_LED_COUNT]{};
     uint32_t audio_load_ = 0;
+    uint32_t audio_average_ = kFollowLoad;
+    static constexpr uint32_t kFollowLoad = 0xFFFFFFFFu;
+    uint32_t audio_overruns_ = 0;
     uint32_t device_ = 0;
     uint32_t ms_ = 0;
 };

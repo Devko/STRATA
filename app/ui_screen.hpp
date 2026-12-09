@@ -60,7 +60,9 @@
         *out = 0;
         paint::small_text(px, 45, 2, line, 10);       // four clear of a three-character bar.beat
         out = line;
-        append_number(out, (enaga::audio_load() + 5u) / 10u);
+        // Enaga's average over about 0.34 s (0.6.0), not the last block's figure: that changes
+        // 750 times a second and flickered past reading. The highest block is SETUP's MAX.
+        append_number(out, (enaga::audio_load_average() + 5u) / 10u);
         *out++ = '%';
         *out = 0;
         paint::small_text(px, 80, 2, line, 6);

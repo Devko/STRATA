@@ -2,7 +2,7 @@
 
 namespace strata {
 
-int CpuGuard::update(uint32_t load) {
+int CpuGuard::update(uint32_t load, uint32_t new_overruns) {
     // A figure past the whole block is an overrun already; clamp so the average cannot wrap.
     if (load > 2000u) load = 2000u;
 
@@ -17,7 +17,7 @@ int CpuGuard::update(uint32_t load) {
     if (since_change_ < 0xFFFFu) since_change_++;
 
     const uint32_t avg = average();
-    const bool panic = load >= kPanic && since_change_ >= kPanicSettle;
+    const bool panic = (load >= kPanic || new_overruns != 0) && since_change_ >= kPanicSettle;
     const bool hot = avg >= kHigh && since_change_ >= kSettleBlocks;
     if ((panic || hot) && level_ < kMaxLevel) {
         level_++;

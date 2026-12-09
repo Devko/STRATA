@@ -25,8 +25,9 @@ What moved for STRATA: the knob-push key codes are renumbered to match the turn 
 `enaga_sample` a last `data16`, so brace initialisers need them; with sustain 0 an envelope ends
 (level 0, `idle`) once its decay settles; `Envelope::render` computes a stage eight steps at a
 time, within about 1e-5 of `step` (so `render` and `step` are no longer bit-identical); limits went
-to 16 files, 16 streams and 64 settings keys. New and not yet used by STRATA:
-`audio_load_average()`, `audio_load_max()`, `audio_overruns()`, the envelope's hold stage,
+to 16 files, 16 streams and 64 settings keys. STRATA uses `audio_load_average()` (the top line) and
+`audio_overruns()` (the CPU guard, BENCH's OVER column and SETUP's CLICKS). New and not yet used
+by STRATA: `audio_load_max()`, the envelope's hold stage,
 `EnvelopeShape::from_tau`, `SvfCoefficients::from_q`, `Wave::square`, int16 samples. The pin still
 has to match the unit's firmware.
 Nothing is from memory. If something you need is missing, read the header — do not guess a name,
@@ -90,6 +91,8 @@ enaga::log(const char *text);
 uint32_t enaga::ms();
 uint32_t enaga::audio_load();        // PER MILLE of the block budget, so 1000 = the whole block
 uint32_t enaga::audio_load_peak();
+uint32_t enaga::audio_load_average();   // per mille, smoothed over about 0.34 s (256 blocks)
+uint32_t enaga::audio_overruns();       // blocks since the app started that overran: each a click
 ```
 
 ## Background job (`<enaga/app.hpp>`, namespace `enaga::worker`, v0.6.0)

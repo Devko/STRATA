@@ -745,7 +745,9 @@ differently, so no scenario figure moves: all 48 pass with cl6x, worst **33.90%*
 the rest as before, `ratchetspan` 26.34%).
 
 **The unit-over-emulator ratio grows with the load (Roland's readings, 2026-11-27).** Compared
-block for block, which is what the top line shows (one block's figure, sampled per frame):
+block for block, which is what the top line showed then (one block's figure, sampled per frame;
+since the Enaga 0.6.0 follow-up it shows Enaga's 0.34 s average, so compare later top-line
+readings with the median or BENCH's mean, not with p90-p99):
 
 | same build, top line on the unit | emulator, every block (cl6x) | ratio |
 | --- | --- | --- |

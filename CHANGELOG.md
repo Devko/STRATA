@@ -13,6 +13,11 @@ the project file format or the controls.
   0.6.0. Projects and kits are unchanged. Drum and synth voices with no sustain now end once they
   have faded below -80 dB instead of idling on, which frees them a little sooner; the sound is
   the same.
+- **The top line's load is an average** over about a third of a second (Enaga 0.6.0's), so it
+  can be read; a single block's figure changed 750 times a second. SETUP's MAX still holds the
+  highest single block.
+- **The CPU guard also answers a click.** An overrun raises it a level at once, as one block at
+  90% does, even when the load figure did not show it.
 - **Project loads, ADD STARTERS, takes and PREP's WRITE run in the background.** They use Enaga
   0.6.0's background job, which works while the main loop would otherwise wait. A project opens
   with the screen and the keys live between its files, where each bank read held them for a
@@ -22,6 +27,11 @@ the project file format or the controls.
 
 ### Added
 
+- **CLICKS on SETUP.** Beside `OK TWICE: BENCH`, the blocks that ran out of time since PLAY, each
+  one heard as a click (Enaga 0.6.0 counts them). It lights when it is not 0; PLAY starts it
+  over, as it does MAX.
+- **BENCH counts clicks too.** `BENCH.TXT` has an `OVER` column after `GUARD`: the overruns
+  during each case. The log line ends `o<count>`.
 - **The sample pack from Enaga's Apps page.** Installing STRATA from the Apps page also puts the
   sample pack on the card, in STRATA's own folder, and **ADD SAMPLES** in the PROJECTS file menu
   (hold OK) copies it into `/SAMPLES/STRATA`, where the sample browser finds it. A file already

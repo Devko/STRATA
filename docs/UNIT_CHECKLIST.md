@@ -3409,7 +3409,7 @@ while every counted voice is still waiting for its frame are dropped. Twelve is 
 
 When the block's load runs high, STRATA sheds the costliest sustaining work instead of letting
 the next chord overrun (`core/cpuguard.hpp`). It rises a level when the load averaged over about
-85 ms reaches 70%, or at once on one block at 90%; it falls a level after a second's worth of
+85 ms reaches 70%, or at once on one block at 90% or on an overrun Enaga counted (2026-12-09); it falls a level after a second's worth of
 blocks under 55% (each block over 55% takes one back; 11 ms and a strict second in a row until
 2026-11-27, which tripped on generated parts at 40-60%, W56). Each level takes two voices off the shared VA POLY budget (12, 10, 8, 6, 4) and shrinks
 every GRAIN cloud's pool (8, 6, 4, 3, 2 grains). Shed POLY voices fade over 1.3 ms, quietest
@@ -3985,3 +3985,16 @@ a few projects.
 - Start an open of a large project and pick another app in the Enaga menu at once: STRATA stops
   without `APP NOT RESPONDING`; restart it: the project that was open before is the one that
   opens (no autosave of the half-loaded one). `____`
+
+**W142. Enaga's load figures: the average, CLICKS and OVER (5 min).** A cl6x build from `main`
+on Enaga 0.6.0.
+- A01, PLAY: the top line's `%` holds still enough to read (it is Enaga's average over about
+  0.34 s), and sits near the STATUS page's average for the same beat (F1 + POWER while it
+  plays). Top line / STATUS: `____ %` / `____ %`. `____`
+- SETUP (PROJECT, screen key RIGHT three times): `CLICKS 0` dim beside `OK TWICE: BENCH`, with
+  `MAX` above. Two minutes of A01: still `CLICKS 0`. `____`
+- Force a click: four POLY tracks holding MIN11 chords, GRAIN at high DEN and SIZ, HALL and LONG
+  thrown on, until the sound crackles. CLICKS counts up and lights; the bottom line shows `GUARD`
+  at the first click even when the top line reads under 90%. STOP, PLAY: `CLICKS 0` again.
+  Clicks seen / highest GUARD: `____` / `____`. `____`
+- BENCH (W137): `BENCH.TXT`'s header ends `GUARD  OVER`, and every case's OVER reads 0. `____`
