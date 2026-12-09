@@ -92,11 +92,11 @@ Smaller open items, none urgent:
 | --- | --- | --- |
 | **Roland's PC** (`D:\DEV\STRATA`, builds in WSL) | everything a container can, plus **cl6x** (TI 8.5.0.LTS at `~/ti/ti-cgt-c6000_8.5.0.LTS`), and it writes the SD card | — |
 | **Cloud session that reaches github.com** | host suite; GCC-only device build after `tools/fetch_enaga_toolchain.sh` (Enaga's prebuilt GCC for the pinned release, seconds; `tools/build_toolchain.sh` builds the same in ~30 min); emulator scenarios after `tools/fetch_emulator.sh` (97 in 17 min at `-j 4` on 4 cores, warm); `tools/render.sh`; ASan | cl6x: TI's installer needs a licence click |
-| **GitHub Actions** (`.github/workflows/scenarios.yml`) | the GCC-only `--changed` scenarios on every PR push, the full GCC-only pass on every push to `main`, sharded over up to 8 runners | cl6x |
+| **GitHub Actions** (`.github/workflows/scenarios.yml`) | the `--changed` scenarios on every PR push and the full pass on every push to `main`, with **cl6x** (TI 8.5.0.LTS, `tools/fetch_ti_cgt.sh`, unattended: Roland accepted TI's licence for CI on 2026-12-09) and GCC-only, sharded over up to 8 runners a compiler | the unit |
 | **Any other cloud session** | host suite (`git submodule update --init --recursive` first), `make -C host render` (the engine to WAV, no emulator), `tools/audit_commands.sh`, `tools/enaga_check.sh` | a device build or the emulator: `ftp.gnu.org` is not reachable |
 | **Nowhere but the unit** | hearing it, feel, real load (caches, DDR), the heap | — |
 
-So **every cloud load figure is GCC-only**, and a GCC-only figure over 60% means nothing either way.
+So **every load figure from a cloud session is GCC-only** (CI's Scenarios check has cl6x), and a GCC-only figure over 60% means nothing either way.
 Quote load as "emulator, cl6x" or "emulator, GCC-only" unless `docs/BUDGET.md` has a unit row.
 
 Cloud-session limits: the git proxy refuses deleting a remote branch (403), and the

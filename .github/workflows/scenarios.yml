@@ -1,11 +1,13 @@
-# Emulator scenarios, GCC-only, on GitHub's runners: what tools/scenarios.sh --changed picks for a
-# pull request, and the full pass after every push to main. Side by side on up to eight runners.
+# Emulator scenarios on GitHub's runners, with cl6x and GCC-only: what tools/scenarios.sh
+# --changed picks for a pull request, and the full pass after every push to main. Side by side on
+# up to eight runners a compiler.
 #
-# The cross compiler is Enaga's own prebuilt release (tools/fetch_enaga_toolchain.sh) and the
-# emulator the clone tools/env.sh pins (tools/fetch_emulator.sh), so nothing here needs Roland's
-# PC. cl6x does not run here (TI's installer and licence): load figures that ship are still cl6x
-# from his PC. GCC-only, a scenario over its cl6x 60% line still passes; its peak is checked
-# against its GCC-only baseline in tests/load_baselines.txt instead (tools/scenarios.sh).
+# The cross compiler is Enaga's own prebuilt release (tools/fetch_enaga_toolchain.sh), cl6x is
+# TI's C6000 code generation tools at the version Roland's PC runs (tools/fetch_ti_cgt.sh,
+# installed unattended: Roland accepted TI's licence for this on 2026-12-09), and the emulator is
+# the clone tools/env.sh pins (tools/fetch_emulator.sh), so nothing here needs Roland's PC. cl6x
+# keeps the 60% line and its baselines; GCC-only, a scenario over that line still passes and its
+# peak is checked against its GCC-only baseline (tools/scenarios.sh).
 #
 # The emulator's compiled blocks, its decode cache and the device objects
 # (~/strata-build/cache, about 100 MB) are kept between runs: a first run on an app change
@@ -62,7 +64,7 @@ jobs:
           echo "names=$names" >> "$GITHUB_OUTPUT"
 
   scenarios:
-    name: Scenarios ${{ matrix.shard }}
+    name: Scenarios ${{ matrix.compiler }} ${{ matrix.shard }}
     needs: plan
     if: needs.plan.outputs.shards != '[]'
     runs-on: ubuntu-24.04
@@ -70,9 +72,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        compiler: [cl6x, gcc-only]
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
-      ENAGA_TI_CGT: none
+      # Empty: tools/env.sh finds ~/ti/ti-cgt-c6000_*. none: the GCC-only build.
+      ENAGA_TI_CGT: ${{ matrix.compiler == 'gcc-only' && 'none' || '' }}
       STRATA_EMU_SLOTS: "0"     # one run per machine: no queue to share
     steps:
       - uses: actions/checkout@v5
@@ -83,6 +87,7 @@ jobs:
         id: pins
         run: |
           echo "enaga=$(tools/fetch_enaga_toolchain.sh --tag)" >> "$GITHUB_OUTPUT"
+          echo "ticgt=$(tools/fetch_ti_cgt.sh --version)" >> "$GITHUB_OUTPUT"
           echo "emulator=$(sed -nE 's/^STRATA_EMULATOR_COMMIT="([0-9a-f]+)"/\1/p' tools/env.sh)" >> "$GITHUB_OUTPUT"
 
       - name: Toolchain cache
@@ -96,6 +101,18 @@ jobs:
         if: steps.toolchain.outputs.cache-hit != 'true'
         run: tools/fetch_enaga_toolchain.sh
 
+      - name: TI cl6x cache
+        id: ticgt
+        if: matrix.compiler == 'cl6x'
+        uses: actions/cache@v4
+        with:
+          path: ~/ti
+          key: ti-cgt-${{ steps.pins.outputs.ticgt }}
+
+      - name: TI cl6x
+        if: matrix.compiler == 'cl6x' && steps.ticgt.outputs.cache-hit != 'true'
+        run: tools/fetch_ti_cgt.sh
+
       - name: Emulator
         run: tools/fetch_emulator.sh
 
@@ -105,9 +122,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/strata-build/cache
-          key: scen-${{ steps.pins.outputs.emulator }}-${{ steps.pins.outputs.enaga }}-${{ github.run_id }}
+          key: scen-${{ matrix.compiler }}-${{ steps.pins.outputs.emulator }}-${{ steps.pins.outputs.enaga }}-${{ github.run_id }}
           restore-keys: |
-            scen-${{ steps.pins.outputs.emulator }}-${{ steps.pins.outputs.enaga }}-
+            scen-${{ matrix.compiler }}-${{ steps.pins.outputs.emulator }}-${{ steps.pins.outputs.enaga }}-
 
       # Every restored file gets an old access time, so the save below can drop what this run did
       # not read: without that the cache grows by an app version's blocks (about 100 MB) a merge.
@@ -140,11 +157,11 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ~/strata-build/cache
-          key: scen-${{ steps.pins.outputs.emulator }}-${{ steps.pins.outputs.enaga }}-${{ github.run_id }}-${{ strategy.job-index }}
+          key: scen-${{ matrix.compiler }}-${{ steps.pins.outputs.emulator }}-${{ steps.pins.outputs.enaga }}-${{ github.run_id }}-${{ strategy.job-index }}
 
   # One check to require, whatever the shard count: green when every shard passed or none ran.
   result:
-    name: Scenarios (GCC-only)
+    name: Scenarios
     needs: [plan, scenarios]
     if: always()
     runs-on: ubuntu-24.04

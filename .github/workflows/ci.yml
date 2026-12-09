@@ -1,9 +1,7 @@
 # Host-side CI: everything that runs without cl6x, the cross toolchain or the emulator.
 #
-# The emulator scenarios run GCC-only in their own workflow (scenarios.yml). What runs nowhere in
-# CI: TI cl6x, whose installer needs a licence click and exists only on Roland's PC, so the load
-# figures that ship (docs/BUDGET.md) stay manual: see docs/BUILDING.md, "Checks". The cache probe
-# (cache-probe below) checks what the emulator cannot see, the caches.
+# The emulator scenarios, with cl6x and GCC-only, run in their own workflow (scenarios.yml). The
+# cache probe (cache-probe below) checks what the emulator cannot see, the caches.
 name: CI
 
 on:
