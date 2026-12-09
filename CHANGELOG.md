@@ -39,6 +39,16 @@ the project file format or the controls.
   knob B, on VA MONO and WAVE MONO) is the acid box's accent sweep: accented notes swell the
   filter, and a run of accents climbs higher each time. Both are 0 in every existing project.
 
+### Changed
+
+- **HALL damping darkens like a real room.** DMP shortens the highs and leaves the body ringing
+  for the whole DEC, and darkens the first reflections as much as the tail: at DMP 104 a 4 s hall
+  rang 1 s at 1 kHz and now rings 2.6 s, with its highs as dark as before. A dark hall stays full
+  instead of turning to a low rumble, at about the same loudness. SIZ no longer changes the
+  level: a large hall was up to 7 dB quieter than a small one at the same DEC. Existing halls keep
+  their settings and sound fuller; one at SIZ 0 is about 5 dB quieter, one at SIZ 120 about
+  1.5 dB louder.
+
 ### Fixed
 
 - **KICK's choke let a held hit come back.** With HLD up (HEAVY, FAT), a hit cut by CHK returned

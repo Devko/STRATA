@@ -2284,8 +2284,10 @@ mode; the old mode's echoes ring out underneath, so a switch never clicks.
 - **HALL reverb** (`REV+`, A: `ROOM` / `HALL`). A bigger, softer tail that moves slowly, so even
   a 30 s DEC never rings metallic. **SIZ** (B) is the size of the space, **MOD** (C) how much the
   tail drifts, **SHM** (D) feeds the tail back an octave up: a rising shimmer over held chords.
-  DEC, DMP, HPF and LVL work as in the classic mode, and D>R sends the LONG delay into the HALL
-  for the biggest wash.
+  SIZ changes the space and leaves the level alone. DEC, HPF and LVL work as in the classic mode;
+  **DMP** darkens the HALL as a real room does: the highs die sooner and the first reflections
+  are darker, while the body rings for the whole DEC, so a dark hall stays full rather than
+  turning to a low rumble. D>R sends the LONG delay into the HALL for the biggest wash.
 - **RDK, the reverb duck** (`ROUTE`, D: 0-100%). The reverb's return rides the kit's sidechain
   duck (MIXER `DUCK`: which track fires it, and its attack, hold and release). This is the
   rumble-techno move: send the kick into a long, dark reverb (REV: HPF low, DMP high, a long DEC;

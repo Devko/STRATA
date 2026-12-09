@@ -235,7 +235,8 @@ void strata_long_delay_process(strata_long_delay *restrict d,
  * comes after the pass that writes the chunk's frames into its ring, as the frame loop wrote
  * each frame before reading. */
 
-/* One line read at its gliding, modulated length, damped and scaled by its loss. */
+/* One line read at its gliding, modulated length, through its loss: a high shelf at the damping
+ * corner (ambientloops.h). */
 #define HALL_LINE(j, sweep)                                                                       \
     do {                                                                                          \
         const float *restrict ring = lines + (j) * STRATA_HALL_STRIDE;                           \
@@ -246,7 +247,7 @@ void strata_long_delay_process(strata_long_delay *restrict d,
         const int bb = (a - 1) & HALL_MASK;                                                       \
         const float y = ring[a] + (ring[bb] - ring[a]) * frac;                                    \
         damp##j += damping * (y - damp##j);                                                       \
-        r##j[i] = damp##j * gain##j;                                                              \
+        r##j[i] = damp##j * gain##j + y * hi##j;                                                  \
         length##j += step##j;                                                                     \
     } while (0)
 
@@ -269,6 +270,10 @@ void strata_hall_passes(strata_hall *restrict h, const strata_hall_block *restri
     float length6 = h->length[6], length7 = h->length[7];
     const float gain0 = b->gain[0], gain1 = b->gain[1], gain2 = b->gain[2], gain3 = b->gain[3];
     const float gain4 = b->gain[4], gain5 = b->gain[5], gain6 = b->gain[6], gain7 = b->gain[7];
+    const float hi0 = b->gain_hi[0], hi1 = b->gain_hi[1], hi2 = b->gain_hi[2], hi3 = b->gain_hi[3];
+    const float hi4 = b->gain_hi[4], hi5 = b->gain_hi[5], hi6 = b->gain_hi[6], hi7 = b->gain_hi[7];
+    const float tone = b->tone, tone_keep = b->tone_keep;
+    float tone_y = h->tone_y;
     const float step0 = b->length_step[0], step1 = b->length_step[1];
     const float step2 = b->length_step[2], step3 = b->length_step[3];
     const float step4 = b->length_step[4], step5 = b->length_step[5];
@@ -282,7 +287,7 @@ void strata_hall_passes(strata_hall *restrict h, const strata_hall_block *restri
     float sn[HALL_CHUNK], cs[HALL_CHUNK];
     float r0[HALL_CHUNK], r1[HALL_CHUNK], r2[HALL_CHUNK], r3[HALL_CHUNK];
     float r4[HALL_CHUNK], r5[HALL_CHUNK], r6[HALL_CHUNK], r7[HALL_CHUNK];
-    float shifted[HALL_CHUNK + 1];
+    float shifted[HALL_CHUNK + 1], toned[HALL_CHUNK];
     float z0[HALL_CHUNK], z1[HALL_CHUNK], z2[HALL_CHUNK], z3[HALL_CHUNK];
     int base, m, i, wi;
 
@@ -346,9 +351,12 @@ void strata_hall_passes(strata_hall *restrict h, const strata_hall_block *restri
 
         /* The shimmer: the tail an octave up, as two grains a half turn apart whose read heads
          * move at twice the write speed, each faded by a triangle so the two always sum to one.
-         * shifted[i] is what goes into frame i: the last frame's shifter output. Loads only. */
+         * shifted[i] is what goes into frame i: the last frame's shifter output. Loads only.
+         * The input's tone rides here: its recurrence overlaps the phase's. */
         shifted[0] = shimmer_out;
         for (i = 0; i < m; i++) {
+            tone_y = tone_keep * tone_y + tone * in[base + i];
+            toned[i] = tone_y;
             wi = w + i;
             float p2 = phase + 0.5f;
             p2 = p2 >= 1.0f ? p2 - 1.0f : p2;
@@ -385,7 +393,7 @@ void strata_hall_passes(strata_hall *restrict h, const strata_hall_block *restri
         for (i = 0; i < m; i++) {
             const int di = (w + i) & HALL_DIFFUSER_MASK;
             wi = (w + i) & HALL_MASK;
-            float x = in[base + i] + shimmer_amount * shifted[i], v;
+            float x = toned[i] + shimmer_amount * shifted[i], v;
             v = x - g * z0[i];
             ring0[di] = v;
             x = g * v + z0[i];
@@ -431,6 +439,7 @@ void strata_hall_passes(strata_hall *restrict h, const strata_hall_block *restri
     h->lfo_c = c;
     h->shimmer_phase = phase;
     h->shimmer_out = shimmer_out;
+    h->tone_y = tone_y;
 }
 
 /* The frame loop the passes replaced, verbatim: what tests/test_ambientloops.cpp holds them to,
@@ -450,8 +459,10 @@ void strata_hall_frames(strata_hall *restrict h, const strata_hall_block *restri
     int i, j;
 
     for (i = 0; i < n; i++) {
-        /* The input, with the shifted tail of the last frame, through four all-passes. */
-        float x = in[i] + shimmer_amount * shimmer_out;
+        /* The input, darkened by its tone, with the shifted tail of the last frame, through four
+         * all-passes. */
+        h->tone_y = b->tone_keep * h->tone_y + b->tone * in[i];
+        float x = h->tone_y + shimmer_amount * shimmer_out;
         for (j = 0; j < STRATA_HALL_DIFFUSERS; j++) {
             float *restrict ring = diffuse + j * STRATA_HALL_DIFFUSER_RING;
             const float z = ring[(w - b->diffuse_len[j]) & HALL_DIFFUSER_MASK];
@@ -478,7 +489,7 @@ void strata_hall_frames(strata_hall *restrict h, const strata_hall_block *restri
             const int bb = (a - 1) & HALL_MASK;
             const float y = ring[a] + (ring[bb] - ring[a]) * frac;
             h->damp[j] += damping * (y - h->damp[j]);
-            r[j] = h->damp[j] * b->gain[j];
+            r[j] = h->damp[j] * b->gain[j] + y * b->gain_hi[j];
             h->length[j] += b->length_step[j];
         }
 

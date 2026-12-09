@@ -36,6 +36,11 @@ void renormalise(float &s, float &c) {
     c *= k;
 }
 
+// The HALL's level at damping d (0 to 1). The shelf keeps a dark hall's mids, which the old
+// low-pass in the loop lost, so a dark hall came out louder: +2.7 dB at DMP 127 over its first
+// second (K-weighted, a pink burst, DEC 1.5 to 10 s). This takes it out, within 0.5 dB.
+float hall_level(float d) { return ed::exp2(-0.449f * d * d * d); }
+
 float *zeroed(std::size_t count) {
     float *p = new float[count];
     if (p == nullptr) return nullptr;
@@ -169,13 +174,30 @@ void HallReverb::set(float decay_s, float damping, float size, float mod, float 
     const float scale = clamp_to(size, kMinSize, kMaxSize) * rate_ * (1.0f / 48000.0f);
     const float decay = clamp_to(decay_s, 0.2f, 60.0f);
     const float per_second = -9.9658f * ed::reciprocal(decay * rate_);   // log2(0.001) / (T60 fs)
+    // Damping is a high shelf in each line, not a low-pass: below its corner every pass loses
+    // what DEC says, above it the highs die in DEC x 0.85 bright down to DEC x 0.07 dark. So a
+    // dark hall is dark at once and its mids still ring as long as DEC (a low-pass in the loop
+    // took the mids' decay with the highs': at DMP 104 a 4 s hall rang 1.3 s at 1 kHz). The corner
+    // falls from 7 kHz to 1.2 kHz, and the input's tone from 12 kHz to 870 Hz with it, so the
+    // first reflections are as dark as the tail.
+    const float d = clamp_to(damping, 0.0f, 1.0f);
+    const float per_second_hi = per_second * ed::reciprocal(0.85f * ed::exp2(-3.6f * d));
+    float loss = 0.0f;
     for (int j = 0; j < STRATA_HALL_LINES; j++) {
         target_[j] = clamp_to(kHallLines[j] * scale, 64.0f, kHallMaxLength);
         if (snap) state_.length[j] = target_[j];
-        block_.gain[j] = ed::exp2(per_second * target_[j]);
+        const float low = ed::exp2(per_second * target_[j]);
+        const float high = ed::exp2(per_second_hi * target_[j]);
+        block_.gain[j] = low - high;
+        block_.gain_hi[j] = high;
+        loss += 1.0f - low;
     }
-    // Damping: 18 kHz bright down to about 280 Hz dark.
-    block_.damping = one_pole(18000.0f * ed::exp2(-6.0f * clamp_to(damping, 0.0f, 1.0f)), rate_);
+    block_.damping = one_pole(7000.0f * ed::exp2(-2.5f * d), rate_);
+    block_.tone = one_pole(12000.0f * ed::exp2(-3.8f * d), rate_);
+    block_.tone_keep = 1.0f - block_.tone;
+    // The level: SIZ is a room's size, not a level (a network's power falls as its lines grow,
+    // 7 dB over the knob), and DMP keeps the hall's loudness where the old low-pass had it.
+    level_gain_ = ed::sqrt(clamp_to(size, kMinSize, kMaxSize) * (1.0f / 1.2f)) * hall_level(d);
     const float m = clamp_to(mod, 0.0f, 1.0f);
     block_.mod = m * kHallModFrames * rate_ * (1.0f / 48000.0f);
     rotation(0.2f + 0.9f * m, rate_, block_.rot_c, block_.rot_s);
@@ -183,8 +205,6 @@ void HallReverb::set(float decay_s, float damping, float size, float mod, float 
     // re-circulates nearly everything, and the same feed there would be a loop gain well over
     // one (a 30 s hall at a flat 0.55 swelled to +25 dB). This keeps the shifted loop's gain
     // about the same whatever the decay: a rising shimmer that still dies away.
-    float loss = 0.0f;
-    for (int j = 0; j < STRATA_HALL_LINES; j++) loss += 1.0f - block_.gain[j];
     block_.shimmer = kShimmerGain * loss * (1.0f / float(STRATA_HALL_LINES)) *
                      clamp_to(shimmer, 0.0f, 1.0f);
 }
@@ -199,7 +219,7 @@ void HallReverb::process(const float *in, float *out_l, float *out_r, int n, flo
         const float gap = clamp_to(target_[j] - state_.length[j], -most, most);
         block_.length_step[j] = gap * inv;
     }
-    block_.level = level;
+    block_.level = level * level_gain_;
     strata_hall_process(&state_, &block_, in, out_l, out_r, n);
     for (int j = 0; j < STRATA_HALL_LINES; j++) {
         // Snap the last fraction of a frame so a still knob settles exactly.

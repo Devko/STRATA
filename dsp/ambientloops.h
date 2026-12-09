@@ -80,12 +80,19 @@ typedef struct {
     float lfo_s, lfo_c;
     float shimmer_phase;     /* 0 to 1, the first grain's; the second is half a turn on */
     float shimmer_out;       /* the shifter's last frame, fed back into the next */
+    float tone_y;            /* the input's low-pass */
 } strata_hall;
 
 typedef struct {
     float length_step[STRATA_HALL_LINES];   /* the glide of each line's length per frame */
-    float gain[STRATA_HALL_LINES];          /* each line's loss per pass, from the decay time */
-    float damping;           /* one-pole coefficient, 1 = bright */
+    /* Each line's loss per pass, as a shelf: the line's output is damp x gain + y x gain_hi,
+     * damp its damping low-pass of y. Below the corner a pass keeps gain + gain_hi (from DEC),
+     * above it gain_hi (from DEC shortened by DMP), so a dark hall darkens without its body
+     * dying early. gain_hi 0 is a plain low-pass in the loop. */
+    float gain[STRATA_HALL_LINES];
+    float gain_hi[STRATA_HALL_LINES];
+    float damping;           /* one-pole coefficient: the shelf's corner, 1 = bright */
+    float tone, tone_keep;   /* the input's one-pole low-pass, tone_keep = 1 - tone */
     float mod;               /* the lines' modulation depth in frames */
     float rot_c, rot_s;
     float diffusion;         /* the input all-passes' coefficient */
