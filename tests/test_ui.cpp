@@ -4685,8 +4685,7 @@ TEST(ui_setup_c_sets_l2_hold_and_the_app_keeps_to_it) {
     FakeHost &host = FakeHost::the();
     L2Holder &l2 = UiProbe::l2hold(app);
     enaga::Canvas canvas(g_pixels);
-    CHECK(l2.mode() == kL2HoldDefault);
-    setup_page(app, true);
+    setup_page(app, true);                           // from wherever the input audit left it
     for (int i = 0; i < kL2HoldModes; i++) app.on_encoder(2, -1);
     CHECK(l2.mode() == L2Hold::off);
     CHECK(screen_has(app, "C: L2 OFF"));

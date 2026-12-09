@@ -211,6 +211,15 @@ TEST(l2hold_without_an_l2_cache_is_inert) {
     CHECK_EQ(host().l2cfg_writes(), 0);
 }
 
+// The manual and SETUP's screenshot say APP at every start.
+TEST(l2hold_starts_at_app) {
+    CHECK(kL2HoldDefault == L2Hold::app);
+    host().reset();
+    L2Holder l2;
+    l2.begin(kL2HoldDefault);
+    CHECK(l2.mode() == L2Hold::app);
+}
+
 TEST(l2hold_names_its_modes) {
     CHECK(std::strcmp(l2hold_name(L2Hold::off), "OFF") == 0);
     CHECK(std::strcmp(l2hold_name(L2Hold::draw), "DRAW") == 0);
