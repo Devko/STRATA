@@ -455,9 +455,7 @@ bool Sampler::on_bar_rate(const Voice &v) const {
 }
 
 void Sampler::on_bar(uint32_t bar, int32_t frame) {
-    clock_known_ = true;
-    clock_bar_ = bar;
-    clock_line_ = frame;
+    own_clock_.on_bar(bar, frame);
     if (bar_frames_ <= 0.0f) return;
     for (Voice &v : voices_) {
         if (!v.playing || v.bars == 0 || v.fade > 0 || v.len < kMinFrames || !on_bar_rate(v)) {
@@ -480,16 +478,18 @@ void Sampler::on_bar(uint32_t bar, int32_t frame) {
     }
 }
 
-void Sampler::advance_clock(int frames, bool running) {
+void Sampler::advance_clock(int frames, bool running) { own_clock_.advance(frames, running); }
+
+void Sampler::BarClock::advance(int frames, bool running) {
     if (!running) {
-        clock_known_ = false;
+        known = false;
         return;
     }
-    if (!clock_known_) return;
-    clock_line_ -= frames;
+    if (!known) return;
+    line -= frames;
     // Hours without a bar line (the clock stalled under an outside sync): forget it rather than
     // wrap. A bar line puts it back.
-    if (clock_line_ < -(1 << 30)) clock_known_ = false;
+    if (line < -(1 << 30)) known = false;
 }
 
 void Sampler::set_slice_points(const SlicePoints &points) {
@@ -644,9 +644,10 @@ void Sampler::trigger(const Trig &trig) {
     v.wait = trig.frame > 65535u ? 65535 : int(trig.frame);
     // Where this falls on the bar clock, for a BAR zone (start). From the trig's own frame: a
     // fade before it starts is 0.5 ms the loop takes no account of.
-    v.sync_known = clock_known_ && bar_frames_ > 0.0f;
-    v.sync_bar = clock_bar_;
-    v.sync_into = int32_t(v.wait) - clock_line_;
+    const BarClock &bars = clock();
+    v.sync_known = bars.known && bar_frames_ > 0.0f;
+    v.sync_bar = bars.bar;
+    v.sync_into = int32_t(v.wait) - bars.line;
     if (v.wait < v.fade) v.wait = v.fade;
     v.pending = true;
     active_ = true;

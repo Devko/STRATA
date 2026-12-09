@@ -636,6 +636,9 @@ private:
         MidiMachine midi;   // no state at all: the vtable pointer
     };
     TrackMachines pool_[kTracks];
+    // Every track's sampler reads this one bar clock (Sampler::share_clock): on_bar sets it and
+    // each block moves it on, once, rather than in eight samplers.
+    Sampler::BarClock sampler_clock_;
     // The WAVE pair's tables: kWaveSlots slots (1.25 MiB) reserved in init(), a table built into
     // one when a track first sounds it (step_waves), shared by every track (dsp/wavetable.hpp).
     WaveLibrary waves_;

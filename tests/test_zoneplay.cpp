@@ -429,6 +429,43 @@ TEST(zoneplay_bar_starts_where_the_song_is_in_its_bars) {
 
 // A hit a little before the bar line (a nudged step 1) is the end of the loop running into its
 // start on the line, not a loop a bar out.
+TEST(zoneplay_bar_a_shared_clock_is_the_one_a_hit_reads) {
+    // Engine's samplers read one bar clock (Sampler::share_clock), moved on once a block: a BAR
+    // zone hit on it starts where the same hit on the sampler's own clock does, and the
+    // sampler's own clock, unknown here, is not read.
+    static float own[1024];
+    bar_zone_on_clock(kZoneModeBar2, 0, 1);
+    clear(g_out, kCapture);
+    render_clocked(g_out, 24000);
+    g_sampler.trigger(hit(60));
+    clear(own, 1024);
+    render_clocked(own, 1024);
+
+    Sampler::BarClock shared;
+    bar_zone_on_clock(kZoneModeBar2, 0, 1);
+    g_sampler.advance_clock(0, false);           // its own clock: no bar line known
+    g_sampler.share_clock(&shared);
+    shared.on_bar(1, 0);
+    clear(g_out, kCapture);
+    for (int at = 0; at < 24000; at += kBlk) {
+        g_sampler.prepare(plain());
+        g_sampler.render_add(g_out + at, kBlk);
+        shared.advance(kBlk, true);
+    }
+    g_sampler.trigger(hit(60));
+    clear(g_out, kCapture);
+    for (int at = 0; at < 1024; at += kBlk) {
+        g_sampler.prepare(plain());
+        g_sampler.render_add(g_out + at, kBlk);
+        shared.advance(kBlk, true);
+    }
+    g_sampler.share_clock(nullptr);
+    CHECK(own[100] != 0.0f);
+    bool same = true;
+    for (int i = 0; i < 1024; i++) same = same && own[i] == g_out[i];
+    CHECK(same);
+}
+
 TEST(zoneplay_bar_a_hit_just_before_the_line_runs_into_it) {
     bar_zone_on_clock(kZoneModeBar1, 0, 3);
     render_clocked(g_out, 48000 - 640);              // 640 frames before bar 4
