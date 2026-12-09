@@ -17,7 +17,7 @@
 ## Platform
 
 - Target: an Enaga app on the Sonicware SmplTrek (TI C6748, 372 MHz; never call it a Zoom).
-  Enaga is pinned at release v0.5.0 (5adbf62), to match the firmware on the unit. Move it only by
+  Enaga is pinned at release v0.6.0 (0caeebc), to match the firmware on the unit. Move it only by
   docs/HANDOFF.md "Moving the Enaga pin", and keep tools/enaga_check.sh passing.
   **docs/ENAGA_API.md has the verified signatures STRATA uses — read it first.**
   For anything not in it, read the header in third_party/enaga/include/enaga/. Never invent

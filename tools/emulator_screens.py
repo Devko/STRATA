@@ -52,7 +52,7 @@ M = 1_000_000
 FUNC, REC, PROJ, HOME, PLAY, STOP, MIXER, EDIT = 19, 26, 20, 27, 22, 29, 21, 28
 SL, SR, UP, DN, LT, RT, OK, CLR = 8, 9, 17, 25, 24, 18, 23, 30
 STEP1 = 32
-PUSH_A, PUSH_VALUE = 1, 4
+PUSH_A, PUSH_VALUE = 1, 4                            # switch bits: A is bit 1 (the app sees 0 from Enaga 0.6.0)
 TOAST = 1000 * M                                     # 2.7 s: a screen's name toast is gone
 
 
