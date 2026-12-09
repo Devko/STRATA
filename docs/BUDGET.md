@@ -88,6 +88,75 @@ interrupts on). The critical sections the main loop reaches (`timer_ms`, `clock_
 50 ms, 44-53 KiB of code (`Strata::draw` 33% of its samples, Enaga's `convert` 21%,
 `paint::small_glyphs` 18%, `draw_grid` 9%), unchanged here.
 
+### GEN off the audio path (2026-12-09, emulator with a cache model, GCC-only, Enaga v0.6.0)
+
+A GEN or GEN ALL press wrote its part in the audio context (`Cmd::generate`, `Cmd::generate_all`),
+and the command that carried it, like every command, made every track's machine and insert chain
+prepare again in that block. The block pulled in the generator (`generate_track` alone is 13.6 KB)
+and the eight prepares (`Hat`, `Kick`, `Snare`, `Perc::prepare`, `InsertChain::prepare` and
+`VaSettings::make`, 9-12 KB each) from DDR at once. The changes, each exact:
+
+- **The part is written in the main context** (`core/genjob.hpp`): the UI copies the live pattern
+  and what GEN reads of each track, writes the part on the copy and posts the command marked as
+  carrying it. The audio side, in the block the command lands as before, compares the live pattern
+  and the tracks' info with the copy (8 KiB a word at a time) and takes the written pattern if
+  they match; if anything moved in between it writes the part itself, as before.
+- **Pattern edits keep the prepare memo** (`app/engine.cpp`, `leaves_prepares`): a mark, GEN, GEN
+  ALL, MUTATE, a Euclid rhythm, a step tap, a recorded hit and a lock written or cleared change
+  none of a prepare's inputs beyond its parameters, so the block after them prepares only what
+  changed. A knob's turn (`set_param`) forgets only its own track's memo.
+
+The factory beat playing, the press's block (the heaviest of the three after the key) through
+the cache model, in percent of a block; in brackets the median block of the 40 M cycles before.
+Emulator: GCC-only cycles. Unit: predicted (the model's penalties, cl6x's code at 1/2.6). L2: the
+block's L2 code misses, of which the main loop evicted the second figure:
+
+| press | emulator before | after | unit before | after | L2 code before | after |
+| --- | --- | --- | --- | --- | --- | --- |
+| GEN ALL, 1st | 70.0 (49.8) | **51.5** | 110.6 (35.1) | **64.8** | 833 / 159 | 390 / 211 |
+| GEN ALL, 2nd | 66.9 (47.1) | **49.6** | 117.5 (35.4) | **66.2** | 996 / 254 | 436 / 264 |
+| GEN ALL, 3rd | 54.9 (34.8) | **39.5** | 102.5 (26.6) | **63.0** | 835 / 262 | 449 / 245 |
+| GEN T1 KICK | 38.8 (42.2) | 38.0 | 72.9 (32.4) | **56.9** | 622 / 158 | 363 / 187 |
+| GEN T2 SNARE | 47.1 (41.2) | 45.3 | 89.7 (31.9) | **68.7** | 781 / 212 | 456 / 202 |
+| GEN T3 HATS | 40.6 (31.0) | 38.1 | 78.5 (27.3) | **55.1** | 706 / 215 | 351 / 166 |
+| GEN T4 PERC | 34.1 (36.9) | 33.4 | 64.5 (32.9) | **49.3** | 542 / 156 | 325 / 141 |
+| GEN T5 MONO | 52.4 (44.9) | 49.4 | 91.0 (33.1) | **67.9** | 752 / 246 | 427 / 219 |
+| GEN T6 MONO | 46.8 (37.3) | 44.0 | 91.2 (32.1) | **61.7** | 846 / 278 | 416 / 221 |
+| GEN T7 POLY | 35.1 (45.0) | 30.7 | 63.2 (33.2) | **47.7** | 506 / 146 | 320 / 171 |
+| GEN T8 PERC | 53.1 (46.9) | 50.0 | 98.5 (38.8) | **70.4** | 880 / 243 | 464 / 217 |
+
+The main context alone (the first change without the second) took GEN ALL's block to 54.5 /
+85.3, 52.4 / 91.6 and 41.8 / 83.5 and left one track's GEN where it was: the generator was what
+GEN ALL added in the emulator, about 100,000 cycles, and the prepares most of the cache misses.
+GEN ALL's block now costs 2-5 points over its neighbours in the emulator (the undo mark's
+8 KiB copy, the compare and the copy of the part), a one-track GEN's nothing measurable. What is
+left on the unit is about 200 code lines the press's own main-loop pass evicted (a key press's
+sweep, as on any key) and the new part's first notes. The main loop runs the generator once a
+press, about 100,000 cycles for GEN ALL. Measured as `tools/unit_predict.py` drives BENCH, with
+the factory beat playing and the model on from 250 M cycles before the first press: the FUNC
+menu's GEN ALL three times, then GENERATE from the track menu on each track in turn.
+
+The same run from the factory beat for other one-offs, the heaviest block of the four after
+the input (EVOLVE: of the 14 before its log line), unit predicted, median in brackets:
+
+| input | unit before | after | L2 code before | after |
+| --- | --- | --- | --- | --- |
+| EDIT, encoder B one detent (1st) | 67.2 (32.2) | **52.0** | 629 | 395 |
+| the same (2nd) | 38.5 (26.4) | 35.9 | 327 | 276 |
+| the same (3rd) | 69.1 (34.8) | **54.1** | 578 | 353 |
+| STEP 5 on GRID, on / off | 44.8 / 34.5 | 44.8 / 36.4 | 233 / 175 | 230 / 190 |
+| EVOLVE T1 every loop, a turn | 56.7 / 52.2 | 53.7 / 50.7 | 329 / 312 | 289 / 273 |
+
+Still in the audio context and not moved: an EVOLVE turn (`evolve_turn`, MUTATE's 6 KB
+`mutate_apply` on the pass boundary, about +17 points on its block; it would need the next turn
+written ahead and checked at the boundary as GEN's is), MUTATE's own press (the same code after
+an undo mark; a pad, which the emulator has none of, so not measured), undo and redo (an 8 KiB
+copy and the scheduler rebuilt; they still forget every prepare), and every other command, which
+still makes every track prepare again in its block: mutes, scenes and morph, the mixer, the
+transport, the queue, sound presets (`apply_sound` 12 KB) and kit recalls. Turning that list
+round (forgetting only on the commands that change a prepare's hidden inputs: a sample, a
+machine, a kit, a project) is the next cut of the same kind.
+
 ### Hot code first (2026-12-09, cache model, GCC-only, Enaga v0.6.0)
 
 Enaga's `app.ld` places `.text` file by file, so the ~150 functions an audio block runs lie
@@ -119,9 +188,9 @@ misses by a few percent). The unit has the final word: BENCH on a cl6x build, ag
 Two things measured and left out. Moving `Engine::process`'s mode-only paths (JAM REC, STEMS, a
 bounce's tap, the not-ready block) out of line shrank it from 16.6 to 13.0 KB and moved the
 predicted mean by -0.7 to +0.1 points in one run and 0.0 to +0.5 in another (with and without
-`[[unlikely]]` on its branches), within the noise, for about 100 emulator cycles a block more. GEN ALL (`Engine::apply_commands`, Cmd::generate_all) runs in the audio
-context: its block reads 65% in the emulator (GCC) and 139% under the model, so a press on the
-unit most likely loses a block. BENCH does not see it (GEN arms its meter a bar later).
+`[[unlikely]]` on its branches), within the noise, for about 100 emulator cycles a block more.
+GEN ALL's press block (65% in the emulator, GCC, and 139% under the model on BENCH) is "GEN off
+the audio path" above.
 
 ### The draw (2026-12-09, emulator, GCC-only, Enaga v0.6.0)
 

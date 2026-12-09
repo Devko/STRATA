@@ -108,9 +108,10 @@
 // `variant` the caller counts, never from a running RNG (core/mutate.hpp says why). The same
 // press on the same pattern gives the same part; the next press gives another one.
 //
-// Nothing here allocates. It runs in the audio context through the command ring, once per press:
-// one pass over at most 64 steps, multiplies and shifts; the one modulo in the loop runs once a
-// bar at most, and POLY expands at most eight voicings of a chord per hit to pick one.
+// Nothing here allocates. It runs once per press, in the main context on a copy of the pattern
+// (core/genjob.hpp), or in the audio context through the command ring when that copy no longer
+// matches: one pass over at most 64 steps, multiplies and shifts; the one modulo in the loop runs
+// once a bar at most, and POLY expands at most eight voicings of a chord per hit to pick one.
 #pragma once
 
 #include "pattern.hpp"
