@@ -78,3 +78,35 @@ TEST(loud_reads_back_what_it_wrote_and_knows_a_hand_turned_byte) {
         CHECK_EQ(int(other[i]), 10 + i);
     }
 }
+
+// loud_position and loud_start read a table and stop at the first position that pushes harder
+// than the master (core/loud.cpp: they run in the audio context on a LOUD turn). Against the plain
+// definitions, a scan of every position, for bytes on the curve and off it.
+TEST(loud_reads_a_position_from_any_four_bytes_as_a_full_scan_would) {
+    const int clips[] = {0, 3, 4, 8, 16, 17, 20, 24, 31, 32, 40, 127};
+    const int monos[] = {0, 59, 60, 61, 64, 70, 127};
+    const int glues[] = {0, 12, 30, 40, 41, 56, 64, 72, 127};
+    for (int push = 0; push < 256; push++) {
+        for (int clip : clips) {
+            for (int mono : monos) {
+                for (int glue : glues) {
+                    uint8_t master[kMasterFields] = {};
+                    master[kLoudPushField] = uint8_t(push);
+                    master[kLoudClipField] = uint8_t(clip);
+                    master[kLoudMonoField] = uint8_t(mono);
+                    master[kLoudGlueField] = uint8_t(glue);
+                    int exact = -1, first_as_hard = kLoudMax;
+                    for (int p = kLoudMax; p >= 0; p--) {
+                        const LoudBytes b = loud_curve(p);
+                        if (b.push == push && b.clip == clip && b.mono == mono && b.glue == glue) {
+                            exact = p;
+                        }
+                        if (b.push >= push) first_as_hard = p;
+                    }
+                    CHECK_EQ(loud_position(master), exact);
+                    CHECK_EQ(loud_start(master), exact >= 0 ? exact : first_as_hard);
+                }
+            }
+        }
+    }
+}
