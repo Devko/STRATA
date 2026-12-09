@@ -9,6 +9,7 @@
   tools/scenario_pick.py which scenarios a change needs (tools/scenarios.sh --changed)
   tools/menu_rows.py     a menu row's place, read from the enum that orders the menu
   tools/load_baseline.py each scenario's peak load against its baseline (tools/scenarios.sh)
+  tools/unit_predict.py  the unit model's pricing, its case windows, BENCH.TXT and --load's output
 
     python3 -B tests/test_scenario_tools.py
 """
@@ -24,6 +25,7 @@ import enaga_cached  # noqa: E402
 import load_baseline  # noqa: E402
 import menu_rows  # noqa: E402
 import scenario_pick  # noqa: E402
+import unit_predict  # noqa: E402
 
 failures = []
 
@@ -597,7 +599,75 @@ def test_load_baseline():
     check(all(len(row) >= 1 for row in load_baseline.read().values()), "tests/load_baselines.txt parses")
 
 
-for test in (test_full_log, test_turn, test_block_inputs, test_compile, test_build_checks, test_build_060, test_pick, test_menu_rows, test_load_baseline):
+def test_unit_predict():
+    up = unit_predict
+    counts = ("fetches", "l1p_misses", "l1p_seq_misses", "l2_code_misses", "l1d_load_misses", "l1d_store_misses",
+              "l2_load_misses", "l2_store_misses", "l2_writebacks", "l1p_misses_other", "l2_code_misses_other",
+              "l2_data_misses_other", "l1d_misses_other", "class_cycles")
+
+    def block(start, cycles, **kw):
+        a = dict.fromkeys(counts, 0)
+        a.update(kw, start_cycle=start, end_cycle=start + cycles)
+        return a
+
+    p = up.PENALTY
+    a = block(0, 100_000, l1p_misses=10, l1p_seq_misses=4, l1d_load_misses=3, l1d_store_misses=2, l2_code_misses=1,
+              l2_load_misses=2, l2_store_misses=1, l2_writebacks=7)
+    want = 4 * p["l1p_seq"] + 6 * p["l1p_branch"] + 3 * p["l1d_load"] + 2 * p["l1d_store"] + 4 * p["l2_line"]
+    check(up.stall(a, p) == want, "a block's stall prices each count once", f"{up.stall(a, p)} against {want}")
+    check(up.code_stall(a, p) == 4 * p["l1p_seq"] + 6 * p["l1p_branch"] + p["l2_line"], "the code part: L1P and L2 code")
+
+    # Two cases: each starts at "run int", its first bar is not measured, its "bench" line comes a slice late.
+    M = up.M
+    bar = M
+    events = [(0, "run int"), (3 * bar + 10 * M, "bench A01 1 1 1 g0 o0"), (20 * M, "run int"),
+              (20 * M + 2 * bar + 10 * M, "bench A04 1 1 1 g0 o0")]
+    check(up.windows(dict(events=events, bar_cycles=bar)) == [("A01", bar, 3 * bar), ("A04", 20 * M + bar, 20 * M + 2 * bar)],
+          "a case's window: its measured bars, the late slice left out")
+    blocks = [block(0, 100), block(bar, 49_600), block(2 * bar, 99_200, class_cycles=49_600, l2_load_misses=200),
+              block(3 * bar + 5, 100), block(20 * M + bar, 24_800)]
+    saved = dict(events=events, bar_cycles=bar, bars=2, gcc_only=True, records=[(b, {}) for b in blocks])
+    got = up.predict(saved, p, 2.0)
+    check(list(got) == ["A01", "A04"] and got["A01"]["blocks"] == 2 and got["A04"]["blocks"] == 1,
+          "each case takes the blocks inside its window", str({k: v["blocks"] for k, v in got.items()}))
+    check(abs(got["A01"]["emulator"]["peak"] - 15.0) < 1e-9, "GCC: the class's cycles divided by the loop ratio",
+          f'{got["A01"]["emulator"]["peak"]}')
+    check(abs(got["A01"]["unit"]["peak"] - (74_400 + 200 * p["l2_line"]) / up.BUDGET * 100) < 1e-9
+          and abs(got["A01"]["emulator"]["mean"] - 12.5) < 1e-9, "the unit's block is the emulator's plus its stall")
+    cl6x = up.predict(dict(saved, gcc_only=False), p, 2.0)
+    check(abs(cl6x["A01"]["emulator"]["peak"] - 20.0) < 1e-9, "a cl6x run's cycles stand as they are")
+    truth = up.predict(saved, dict(p, l2_line=300.0), 2.0)
+    q, rms_mean, rms_peak = up.fit([saved], {n: (f["unit"]["peak"], f["unit"]["mean"]) for n, f in truth.items()}, p, 2.0)
+    check(q["l2_line"] == 300.0 and rms_mean < 1e-9 and rms_peak < 1e-9, "--fit finds the L2 penalty that made the figures",
+          f'{q["l2_line"]}')
+
+    with tempfile.TemporaryDirectory() as tmp:
+        bench = Path(tmp) / "BENCH.TXT"
+        bench.write_text("STRATA BENCH\nBUILD CL6X  DEVICE SMPLTREK\nTEMPO 130.0  BARS 8 EACH\n"
+                         "LOAD IN % OF THE AUDIO BLOCK\nCASE  PEAK  MEAN  P99   BLOCKS  GUARD  OVER\n"
+                         "A01   85.8  41.4  60.2  5625    0      0\nA04   SKIPPED\n")
+        check(up.read_unit(bench) == {"A01": (85.8, 41.4)}, "BENCH.TXT: peak and mean a case, SKIPPED left out")
+        run = Path(tmp) / "run.pickle"
+        run.write_bytes(__import__("pickle").dumps(saved))
+        out = Path(tmp) / "out.json"
+        argv, sys.argv = sys.argv, ["unit_predict.py", "--load", str(run), "--json", str(out), "--loop-ratio", "2"]
+        try:
+            import contextlib, io
+            text = io.StringIO()
+            with contextlib.redirect_stdout(text):
+                rc = up.main()
+        finally:
+            sys.argv = argv
+        figures = __import__("json").loads(out.read_text())
+        check(rc == 0 and figures["build"] == "gcc-only" and figures["cases"]["A01"]["unit"] == got["A01"]["unit"],
+              "--load --json writes what predict() gives")
+        lines = [line for line in text.getvalue().splitlines() if line.startswith("UNIT ")]
+        check(lines[0].startswith("UNIT A01 peak ") and lines[-1].startswith("UNIT WORST A01 peak"),
+              "one UNIT line a case and the worst, for CI", str(lines))
+
+
+for test in (test_full_log, test_turn, test_block_inputs, test_compile, test_build_checks, test_build_060, test_pick, test_menu_rows, test_load_baseline,
+             test_unit_predict):
     print(test.__name__)
     test()
 print("all pass" if not failures else f"FAILED: {failures}")
