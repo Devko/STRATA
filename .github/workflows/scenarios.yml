@@ -243,7 +243,7 @@ jobs:
         run: |
           case "$UNIT_BARS" in [1-8]) ;; *) echo "unit_bars: 1 to 8, not $UNIT_BARS" >&2; exit 2 ;; esac
           tools/unit_predict.sh --bars "$UNIT_BARS" --save unit-model.pickle \
-              --json unit-model.json --summary "$GITHUB_STEP_SUMMARY" --label "cl6x, ${GITHUB_SHA::7}" | tee unit-model.log
+              --json unit-model.json --summary "$GITHUB_STEP_SUMMARY" --label "${GITHUB_SHA::7}" | tee unit-model.log
           if grep -q '^SKIP' unit-model.log; then
             { echo "### Unit model: skipped"; echo; grep '^SKIP' unit-model.log; echo; } >> "$GITHUB_STEP_SUMMARY"
           else

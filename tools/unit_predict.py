@@ -288,14 +288,14 @@ def table(saved, figures, p, loop_ratio, unit):
         print(f"UNIT WORST {worst} peak {figures[worst]['unit']['peak']:.1f}")
 
 
-def summary(path, saved, figures, loop_ratio, unit, label):
+def summary(path, saved, figures, loop_ratio, unit, label, unit_label):
     build = f"GCC-only, cl6x code at 1/{loop_ratio}" if saved["gcc_only"] else "cl6x"
     rows = [f"### Unit model{': ' + label if label else ''}", "",
             f"BENCH predicted for the unit, {saved['bars']} bar(s) a case, {build} "
             "(tools/unit_predict.py; docs/BUDGET.md, \"The unit model\", has the fit and its error). "
             "Report only: the model is fitted on the five cases of one unit run.", "",
             "| case | unit peak | unit p99 | unit mean | emulator peak | emulator mean | stall: code / data / main | "
-            "unit v0.9.0 peak / mean |",
+            f"unit BENCH peak / mean ({unit_label}) |",
             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for name, f in figures.items():
         e, u, s = f["emulator"], f["unit"], f["stall"]
@@ -364,7 +364,8 @@ def main():
         figures = predict(saved, p, args.loop_ratio)
         table(saved, figures, p, args.loop_ratio, unit)
         if args.summary:
-            summary(args.summary, saved, figures, args.loop_ratio, unit, args.label)
+            summary(args.summary, saved, figures, args.loop_ratio, unit, args.label,
+                    ", ".join(Path(f).name for f in args.unit) or "v0.9.0, 8 bars")
         out.append(dict(build="gcc-only" if saved["gcc_only"] else "cl6x", bars=saved["bars"],
                         loop_ratio=args.loop_ratio if saved["gcc_only"] else None, penalties=p, cases=figures))
     if args.json:
