@@ -25,8 +25,8 @@ on the unit.
 
 ## Where it stands (2026-11-29)
 
-STRATA runs on the unit and has had ten releases: v0.1.0 to v0.3.1 on Enaga 0.2.0, v0.4.0
-on Enaga 0.3.0, and v0.5.0 (planned as the release candidate for 1.0), v0.6.0, v0.7.0 and v0.7.1 on Enaga 0.4.0, and v0.8.0 on Enaga 0.5.0. The milestones below are
+STRATA runs on the unit and has had eleven releases: v0.1.0 to v0.3.1 on Enaga 0.2.0, v0.4.0
+on Enaga 0.3.0, and v0.5.0 (planned as the release candidate for 1.0), v0.6.0, v0.7.0 and v0.7.1 on Enaga 0.4.0, v0.8.0 on Enaga 0.5.0, and v0.9.0 on Enaga 0.6.0. The milestones below are
 code-complete; their load and feel exit criteria still wait for the unit's readings, which
 `docs/UNIT_CHECKLIST.md` collects. The milestone figures are from the emulator unless they say
 otherwise.
@@ -51,7 +51,8 @@ otherwise.
 | v0.7 | **released** | [v0.7.0](https://github.com/Devko/STRATA/releases/tag/v0.7.0), for Enaga 0.4.0, PRs #265-#283, the techno sound work: KICK's PNCH, TAIL and TAPS and new kicks, CLAP and CYM, the master push, soft clipper and mono lows, the drum bus with OTT, the reverb duck and rumble stage, SLAP, WID on every track, LFO SLOW, GENERATE's six types, 71 re-voiced presets, reworked demo and starter projects, the offline kick pack and the MIDI/Ableton importer. W84-W95 walked on the unit (Roland, 2026-11-29: "seems to work") |
 | v0.7.1 | **released** | [v0.7.1](https://github.com/Devko/STRATA/releases/tag/v0.7.1), for Enaga 0.4.0, PRs #325-#329: HALL's delay lines spaced across the cache (not yet measured on the unit, W131), the docs up to 0.7.0 and the MIDI importer fix |
 | v0.8 | **released** | [v0.8.0](https://github.com/Devko/STRATA/releases/tag/v0.8.0), for Enaga 0.5.0, PRs #332-#337: USB OUT 1-8 (every track to its own USB output), ADD STARTERS (the starter projects inside the app), the Enaga Apps page files and `STRATA.ENA`, `tools/send_app.sh`. The first full release, GitHub's Latest, so Enaga's Apps page lists it. Not yet checked on the unit (W131-W133) |
-| after v0.8.0 | on `main` | `CHANGELOG.md` "Unreleased" lists what has landed since |
+| v0.9 | **released** | [v0.9.0](https://github.com/Devko/STRATA/releases/tag/v0.9.0), for Enaga 0.6.0, PRs #341-#362: the engine review's fixes and sound picks, the effects and master reworked (HALL, delay, chorus, CMP, CLP, DRV), eleven signature sounds and SAT, ACC, DRF, SFM, RT4, DC4, INT, AIR and BND, the PERF lane, BENCH and CLICKS, background loads, ADD SAMPLES with the sample pack on the Apps page, `tools/profile_unit.sh`. Not yet checked on the unit (W134-W144) |
+| after v0.9.0 | on `main` | `CHANGELOG.md` "Unreleased" lists what has landed since |
 
 ## Release candidate: v0.5.0 (planned 2026-11-27)
 
