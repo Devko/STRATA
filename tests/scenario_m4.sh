@@ -28,6 +28,9 @@
 # Keys (third_party/enaga/include/enaga/abi.h): F5 = 22, F6 = 29, F3 = 20, F1 = 19, F4 = 27, OK = 23,
 # STEP n = 31 + n. A press is released 20 M cycles later.
 #
+# F3 comes 180 M cycles after STOP: stopping autosaves, and a press made while that save holds
+# the main loop can be lost (at 80 M after STOP it was, once the save ran a little longer).
+#
 # The first press must come LATE: Enaga's panel MCU link is not streaming in the first ~200 M
 # cycles and a press before that is silently swallowed (tests/scenario_m1.sh).
 set -euo pipefail
@@ -36,7 +39,7 @@ cd "$(dirname "$0")/.."
 # shellcheck source=tools/env.sh
 source tools/env.sh
 
-CYCLES=1000000000   # 100 M more than before: the save is now two presses, 60 M later
+CYCLES=1100000000   # the save is two presses, and the queue waits out the stop's autosave
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -62,10 +65,10 @@ echo "running the emulator for $CYCLES cycles: play, stop, queue A06, save ..."
 python3 -B tools/enaga_cached.py emulate "$STAGE" --cycles "$CYCLES" \
     --key 22@300000000 \
     --key 29@420000000 \
-    --key 20@500000000 \
-    --key 37@560000000 \
-    --key 19@640000000 --key 27@645000000 \
-    --key 23@700000000 \
+    --key 20@600000000 \
+    --key 37@660000000 \
+    --key 19@740000000 --key 27@745000000 \
+    --key 23@800000000 \
     > "$LOG" 2>&1 || {
     echo "FAIL: emulate.py exited non-zero" >&2
     tail -30 "$LOG" >&2
