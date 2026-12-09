@@ -44,6 +44,18 @@ void reference_rect(uint8_t *px, int x, int y, int w, int h, uint8_t grey) {
     }
 }
 
+// The small font as it was drawn before the fast path: a 15-bit glyph, a pixel at a time through
+// plot, from `bits`, the glyphs as the clipped path draws them (read back in the test below).
+void reference_small(uint8_t *px, int x, int y, const char *text, int grey, const uint16_t *bits) {
+    for (; *text != '\0'; text++) {
+        const uint16_t b = bits[static_cast<unsigned char>(*text) & 127u];
+        for (int i = 0; i < 15; i++) {
+            if ((b >> (14 - i)) & 1u) plot(px, x + i % 3, y + i / 3, grey);
+        }
+        x += kSmallAdvance;
+    }
+}
+
 }  // namespace
 
 TEST(paint_clear_sets_every_pixel_and_nothing_else) {
@@ -239,6 +251,57 @@ TEST(paint_an_arc_runs_clockwise_from_its_start_and_stops_at_its_span) {
     arc(g_px, 2, 2, 20, 0, kTurn, 15, 2);      // off the corner, clipped
     CHECK(guards_clean());
 }
+
+TEST(paint_the_small_font_is_the_same_on_and_off_the_fast_path) {
+    // The glyphs read back through the clipped path only, so the reference owes nothing to the
+    // fast one: each character half off the right edge (x 126: its first two columns show) and
+    // half off the left (x -1: its last two show).
+    uint16_t bits[128];
+    for (int c = 0; c < 128; c++) {
+        const char one[2] = {char(c == 0 ? ' ' : c), '\0'};
+        uint16_t b = 0;
+        wipe();
+        small_glyphs(g_px, 126, 20, one, 15);
+        for (int r = 0; r < 5; r++) {
+            if (at(126, 20 + r) != 0) b = uint16_t(b | (1u << (14 - 3 * r)));
+        }
+        wipe();
+        small_glyphs(g_px, -1, 20, one, 15);
+        for (int r = 0; r < 5; r++) {
+            if (at(0, 20 + r) != 0) b = uint16_t(b | (1u << (13 - 3 * r)));
+            if (at(1, 20 + r) != 0) b = uint16_t(b | (1u << (12 - 3 * r)));
+        }
+        bits[c] = b;
+    }
+    CHECK_EQ(int(bits[int('?')]), 0x7282);
+    CHECK_EQ(int(bits[int('a')]), int(bits[int('A')]));
+    CHECK_EQ(int(bits[int('@')]), 0x7282);
+    // Every position across the edges, with a string that holds every kind of character: the
+    // whole-glyph rows and the clipped pixels must draw what plot alone drew.
+    static uint8_t want[kWidth * kHeight];
+    const char text[] = "Az09?@%<_ ~";
+    for (int y = -6; y <= kHeight + 1; y += (y > 4 && y < kHeight - 7) ? 9 : 1) {
+        for (int x = -50; x <= kWidth + 1; x += (x > 4 && x < kWidth - 8) ? 13 : 1) {
+            wipe();
+            for (int i = 0; i < kWidth * kHeight; i++) want[i] = 0;
+            reference_small(want, x, y, text, 12, bits);
+            const int end = small_glyphs(g_px, x, y, text, 12);
+            CHECK_EQ(end, x + 11 * kSmallAdvance);
+            int differ = 0;
+            for (int i = 0; i < kWidth * kHeight; i++) differ += want[i] != g_px[i];
+            CHECK_EQ(differ, 0);
+            CHECK(guards_clean());
+        }
+    }
+    // Characters past 7 bits are '?', and a grey past 15 is 15, as plot clamps it.
+    wipe();
+    const char high[2] = {char(0xC9), '\0'};
+    small_glyphs(g_px, 0, 0, high, 40);
+    CHECK_EQ(at(0, 0), 15);
+    CHECK_EQ(at(1, 0), 15);
+    CHECK_EQ(at(0, 1), 0);
+}
+
 
 TEST(paint_the_small_font_draws_three_by_five_with_a_four_pixel_advance) {
     wipe();

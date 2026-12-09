@@ -38,12 +38,21 @@ constexpr uint16_t kSmallGlyphs[] = {
 static_assert(sizeof kSmallChars - 1 == sizeof kSmallGlyphs / sizeof kSmallGlyphs[0],
               "one glyph a character");
 
-uint16_t small_glyph(char c) {
-    if (c >= 'a' && c <= 'z') c = char(c - 'a' + 'A');
-    for (int i = 0; kSmallChars[i] != '\0'; i++) {
-        if (kSmallChars[i] == c) return kSmallGlyphs[i];
+// Every 7-bit character to its glyph: lower case as upper case, anything not in kSmallChars as
+// '?'. Looked up once a character, where a search of kSmallChars took up to 57 compares.
+struct SmallTable {
+    uint16_t bits[128];
+    constexpr SmallTable() : bits() {
+        for (int c = 0; c < 128; c++) bits[c] = 0x7282;   // '?'
+        for (int i = 0; kSmallChars[i] != '\0'; i++) bits[int(kSmallChars[i])] = kSmallGlyphs[i];
+        for (int c = 'a'; c <= 'z'; c++) bits[c] = bits[c - 'a' + 'A'];
     }
-    return 0x7282;   // '?'
+};
+constexpr SmallTable kSmallTable{};
+
+uint16_t small_glyph(char c) {
+    const unsigned u = static_cast<unsigned char>(c);
+    return u < 128u ? kSmallTable.bits[u] : uint16_t(0x7282);
 }
 
 int clamp_grey(int grey) { return grey < 0 ? 0 : (grey > 15 ? 15 : grey); }
@@ -222,11 +231,25 @@ int small_badge(uint8_t *px, int x, int y, const char *text) {
     return x + w + 2;
 }
 
+// A glyph wholly on the screen is written row by row with no clipping; one that is not goes
+// through plot, pixel by pixel, as every glyph once did. The same pixels either way.
 int small_glyphs(uint8_t *px, int x, int y, const char *text, int grey) {
+    const uint8_t g = uint8_t(clamp_grey(grey));
+    const bool rows_in = y >= 0 && y + kSmallHeight <= kHeight;
     for (; *text != '\0'; text++) {
-        const uint16_t bits = small_glyph(*text);
-        for (int i = 0; i < 15; i++) {
-            if ((bits >> (14 - i)) & 1u) plot(px, x + i % 3, y + i / 3, grey);
+        const unsigned bits = small_glyph(*text);
+        if (rows_in && x >= 0 && x + 3 <= kWidth) {
+            uint8_t *row = px + y * kWidth + x;
+            for (int r = 0; r < kSmallHeight; r++, row += kWidth) {
+                const unsigned three = bits >> (12 - 3 * r);
+                if (three & 4u) row[0] = g;
+                if (three & 2u) row[1] = g;
+                if (three & 1u) row[2] = g;
+            }
+        } else {
+            for (int i = 0; i < 15; i++) {
+                if ((bits >> (14 - i)) & 1u) plot(px, x + i % 3, y + i / 3, grey);
+            }
         }
         x += kSmallAdvance;
     }
