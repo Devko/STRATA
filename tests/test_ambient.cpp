@@ -10,6 +10,7 @@
 #include "chain.hpp"
 #include "track.hpp"
 
+#include <cstdint>
 #include <cstdio>
 
 using namespace strata;
@@ -360,13 +361,18 @@ TEST(ambient_hall_size_leaves_the_level_alone) {
 }
 
 // What init() reports it took, for tests/test_memory.cpp's itemised heap: the eight lines, the
-// four all-passes and the shimmer's ring, in floats.
+// four all-passes and the shimmer's ring, in 16-bit samples, each allocation a 128-byte line
+// more to start it on one (ambient.cpp, zeroed).
 TEST(ambient_hall_reports_the_bytes_it_took) {
     const HallReverb &h = hall(1.0f, 0.5f, 1.0f, 0.0f, 0.0f);
     const std::size_t want = (std::size_t(STRATA_HALL_LINES) * STRATA_HALL_STRIDE +
                               std::size_t(STRATA_HALL_DIFFUSERS) * STRATA_HALL_DIFFUSER_RING +
-                              STRATA_SHIMMER_RING) * sizeof(strata_ring16);
+                              STRATA_SHIMMER_RING + 3u * 64u) * sizeof(strata_ring16);
     CHECK(h.bytes() == want);
+    // A block's write into each power-of-two ring is then one cache line, not two.
+    CHECK(reinterpret_cast<uintptr_t>(h.line_rings()) % 128u == 0u);
+    CHECK(reinterpret_cast<uintptr_t>(h.diffuse_rings()) % 128u == 0u);
+    CHECK(reinterpret_cast<uintptr_t>(h.shimmer_ring()) % 128u == 0u);
 }
 
 TEST(ambient_hall_is_stereo) {

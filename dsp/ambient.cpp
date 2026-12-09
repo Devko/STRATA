@@ -2,6 +2,7 @@
 #include "ambient.hpp"
 
 #include <cstddef>
+#include <cstdint>
 
 #include <enaga/dsp.hpp>
 
@@ -41,12 +42,17 @@ void renormalise(float &s, float &c) {
 // second (K-weighted, a pink burst, DEC 1.5 to 10 s). This takes it out, within 0.5 dB.
 float hall_level(float d) { return ed::exp2(-0.449f * d * d * d); }
 
-// A ring of 16-bit samples (ringcodec.h), all zero.
+// A ring of 16-bit samples (ringcodec.h), all zero, starting on a 128-byte cache line (the unit's
+// L2 line), kRingPad samples more than `count`. A block writes 64 frames at a multiple of 64 into
+// a power-of-two ring (the all-passes, HALL's lines and shimmer): 128 bytes, one line from an
+// aligned start and two from anywhere else. Mixer::init_reverb does the same for the classic reverb.
+constexpr std::size_t kRingPad = 128u / sizeof(strata_ring16);
 strata_ring16 *zeroed(std::size_t count) {
-    strata_ring16 *p = new strata_ring16[count];
+    strata_ring16 *p = new strata_ring16[count + kRingPad];
     if (p == nullptr) return nullptr;
-    for (std::size_t i = 0; i < count; i++) p[i] = 0;
-    return p;
+    for (std::size_t i = 0; i < count + kRingPad; i++) p[i] = 0;
+    const uintptr_t at = reinterpret_cast<uintptr_t>(p);
+    return p + ((128u - (at & 127u)) & 127u) / sizeof(strata_ring16);
 }
 
 constexpr int kLongDiffuse[2 * STRATA_LONG_DIFFUSERS] = {241, 383, 563, 829,    // left: 2016
@@ -86,7 +92,7 @@ bool LongDelay::init(float sample_rate) {
     state_.right = zeroed(std::size_t(size));
     state_.diffuse = zeroed(diffuse);
     if (state_.left == nullptr || state_.right == nullptr || state_.diffuse == nullptr) return false;
-    bytes_ = (2 * std::size_t(size) + diffuse) * sizeof(strata_ring16);
+    bytes_ = (2 * std::size_t(size) + diffuse + 3 * kRingPad) * sizeof(strata_ring16);
     state_.size = size;
     state_.lfo_s = 0.0f;
     state_.lfo_c = 1.0f;
@@ -161,7 +167,7 @@ bool HallReverb::init(float sample_rate) {
     if (state_.lines == nullptr || state_.diffuse == nullptr || state_.shimmer == nullptr) {
         return false;
     }
-    bytes_ = (lines + diffuse + STRATA_SHIMMER_RING) * sizeof(strata_ring16);
+    bytes_ = (lines + diffuse + STRATA_SHIMMER_RING + 3 * kRingPad) * sizeof(strata_ring16);
     state_.lfo_s = 0.0f;
     state_.lfo_c = 1.0f;
     for (int j = 0; j < STRATA_HALL_DIFFUSERS; j++) block_.diffuse_len[j] = kHallDiffuse[j];

@@ -199,14 +199,17 @@ TEST(memory_init_is_what_the_budget_says) {
     // The sends' ambient modes (dsp/ambient.hpp): the LONG delay's 12 s of stereo plus its
     // eight all-pass rings, and the HALL's eight lines, four all-passes and shimmer ring, all of
     // 16-bit samples (dsp/ringcodec.h).
+    // Each of the three allocations a cache line more, to start its rings on one.
     const uint64_t long_delay =
         (uint64_t(48000.0f * LongDelay::kMaxSeconds + float(STRATA_LONG_AHEAD) + 64.0f) * 2u +
-         2u * STRATA_LONG_DIFFUSERS * STRATA_LONG_DIFFUSER_RING) * sizeof(strata_ring16);
+         2u * STRATA_LONG_DIFFUSERS * STRATA_LONG_DIFFUSER_RING + 3u * 64u) * sizeof(strata_ring16);
     const uint64_t hall = (uint64_t(STRATA_HALL_LINES) * STRATA_HALL_STRIDE +
-                           STRATA_HALL_DIFFUSERS * STRATA_HALL_DIFFUSER_RING + STRATA_SHIMMER_RING) *
+                           STRATA_HALL_DIFFUSERS * STRATA_HALL_DIFFUSER_RING + STRATA_SHIMMER_RING +
+                           3u * 64u) *
                           sizeof(strata_ring16);
     CHECK(sizeof(strata_ring16) == 2u);
     CHECK(uint64_t(g_engine.mixer().long_delay().bytes()) == long_delay);
+    CHECK(reinterpret_cast<uintptr_t>(g_engine.mixer().long_delay().diffuse_rings()) % 128u == 0u);
     // Send B's classic reverb: Enaga's twelve rings, in 16-bit samples (dsp/sendloops.h).
     // And a cache line more, to start them on one: a block's write is then one line a ring.
     const uint64_t reverb = uint64_t(strata_reverb_frames(48000.0f) + 64u) * sizeof(strata_ring16);
