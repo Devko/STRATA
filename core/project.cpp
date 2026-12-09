@@ -78,7 +78,7 @@
 //         (kKitPagesFmWave) FM4's WAV too, 3 (kKitPagesFmAccent) FM4's ACC too, 4
 //         (kKitPagesVaDrift) the VAs' DRF too, 5 (kKitPagesFmOp4) FM4's RT4 and DC4 too, 6
 //         (kKitPagesGrainInt) GRAIN's INT too, 7 (kKitPagesKnockWide) KICK's KNK at twice the
-//         reach. A
+//         reach, 8 (kKitPagesDrumAir) HAT's AIR and SNARE's BND. A
 //         section that stops before it is a kit from before NOIS; a kit below a page's
 //         generation opens with that page at 0
 //     zones (id 19), only in a kit that has zones, variable length: the track count (8), the
@@ -1281,6 +1281,11 @@ uint8_t kit_page_upgrade(uint8_t machine, int param, uint8_t value, uint8_t gene
     // GRAIN's INT: the shimmer goes up, as PSP always sent it.
     if (generation < kKitPagesGrainInt && machine_is_grain(machine) && param == kKitAsrEnd + 2) {
         return 0;
+    }
+    // HAT's AIR and SNARE's BND: the noise where it always joined, the clap's band as narrow.
+    if (generation < kKitPagesDrumAir) {
+        if (machine_reads_air(machine) && param == kKitScnFirst) return 0;
+        if (machine_is_snare(machine) && param == kKitAsrEnd - 1) return 0;
     }
     // KICK's KNK, whose reach doubled: half the byte is the knock it was (rounded up, so 1
     // stays a knock and 127 is 64, 0.8% further than it reached).

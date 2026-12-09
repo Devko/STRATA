@@ -151,6 +151,10 @@ constexpr SoundPreset kSnarePresets[] = {
     // (BRS 70) at uneven gaps (HUM 50), and the band up (TON 40) for the 4-8 kHz the library's
     // claps have (14-18 dB short before).
     {"TCLAP", {40, 127, 40, 64}, FLAT, {48, 22, 10, 106}, {70, 50, 0, 0}, NO_OSC},
+    // TCLAP with its band opened (BND 127, the engine review of 2026-12-09): the noise at Q 0.8
+    // instead of SNP's 2.5, a wide crack with air over it where TCLAP honks at its band. The
+    // level is the same (BND makes its noise up).
+    {"CRACK", {40, 127, 40, 64}, FLAT, {48, 22, 10, 106}, {70, 50, 0, 127}, NO_OSC},
     // Hats on the snare's noise (the techno benchmark, 2026-11-28). Modern techno hats are
     // broadband noise rising to 8 kHz with real energy from 1 kHz up; HAT's 808 model is a narrow
     // band over six squares, and its CLOSED scores 33 against them (mean dB off, attack + loop).
@@ -203,6 +207,12 @@ constexpr SoundPreset kHatPresets[] = {
     // sections. The body about a second and the rest of the ring in CYM's tail (TLV 100, TDC 90),
     // the band lower with noise: it had nothing under 2 kHz and rang for four seconds.
     {"SHIMMR", {80, 90, 90, 110}, FLAT, {100, 100, 64, 37}, {100, 90, 30, 0}, NO_OSC},
+    // AIR (the engine review of 2026-12-09): the noise joins after the band-pass, so the band is
+    // the metal and the noise is untuned air over it rather than a whistle at the band. A closed
+    // and an open hat, the band higher (TON 105) and more noise, as the review rendered them;
+    // LVL matched to CLOSED and OPEN (measured on the machine, 300 blocks).
+    {"AIRY", {64, 105, 110, 64}, FLAT, {22, 64, 64, 86}, NO_ASR, NO_OSC, {127, 0, 0, 0}},
+    {"AIROPN", {64, 105, 110, 64}, FLAT, {60, 50, 64, 72}, NO_ASR, NO_OSC, {127, 0, 0, 0}},
 };
 
 // --- PERC: TUN RAT IDX IDD / DEC SWP SWT LVL (dsp/perc.cpp) ---------------
@@ -737,9 +747,12 @@ uint64_t sound_preset_writes(uint8_t machine) {
         case MachineId::kick: return kSrcFltrAmp | kAsrBits | kOscBits;   // PNCH and CUT (dsp/kick.hpp)
         // SNARE's CLAP and HAT's CYM pages (slots 24-26). HAT's slot 27, OPN, is how the track
         // plays its long steps rather than a sound, so a preset keeps it, as it keeps CHK.
-        case MachineId::snare: return kSrcFltrAmp | kDrumPageBits;
+        case MachineId::snare: return kSrcFltrAmp | kAsrBits;   // CLAP and BND (dsp/snare.cpp)
         case MachineId::perc: return kSrcFltrAmp | kDrumPageBits;   // NOIS (dsp/perc.hpp)
-        case MachineId::hat: return (kSrcFltrAmp | kDrumPageBits) & ~(uint64_t(1) << kHatChoke);
+        // And AIR, the first of the SCN slots (dsp/hat.cpp); the other three are not read.
+        case MachineId::hat:
+            return (kSrcFltrAmp | kDrumPageBits | (uint64_t(1) << kSoundScnFirst)) &
+                   ~(uint64_t(1) << kHatChoke);
         // And DRF, the first of the SCN slots (the ANLG page); the other three are not read.
         case MachineId::va_mono:
         case MachineId::va_poly:
@@ -768,7 +781,8 @@ uint8_t value_of(const SoundPreset &s, int p, uint8_t machine) {
     if (p >= kSoundScnFirst && p < kSoundScnFirst + 4) {
         // FM4's OPS knobs and the VAs' ANLG are their own numbers: left out is SIN and no
         // accent lift, or no drift.
-        if (machine == uint8_t(MachineId::fm) || machine_reads_drift(machine)) {
+        if (machine == uint8_t(MachineId::fm) || machine_reads_drift(machine) ||
+            machine_reads_air(machine)) {
             return s.scn[p - kSoundScnFirst];
         }
         const bool scans = s.scn[0] != 0 || s.scn[1] != 0 || s.scn[2] != 0 || s.scn[3] != 0;

@@ -2398,6 +2398,9 @@ int before_acc(int t, int p, int value) {
     if (machine_is_grain(m) && p == kKitAsrEnd + 2) return 0;
     // And from before KNK's reach doubled (under 7): half the byte.
     if (machine_is_kick(m) && p == kKitArpEnd) return (value + 1) >> 1;
+    // And from before HAT's AIR and SNARE's BND (under 8): neither.
+    if (machine_reads_air(m) && p == kKitScnFirst) return 0;
+    if (machine_is_snare(m) && p == kKitAsrEnd - 1) return 0;
     return machine_is_fm(m) && p == kKitScnFirst + 1 ? 0 : value;
 }
 int absent_param(int p) {
@@ -4485,7 +4488,8 @@ TEST(kit_a_v060_kit_zeroes_the_drum_pages_and_a_mono_wid) {
             const bool zeroed = ((drum || machine_is_perc(m)) && asr) ||
                                 (m == uint8_t(MachineId::kick) && osc_or_scn) ||
                                 (machine_is_fm(m) && p >= kKitScnFirst && p < kKitScnEnd) ||
-                                (machine_reads_drift(m) && p == kKitScnFirst);
+                                (machine_reads_drift(m) && p == kKitScnFirst) ||
+                                (machine_reads_air(m) && p == kKitScnFirst);
             // MIX's bytes are the loaded fields (SLAP's level went with its section); WID's is
             // checked below.
             const int want = p >= kKitMixFirst
@@ -4534,7 +4538,7 @@ TEST(kit_perc_noise_survives_a_new_kit_and_is_zeroed_in_one_from_before_it) {
     const uint32_t entry = section_entry_at(g_kit_file, kSectionKitLfoSlow);
     CHECK_EQ(peek_u32(g_kit_file, entry + 8), uint32_t(kTracks) + 1u);
     const uint32_t generation = section_at(g_kit_file, kSectionKitLfoSlow) + uint32_t(kTracks);
-    CHECK_EQ(int(g_kit_file[generation]), 7);
+    CHECK_EQ(int(g_kit_file[generation]), 8);
     CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
     for (int t = 0; t < kTracks; t++) {
         for (int p = 0; p < kKitParams; p++) {
@@ -4727,6 +4731,12 @@ TEST(kit_page_upgrade_takes_each_page_back_for_its_own_machines) {
     CHECK_EQ(int(kit_page_upgrade(wave, kKitScnFirst, 5, 0)), 5);     // the scan mode, always read
     CHECK_EQ(int(kit_page_upgrade(perc, kKitArpEnd + 2, 50, 0)), 0);
     CHECK_EQ(int(kit_page_upgrade(perc, kKitArpEnd + 2, 50, 1)), 50);
+    const uint8_t hat = uint8_t(MachineId::hat), snare = uint8_t(MachineId::snare);
+    CHECK_EQ(int(kit_page_upgrade(hat, kKitScnFirst, 5, 7)), 0);       // a scan mode, not AIR
+    CHECK_EQ(int(kit_page_upgrade(hat, kKitScnFirst + 1, 28, 7)), 28);
+    CHECK_EQ(int(kit_page_upgrade(snare, kKitAsrEnd - 1, 40, 7)), 0);
+    CHECK_EQ(int(kit_page_upgrade(snare, kKitArpEnd, 40, 7)), 40);     // BRS was read
+    CHECK_EQ(int(kit_page_upgrade(hat, kKitAsrEnd - 1, 40, 7)), 40);   // HAT's OPN was too
 }
 
 Project g_pages_project;

@@ -486,6 +486,8 @@
                         case 2: add("HALF NASAL: BRASS"); break;
                         default: add("DBL  GLASSY: METAL"); break;
                     }
+                } else if (machine_reads_air(id)) {
+                    add(kit.v[kScnFirst] == 0 ? "AIR 0: NOISE IN THE BAND" : "AIR  NOISE OVER THE METAL");
                 } else if (machine_reads_drift(id)) {
                     // One line of hints (30 characters): VA POLY's says the cards as well.
                     add(id == uint8_t(MachineId::va_poly) ? "DRF  DRIFT + OWN CUTOFFS"

@@ -106,7 +106,7 @@ Every track has **16 parameters on four pages** of four, one parameter per encod
 fifth and a sixth page for its LFO and its arpeggiator (below), and last the **MIX** page, the
 track's mixer settings (section 5). Between the arpeggiator and MIX come the machine's own pages:
 ENV and OSC on the VA, WAVE and FM4 machines, then SCAN on WAVE, OPS on FM4 and ANLG on the VAs; PNCH, TAIL and
-TAPS on KICK; CLAP on SNARE; CYM on HAT; NOIS on PERC (section 3). A kick has ten pages, a
+TAPS on KICK; CLAP on SNARE; CYM and AIR on HAT; NOIS on PERC (section 3). A kick has ten pages, a
 SAMPLE track seven.
 
 - **SRC** and **AMP** belong to the machine and change meaning with it (section 3).
@@ -790,12 +790,15 @@ A 909-style snare: a tuned pair under filtered noise, with a clap mode. Two voic
 | --- | --- | --- | --- | --- |
 | SRC | **TUN** 90-439 Hz (200 Hz at 64) | **SNP** snappy: body to noise | **TON** noise band, ±2 octaves | **CLP** clap: under 43 off, 43-84 three bursts, 85+ four |
 | AMP | **DEC** decay | **SPR** clap spread, 2-40 ms between bursts | **BDY** longer body tail | **LVL** |
-| CLAP | **BRS** bursts in clap mode: 0 CLP's own count, else 2, 3, 4 or 5 | **HUM** uneven gaps: each one SPR ± up to half, at random, so the clap sounds played rather than clocked | **VBR** velocity to brightness: soft hits darker, hard hits crack (up to ±19 semitones on the noise band) | - |
+| CLAP | **BRS** bursts in clap mode: 0 CLP's own count, else 2, 3, 4 or 5 | **HUM** uneven gaps: each one SPR ± up to half, at random, so the clap sounds played rather than clocked | **VBR** velocity to brightness: soft hits darker, hard hits crack (up to ±19 semitones on the noise band) | **BND** opens the clap's noise band: 0 as SNP sets it, up to a wide crack |
 
 The factory clap is CLP 64 with SNP high and SPR around 10 ms. **CLAP** is the seventh EDIT page
 (where the synths have ENV): all three at 0 is the clap as it always was. A loose techno clap is
 BRS 4-5, SPR 8-12 ms, HUM 40-80; VBR with velocity or accent on the steps makes a ghost clap
-quieter and darker at once. BRS and HUM act only in clap mode (CLP 43 and up); VBR on any hit.
+quieter and darker at once. SNP narrows the clap's noise band as it rises, so a snappy clap
+honks at TON's pitch; **BND** widens the band towards the top (its level held), and the clap
+becomes a broad crack with air above it, as a sampled clap has. BRS, HUM and BND act only in clap
+mode (CLP 43 and up); VBR on any hit. The SOUNDS clap CRACK is TCLAP with BND at the top.
 
 ### HAT
 
@@ -817,12 +820,20 @@ track 3 cuts track 4's ring short at **CHO**'s speed.
 | SRC | **TUN** 180-940 Hz | **TON** band-pass, 150 Hz-9.6 kHz | **NOI** squares to noise | **DTN** detune: near unison, 808 (64), clangy |
 | AMP | **DEC** decay, 7 ms-0.9 s | **CHO** how fast a choke cuts it, 2-120 ms | **CHK** choke group, 0-4 (shown; the choke itself is track 3 onto track 4) | **LVL** |
 | CYM | **TLV** tail level, 0 off | **TDC** tail decay, 0.2-6 s | **THP** tail high-pass, 1.5-12 kHz | **OPN** a long step's decay, 7 ms-0.9 s, 0 off |
+| AIR | **AIR** where NOI's noise joins: 0 ahead of the band-pass, up to all of it behind | - | - | - |
 
 **CYM** (the seventh EDIT page) adds the second band a ride or crash has and a hat does not: the
 same metallic source, high-passed and given its own, much longer decay, under the band-passed
 ping. TLV 0 is the hat as it always was. A ride is a short DEC with TLV 50-70, TDC around 90 and
 THP 30-60; a crash is TON high, TLV 90-110 and TDC 110 and up. The tail takes the hit's accent and
 is cut by a choke like the ping.
+
+**AIR** (the page after CYM) decides where NOI's noise joins. At 0 the noise goes through TON's
+band-pass with the squares, so a noisy hat whistles at the band's pitch. Turned up, a share of
+the noise goes behind the band-pass instead, untuned: a hiss over the metal, the way a sampled
+hat sounds. AIR needs NOI: with NOI at 0 it changes nothing, and it does most with NOI 60 and up.
+The level stays within about 1 dB at TON 70-86. CYM's tail keeps its sound. SOUNDS AIRY and
+AIROPN are a closed and an open hat with AIR at the top.
 
 ### PRC: PERC
 
@@ -1323,8 +1334,8 @@ and VA POLY's held PAD, STRING and SWELL under the stabs.
 | Machine | Sounds |
 | --- | --- |
 | KCK | TECHNO (the factory kick; modern techno: full sweep, click and drive, the most knock; a held body cut at the next hit), 909 (the 909-style kick), 808 (long boom), DEEP (rounder, darker), PUNCH (short, hard, driven), DIST (industrial, distorted), SOFT (dub, no click), RUMBLE (a rumble layer for a second kick track: no click, driven, low-passed; duck it from the main kick), TIGHT (short, clicky), BOOM (ambient: slow drop, longest tail), HARD (hard techno, fully driven), WHOUSE (TECHNO with a longer body), HEAVY (a massive warehouse kick: slow wide sweep, held sub, cut at the next hit; loud, pull its fader down), MINIM (TECHNO with a shorter body), FAT (TECHNO with a long body that falls into the sub: the fat rumble kick) |
-| SNR | CLAP (the factory clap), 909SN, 808SN, CLAP4 (four bursts, the smack at 1-2 kHz), RIMSN (a snare rim tick), DIRTY (noisy, driven), SHORT (a tight clap), TIGHT (a short snare), NOISE (a long noise wash), DARK (a dark, driven clap), TCLAP (the techno clap: three bursts, the smack at 1-2 kHz), CLHAT and OPHAT (closed and open hats on the snare's noise: the broad, bright hats of modern techno, where HAT's 808 model is narrow) |
-| HAT | CLOSED, OPEN (the factory pair), TIGHT, 808HH (pure squares), SHAKE (a shaker), RIDE (long, clangy), TRASH (noisy, metallic), DARK (a dark closed hat), TICK (shortest), SIZZLE (long, bright, noisy), SHIMMR (a ringing metallic cymbal) |
+| SNR | CLAP (the factory clap), 909SN, 808SN, CLAP4 (four bursts, the smack at 1-2 kHz), RIMSN (a snare rim tick), DIRTY (noisy, driven), SHORT (a tight clap), TIGHT (a short snare), NOISE (a long noise wash), DARK (a dark, driven clap), TCLAP (the techno clap: three bursts, the smack at 1-2 kHz), CRACK (TCLAP with its band opened: a wide crack, no honk), CLHAT and OPHAT (closed and open hats on the snare's noise: the broad, bright hats of modern techno, where HAT's 808 model is narrow) |
+| HAT | CLOSED, OPEN (the factory pair), TIGHT, 808HH (pure squares), SHAKE (a shaker), RIDE (long, clangy), TRASH (noisy, metallic), DARK (a dark closed hat), TICK (shortest), SIZZLE (long, bright, noisy), SHIMMR (a ringing metallic cymbal), AIRY and AIROPN (closed and open, the noise over the band: a hiss with no whistle) |
 | PRC | RIM (the factory rim), TOM, COWBEL, BELL, BLIP, CONGA, METAL, CLAVE, ZAP (a falling laser), DUBTOM (low, long, for the delay), CHIME (glassy, ringing), KNOCK (a metallic tick) |
 | MNO | ROLL (the factory bass), ACID (squelching 303 line; write it around C3), ACIDSQ (the same on a square), FAT (detuned saws, sub and drive), REESE (wide detuned band-pass), SUB (deep, near-sine), PLUCK, GROWL (band-pass mid bass), GLIDE (portamento), SYNC (sync lead), LEAD (square lead with glide), DRONE (SUS up: holds each note for its LEN), DUBBAS (dub bass: closed, deep, held), RUBBER (the offbeat techno bass), ACIDLD (modern acid lead: held open and squelching, for drive and delay), LADDER (a Minimoog-style rolling bass: two saws, sub, driven), DRKRSE (a dark beating reese, no sub), DARKLD (the melodic techno lead: thin synced pulse, held open, driven; reverb and delay up) |
 | PLY | STAB (the factory stab), PAD (A05's pad), STRING, KEYS, RAVE (best with 5TH OCT chords), PLUCK, BRASS, DUBCHD (darker, longer dub chord), WARM (a warm pad), SWELL (opens as it swells), HOOVER (wide driven rave chord), ORGAN, TSTAB (the techno stab: one saw a voice, no sub, bright, high-passed off the bass), SUPRPL (a wide detuned pluck for arps; dotted-eighth delay), BIGSTB (the big peak-time rave stab, held for LEN; play it as 5TH or MIN chords), SOFTPD (a soft melodic-house pad), DEEPKY (soft, detuned melodic keys) |

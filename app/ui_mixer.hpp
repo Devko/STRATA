@@ -474,6 +474,7 @@
             if (machine_is_kick(engine_.machine_id(track))) return kKickTapNames[index - kScnFirst];
             if (machine_is_fm(engine_.machine_id(track))) return kFmOpsNames[index - kScnFirst];
             if (machine_reads_drift(engine_.machine_id(track))) return kVaAnlgNames[index - kScnFirst];
+            if (machine_reads_air(engine_.machine_id(track))) return kHatAirNames[index - kScnFirst];
             if (!machine_reads_scn(engine_.machine_id(track))) return "---";
             return kScnNames[index - kScnFirst];
         }
@@ -707,8 +708,10 @@
             append(out, "MAN");
             return;
         }
-        // The VAs' DRF: OFF at 0, the oscillators in tune.
-        if (index == kScnFirst && machine_reads_drift(engine_.machine_id(selected_)) && value == 0) {
+        // The VAs' DRF and HAT's AIR: OFF at 0, the oscillators in tune, the hat as it was.
+        if (index == kScnFirst && value == 0 &&
+            (machine_reads_drift(engine_.machine_id(selected_)) ||
+             machine_reads_air(engine_.machine_id(selected_)))) {
             append(out, "OFF");
             return;
         }
@@ -822,8 +825,15 @@
                 }
                 return;
             }
-            if (index == kAsrFirst + 3) {
-                append(out, "---");
+            if (index == kAsrFirst + 3 && !snare) {
+                // HAT's OPN: off at 0, else the open hit's decay, a number as DEC is (dsp/hat.cpp).
+                if (value == 0) {
+                    append(out, "OFF");
+                } else {
+                    append_number(out, value);
+                }
+            } else if (snare && index == kAsrFirst + 3 && value == 0) {
+                append(out, "OFF");   // BND: the clap's band as SNP sets it
             } else if (snare && index == kAsrFirst) {
                 // BRS: CLP's own count at 0, else 2-5 bursts (dsp/snare.cpp).
                 if (value == 0) append(out, "CLP");

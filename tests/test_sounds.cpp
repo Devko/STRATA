@@ -156,10 +156,14 @@ TEST(sounds_a_preset_writes_its_pages_and_leaves_the_mix_the_lfo_and_the_arp) {
     }
     // HAT's choke group is wiring, not sound.
     CHECK(((sound_preset_writes(uint8_t(MachineId::hat)) >> (kFactoryAmp + 2)) & 1u) == 0);
-    // The synths read ASR; KICK reads its slots as PNCH, SNARE as CLAP and HAT as CYM (three
-    // slots, so the fourth is never written) and PERC as NOIS (three too).
+    // The synths read ASR; KICK reads its slots as PNCH, SNARE as CLAP (all four, BND the
+    // last), HAT as CYM (three slots, so the fourth, OPN, is never written) and PERC as NOIS
+    // (three too).
     CHECK(((sound_preset_writes(uint8_t(MachineId::kick)) >> kSoundAsrFirst) & 1u) != 0);   // PNCH
-    static const MachineId kPaged[] = {MachineId::snare, MachineId::hat, MachineId::perc};
+    CHECK(((sound_preset_writes(uint8_t(MachineId::snare)) >> kSoundAsrFirst) & 0xFu) == 0xFu);
+    // HAT writes AIR, the SCN slots' first, and none of the other three.
+    CHECK(((sound_preset_writes(uint8_t(MachineId::hat)) >> kSoundScnFirst) & 0xFu) == 1u);
+    static const MachineId kPaged[] = {MachineId::hat, MachineId::perc};
     for (MachineId drum : kPaged) {
         CHECK(((sound_preset_writes(uint8_t(drum)) >> kSoundAsrFirst) & 1u) != 0);
         CHECK(((sound_preset_writes(uint8_t(drum)) >> (kSoundAsrFirst + 3)) & 1u) == 0);
@@ -752,7 +756,8 @@ void check_list_level(MachineId machine, float within) {
     const float first = hit_db<M>(*sound_preset(m, 0));
     for (int i = 1; i < sound_preset_count(m); i++) {
         const SoundPreset &s = *sound_preset(m, i);
-        if (std::strcmp(s.name, "OPEN") == 0) continue;   // the open hat rings: louder by design
+        // The open hats ring: louder by design, and AIROPN sits with OPEN (below).
+        if (std::strcmp(s.name, "OPEN") == 0 || std::strcmp(s.name, "AIROPN") == 0) continue;
         const float d = hit_db<M>(s) - first;
         if (std::getenv("STRATA_LEVELS")) std::printf("%-6s %-7s %+5.1f dB\n", "", s.name, d);
         CHECK(d < within && d > -within);
@@ -764,6 +769,9 @@ void check_list_level(MachineId machine, float within) {
 TEST(sounds_snare_and_hat_presets_sit_near_the_factory_sound) {
     check_list_level<Snare>(MachineId::snare, 3.5f);
     check_list_level<Hat>(MachineId::hat, 3.5f);
+    const float open_db = hit_db<Hat>(named(MachineId::hat, "OPEN"));
+    const float air_db = hit_db<Hat>(named(MachineId::hat, "AIROPN"));
+    CHECK(air_db - open_db < 1.5f && air_db - open_db > -1.5f);
 }
 
 // The signature sounds (2026-12-06) were fitted to reference one-shots that hold their squelch

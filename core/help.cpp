@@ -672,7 +672,7 @@ constexpr const char *kSampleAsrWords[4] = {"", "SUSTAIN", "RELEASE", ""};
 // KICK's PNCH page (dsp/kick.hpp): the knock, its time, the tick and the fall.
 constexpr const char *kKickPunchWords[4] = {"KNOCK", "KNOCK TIME", "TICK", "PITCH DROP"};
 // SNARE's CLAP and HAT's CYM pages (dsp/snare.hpp, dsp/hat.hpp).
-constexpr const char *kSnareClapWords[4] = {"BURSTS", "UNEVEN GAPS", "VEL > BRIGHT", ""};
+constexpr const char *kSnareClapWords[4] = {"BURSTS", "UNEVEN GAPS", "VEL > BRIGHT", "WIDE NOISE BAND"};
 constexpr const char *kHatCymWords[4] = {"TAIL LEVEL", "TAIL DECAY", "TAIL HIGH-PASS", "OPEN DECAY"};
 constexpr const char *kPercNoiseWords[4] = {"NOISE MIX", "NOISE DECAY", "NOISE COLOUR", ""};
 constexpr const char *kGrainOscWords[4] = {"SCAN SPEED", "PITCH SPRAY", "OCT INTERVAL", ""};
@@ -801,6 +801,7 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
             if (machine_is_snare(place.machine)) {
                 add_row(rows, count, "ALL 0  THE OLD CLAP");
                 add_row(rows, count, "IN CLAP MODE: CLP UP");
+                add_row(rows, count, "BND  OPENS THE BAND");
                 break;
             }
             if (machine_is_hat(place.machine)) {
@@ -861,6 +862,12 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
                 add_row(rows, count, "DRF 0  IN TUNE");
                 break;
             }
+            if (machine_reads_air(place.machine)) {
+                add_row(rows, count, "AIR: NOISE PAST BAND");
+                add_row(rows, count, "NO WHISTLE  NOI UP");
+                add_row(rows, count, "AIR 0  THE OLD HAT");
+                break;
+            }
             add_row(rows, count, "POS TO END EACH NOTE");
             add_row(rows, count, "MOD OFF FWD REV LOOP");
             add_row(rows, count, "LREV PING RET SINE");
@@ -905,6 +912,7 @@ void edit_title(const char *screen, const HelpPlace &place, char title[kHelpChar
                        : page == kScanHelpPage && machine_is_kick(place.machine) ? "TAPS"
                        : page == kScanHelpPage && machine_is_fm(place.machine)   ? "OPS"
                        : page == kScanHelpPage && machine_reads_drift(place.machine) ? "ANLG"
+                       : page == kScanHelpPage && machine_reads_air(place.machine) ? "AIR"
                                                                                  : kEditPageNames[page];
     Line(title).add(screen).add(" ").add(name).add(" ").add(machine_name(place.machine));
 }
@@ -1174,6 +1182,7 @@ const char *help_param_words(uint8_t machine, int index) {
                 return ops[slot];
             }
             if (machine_reads_drift(machine)) return slot == 0 ? "ANALOG DRIFT" : "";
+            if (machine_reads_air(machine)) return slot == 0 ? "NOISE ON TOP" : "";
             return machine_reads_scn(machine) ? kScnWords[slot] : "";
         case kMixHelpPage: return kMixWords[slot];
         default: return "";

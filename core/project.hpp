@@ -281,9 +281,11 @@ constexpr bool machine_has_asr_page(uint8_t id) {
 constexpr bool machine_has_osc_page(uint8_t id) {
     return (machine_reads_asr(id) && id != uint8_t(MachineId::sample)) || machine_is_kick(id);
 }
-// SAMPLE's ASR page is SUS and REL alone: ATK is AMP's, and there is no fourth.
+// SAMPLE's ASR page is SUS and REL alone: ATK is AMP's, and there is no fourth. SNARE's fourth
+// is BND (2026-12-09); PERC's is free.
 constexpr bool machine_reads_asr_slot(uint8_t id, int slot) {
-    return machine_is_kick(id) || machine_is_hat(id) || (machine_has_drum_page(id) && slot < 3) ||
+    return machine_is_kick(id) || machine_is_hat(id) || machine_is_snare(id) ||
+           (machine_has_drum_page(id) && slot < 3) ||
            (machine_reads_asr(id) && (id != uint8_t(MachineId::sample) || slot == 1 || slot == 2));
 }
 
@@ -298,12 +300,15 @@ constexpr bool machine_reads_scn(uint8_t id) { return machine_is_wave(id); }
 constexpr bool machine_reads_drift(uint8_t id) {
     return id == uint8_t(MachineId::va_mono) || id == uint8_t(MachineId::va_poly);
 }
-// Does this machine have the page at all, as the scan, as KICK's TAPS (dsp/kick.hpp) or as the
-// VAs' ANLG? What shows, names, saves and presets the page's bytes asks here.
+// HAT's AIR page, in the SCN slots: AIR, where NOI's noise joins the band-pass, on slot 40
+// (dsp/hat.cpp); the other three are free.
+constexpr bool machine_reads_air(uint8_t id) { return id == uint8_t(MachineId::hat); }
+// Does this machine have the page at all, as the scan, as KICK's TAPS (dsp/kick.hpp), as the
+// VAs' ANLG or HAT's AIR? What shows, names, saves and presets the page's bytes asks here.
 // FM4's is OPS: WAV, the modulator pair's wave, and ACC (dsp/fm.hpp).
 constexpr bool machine_has_scn_page(uint8_t id) {
     return machine_reads_scn(id) || machine_is_kick(id) || id == uint8_t(MachineId::fm) ||
-           machine_reads_drift(id);
+           machine_reads_drift(id) || machine_reads_air(id);
 }
 // FM4's WAV is a number like SCN's MOD, in the same slot: SIN SIN2 HALF DBL.
 constexpr int kKitFmWaves = 4;                               // static_asserted in dsp/fm.hpp
@@ -1249,7 +1254,11 @@ constexpr uint8_t kKitPagesGrainInt = 6;
 // 7: KICK's KNK reaches twice as far, 30 x f0 at the top (2026-12-09, dsp/kick.cpp): the same
 // byte from before it is half as much knock.
 constexpr uint8_t kKitPagesKnockWide = 7;
-constexpr uint8_t kKitPagesWritten = kKitPagesKnockWide;
+// 8: HAT reads the SCN page's first slot as AIR, and SNARE its CLAP page's fourth as BND, the
+// clap's noise band opened (2026-12-09). A HAT track can hold a scan mode a WAVE machine left
+// there, which would now move its noise; SNARE's slot was never read.
+constexpr uint8_t kKitPagesDrumAir = 8;
+constexpr uint8_t kKitPagesWritten = kKitPagesDrumAir;
 // A user sound bank from before it carried the number was written at 3 (core/usersounds.hpp).
 constexpr uint8_t kKitPagesUnmarkedSounds = kKitPagesFmAccent;
 

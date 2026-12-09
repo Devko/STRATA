@@ -113,6 +113,21 @@ void strata_hat_back(float *buf, const float *env, int n, enaga_svf *band,
                      const enaga_svf_coefficients *band_c, enaga_svf *high,
                      const enaga_svf_coefficients *high_c, float trigger_level);
 
+/* HAT's AIR (hat.cpp): strata_hat_squares with the squares and the clocked noise left apart, in
+ * two buffers -- the same oscillators, the same noise stream. */
+void strata_hat_squares_apart(float *squares, float *noise, int n, uint32_t *phase,
+                              const uint32_t *step, const float *scale, uint32_t sample_hold_step,
+                              uint32_t *hold_phase, float *hold, uint32_t *rng);
+
+/* strata_hat_back with the noise split around the band-pass: `before` of it crossfaded into the
+ * squares ahead of the band-pass, as strata_hat_squares does, and `after` of the noise times
+ * `noise_level` crossfaded in behind it (Plaits' hi_hat.h order, whose level is 0.5), so that
+ * share is not tuned by the band. Then the VCA and the high-pass. `squares` becomes the output. */
+void strata_hat_back_air(float *squares, const float *noise, const float *env, int n,
+                         enaga_svf *band, const enaga_svf_coefficients *band_c, enaga_svf *high,
+                         const enaga_svf_coefficients *high_c, float trigger_level, float before,
+                         float after, float noise_level);
+
 /* ---- PERC ---- */
 
 /* PERC's FM pair (perc.cpp): one bend for both operators from the pitch sweep, both phases

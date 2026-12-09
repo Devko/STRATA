@@ -3981,3 +3981,10 @@ edit not saved yet (note which).
 - KICK, SOUNDS TECHNO: the attack clicks higher and harder than before (1-2 kHz), the body as it
   was. PNCH KNK from 64 to 127: the knock climbs. An older project with a TECHNO kick opens
   with KNK 64 and sounds as it did; its scenes and locks on KNK are halved too. `____`
+- A HAT track, SOUNDS SIZZLE, then the AIR page (after CYM) turned from OFF up: the whistle at
+  TON's pitch goes and a hiss sits over the metal, at about the same level. With NOI at 0, AIR does
+  nothing. SOUNDS AIRY and AIROPN: closed and open hats with the hiss. An older project's hats
+  sound as they did. `____`
+- A SNARE track, SOUNDS TCLAP, then CRACK: the honk at 2-3 kHz turns into a broad crack. On TCLAP,
+  CLAP page knob D, BND, from OFF up: the same opening, the level held. In snare mode (CLP under
+  43) BND changes nothing. `____`

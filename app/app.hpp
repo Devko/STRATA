@@ -588,12 +588,14 @@ const char *page_name_on(Page page, uint8_t machine) {
     if (machine_is_kick(machine) && page == Page::scn) return "TAPS";
     if (machine_is_fm(machine) && page == Page::scn) return "OPS";
     if (machine_reads_drift(machine) && page == Page::scn) return "ANLG";
+    if (machine_reads_air(machine) && page == Page::scn) return "AIR";
     return page_name(page);
 }
 // KICK's PNCH page's encoder names.
 constexpr const char *kKickPunchNames[kAsrParams] = {"KNK", "KND", "TCK", "DRP"};
-// SNARE's CLAP page's and HAT's CYM page's (the ASR slots; the fourth is not read).
-constexpr const char *kSnareClapNames[kAsrParams] = {"BRS", "HUM", "VBR", "---"};
+// SNARE's CLAP page's and HAT's CYM page's (the ASR slots): the clap's bursts, their gaps, the
+// velocity's brightness and BND, its noise band opened; the tail and OPN.
+constexpr const char *kSnareClapNames[kAsrParams] = {"BRS", "HUM", "VBR", "BND"};
 constexpr const char *kHatCymNames[kAsrParams] = {"TLV", "TDC", "THP", "OPN"};
 // PERC's NOIS page's: the noise layer's mix, decay and colour (dsp/perc.hpp).
 constexpr const char *kPercNoiseNames[kAsrParams] = {"NSE", "NDC", "NCL", "---"};
@@ -605,6 +607,8 @@ constexpr const char *kFmOpsNames[kScnParams] = {"WAV", "ACC", "RT4", "DC4"};
 // The VAs' ANLG page's (the SCN slots): DRF, the oscillators' drift and VA POLY's voice cutoffs
 // (dsp/va.cpp); three are free.
 constexpr const char *kVaAnlgNames[kScnParams] = {"DRF", "---", "---", "---"};
+// HAT's AIR page's (the SCN slots): AIR, where NOI's noise joins (dsp/hat.cpp); three are free.
+constexpr const char *kHatAirNames[kScnParams] = {"AIR", "---", "---", "---"};
 
 // The ASR page's encoder names (dsp/va.cpp's table). Only the VAs read the page; on any other
 // machine its four slots show "---".

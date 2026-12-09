@@ -1494,6 +1494,123 @@ TEST(hat_cym_tail_rings_on_after_the_ping) {
     CHECK(sign_changes(g_other + from, kBlk * 50) > 600);
 }
 
+namespace {
+
+// One hat hit with `p` on a fresh machine (the noise from the same seed), `blocks` into `out`.
+void hat_hit(const TrackParams &p, float *out, int blocks) {
+    Hat m;
+    m.init(kRate);
+    m.prepare(p);
+    m.trigger(hit(60, 110));
+    clear(out, blocks * kBlk);
+    render_blocks(m, p, out, blocks);
+}
+
+// Energy through a Q 4 band-pass at `hz` (a TPT state-variable filter): a crude analyser.
+float band_energy(const float *x, int n, float hz) {
+    const float g = enaga::dsp::tan_pi(hz / kRate), k = 0.25f;
+    const float a1 = 1.0f / (1.0f + g * (g + k)), a2 = g * a1, a3 = g * a2;
+    float ic1 = 0.0f, ic2 = 0.0f, sum = 0.0f;
+    for (int i = 0; i < n; i++) {
+        const float v3 = x[i] - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
+        ic1 = 2.0f * v1 - ic1;
+        ic2 = 2.0f * v2 - ic2;
+        sum += v1 * v1;
+    }
+    return sum;
+}
+
+}  // namespace
+
+// HAT's AIR (engine review, 2026-12-09): NOI's noise joins after the band-pass instead of being
+// tuned by it. CLOSED's band (TON 86, about 2.5 kHz) with NOI 110: at AIR 0 the hat is mostly the
+// band; at 127 the share above 8 kHz grows several times. Without noise AIR changes nothing, and
+// 0 is the hat as it was (the goldens), sample for sample.
+TEST(hat_air_puts_the_noise_over_the_band_and_needs_noise) {
+    TrackParams p = uniform(64);
+    p.set(1, 86);                    // TON
+    p.set(2, 110);                   // NOI
+    p.set(8, 30);                    // DEC
+    p.set(kScnFirst, 0);
+    const int blocks = 150;
+    hat_hit(p, g_buffer, blocks);
+    p.set(kScnFirst, 127);
+    hat_hit(p, g_other, blocks);
+    const int n = blocks * kBlk;
+    const float top_old = energy_above(g_buffer, 0, n, 8000.0f) / energy(g_buffer, n);
+    const float top_air = energy_above(g_other, 0, n, 8000.0f) / energy(g_other, n);
+    CHECK(top_air > 2.0f * top_old);
+    CHECK(finite_within(g_other, n, 4.0f));
+    // NOI 0: AIR moves nothing.
+    p.set(2, 0);
+    p.set(kScnFirst, 0);
+    hat_hit(p, g_buffer, blocks);
+    p.set(kScnFirst, 127);
+    hat_hit(p, g_other, blocks);
+    for (int i = 0; i < n; i++) CHECK_EQ(g_buffer[i], g_other[i]);
+}
+
+// The CYM tail keeps its old source with AIR up: the squares crossfaded towards the noise, so a
+// ride's ring is the same; only the ping changes.
+TEST(hat_air_leaves_the_cym_tail_as_it_was) {
+    TrackParams p = uniform(64);
+    p.set(2, 100);
+    p.set(8, 5);                     // a very short ping
+    p.set(kAsrFirst + 0, 100);       // TLV
+    p.set(kAsrFirst + 1, 110);       // TDC
+    p.set(kAsrFirst + 2, 40);        // THP
+    p.set(kAsrFirst + 3, 0);
+    const int blocks = 400;
+    p.set(kScnFirst, 0);
+    hat_hit(p, g_buffer, blocks);
+    p.set(kScnFirst, 127);
+    hat_hit(p, g_other, blocks);
+    // Past the ping (DEC 5: gone within 100 ms) the two are the same tail.
+    const int from = int(0.3f * kRate);
+    float diff = 0.0f;
+    for (int i = from; i < blocks * kBlk; i++) diff += (g_buffer[i] - g_other[i]) * (g_buffer[i] - g_other[i]);
+    CHECK(diff < 1e-6f * energy(g_buffer + from, blocks * kBlk - from));
+}
+
+// SNARE's BND (engine review, 2026-12-09): in clap mode it opens the noise band from SNP's Q
+// towards 0.8. At SNP 127 the clap's noise peaks at its band (about 6 kHz here) 11 dB over 2 kHz;
+// at BND 127 about 4 dB, with its level made up to within a dB. A snare (CLP off) ignores it,
+// and 0 is the clap as it was.
+TEST(snare_clap_band_opens_in_clap_mode_only) {
+    TrackParams p = uniform(64);
+    p.set(0, 52);                    // TUN
+    p.set(1, 127);                   // SNP: Q 2.5, the honk, and no drum under the noise
+    p.set(3, 64);                    // clap mode
+    p.set(kAsrFirst + 0, 0);
+    p.set(kAsrFirst + 1, 0);
+    p.set(kAsrFirst + 2, 0);
+    const int blocks = 200;
+    const int n = blocks * kBlk;
+    auto clap = [&](uint8_t band, float *out) {
+        p.set(kAsrFirst + 3, band);
+        Snare m;
+        m.init(kRate);
+        m.prepare(p);
+        m.trigger(hit(60, 110));
+        clear(out, n);
+        render_blocks(m, p, out, blocks);
+    };
+    clap(0, g_buffer);
+    clap(127, g_other);
+    const float honk_old = band_energy(g_buffer, n, 6350.0f) / band_energy(g_buffer, n, 2000.0f);
+    const float honk_wide = band_energy(g_other, n, 6350.0f) / band_energy(g_other, n, 2000.0f);
+    CHECK(honk_old > 8.0f);
+    CHECK(honk_wide < honk_old / 3.0f);
+    const float level = energy(g_other, n) / energy(g_buffer, n);
+    CHECK(level > 0.7f && level < 1.4f);
+    CHECK(finite_within(g_other, n, 4.0f));
+    // A snare: the same samples at any BND.
+    p.set(3, 0);
+    clap(0, g_buffer);
+    clap(127, g_other);
+    for (int i = 0; i < n; i++) CHECK_EQ(g_buffer[i], g_other[i]);
+}
+
 // HAT's OPN (review of 2026-11-30, proposal 3): 0 is off, a long trig plays as the hat always
 // did; up, a trig marked open rings on with OPN's decay, and the next hit cuts it.
 TEST(hat_opn_plays_long_steps_open_and_the_next_hit_cuts_them) {

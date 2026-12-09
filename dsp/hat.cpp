@@ -81,6 +81,8 @@ constexpr uint32_t kStartPhase[Hat::kOscillators] = {
 static_assert(Hat::kOscillators == STRATA_HAT_OSCILLATORS,
               "drumloops.ti.c unrolls exactly this many accumulators");
 
+constexpr float kAirNoise = 1.5f;   // AIR's noise behind the band-pass (below), x the clock's +-1
+
 }  // namespace
 
 // --- parameters -----------------------------------------------------------
@@ -112,6 +114,17 @@ static_assert(Hat::kOscillators == STRATA_HAT_OSCILLATORS,
 // as it always did. Above 0, a trig longer than one step (Trig::open) plays open, its decay on
 // OPN's scale (DEC's: 7 ms-0.9 s), and the next hit on the track chokes it at CHO's speed.
 //  27  OPN  the open hit's decay; 0 off
+// AIR (the SCN page's first slot, kScnFirst; on a page of its own, AIR; engine review of
+// 2026-12-09): where NOI's noise joins. The reference (Plaits' hi_hat.h) adds it after the
+// band-pass; STRATA always crossfaded it in before, so the band tuned the noise too and a noisy
+// hat whistled at the band, 10-15 dB over its own spectrum's median at 2.5 kHz. AIR moves that
+// share behind the band-pass: NOI x (1 - AIR) still ahead of it, NOI^2 x AIR of +-0.5 noise
+// after it (the reference's amounts). CYM's tail keeps the old source. 0 is the hat as it was.
+//  40  AIR  0-1
+// The noise behind the band is +-1.5 (kAirNoise x the +-1 the clock holds), not Plaits' +-0.5:
+// the band ahead of it rings with a Q of 3-6, so at Plaits' level AIR 127 took 1.4-6.3 dB off a
+// noisy hat. At 1.5 it is within 1 dB of AIR 0 at TON 70-86 and 3 dB under at TON 105 (NOI
+// 60-127, measured on the host), and the share above 8 kHz is two to three times AIR 0's.
 
 void Hat::init(float sample_rate) {
     rate_ = sample_rate > 1.0f ? sample_rate : 48000.0f;
@@ -138,6 +151,9 @@ void Hat::prepare(const TrackParams &params) {
     high_ = SvfCoefficients::from_g(g, 2.0f);                             // Q 0.5
     noisiness_ = params.unit(2);
     sample_hold_ratio_ = 16.0f + 16.0f * (1.0f - noisiness_);
+    air_ = params.unit(kScnFirst + 0);
+    noise_before_ = noisiness_ * (1.0f - air_);
+    noise_after_ = noisiness_ * noisiness_ * air_;
 
     // Two segments so that knob 64 is exactly the reference's ratios, with a usable sweep each
     // side of it rather than a centre that is almost but not quite 1.
@@ -333,8 +349,17 @@ void Hat::run(Voice &v, float *out, int n) {
     // The metallic source: six band-limited squares off 32-bit accumulators, mixed as
     // 0.33 * (how many are high) - 1, then crossfaded towards clocked noise -- one cl6x-built
     // pass over the block, and the RNG stream is this machine's own (drumloops.ti.c).
-    strata_hat_squares(mix_, n, v.phase, step, scale, sample_hold_step, &v.sample_hold_phase,
-                       &v.sample_hold, rng_.state(), noisiness_);
+    // With AIR up the squares and the noise come apart, and the noise is split around the
+    // band-pass in the back half (strata_hat_back_air): the share behind it is not tuned, so it is
+    // air over the metal rather than a whistle at the band. The same oscillators, the same noise.
+    const bool air = air_ > 0.0f;
+    if (air) {
+        strata_hat_squares_apart(mix_, noise_, n, v.phase, step, scale, sample_hold_step,
+                                 &v.sample_hold_phase, &v.sample_hold, rng_.state());
+    } else {
+        strata_hat_squares(mix_, n, v.phase, step, scale, sample_hold_step, &v.sample_hold_phase,
+                           &v.sample_hold, rng_.state(), noisiness_);
+    }
 
     // The band-pass, then the VCA -- the envelope times the trigger level, then asymmetric and
     // soft clipped, which is where the trigger level turns into brightness rather than only
@@ -343,7 +368,12 @@ void Hat::run(Voice &v, float *out, int n) {
     // CYM's tail takes the source before the ping's filters do.
     const bool tail = v.tail_level > 0.0f;
     if (tail) {
-        for (int i = 0; i < n; i++) tail_[i] = mix_[i];
+        // The tail keeps the source it always had, the squares crossfaded towards the noise.
+        if (air) {
+            for (int i = 0; i < n; i++) tail_[i] = mix_[i] + (noise_[i] - mix_[i]) * noisiness_;
+        } else {
+            for (int i = 0; i < n; i++) tail_[i] = mix_[i];
+        }
         strata_svf_inplace(&v.tail_hp.state_, &tail_hp_, Svf::high_pass, tail_, n);
         v.tail.render(tail_env_, n, v.choked ? choke_shape_ : tail_shape_);
     }
@@ -352,7 +382,13 @@ void Hat::run(Voice &v, float *out, int n) {
     // tail alone is what such a voice costs.
     if (!tail || !Voice::done(v.amp)) {
         v.amp.render(env_, n, v.choked ? choke_shape_ : v.open ? open_shape_ : amp_shape_);
-        strata_hat_back(mix_, env_, n, &v.band.state_, &band_, &v.high.state_, &high_, v.trigger_level);
+        if (air) {
+            strata_hat_back_air(mix_, noise_, env_, n, &v.band.state_, &band_, &v.high.state_, &high_,
+                                v.trigger_level, noise_before_, noise_after_, kAirNoise);
+        } else {
+            strata_hat_back(mix_, env_, n, &v.band.state_, &band_, &v.high.state_, &high_,
+                            v.trigger_level);
+        }
     } else {
         enaga_clear(mix_, n);
     }
