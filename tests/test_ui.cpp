@@ -7796,7 +7796,7 @@ void wait_for_list(Strata &app, const char *name, bool there) {
 }
 
 // PROJECTS' file menu (review 2026-11-30, proposal 8): hold OK, walk DOWN to the row (0 RENAME,
-// 1 DELETE, 2 COLLECT OPEN PROJECT, 3 ADD STARTERS) and run it with OK.
+// 1 DELETE, 2 COLLECT OPEN PROJECT, 3 ADD STARTERS, 4 ADD SAMPLES) and run it with OK.
 void project_menu(Strata &app, int row) {
     app.on_key(ENAGA_KEY_OK, true);
     g_ms += 600;
@@ -7959,7 +7959,7 @@ TEST(ui_projects_a_held_ok_opens_the_file_menu_and_the_pushes_point_to_it) {
     app.on_key(ENAGA_KEY_OK, false);                 // the hold's release does nothing
     CHECK(UiProbe::file_menu(app));
     check_layout(app, "PROJECTS file menu");
-    key(ENAGA_KEY_UP);                               // wraps to ADD STARTERS
+    key(ENAGA_KEY_UP);                               // wraps to ADD SAMPLES
     key(ENAGA_KEY_DOWN);
     key(ENAGA_KEY_CLR);
     CHECK(!UiProbe::file_menu(app));
@@ -7995,6 +7995,21 @@ TEST(ui_projects_add_starters_from_an_empty_card) {
     CHECK(pump_until_idle(4000));
     pump(2);
     CHECK(std::strcmp(UiProbe::notice(app), "STARTERS ALL THERE") == 0);
+    key(ENAGA_KEY_F4);
+}
+
+// ADD SAMPLES: the sample pack the Enaga Apps page installs (core/samplepack.hpp), from the file
+// menu. Without the packs it says so (tests/test_samplepack.cpp has the copy itself).
+TEST(ui_projects_add_samples_says_when_there_is_no_pack) {
+    Strata &app = fresh();
+    to_projects_page(app);
+    project_menu(app, 4);
+    CHECK(std::strcmp(UiProbe::notice(app), "ADDING SAMPLES") == 0);
+    CHECK(app_storage().project_op_pending());
+    CHECK(pump_until_idle(4000));
+    pump(2);
+    CHECK(std::strcmp(UiProbe::notice(app), "NO SAMPLE PACK") == 0);
+    check_layout(app, "PROJECTS, NO SAMPLE PACK");
     key(ENAGA_KEY_F4);
 }
 
