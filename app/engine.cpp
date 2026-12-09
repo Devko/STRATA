@@ -2884,6 +2884,7 @@ bool Engine::apply_samples(const Command &command, int track, int) {
             }
             StreamState &st = stream_state_[track];
             st.on = true;
+            streams_on_ = uint8_t(streams_on_ | 1u << track);
             st.attached = false;
             st.encoding = info.encoding;
             st.frame_bytes = info.frame_bytes;
@@ -3054,8 +3055,11 @@ bool Engine::apply_capture(const Command &command, int track, int) {
                                 bytes <= sample_region_bytes_ - command.u;
             const int16_t *data =
                 usable ? sample_region_ + command.u / sizeof(int16_t) : nullptr;
-            if (data == nullptr || !frozen_[track].set(data, frames, command.a, capture_bar_,
-                                                       capture_lead_, bar_)) {
+            const bool set = data != nullptr && frozen_[track].set(data, frames, command.a,
+                                                                   capture_bar_, capture_lead_, bar_);
+            frozen_on_ = uint8_t(frozen_[track].on() ? frozen_on_ | 1u << track
+                                                     : frozen_on_ & ~(1u << track));
+            if (!set) {
                 status_.bump_refused();
                 break;
             }
@@ -3070,6 +3074,7 @@ bool Engine::apply_capture(const Command &command, int track, int) {
 
         case Cmd::freeze_clear:
             frozen_[track].clear();
+            frozen_on_ = uint8_t(frozen_on_ & ~(1u << track));
             status_.frozen.store(uint8_t(status_.frozen.load(std::memory_order_relaxed) &
                                          ~(1u << track)),
                                  std::memory_order_relaxed);
@@ -5629,7 +5634,7 @@ void Engine::process(const float *in, float *out, uint32_t frames) {
 
         // A frozen track plays its loop instead of its machine (dsp/frozen.hpp): through its
         // chain, fader, pan, sends and duck as ever. Muted, it only keeps its place.
-        if (frozen_[t].on()) {
+        if ((frozen_on_ >> t & 1u) != 0) {          // frozen_[t].on() (frozen_on_)
             if (muted_[t]) {
                 frozen_[t].skip(int(frames));
                 continue;
@@ -6051,6 +6056,7 @@ void Engine::midi_all_notes_off() {
 void Engine::stop_stream(int track) {
     StreamState &st = stream_state_[track];
     st.on = false;
+    streams_on_ = uint8_t(streams_on_ & ~(1u << track));
     st.attached = false;
     st.carry = 0;
 }
@@ -6084,6 +6090,7 @@ void Engine::fill_fifo(enaga::files::Stream &stream, StreamFifo &fifo, uint32_t 
 
 void Engine::top_up_streams() {
     for (int t = 0; t < kTracks; t++) {
+        if ((streams_on_ >> t & 1u) == 0) continue;      // !st.on (streams_on_)
         StreamState &st = stream_state_[t];
         if (!st.on || !st.attached) continue;
         fill_fifo(streams_[t], fifos_[t], st.total, st.frame_bytes, st.encoding, st.carry,
@@ -6116,6 +6123,7 @@ void Engine::end_audition() {
 
 void Engine::watch_streams() {
     for (int t = 0; t < kTracks; t++) {
+        if ((streams_on_ >> t & 1u) == 0) continue;      // !st.on (streams_on_)
         StreamState &st = stream_state_[t];
         if (!st.on) continue;
         const Sampler &sampler = pool_[t].sampler;

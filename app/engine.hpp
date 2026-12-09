@@ -678,6 +678,9 @@ private:
     // set_sample's body, for set_sample and for a staged sample taken at a section boundary.
     void apply_set_sample(int track, uint32_t offset, uint32_t frames, int channels);
     StreamState stream_state_[kTracks]{};
+    // Bit t: stream_state_[t].on, written beside it (Cmd::set_stream, stop_stream), so a
+    // block with no track streaming reads no StreamState (top_up_streams, watch_streams).
+    uint8_t streams_on_ = 0;
     StreamFifo fifos_[kTracks];
     enaga::files::Stream streams_[kTracks];
     uint8_t stream_bytes_[kStreamReadFrames * 8u + 8u] = {};
@@ -1431,6 +1434,10 @@ private:
 
     // Freeze: per track, the loop it plays instead of its machine while frozen.
     FrozenLoop frozen_[kTracks];
+    // Bit t: frozen_[t].on(), set again from it wherever a freeze is set or cleared (Cmd::freeze_set,
+    // Cmd::freeze_clear), so the block's walk over the tracks asks no FrozenLoop of a track that
+    // is not frozen.
+    uint8_t frozen_on_ = 0;
 
     // Which track's trigs fire the sidechain duck: the kit's KitDuck::source, as apply_duck last
     // read it. docs/SPEC.md: track 1 by default.

@@ -1053,6 +1053,31 @@ TEST(app_a_freeze_plays_the_track_from_ram_and_unfreeze_gives_the_machine_back) 
     host.deliver_tick(0, 0);
     pump();
     CHECK(engine.machine(0)->active());
+
+    // And frozen again, it plays its new loop: the block's walk finds it frozen once more
+    // (Engine's frozen_on_, set again from the FrozenLoop on every freeze and unfreeze).
+    CHECK(storage().request_freeze(0, 1));
+    pump();
+    host.deliver_tick(384, 0);                            // the next bar line starts the take
+    for (int i = 0; i < 5000 && !is_frozen(0); i++) {
+        if (i == 300) host.deliver_tick(480, 0);
+        pump();
+    }
+    CHECK(is_frozen(0));
+    CHECK(engine.frozen(0).on());
+    host.set_running(false);
+    CHECK(strata::test::settle());
+    host.set_running(true);
+    host.deliver_tick(0, 0);
+    loudest = 0.0f;
+    for (int i = 0; i < 1500; i++) {
+        const float peak = pump();
+        loudest = peak > loudest ? peak : loudest;
+        CHECK(!engine.machine(0)->active());
+    }
+    CHECK(loudest > 0.01f);
+    CHECK(storage().request_unfreeze(0));
+    pump(4);
     host.set_running(false);
 }
 
