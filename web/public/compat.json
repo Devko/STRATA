@@ -2,6 +2,12 @@
   "schema": 1,
   "about": "The pinned releases, for the card builder (lib/releases.js). New releases come from GitHub with the digest GitHub publishes; pin each one here too, since GitHub's API often refuses Cloudflare's shared IPs and this list is then all the site offers. A release listed here keeps its pinned SHA-256 and Enaga version (and is refused if GitHub's digest ever disagrees), and this list is served as it is when GitHub's API cannot be reached. license_sha256 is Enaga's LICENSE at that tag.",
   "enaga": {
+    "0.6.0": {
+      "tag": "v0.6.0",
+      "asset": "enaga-v0.6.0-smpltrek.zip",
+      "sha256": "d0df9afadc2e0296e9a279372ba7f91c8068e45ceb611791b0dc661a37db8697",
+      "license_sha256": "e7818a256b39b342d399082d9c905eaf4aa602f983706a59363e4e54cc3f1c21"
+    },
     "0.5.0": {
       "tag": "v0.5.0",
       "asset": "enaga-v0.5.0-smpltrek.zip",
@@ -28,6 +34,14 @@
     }
   },
   "strata": [
+    {
+      "version": "0.9.0",
+      "tag": "v0.9.0",
+      "date": "2026-12-09",
+      "asset": "STRATA-v0.9.0-smpltrek.zip",
+      "sha256": "cf672d9ee98bd7c8d255f034563fbde497f0bf1d25a6cde24e9f59cb1bee1fc7",
+      "enaga": "0.6.0"
+    },
     {
       "version": "0.8.0",
       "tag": "v0.8.0",
