@@ -419,6 +419,8 @@ public:
     const LongDelay &long_delay() const { return long_delay_; }
     // The classic reverb's twelve rings, for the memory test; 0 if they could not be had.
     std::size_t reverb_bytes() const { return reverb_bytes_; }
+    // Where the classic reverb's first ring starts (init_reverb puts it on a 128-byte line).
+    const void *reverb_rings() const { return reverb_.line[0]; }
     // Is the kill EQ running this block, and how far in it is faded (0 bypassed ... 1 in)?
     bool kill_eq_running() const { return eq_wet_ > 0.0f; }
     float kill_eq_wet() const { return eq_wet_; }

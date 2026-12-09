@@ -1174,13 +1174,20 @@ void Mixer::finish_block(float *out, int frames) {
 }
 
 void Mixer::init_reverb(float sample_rate) {
-    const uint32_t frames = strata_reverb_frames(sample_rate);
-    strata_ring16 *rings = new strata_ring16[frames];
+    // A cache line more, to start the rings on one: every ring is a power of two and a block
+    // writes 64 samples at a multiple of 64 into each, so from a base on a 128-byte line a ring's
+    // write is one line a block, not two (twelve rings: twelve lines a block, by where the heap
+    // happened to put them; docs/BUDGET.md, "The engine's own state a block reads").
+    constexpr uint32_t kLine = 128u / sizeof(strata_ring16);
+    const uint32_t frames = strata_reverb_frames(sample_rate) + kLine;
+    strata_ring16 *block = new strata_ring16[frames];
     reverb_ = strata_reverb{};
     reverb_bytes_ = 0;
-    if (rings == nullptr) return;
-    for (uint32_t i = 0; i < frames; i++) rings[i] = 0;
+    if (block == nullptr) return;
+    for (uint32_t i = 0; i < frames; i++) block[i] = 0;
     reverb_bytes_ = std::size_t(frames) * sizeof(strata_ring16);
+    const uintptr_t at = reinterpret_cast<uintptr_t>(block);
+    strata_ring16 *rings = block + ((128u - (at & 127u)) & 127u) / sizeof(strata_ring16);
     strata_reverb_init(&reverb_, rings, sample_rate);
 }
 

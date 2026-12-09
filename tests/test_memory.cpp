@@ -208,8 +208,10 @@ TEST(memory_init_is_what_the_budget_says) {
     CHECK(sizeof(strata_ring16) == 2u);
     CHECK(uint64_t(g_engine.mixer().long_delay().bytes()) == long_delay);
     // Send B's classic reverb: Enaga's twelve rings, in 16-bit samples (dsp/sendloops.h).
-    const uint64_t reverb = uint64_t(strata_reverb_frames(48000.0f)) * sizeof(strata_ring16);
+    // And a cache line more, to start them on one: a block's write is then one line a ring.
+    const uint64_t reverb = uint64_t(strata_reverb_frames(48000.0f) + 64u) * sizeof(strata_ring16);
     CHECK(uint64_t(g_engine.mixer().reverb_bytes()) == reverb);
+    CHECK(reinterpret_cast<uintptr_t>(g_engine.mixer().reverb_rings()) % 128u == 0u);
 
     // The WAVE pair's table slots (dsp/wavetable.hpp), reserved at init and filled on demand,
     // and the builder's scratch.
