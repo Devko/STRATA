@@ -187,6 +187,67 @@ tail. Not kept. AMB's peak block is the main loop evicting the audio path's code
 cycles into the case), not a send. Memory: init 102.61 MiB of 120 (105.17 before): the 16-bit lines
 give back 2.56 MiB. A/B renders: the team's scratch folder (`rings/ab`). The unit's BENCH decides.
 
+### The engine's own state a block reads (2026-12-09, host probe and the unit model, GCC-only, Enaga v0.6.0)
+
+Besides the sends' lines and the voices, every block read bookkeeping spread over the Engine: a
+flag here and a byte there, each in a cache line of its own, and on the unit each line the last
+blocks let go is a DDR fill (250 cycles, 0.05 points). The tick blocks read more, and the blocks
+that fire a step more again: those are the peaks. Measured with a host probe (the host engine with
+Enaga's heap layout under valgrind's memory trace, split at each block: distinct 128-byte data
+lines a block, those of the Engine object apart), 768 blocks from the first bar of A01 and GEN.
+
+Each change its own commit, each bit-exact (the goldens, and the five BENCH cases' output byte for
+byte on the host):
+
+| Change | A01's lines it took |
+| --- | --- |
+| Arps and rolls: a bit a run that may be on; arp_tick, arp_free and span_tick walk only those | 17 on a tick block |
+| KitTrack: what the audio path reads every block or note (machine, LFO TRIG and SLOW, the mod slots, CHOKE, the arp's, SLAP's) together after `params` | 8 a block |
+| The samplers: one bar clock for the engine's eight (Sampler::share_clock), moved once a block | 5 a block |
+| InsertChain: the seven fields an idle chain is asked about every block, at its front | 22 a block |
+| fire: the slice count read only on SAMPLE tracks; span_start writes no SpanRun when none runs | 5 on a block that fires |
+| Frozen tracks and streams: a bit a track | 5 a block |
+| Duck::render's curve in chainloops.ti.c, branch-free | none: per sample in C++ it was about 2,700 GCC cycles a block the duck moves |
+
+The probe, lines a block (mean / max; the Engine's own in brackets):
+
+| Case | blocks | before (`43268dc2`) | after |
+| --- | --- | --- | --- |
+| A01 | all 768 | 374 / 469 | 336 / 409 |
+| | no tick (555) | 364 (202) | 331 (174) |
+| | a tick (204) | 401 (239) | 348 (191) |
+| | a step fires (9) | 427 (251) | 371 (201) |
+| GEN | all 768 | 386 / 472 | 347 / 412 |
+| | no tick | 375 (208) | 342 (179) |
+| | a tick | 412 (245) | 359 (197) |
+| | a step fires | 439 (259) | 382 (208) |
+
+The unit model (`tools/unit_predict.sh --bars 1`), predicted unit mean / p99 / peak, and L2 data
+misses a block, mean and over the busiest 5% of blocks:
+
+| Case | before (`43268dc2`) | after | L2 data before | after |
+| --- | --- | --- | --- | --- |
+| A01 | 32.3 / 52.3 / 71.9 | 31.1 / 50.1 / 68.2 | 73.7, 118.5 | 64.6, 98.6 |
+| A04 | 34.2 / 54.7 / 74.0 | 32.7 / 51.8 / 69.8 | 77.3, 125.3 | 66.5, 103.4 |
+| A05 | 34.8 / 50.5 / 64.9 | 34.4 / 48.6 / 58.4 | 67.9, 111.1 | 62.9, 98.4 |
+| AMB | 42.9 / 67.1 / 88.0 | 41.3 / 63.4 / 84.2 | 124.8, 191.6 | 113.9, 169.4 |
+| GEN | 47.5 / 72.7 / 95.1 | 45.5 / 68.7 / 92.6 | 140.0, 209.7 | 125.1, 184.5 |
+
+The emulator's own mean (cl6x's code at 1/2.6) falls 0.2 points a case, the duck's loop; the data
+stall 0.3 to 0.8 points; the busiest blocks' L2 data misses 12-17%. The L2 code misses move 10-15%
+between builds of the same code (the model's layout noise), which is the rest of the means'
+movement and hides part of this one: an intermediate build with the first four changes read 59.9
+L2 data misses a block in A01 and a mean of 30.2. The probe shows one source of that noise: the
+classic reverb's rings took 33.5, 42.9 and 45.5 lines a block in three builds whose arithmetic is
+identical, by where the heap put them against the 128-byte lines (the Engine's size moves every
+later allocation).
+
+Left: the scheduler's per-tick reads (each track's TrackPattern header and the line of steps near
+its playhead, about 12 lines a tick block; a micro-timing column kept on every edit would take
+them, and every writer of a step would have to keep it); `effective_` from `performed_` every block
+(6 lines; fifteen writers of `effective_`); the kit's line a track (a mirror would need every
+writer of the kit, the main context's loads among them); the reverb's rings aligned to the cache.
+
 ### The engine review's picks, #355 (2026-12-09, emulator, Enaga v0.6.0)
 
 After the merge onto Enaga 0.6.0 (emulator `d1941f3`), cl6x: `--changed` picked every scenario
