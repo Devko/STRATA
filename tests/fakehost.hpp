@@ -243,6 +243,23 @@ public:
         return usb_[out - 1][2 * frame + side];
     }
 
+    // --- the background worker (enaga::worker) -------------------------------
+    //
+    // The job runs on a thread of its own but never beside the test: control passes by hand, one
+    // side waiting while the other runs, as on the unit, where the job is a slice of Enaga's main
+    // loop and never meets update(), draw() or an event. `worker_slice()` runs the job until its
+    // next `yield()` or its end. Every yield gives way here, the strictest reading of Enaga's
+    // 1 ms slice, so a test sees the job between any two of its steps. tests/apprig.cpp calls it
+    // after each pass, as Enaga's loop runs the job where it would otherwise sleep.
+    // `worker_wind_up()` is the app stopping (Enaga's apps_unload, before stop()): `yield()`
+    // returns false and the job gets slices until it returns; false if it never did, and the job
+    // is then abandoned, as Enaga drops it after 0.5 s. reset() winds up a job left running.
+    void worker_slice();
+    bool worker_wind_up(int slices = 1000);
+    bool worker_active() const;
+    int worker_starts() const { return worker_starts_; }
+    int worker_slices() const { return worker_slices_; }
+
     // The struct the app sees. `enaga::host()` returns this.
     const enaga_host_t &abi() const { return abi_; }
 
@@ -366,6 +383,9 @@ private:
     static uint32_t t_clock_ticks(enaga_clock_tick_t *ticks, uint32_t max);
     static void t_usb_send(uint32_t out, const float *stereo, uint32_t frames);
     static int32_t t_usb_outputs();
+    static int32_t t_worker_start(void (*job)(void *), void *user);
+    static int32_t t_worker_yield();
+    static int32_t t_worker_running();
 
     enaga_host_t abi_{};
 
@@ -406,6 +426,8 @@ private:
 
     // --- USB ---
     int usb_outputs_ = 0;
+    int worker_starts_ = 0;
+    int worker_slices_ = 0;
     int usb_sends_[8]{};
     float usb_[8][2 * kUsbFrames]{};
 
