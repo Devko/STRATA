@@ -57,8 +57,8 @@ the top of `docs/UNIT_CHECKLIST.md` is the next pass.
    fall after a second's worth of blocks under 55%), and the performance mixer's worst case
    (host estimate: about +2 points).
 4. **On Roland's PC, when there is time:** a full scenario pass after each batch of merges, logged
-   in `docs/SCENARIO_LOG.md`. Still owed from `docs/BUDGET.md`: WAVE's time to its first table
-   (E14) and `tools/ti_loops.py` on the FM loops (E15).
+   in `docs/SCENARIO_LOG.md`. Still owed from `docs/BUDGET.md`: `tools/ti_loops.py` on the FM
+   loops (E15).
 5. **Then, from the reference half of `docs/UNIT_CHECKLIST.md`**, the checks that decide whether a
    milestone stands: a start with no card, pulling the card during a save and during sample
    loading, swapping a sample on a sounding track, the M5 30-minute jam, and M7's hour locked to

@@ -53,6 +53,35 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### The engine review's picks, #355 (2026-12-09, emulator, Enaga v0.6.0)
+
+After the merge onto Enaga 0.6.0 (emulator `d1941f3`), cl6x: `--changed` picked every scenario
+(99, `app.hpp` changed) and all pass their own lines. After the two fixes below, the worst is
+`genall` at 42.87% (`stack` 41.80%, `bench` 40.14%); `factory` 28.88% against 27.43% on Enaga
+0.5.0 before the review, and about 28.0% for `main` on 0.6.0 (a profile run, its keys moved). New
+baselines: `samplewide` 29.83% (a stereo kit with WID up), `sfm` 33.72%. The beat's remaining
+share, by `tools/profile_guest.py` against `main` (samples, not cycles): the insert chain's biased
+drive and the synth tracks' DC blocker with SAT at 0, VA drift on the factory BASS and CHORD, the
+classic delay's own copy (about what Enaga's cost, LCT included), CMP's power sum.
+
+Two costs the runs found, both fixed in the PR:
+
+- **LOUD turns** (`scenario_loud` 35.11%, 28.34% before): `loud_position` searched all 128
+  positions for the master's four bytes, four integer divisions each, in the audio context
+  (`set_loud`). The curve is a compile-time table: 29.12%.
+- **VA MONO's saturating filter** (`factory` 29.67%): its cutoff-scaled clip, written as a blend
+  `keep s1 + sat c - knee c^3`, together with Enaga 0.6.0's envelope steps, left LP24's
+  attack-decay loop unpipelined ("Did not find schedule"; `main` runs it at ii 38), so
+  `va_back_lp24_sat` took twice `main`'s samples. Written in `enaga_soft_clip`'s own steps with
+  the cubic scaled (`c - knee c^3`), every `valoops.ti.c` row of `tools/ti_loops.py` matches
+  `main` again: `factory` 28.88%, 0.8 points off every VA MONO scenario. Check the loop report
+  after any change to these macros.
+
+GCC-only (before both fixes): 32 of 98 fail, almost all on their 60% line, as they do on `main`
+`6a08952` with the same setup (`factory` 58.04% on `main`, 59.96% here; `stack` 84.56% / 82.93%;
+`genall` 73.11% / 71.42%; `controls`, `m1` and `energy` fail on both). Not taken as baselines;
+tests/load_baselines.txt has no GCC column yet. E14: 78 ms to the first table (below).
+
 ### The engine review's fixes, #355 (2026-12-09, emulator, Enaga v0.5.0)
 
 `--changed` picked 70 scenarios. With cl6x all pass their own lines; the worst is `genall` at
@@ -283,8 +312,8 @@ reads **23.62% cl6x, 45.36% GCC-only**, and each figure below is against that.
 Worst case 34.99% with cl6x against the 60% target. E13's worst case (pulse wave, OS2 sync, SUB
 and DRV on both VA tracks) is the GCC-only build's sorest point, nine points, where cl6x pipelines
 it to two. Track Launch's peak comes after A07's part has landed on track 3, so it
-measures that part as much as the queue; the queue itself is control rate. WAVE's time to its first table (E14's third row) was
-not taken.
+measures that part as much as the queue; the queue itself is control rate. WAVE's time to its first table (E14's third row) is
+78 ms (2026-12-09, below).
 
 The image grew: with cl6x payload 1,691,888 bytes and bss 1,670,656 (2026-11-25: 1,224,160 and
 1,605,248), `APP.ENA` 1,691,952 (GCC-only 1,660,336). With three copies of a project on the
@@ -1759,7 +1788,7 @@ scene or knob really did move: those prepare as before.
 | E7 | Eight LFOs running | `tests/scenario_lfo.sh` as it is (every LFO off: should match `scenario_factory.sh`), then again after a temporary edit to `factory_kit` in core/factory.cpp setting each track's `params[17] = 40` (RAT, about 3 Hz free), `params[18] = 127` (DEP) and `params[19] = 38` (DST = DRV), with cl6x and with `ENAGA_TI_CGT=none`; revert the edit | the difference is eight LFOs' cost; the host figures say about 1.1-1.4 points GCC, and about the same with cl6x |
 | E12 | The ASR page | `tests/scenario_asr.sh`, then the held-chord `factory_kit` edit in "The ASR page" above, `scenario_factory.sh`, both compilers; revert | **done 2026-11-23:** off = A01 (26.15% / 49.32%); held +3.60 cl6x / +4.71 GCC (see "The ASR page") |
 | E13 | The OSC page and the VA rework | `tests/scenario_osc.sh` against `scenario_factory.sh` before it, then the worst-case `factory_kit` edit in "The OSC page" below, both compilers; revert | **done 2026-11-28:** `osc` = the beat (23.62% / 45.36%); worst case +2.22 cl6x / +8.92 GCC (see "The owed figures") |
-| E14 | WAVE MONO and WAVE POLY | `tests/scenario_wave.sh` (tracks 6 and 7 switched to WMN and WPL on keys) against `scenario_factory.sh` on the same commit, both compilers; and the time from the switch to `wav FM1` (the first table ready) | **done 2026-11-28:** +2.56 cl6x / +4.67 GCC over the beat; the time to the first table not taken |
+| E14 | WAVE MONO and WAVE POLY | `tests/scenario_wave.sh` (tracks 6 and 7 switched to WMN and WPL on keys) against `scenario_factory.sh` on the same commit, both compilers; and the time from the switch to `wav FM1` (the first table ready) | **done 2026-11-28:** +2.56 cl6x / +4.67 GCC over the beat; the time to the first table 78 ms with cl6x (2026-12-09, Enaga v0.6.0) |
 | E18 | WAVE scan | `tests/scenario_wavescan.sh` (track 6 to WMN, WOBBLE, the SCAN page) against `tests/scenario_wave.sh` on the same commit, both compilers | done 2026-11-28: `scenario_wavescan` 25.65% cl6x, 45.52% GCC (`scenario_wave` 26.40% / 50.44%, `scenario_factory` 23.80% / 45.51%); scan within noise, see "WAVE scan" below |
 | E15 | FM4 | `tests/scenario_fm.sh` (track 7 switched to FM4 on keys) against `scenario_factory.sh` on the same commit, both compilers; and `tools/ti_loops.py` for `strata_fm_add` and `strata_fm_add_free` | **done 2026-11-27, again 2026-11-28:** +1.06 cl6x / +4.38 GCC over the beat; `ti_loops.py` not run |
 | E16 | The GRAIN rework | `tests/scenario_grain.sh` (track 8 switched to GRAIN, SHIMMR loaded on keys) against `scenario_factory.sh` on the same commit, both compilers | **done 2026-11-28:** +0.75 cl6x / +6.68 GCC over the beat |
@@ -2230,16 +2259,18 @@ FM and STRING, which follow, allocate under 0.1 MiB.
 the library follows a piece at a time in the same 2 ms of a pass, and no slot is ever emptied, so
 a TBL lock, a scene or an LFO on TBL never lands on a table still building (the sub alone, 0.3 s
 or more by the review's estimate). No audio cost. A project with no WAVE track builds nothing.
-init asks for **105.17 MiB, 14.83 MiB spare**. E14's third row decides it: under about 50 ms to
-the first table, the prefetch buys too little for its 1.25 MiB and goes.
+init asks for **105.17 MiB, 14.83 MiB spare**. E14's third row decided it: under about 50 ms to
+the first table, the prefetch would buy too little for its 1.25 MiB. It is 78 ms, so it stays.
+After the sounded tables the rest of the library follows at about one table every 30-90 M cycles,
+the last (MLT) at 1.577 G cycles in `scenario_wave`, with no overruns.
 
-**E14, to measure on Roland's PC (emulator):**
+**E14 (emulator):**
 
 | Build | cl6x | GCC only |
 | --- | --- | --- |
 | `scenario_factory.sh`, same commit (2026-11-28, `db96b69`) | 23.62% | 45.36% |
 | `scenario_wave.sh` (WMN bass, WPL chord) | 26.18% | 50.03% |
-| cycles to `strata ready`, before / after | not taken | not taken |
+| the switch to the first table: `mch 6 WMN` to `wav CLS` (2026-12-09, Enaga v0.6.0) | 29 M cycles (78 ms) | not taken |
 
 ### WAVE scan (2026-11-28, host only)
 
