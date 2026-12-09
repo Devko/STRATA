@@ -6,7 +6,7 @@ the project file format or the controls.
 
 ## [Unreleased]
 
-## [0.9.0] - {{RELEASE_DATE}}
+## [0.9.0] - 2026-12-09
 
 STRATA on **Enaga 0.6.0** (#341 to #362): the engine review's fixes and sound picks, eleven
 signature sounds and new pages on every synth machine, the PERF lane, BENCH and CLICKS, slow jobs
@@ -34,7 +34,7 @@ Release notes: [docs/release/v0.9.0.md](docs/release/v0.9.0.md).
 
 ### Known limits
 
-- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} The walkthrough items for this
+- Tested on one SmplTrek, with the cl6x build. The unit read 15-28% on A01 with a build from after 0.5.0, on older firmware. The walkthrough items for this
   release (W134-W144) have not been checked on the unit yet; the emulator models neither caches
   nor USB.
 - **Enaga 0.6.0 exactly.** Enaga 0.6.0 raised its app ABI: 0.9.0 does not run on 0.5.0 or older,
