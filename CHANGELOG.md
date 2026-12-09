@@ -49,6 +49,15 @@ the project file format or the controls.
   their settings and sound fuller; one at SIZ 0 is about 5 dB quieter, one at SIZ 120 about
   1.5 dB louder.
 
+- **The classic delay's repeats lose their lows.** ROUTE's LCT, until now only for the LONG
+  delay, cuts the lows in the classic delay's feedback too, so its repeats thin out pass by pass
+  as they darken instead of piling up under the kick. TON and LCT shape the first echo as well
+  (it used to be unfiltered). LCT's default, 120 Hz, applies to existing projects.
+- **The chorus is a BBD ensemble**, after the Juno-60's: the two sides sweep in opposite
+  directions at an even speed between 1.7 ms and up to 9 ms, and the top end is soft. The detune
+  holds steady instead of wobbling (half the pitch movement at the same DEP) and the width is
+  wider. RAT and DEP keep their ranges; DEP 64 at 0.5 Hz is the Juno's chorus I.
+
 ### Fixed
 
 - **KICK's choke let a held hit come back.** With HLD up (HEAVY, FAT), a hit cut by CHK returned

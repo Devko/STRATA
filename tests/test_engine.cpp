@@ -3605,6 +3605,9 @@ TEST(engine_a_send_setting_reaches_the_sound) {
     strata::test::set_send_byte(uint8_t(SendField::delay_seconds), 0);
     strata::test::set_send_byte(uint8_t(SendField::delay_level), 127);
     strata::test::set_send_byte(uint8_t(SendField::delay_feedback), 0);
+    // LCT at 20 Hz: the low cut in the feedback would take a kick's repeats away, and this is
+    // about the feedback reaching the sound.
+    strata::test::set_send_byte(uint8_t(SendField::delay_low_cut_hz), 0);
 
     post(Cmd::set_param, 0, 0, kSendA, 127);
     post(Cmd::trigger_note, 0, 0, 60, 127);

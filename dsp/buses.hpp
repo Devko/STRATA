@@ -51,6 +51,7 @@
 #include "chain.hpp"
 #include "freeze.hpp"
 #include "project.hpp"
+#include "sendloops.h"
 #include "track.hpp"
 
 namespace strata {
@@ -452,7 +453,10 @@ private:
     enaga::dsp::Reverb reverb_;
     LongDelay long_delay_;
     HallReverb hall_;
-    enaga::dsp::Chorus chorus_;
+    float delay_hp_[2] = {};       // the classic delay's feedback low-cut (sendloops.h)
+    float delay_cut_ = 0.0f;
+    strata_bbd bbd_{};               // send C, the BBD ensemble
+    strata_bbd_block bbd_block_{};
     float chorus_level_ = 1.0f, chorus_to_reverb_ = 0.0f;
     bool long_mode_ = false, hall_mode_ = false;
     bool freeze_on_long_ = false;    // which delay took the freeze press

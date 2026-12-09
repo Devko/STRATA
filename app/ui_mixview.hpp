@@ -484,10 +484,11 @@
 
     // --- CHO: the chorus's two sweeps ----------------------------------------------------------
     //
-    // The delay each side reads at, across about two seconds: two sines a quarter turn apart, as
-    // deep as DEP swings them and as many as RAT turns in that time, L above the centre line's
-    // dotted 8 ms and R a shade dimmer. While the beat plays they run. Under them, how much of
-    // the chorus goes into the reverb (C>R) as a bar.
+    // The delay each side reads at, across about two seconds: two triangles in antiphase (the
+    // BBD ensemble's sweep, dsp/sendloops.h), as deep as DEP swings them and as many as RAT turns
+    // in that time, L bright and R a shade dimmer, either side of the sweep's dotted middle.
+    // While the beat plays they run. Under them the range in ms, and how much of the chorus goes
+    // into the reverb (C>R) as a bar.
     // --- IN and IN+: the line input's strip -----------------------------------------------------
     //
     // On the left the input's meter (Status::input_peak, the top 36 dB, before the fader) beside
@@ -616,16 +617,24 @@
             int16_t xs[61], ys[61];
             for (int i = 0; i <= 60; i++) {
                 const int x = i * 2;
-                const int phase = (int(float(x) * turns_per_px * 256.0f) + now + side * 64) & 255;
+                const int phase = (int(float(x) * turns_per_px * 256.0f) + now + side * 128) & 255;
+                // The triangle, -128 to 126: up the first half turn, down the second.
+                const int tri = (phase < 128 ? phase * 2 : (255 - phase) * 2) - 128;
                 xs[i] = int16_t(paint::q4(x));
-                ys[i] = int16_t(paint::q4(kMid) - int(depth * float(paint::sin_q12(phase)) / 4096.0f * 16.0f));
+                ys[i] = int16_t(paint::q4(kMid) - int(depth * float(tri) / 128.0f * 16.0f));
             }
             paint::polyline(px, xs, ys, 61, side == 0 ? 14 : 9);
         }
         paint::small_text(px, 113, kMid - kAmp, "L", 14);
         paint::small_text(px, 113, kMid + kAmp - 4, "R", 9);
         canvas.rect(0, kMid + kAmp + 6, 120, 1, 6);
-        paint::small_text(px, 0, kMid + kAmp + 8, "8MS", 8);
+        // The sweep's range: 1.66 ms up to 9 ms at the deepest (dsp/buses.cpp).
+        char range[12], *o = range;
+        append(o, "2-");
+        append_number(o, uint32_t(1.66f + 7.32f * s.chorus_depth + 0.5f));
+        append(o, "MS");
+        *o = '\0';
+        paint::small_text(px, 0, kMid + kAmp + 8, range, 8);
         // C>R: the chorus into the reverb.
         const int into = int(s.chorus_to_reverb * 40.0f + 0.5f);
         canvas.rect(78, kMid + kAmp + 9, 40, 2, 3);
@@ -672,7 +681,7 @@
             }
             paint::small_text(px, dly.x + 26, dly.y - 10, "L R", 8);
         }
-        if (s.delay_long) {                                            // the LONG delay's low cut
+        {                                                              // the delay's low cut
             char text[12];
             char *o = text;
             append(o, "LC ");

@@ -594,7 +594,7 @@ constexpr Text kMixer[kHelpMixerPages] = {
                     "SEND  EDIT FX SNB", nullptr}},
     {"MIXER REV+:", {"A TYP ROOM OR HALL", "B SIZ SIZE", "C MOD SWEEP", "D SHM SHIMMER",
                      "PUSH A  FLIPS TYP", nullptr}},
-    {"MIXER ROUTE:", {"A PNG PING-PONG", "B D>R DELAY TO REVERB", "C LCT LONG LOW CUT",
+    {"MIXER ROUTE:", {"A PNG PING-PONG", "B D>R DELAY TO REVERB", "C LCT DELAY LOW CUT",
                       "D RDK REVERB DUCK", "RUMBLE: KICK IN REV", nullptr}},
     {"MIXER CHO 1-4:", {"A-D  CHORUS SEND 1-4", "PUSH  OFF OR HALF", "RATE DEPTH ON CHO",
                         "SAVED IN THE KIT", nullptr}},

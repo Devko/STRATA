@@ -2274,12 +2274,16 @@ Each send has a second mode for long, washy sounds. They sit on the MIXER pages 
 send, `DLY+` after `DLY` and `REV+` after `REV`. **Push A** on either page (or turn A) flips the
 mode; the old mode's echoes ring out underneath, so a switch never clicks.
 
+In both delay modes, DLY's **TON** darkens and ROUTE's **LCT** (C, 20 Hz to 1 kHz) thins the
+echoes, more with every repeat, so a long tail stays clear of the kick and the bass. In the
+classic mode they shape the first echo as well.
+
 - **LONG delay** (`DLY+`, A: `CLAS` / `LONG`). The echo time is DLY's division times **MUL**
   (B: `X1` to `X8`), up to **12 s**: `1/1 X4` is four bars. The page shows the time in
   milliseconds. **WOW** (C) is a slow tape wobble on the repeats; **DIF** (D) smears each repeat
   a little more than the last, so echoes turn into a wash after a few passes. The first echo is
-  always clean and on the beat. FBK, TON, LVL and PNG work as in the classic mode, and ROUTE's
-  **LCT** (C) cuts the lows from the repeats so a long tail stays clear of the kick and bass.
+  always clean and on the beat. FBK, TON, LVL, PNG and ROUTE's **LCT** work as in the classic
+  mode.
   Turning the time while it rings bends the echoes like tape, rather than jumping.
 - **HALL reverb** (`REV+`, A: `ROOM` / `HALL`). A bigger, softer tail that moves slowly, so even
   a 30 s DEC never rings metallic. **SIZ** (B) is the size of the space, **MOD** (C) how much the
@@ -2391,10 +2395,13 @@ track sends to it.
 - **CHO 1-4** and **CHO 5-8** (MIXER, after ROUTE): A-D are each track's chorus send, OFF to 127,
   shown as a bar standing up from the bottom of its strip. **Push A-D** throws a strip between
   OFF and half (64), the quick way to try it on a track. A strip says `T7 CHORUS 64` as it moves.
-- **CHO**: **RAT** (A) the sweep's speed, 0.05 to 5 Hz (slow is a lush ensemble, fast a warble);
-  **DEP** (B) how far the sweep swings, up to 5 ms either side of 8 ms; **LVL** (C) the chorus's
-  return; **C>R** (D) how much of the chorus goes on into the reverb. The page draws the two
-  sweeps, left and right a quarter turn apart, which is what makes a mono track come back wide.
+- **CHO**: **RAT** (A) the sweep's speed, 0.05 to 5 Hz (slow is a lush ensemble, fast a warble;
+  0.5 Hz is the classic Juno chorus); **DEP** (B) how far the sweep swings, from 1.7 ms up to
+  9 ms (64 is the Juno's 2-5 ms); **LVL** (C) the chorus's return; **C>R** (D) how much of the
+  chorus goes on into the reverb. It works like the bucket-brigade chorus of an old polysynth:
+  the two sides sweep in opposite directions at an even speed, so the detune holds steady
+  instead of wobbling, and its top end is soft. The page draws the two sweeps and their range
+  in ms.
 
 The send is post-fader, as SNA and SNB are. Unlike them it is a kit setting rather than a
 parameter, because every track's 32 parameter slots are taken: a lock, a scene or the LFO does not

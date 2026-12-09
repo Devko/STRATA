@@ -29,17 +29,22 @@
 #include "masterloops.h"
 #include "chainloops.h"
 #include "filterloops.h"
+#include "sendloops.h"
 
 #include <cstddef>
 
 namespace strata {
 namespace {
 
-// The chorus's sweep range, and how many blocks it runs on unfed: its lines hold at most 13 ms
-// (8 ms plus 5 ms of depth), which is 10 blocks of 64 at 48 kHz; 16 leaves room.
+// The chorus's sweep range, and how many blocks it runs on unfed: its line holds at most 9 ms
+// (1.66 ms plus 7.3 ms of depth), which is 7 blocks of 64 at 48 kHz; 16 leaves room. Its sweep
+// and tone are the Juno-60 chorus's (sendloops.h).
 constexpr float kChorusRateLowHz = 0.05f;
 constexpr float kChorusRateHighHz = 5.0f;
 constexpr int kChorusTailBlocks = 16;
+constexpr float kChorusShortestSeconds = 0.00166f;
+constexpr float kChorusSpanSeconds = 0.00732f;
+constexpr float kChorusToneHz = 8000.0f;
 
 // RDR RLP, the reverb return's rumble stage: drive up to 16x (+24 dB), the 24 dB low-pass from
 // 250 Hz (bright enough to keep a body) down to 60 Hz (the sub alone). The low-pass is two
@@ -588,14 +593,19 @@ void Mixer::init(float sample_rate) {
 
     // The only allocation in this file, and the reason init() belongs in App::init().
     delay_.init(kMaxDelaySeconds, sample_rate);
+    delay_hp_[0] = delay_hp_[1] = 0.0f;
     // Two delay times: with ping-pong the echoes swap sides each pass and repeat every second.
     freeze_.init(sample_rate, 2.0f * kMaxDelaySeconds);
     reverb_.init(sample_rate);
     // The ambient modes' own lines (dsp/ambient.hpp): 4.4 MiB for 12 s of stereo, 0.55 MiB of hall.
     long_delay_.init(sample_rate);
     hall_.init(sample_rate);
-    // The chorus's two lines: about 17 ms each, 2 x 1024 floats.
-    chorus_.init(sample_rate);
+    // The chorus's line: 21 ms of the mono feed, 1024 floats.
+    bbd_ = strata_bbd{};
+    bbd_.ring = new float[STRATA_BBD_RING];
+    if (bbd_.ring != nullptr) {
+        for (int i = 0; i < STRATA_BBD_RING; i++) bbd_.ring[i] = 0.0f;
+    }
 
     duck_.init(sample_rate);
     for (int t = 0; t < kTracks; t++) {
@@ -654,6 +664,8 @@ void Mixer::resolve_sends(const SendSettings &sends) {
     const float seconds = ed::clamp(sends.delay_seconds, 0.001f, kMaxDelaySeconds);
     const float feedback = ed::clamp(sends.delay_feedback, 0.0f, 0.95f);
     delay_.set(seconds, feedback, ed::clamp(sends.delay_tone, 0.0f, 1.0f), sends.delay_ping_pong);
+    // ROUTE's LCT: the high-pass in the feedback, as LONG has (sendloops.h).
+    delay_cut_ = enaga_one_pole_coefficient(ed::clamp(sends.delay_low_cut_hz, 20.0f, 1000.0f), rate_);
     delay_loop_frames_ = int(seconds * rate_) * (sends.delay_ping_pong ? 2 : 1);
     delay_level_ = ed::clamp(sends.delay_level, 0.0f, 4.0f);
     delay_to_reverb_ = ed::clamp(sends.delay_to_reverb, 0.0f, 1.0f);
@@ -674,8 +686,13 @@ void Mixer::resolve_sends(const SendSettings &sends) {
               sends.reverb_shimmer, hall_tail_ == 0);
 
     // --- send C: the chorus --------------------------------------------------------------------
-    chorus_.set(ed::clamp(sends.chorus_rate_hz, kChorusRateLowHz, kChorusRateHighHz),
-                ed::clamp(sends.chorus_depth, 0.0f, 1.0f));
+    // A BBD ensemble (sendloops.h): the triangle's 0-1-0 is two ramps a turn, so the phase steps
+    // twice the rate. DEP 64 sweeps 1.66 to 5.3 ms, the Juno-60's chorus I; DEP 127 to 9 ms.
+    const float chorus_rate = ed::clamp(sends.chorus_rate_hz, kChorusRateLowHz, kChorusRateHighHz);
+    bbd_block_.step = 2.0f * chorus_rate * ed::reciprocal(rate_);
+    bbd_block_.min_frames = ed::clamp(kChorusShortestSeconds * rate_, 64.0f, 1000.0f);
+    bbd_block_.span_frames = kChorusSpanSeconds * rate_ * ed::clamp(sends.chorus_depth, 0.0f, 1.0f);
+    bbd_block_.lp = enaga_one_pole_coefficient(kChorusToneHz, rate_);
     chorus_level_ = ed::clamp(sends.chorus_level, 0.0f, 1.0f);
     chorus_to_reverb_ = ed::clamp(sends.chorus_to_reverb, 0.0f, 1.0f);
     reverb_duck_ = ed::clamp(sends.reverb_duck, 0.0f, 1.0f);
@@ -994,7 +1011,8 @@ void Mixer::finish_block(float *out, int frames) {
             // The wet signal on its own: the reverb wants it, or the freeze records or replaces it.
             enaga_clear(wet_l_, n);
             enaga_clear(wet_r_, n);
-            delay_.process(feed, send_a_right_, wet_l_, wet_r_, n, 1.0f);
+            strata_classic_delay(&delay_.state_, delay_hp_, delay_cut_, feed, send_a_right_, wet_l_,
+                                 wet_r_, n, 1.0f);
             if (freezing) freeze_.process(wet_l_, wet_r_, n);
             enaga_mix(mix_l_, wet_l_, n, delay_level_);
             enaga_mix(mix_r_, wet_r_, n, delay_level_);
@@ -1008,7 +1026,8 @@ void Mixer::finish_block(float *out, int frames) {
             }
         } else {
             // Nothing needs the wet signal on its own, so the delay writes straight into the mix.
-            delay_.process(feed, send_a_right_, mix_l_, mix_r_, n, delay_level_);
+            strata_classic_delay(&delay_.state_, delay_hp_, delay_cut_, feed, send_a_right_, mix_l_,
+                                 mix_r_, n, delay_level_);
         }
     }
 
@@ -1036,15 +1055,15 @@ void Mixer::finish_block(float *out, int frames) {
 
     // --- send C: the chorus -------------------------------------------------------------------
     // Wet only, as the other sends are: the track's dry sound is already on the bus, and the two
-    // together are the chorus. Run while fed and for a few blocks after, until its lines (13 ms at
-    // the most) have emptied; idle, it costs nothing. One mono feed into both lines -- they read
-    // a quarter turn apart, which is the width.
-    if (n > 0 && chorus_tail_ > 0) {
+    // together are the chorus. Run while fed and for a few blocks after, until its line (9 ms at
+    // the most) has emptied; idle, it costs nothing. One mono line read twice, the two sides'
+    // sweeps in antiphase, which is the width.
+    if (n > 0 && chorus_tail_ > 0 && bbd_.ring != nullptr) {
         chorus_tail_--;
         if (chorus_to_reverb_ > 0.0f) {
             enaga_clear(wet_l_, n);
             enaga_clear(wet_r_, n);
-            chorus_.process(send_c_, send_c_, wet_l_, wet_r_, n, 1.0f);
+            strata_bbd_process(&bbd_, &bbd_block_, send_c_, wet_l_, wet_r_, n, 1.0f);
             enaga_mix(mix_l_, wet_l_, n, chorus_level_);
             enaga_mix(mix_r_, wet_r_, n, chorus_level_);
             const float into_reverb = chorus_to_reverb_ * 0.5f;
@@ -1053,7 +1072,7 @@ void Mixer::finish_block(float *out, int frames) {
             if (hall_mode_) hall_tail_ = hall_tail_blocks_;
             else reverb_tail_ = reverb_tail_blocks_;
         } else {
-            chorus_.process(send_c_, send_c_, mix_l_, mix_r_, n, chorus_level_);
+            strata_bbd_process(&bbd_, &bbd_block_, send_c_, mix_l_, mix_r_, n, chorus_level_);
         }
     }
 
