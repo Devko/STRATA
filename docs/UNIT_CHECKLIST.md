@@ -3996,3 +3996,6 @@ edit not saved yet (note which).
   the file opens out to its own left and right, with no level jump and no tinny highs; at 0 it is
   mono. A mono file at WID 100 is widened in the highs as before. A freeze and a bounce of the wide
   track sound as it played. `____`
+- A VA MONO track, OSC page OS2 in its sync half (64 and up), short notes: no thump at each
+  note's start and end. SOUNDS DARKLD and ACIDSQ sound as they did, with no low rumble under a
+  held note. `____`

@@ -604,7 +604,7 @@ void Engine::prepare_chain(int track) {
         same_bytes(chain_prepared_[track].v, params.v, kParams)) {
         return;
     }
-    mixer_.chain(track).prepare(params, mix, tone);
+    mixer_.chain(track).prepare(params, mix, tone, tone);   // a synth's clips: block its DC
     chain_prepared_[track] = params;
     chain_prepared_mix_[track] = mix;
     chain_prepared_valid_[track] = true;

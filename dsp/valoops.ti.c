@@ -23,6 +23,11 @@ void strata_va_tail(float *restrict out, const float *restrict work, const float
     }
 }
 
+void strata_va_fill(float *restrict work, int n, float value) {
+    int i;
+    for (i = 0; i < n; i++) work[i] = value;
+}
+
 /* ---- the driven filter (valoops.h, strata_va_drive_filter) ---- */
 
 #define VA_DRIVE(x) (enaga_soft_clip(pre * (x)) * inv_pre)

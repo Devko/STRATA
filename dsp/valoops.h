@@ -54,6 +54,10 @@ void strata_va_drive_filter(float *work, int n, int mode, enaga_svf *s1,
                             const enaga_svf_coefficients *c1, enaga_svf *s2,
                             const enaga_svf_coefficients *c2, float pre, float inv_pre);
 
+/* work[0..n) = value: the slice's start, where enaga_clear would leave 0 (va.cpp: OSC 2's offset
+ * under hard sync is taken out here, before the oscillators add into it). */
+void strata_va_fill(float *work, int n, float value);
+
 /* The filter's modes, as strata_va_back takes them: VaMode's order. */
 enum { STRATA_VA_LP24, STRATA_VA_LP12, STRATA_VA_BP12, STRATA_VA_HP12 };
 

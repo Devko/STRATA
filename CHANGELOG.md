@@ -109,6 +109,12 @@ the project file format or the controls.
 
 ### Fixed
 
+- **VA hard sync left a DC offset.** A synced OSC 2 restarts part way through its cycle, so its
+  mean was off zero (a saw synced at 1.49 times OSC 1 sat 0.17 of its level below it), which
+  thumped at each note's ends. The voice takes the known offset out.
+- **Synth tracks carried DC from their own clips.** VA DRV and VA MONO's saturating filter tilt
+  an asymmetric wave off zero (up to -25 dB of its level on a square), and with SAT at 0 nothing
+  removed it. A VA or WAVE track's chain runs its 8 Hz DC blocker with SAT at 0 too.
 - **SAMPLE clicked where a window is cut inside its file.** A one-shot cut by LEN, a slice or a
   zone's END stopped on whatever value it had reached, a loop jumped from its end to its start,
   and a reversed cut started on a step. A cut end fades over 1.3 ms, a loop's seam crossfades into

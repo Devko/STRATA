@@ -933,7 +933,24 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
     // see the phase this slice starts from.
     const float level2 = accent_ ? s.level_osc2 + s.accent_osc2 : s.level_osc2;
     const float noise = accent_ ? s.level_noise + s.accent_noise : s.level_noise;
-    enaga_clear(work, n);
+    // Hard sync restarts OSC 2 part way through its cycle, so the cycles it plays are not whole
+    // and their mean is not 0: a saw at 1.49 times OSC 1 sits 0.17 of its level below zero. That
+    // offset passes the low-pass, tilts the soft clip after it and rides the envelope as a thump
+    // at each note's start and end. It is known exactly -- r = the fraction of a cycle the
+    // restart cuts, over the R cycles a master cycle holds -- so the slice starts at minus it
+    // instead of at 0, and costs what the clear did.
+    if (s.osc2 == VaOsc2::sync && s.table < 0) {
+        const float ratio = dt2 * inv1;                       // R: OSC 2's cycles per OSC 1's
+        const float r = ratio - float(int(ratio));
+        float part = r * (r - 1.0f);                          // the saw's 2x - 1 over [0, r)
+        if (s.wave == Wave::pulse) {
+            const float w = clamp(s.width, 0.05f, 0.95f);     // as Enaga clamps it
+            part = (r < w ? r : w + w - r) + (1.0f - w - w) * r;
+        }
+        strata_va_fill(work, n, -level2 * part * dt1 * inv2);  // dt1 / dt2 is 1 / R
+    } else {
+        enaga_clear(work, n);
+    }
     if (s.table >= 0) {
         render_wave(s, work, n, fenv, level2);
     } else {

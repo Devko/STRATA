@@ -1848,3 +1848,56 @@ TEST(va_drf_restarts_its_path_with_each_note_so_a_pattern_repeats) {
     }
     CHECK(apart > 0.5f);
 }
+
+// Hard sync restarts OSC 2 part way through a cycle, so the synced wave's mean is not 0; the
+// voice takes the known offset out (dsp/va.cpp, strata_va_fill). Without it a saw synced at
+// 1.49 times OSC 1 sat 12.7 dB under the voice's RMS as DC, which the low-pass passes and the
+// envelope turns into a thump at each note's start and end.
+namespace {
+
+// The voice held, filter open, no sweep: its mean over its RMS, in dB, over the second half second.
+float sync_dc_db(uint8_t wav, uint8_t os2) {
+    TrackParams p{};
+    for (int i = 0; i < kParams; i++) p.set(i, 64);
+    p.set(1, 70);                                   // LP12
+    p.set(2, 110);                                  // open: about 5.5 kHz
+    p.set(3, 0);
+    p.set(8, 127);
+    p.set(9, 0);
+    p.set(page_first(Page::asr) + 1, 127);          // SUS: held
+    p.set(page_first(Page::osc) + 0, wav);
+    p.set(page_first(Page::osc) + 1, os2);          // 64-127: OSC 2 synced
+    p.set(page_first(Page::osc) + 2, 0);
+    p.set(page_first(Page::osc) + 3, 0);
+    const VaSettings s = VaSettings::make(p, 48000.0f, 1.0f / 48000.0f);
+    VaVoice v;
+    v.reset();
+    v.set_note(1.0f, false, false);
+    v.set_target(48.0f);
+    v.set_pitch(48.0f);
+    v.gate_on();
+    static float out[16], work[16], env[16];
+    double sum = 0.0, sq = 0.0;
+    int count = 0;
+    for (int i = 0; i < 48000; i += 16) {
+        for (float &x : out) x = 0.0f;
+        v.run(s, out, 16, work, env);
+        if (i < 24000) continue;
+        for (float x : out) {
+            sum += double(x);
+            sq += double(x) * double(x);
+            count++;
+        }
+    }
+    const double mean = sum / count, rms2 = sq / count;
+    return 10.0f * enaga::dsp::log10(float(mean * mean / rms2));
+}
+
+}  // namespace
+
+TEST(va_hard_sync_leaves_no_dc) {
+    CHECK(sync_dc_db(0, 82) < -40.0f);      // a saw synced at 1.49 times OSC 1
+    CHECK(sync_dc_db(0, 110) < -40.0f);     // and at 2.75
+    CHECK(sync_dc_db(40, 100) < -40.0f);    // a square at 2.21
+    CHECK(sync_dc_db(0, 0) < -40.0f);       // and the unsynced voice, as it was
+}

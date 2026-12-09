@@ -446,6 +446,45 @@ TEST(chain_drive_coming_back_on_starts_its_dc_blocker_afresh) {
     for (int i = 0; i < kFrames; i++) CHECK_NEAR(a.l[i], b.l[i], 1e-6f);
 }
 
+TEST(chain_a_synth_track_without_sat_takes_out_dc) {
+    // A synth track's voice can leave DC (its DRV's clip, VA MONO's saturating filter: engine
+    // review, 2026-12-09), so with SAT at 0 the chain runs the drive's DC blocker on its own: a
+    // held offset under a tone is gone in a few tens of milliseconds. A drum track's chain has no
+    // clip ahead of it and passes the offset, sample for sample as it always did.
+    TrackParams p = neutral_params();
+    p.set(kPan, kPanLeft);
+    p.set(kRes, 0);                       // slot 6: SAT on a synth track, RES on a drum's
+    p.set(kDrv, 0);
+    ChainMix mix;
+    InsertChain synth, drum;
+    synth.init(kRate);
+    drum.init(kRate);
+    Buses a, b;
+    float mono_a[kFrames], mono_b[kFrames];
+    double sum_a = 0.0, sum_b = 0.0;
+    int counted = 0;
+    for (int block = 0; block < 600; block++) {
+        fill_signal(Signal::sine, mono_a, kFrames, block, 0.3f);
+        for (int i = 0; i < kFrames; i++) mono_a[i] += 0.1f;
+        for (int i = 0; i < kFrames; i++) mono_b[i] = mono_a[i];
+        a.clear();
+        b.clear();
+        synth.prepare(p, mix, true, true);
+        drum.prepare(p, mix, false);
+        synth.process(mono_a, kFrames, a.out());
+        drum.process(mono_b, kFrames, b.out());
+        if (block >= 300) {
+            for (int i = 0; i < kFrames; i++) {
+                sum_a += a.l[i];
+                sum_b += b.l[i];
+            }
+            counted += kFrames;
+        }
+    }
+    CHECK(sum_b / counted > 0.05);                       // the drum's chain keeps the offset
+    CHECK(std::fabs(sum_a / counted) < 0.02 * (sum_b / counted));
+}
+
 // --- lo-fi -----------------------------------------------------------------------------------
 
 TEST(chain_lofi_off_is_bit_identical) {

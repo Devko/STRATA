@@ -35,6 +35,10 @@ void strata_chain_drive(float *mono, int n, float positive, float negative, floa
 void strata_chain_drive_bias(float *mono, int n, float gain, float bias, float scale,
                              float offset, float pole, float *dc);
 
+/* The DC blocker alone, in place: strata_chain_drive's, y = x - x' + pole y', with no clip in
+ * front of it and no clamp after. A synth track with SAT at 0 runs it (chain.cpp, dc_block_). */
+void strata_chain_dc_block(float *mono, int n, float pole, float *dc);
+
 /* Lo-fi, in place: the sample-and-hold whose clock is a 32-bit phase wrap, then the bit crush,
  * in one pass. `levels` is the number of quantisation steps and `step` its reciprocal (both
  * control rate, so the loop does not divide); `ceiling` bounds the held sample before it goes

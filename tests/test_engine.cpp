@@ -1090,7 +1090,12 @@ TEST(engine_a_trigless_step_applies_its_locks_without_starting_a_note) {
     pump();
     CHECK_EQ(int(uint8_t(triggers(kPoly) - after_note)), 0);   // no second note
     CHECK_EQ(poly().busy_voices(), 1);                         // and no second voice
-    CHECK_EQ(pump(4), 0.0f);                                   // but the lock took it silent
+    // But the lock took it silent: the voice is, and what is left is the chain's DC blocker
+    // settling from the offset the note's clipped wave carried (chain.cpp, dc_block_), an 8 Hz
+    // decay 40 dB under the note.
+    CHECK(pump(4) < 0.01f);
+    pump(100);
+    CHECK(pump(4) < 1e-4f);                                    // a decay, not a held note
     CHECK_EQ(playhead(kPoly), 1);
 }
 
