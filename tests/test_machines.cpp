@@ -1073,6 +1073,40 @@ TEST(kick_choke_cuts_a_ringing_hit_at_the_next_one) {
     CHECK_EQ(kick_choke_seconds(0), 0.0f);
 }
 
+TEST(kick_choke_cuts_a_held_hit_too) {
+    // CHK with HLD up (HEAVY and FAT have both): the choke fades the held body out at the next
+    // hit and it stays out. The fade used to end in silence(), which left HLD's envelope alone,
+    // so the choked voice came back at full gain a few ms later and rang under the new hit.
+    static float choked[19200], second[19200];
+    TrackParams p = kick_909();
+    p.set(3, 0);                 // CLK off: no noise, so the renders line up exactly
+    p.set(8, 110);               // a long DEC after the hold
+    p.set(kOscFirst + 3, 127);   // HLD: 400 ms, so the first hit is still held at the second
+    p.set(kOscFirst, 100);       // CHK: a fade of a few ms
+    auto render = [&](float *out, bool first) {
+        Kick m;
+        m.init(kRate);
+        m.prepare(p);
+        clear(out, 19200);
+        if (first) m.trigger(hit(60, 110, 0));
+        for (int b = 0; b < 19200 / kBlk; b++) {
+            if (b * kBlk == 9600) m.trigger(hit(60, 110, 0));
+            m.prepare(p);
+            m.render_add(out + b * kBlk, kBlk);
+        }
+    };
+    render(choked, true);
+    render(second, false);
+    float rest = 0.0f, alone = 0.0f;
+    for (int i = 9600 + 2400; i < 19200; i++) {
+        rest += (choked[i] - second[i]) * (choked[i] - second[i]);
+        alone += second[i] * second[i];
+    }
+    CHECK(alone > 1e-3f);
+    CHECK(rest < 1e-9f * alone);   // nothing of the first hit is left 50 ms after the second
+    CHECK(finite_within(choked, 19200, 4.0f));
+}
+
 TEST(kick_rumble_adds_a_low_tail_that_each_hit_ducks) {
     // TAIL's RMB (dsp/kick.hpp): low noise and the kick's note under a swell. With it up,
     // 150-200 ms after a short hit there is low energy where the plain kick has died away; at the

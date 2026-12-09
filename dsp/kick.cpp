@@ -310,10 +310,6 @@ void Kick::kill_all() {
         v.pending = false;
         v.wait = 0;
         silence(v);
-        // HLD's body is not on the envelope silence() kills: it would ring under the next hit.
-        v.held = false;
-        v.hold_level = 0.0f;
-        v.hold_left = 0;
     }
     // And the swells beside the voices: TAIL's rumble and the TAPS run.
     rumble_slow_ = rumble_fast_ = 0.0f;
@@ -423,6 +419,12 @@ void Kick::start(Voice &v) {
 void Kick::silence(Voice &v) {
     v.amp.kill();
     v.transient.kill();
+    // HLD's body is not on the envelope above: left as it was, a voice that a choke or a steal
+    // faded to zero came straight back at full gain once its fade ended, and rang under the next
+    // hit (HEAVY and FAT, at -7 and -10 dB).
+    v.held = false;
+    v.hold_level = 0.0f;
+    v.hold_left = 0;
     v.hold = 0;
     v.gate = 0;
     v.fade = 0;
