@@ -30,6 +30,10 @@ the project file format or the controls.
   moves into it, so the projects play on the unit as their renders do. Saved as a new optional
   part of PROJECT.BIN; a project without moves is the same file as before, and an older build
   plays the project without them.
+- **Profiling on the unit** (`tools/profile_unit.sh`, on the PC, Enaga 0.6.0). Samples where
+  the SmplTrek's CPU spends its time over USB for 8 seconds and writes a table by function, with
+  the time asleep, in Enaga and in STRATA, the unit's load peak and the overruns meanwhile.
+  `--send` runs the build from RAM first. It checks that the unit runs the build it names.
 - **BENCH on SETUP.** OK twice plays five fixed cases from the factory demo (the beat, PEAK, PAD,
   the beat into LONG and HALL, and GEN ALL), measures every audio block of each and writes peak,
   mean and p99 per case to `/ENAGA/DATA/STRATA/BENCH.TXT`, then opens your project again. D sets
