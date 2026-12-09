@@ -1,0 +1,173 @@
+# Emulator scenarios on GitHub's runners, with cl6x and GCC-only: what tools/scenarios.sh
+# --changed picks for a pull request, and the full pass after every push to main. Side by side on
+# up to eight runners a compiler.
+#
+# The cross compiler is Enaga's own prebuilt release (tools/fetch_enaga_toolchain.sh), cl6x is
+# TI's C6000 code generation tools at the version Roland's PC runs (tools/fetch_ti_cgt.sh,
+# installed unattended: Roland accepted TI's licence for this on 2026-12-09), and the emulator is
+# the clone tools/env.sh pins (tools/fetch_emulator.sh), so nothing here needs Roland's PC. cl6x
+# keeps the 60% line and its baselines; GCC-only, a scenario over that line still passes and its
+# peak is checked against its GCC-only baseline (tools/scenarios.sh).
+#
+# The emulator's compiled blocks, its decode cache and the device objects
+# (~/strata-build/cache, about 100 MB) are kept between runs: a first run on an app change
+# recompiles what changed, and a cold cache costs a scenario 3-10 times its warm time. Only main
+# saves; a pull request reads main's.
+name: Scenarios
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scenarios-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    name: Pick scenarios
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      names: ${{ steps.pick.outputs.names }}
+      shards: ${{ steps.pick.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2      # the merge commit and its base, as in ci.yml
+
+      # A pull request runs what it changes needs (the merge commit's first parent is the base);
+      # main and a manual run, every scenario. Shards keep each runner near 20 minutes of
+      # scenario time (about 6 wall minutes at -j 4).
+      - name: Pick
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ] && files=$(git diff --name-only HEAD^1 HEAD); then
+            python3 -B tools/scenario_pick.py --why $files
+            names=$(python3 -B tools/scenario_pick.py $files | tr '\n' ' ')
+          else
+            names=$(ls tests/scenario_*.sh | sed 's|tests/scenario_||; s|\.sh$||' | tr '\n' ' ')
+          fi
+          if [ -z "${names// /}" ]; then
+            echo "no scenario needed: nothing but prose changed"
+            echo "shards=[]" >> "$GITHUB_OUTPUT"
+          else
+            n=$(python3 -B tools/scenario_pick.py --shards 1200 $names)
+            echo "$(wc -w <<< "$names") scenarios on $n runner(s)"
+            echo "shards=$(python3 -c "import json,sys; print(json.dumps([f'{k}/{sys.argv[1]}' for k in range(1, int(sys.argv[1]) + 1)]))" "$n")" >> "$GITHUB_OUTPUT"
+          fi
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+
+  scenarios:
+    name: Scenarios ${{ matrix.compiler }} ${{ matrix.shard }}
+    needs: plan
+    if: needs.plan.outputs.shards != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [cl6x, gcc-only]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    env:
+      # Empty: tools/env.sh finds ~/ti/ti-cgt-c6000_*. none: the GCC-only build.
+      ENAGA_TI_CGT: ${{ matrix.compiler == 'gcc-only' && 'none' || '' }}
+      STRATA_EMU_SLOTS: "0"     # one run per machine: no queue to share
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Pins
+        id: pins
+        run: |
+          echo "enaga=$(tools/fetch_enaga_toolchain.sh --tag)" >> "$GITHUB_OUTPUT"
+          echo "ticgt=$(tools/fetch_ti_cgt.sh --version)" >> "$GITHUB_OUTPUT"
+          echo "emulator=$(sed -nE 's/^STRATA_EMULATOR_COMMIT="([0-9a-f]+)"/\1/p' tools/env.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Toolchain cache
+        id: toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/strata-toolchain/tic6x
+          key: enaga-toolchain-${{ steps.pins.outputs.enaga }}
+
+      - name: Enaga's prebuilt toolchain
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: tools/fetch_enaga_toolchain.sh
+
+      - name: TI cl6x cache
+        id: ticgt
+        if: matrix.compiler == 'cl6x'
+        uses: actions/cache@v4
+        with:
+          path: ~/ti
+          key: ti-cgt-${{ steps.pins.outputs.ticgt }}
+
+      - name: TI cl6x
+        if: matrix.compiler == 'cl6x' && steps.ticgt.outputs.cache-hit != 'true'
+        run: tools/fetch_ti_cgt.sh
+
+      - name: Emulator
+        run: tools/fetch_emulator.sh
+
+      # Restored by the newest key with this emulator and Enaga; saved under the run's own key on
+      # main only (a cache entry cannot be overwritten).
+      - name: Emulator and build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/strata-build/cache
+          key: scen-${{ matrix.compiler }}-${{ steps.pins.outputs.emulator }}-${{ steps.pins.outputs.enaga }}-${{ github.run_id }}
+          restore-keys: |
+            scen-${{ matrix.compiler }}-${{ steps.pins.outputs.emulator }}-${{ steps.pins.outputs.enaga }}-
+
+      # Every restored file gets an old access time, so the save below can drop what this run did
+      # not read: without that the cache grows by an app version's blocks (about 100 MB) a merge.
+      - name: Mark the restored cache
+        run: |
+          mkdir -p ~/strata-build/cache
+          find ~/strata-build/cache -type f -exec touch -a -d 2000-01-01 {} +
+          touch -d "$(date -d '-1 minute')" "$RUNNER_TEMP/started"
+
+      - name: Run
+        run: tools/scenarios.sh -j "$(nproc)" --shard "${{ matrix.shard }}" ${{ needs.plan.outputs.names }}
+
+      - name: Logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scenario-logs-${{ strategy.job-index }}
+          path: ~/strata-build/par/*/scenario_*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Drop what this run did not read (main)
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          find ~/strata-build/cache -type f ! -anewer "$RUNNER_TEMP/started" -delete
+          du -sh ~/strata-build/cache
+
+      - name: Save the cache (main)
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/strata-build/cache
+          key: scen-${{ matrix.compiler }}-${{ steps.pins.outputs.emulator }}-${{ steps.pins.outputs.enaga }}-${{ github.run_id }}-${{ strategy.job-index }}
+
+  # One check to require, whatever the shard count: green when every shard passed or none ran.
+  result:
+    name: Scenarios
+    needs: [plan, scenarios]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: |
+          echo "plan: ${{ needs.plan.result }}, scenarios: ${{ needs.scenarios.result }}"
+          [ "${{ needs.plan.result }}" = "success" ] || exit 1
+          case "${{ needs.scenarios.result }}" in success|skipped) ;; *) exit 1 ;; esac

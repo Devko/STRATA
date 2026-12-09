@@ -53,8 +53,9 @@
   section (or on the end of an existing one); older files must open and sound as before.
 - Hot inner loops go in *.ti.c files: plain C, branch-free (use ?:), building with both GCC
   and TI cl6x. cl6x is worth about 1.7x on STRATA's scenarios and the 60% target depends on
-  it. cl6x runs only on Roland's PC, so cloud load figures are GCC-only. A cl6x miscompile
-  stays out, even if it sounds fine.
+  it. cl6x runs on Roland's PC and in CI (the Scenarios workflow), not in a cloud session, so a
+  cloud session's own load figures are GCC-only. A cl6x miscompile stays out, even if it sounds
+  fine.
 - build_app.py compiles one flat folder with one include path. Every filename must be
   unique across core/, dsp/ and app/, and includes are bare ("pattern.hpp").
   tools/build.sh and tools/check_rules.sh enforce it; do not work around it.
@@ -68,19 +69,21 @@ Roland's PC, from `-j 8` down to `-j 2` with one emulator slot; docs/BUDGET.md, 
 
 1. `make -C host build -j8 && make -C host test` (shards on every core by default; `JOBS=1` runs
    one process), and `make -C host warn -j8` before pushing C++.
-2. `tools/scenarios.sh --changed`, with cl6x: the scenarios that name a changed file, the load
-   set after a DSP change, and a smoke set (boot, the factory beat, the worst load, the live
-   screens). `tools/scenario_pick.py --why FILE...` shows why each is picked. Add your new or
-   changed scenario's file to the commit and it is picked too. Each peak load is checked
-   against its baseline in tests/load_baselines.txt: a rise of more than 1 point fails. For a
-   deliberate rise, `tools/scenarios.sh --accept` takes the last run's figures (no rerun); commit
-   the file with the change.
-3. After a DSP change, `ENAGA_TI_CGT=none ENAGA_BUILD=$HOME/strata-build-<name>-gcc
-   tools/scenarios.sh --changed` as well, for the GCC-only column in docs/BUDGET.md.
+2. The scenarios run by themselves in CI on every push to a PR (the Scenarios workflow), with
+   cl6x and GCC-only, sharded over GitHub's runners: what `tools/scenarios.sh --changed` picks,
+   the scenarios that name a changed file, the load set after a DSP change, and a smoke set
+   (boot, the factory beat, the worst load, the live screens). `tools/scenario_pick.py --why
+   FILE...` shows why each is picked. Add your new or changed scenario's file to the commit and
+   it is picked too. Read the **Scenarios** check; do not run them in a cloud session or on
+   Roland's PC for a PR. Each peak load is checked against its baseline in
+   tests/load_baselines.txt: a rise of more than 1 point fails. cl6x keeps the 60% line;
+   GCC-only, only the baseline guards load. For a deliberate rise, take the new figures from the
+   failing job's log into tests/load_baselines.txt (`tools/load_baseline.py update LABEL FILE`)
+   and commit the file with the change.
 
-The full pass, `tools/scenarios.sh` with both compilers, is not per PR: it runs on `main` after a
-batch of merges, before a card goes to the unit and before a release, from the thread doing that,
-and is logged in docs/SCENARIO_LOG.md. A change to the harness itself (tools/env.sh, build.sh,
+The full pass, both compilers, runs in CI after every push to `main`. A full pass logged in
+docs/SCENARIO_LOG.md (before a card goes to the unit and before a release) is CI's run on that
+commit. A change to the harness itself (tools/env.sh, build.sh,
 enaga_cached.py, emu_drive.py, scenarios.sh, Enaga) makes `--changed` pick every scenario.
 
 Scenarios queue for machine-wide emulator slots (`STRATA_EMU_SLOTS`, default seven of every eight cores),
