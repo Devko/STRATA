@@ -3961,18 +3961,6 @@ that lists the sample packs, and a card without `/SAMPLES/STRATA` (move it off f
 - ADD SAMPLES again: `SAMPLES ALL THERE`. Delete one WAV on a computer, then again: `ADDED 1 200
   THERE`. Move the PACKS folder off, then again: `NO SAMPLE PACK`. `____`
 
-**W140. Enaga's load figures: the average, CLICKS and OVER (5 min).** A cl6x build from `main`
-on Enaga 0.6.0.
-- A01, PLAY: the top line's `%` holds still enough to read (it is Enaga's average over about
-  0.34 s), and sits near the STATUS page's average for the same beat (F1 + POWER while it
-  plays). Top line / STATUS: `____ %` / `____ %`. `____`
-- SETUP (PROJECT, screen key RIGHT three times): `CLICKS 0` dim beside `OK TWICE: BENCH`, with
-  `MAX` above. Two minutes of A01: still `CLICKS 0`. `____`
-- Force a click: four POLY tracks holding MIN11 chords, GRAIN at high DEN and SIZ, HALL and LONG
-  thrown on, until the sound crackles. CLICKS counts up and lights; the bottom line shows `GUARD`
-  at the first click even when the top line reads under 90%. STOP, PLAY: `CLICKS 0` again.
-  Clicks seen / highest GUARD: `____` / `____`. `____`
-- BENCH (W137): `BENCH.TXT`'s header ends `GUARD  OVER`, and every case's OVER reads 0. `____`
 **W140. Profiling on the unit (5 min, needs the PC).** Enaga 0.6.0 firmware, USB to the PC,
 nothing else on the unit's second MIDI port. In WSL, in the worktree: `tools/profile_unit.sh
 --build --label A01`.
@@ -3985,3 +3973,16 @@ nothing else on the unit's second MIDI port. In WSL, in the worktree: `tools/pro
 - Switch off and on (the card's installed STRATA comes back), PLAY, run `tools/profile_unit.sh`
   with no options: it stops with `the unit's STRATA is not the build in app.elf` and samples
   nothing (unless the card holds this very build). `____`
+
+**W141. Enaga's load figures: the average, CLICKS and OVER (5 min).** A cl6x build from `main`
+on Enaga 0.6.0.
+- A01, PLAY: the top line's `%` holds still enough to read (it is Enaga's average over about
+  0.34 s), and sits near the STATUS page's average for the same beat (F1 + POWER while it
+  plays). Top line / STATUS: `____ %` / `____ %`. `____`
+- SETUP (PROJECT, screen key RIGHT three times): `CLICKS 0` dim beside `OK TWICE: BENCH`, with
+  `MAX` above. Two minutes of A01: still `CLICKS 0`. `____`
+- Force a click: four POLY tracks holding MIN11 chords, GRAIN at high DEN and SIZ, HALL and LONG
+  thrown on, until the sound crackles. CLICKS counts up and lights; the bottom line shows `GUARD`
+  at the first click even when the top line reads under 90%. STOP, PLAY: `CLICKS 0` again.
+  Clicks seen / highest GUARD: `____` / `____`. `____`
+- BENCH (W137): `BENCH.TXT`'s header ends `GUARD  OVER`, and every case's OVER reads 0. `____`
