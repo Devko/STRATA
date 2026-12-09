@@ -124,8 +124,19 @@ logs `scr <MODE> <PAGE>` on each screen change for this, and `notice_logged` put
 log; on the unit the first tells "wedged" from "on a page I did not expect". Enaga's log ring
 keeps 32 lines and emulate.py reports 16, but `tools/enaga_cached.py` reads the ring after every
 1 M-cycle slice, so a scenario's report holds every line since boot (`log_lost` counts any a
-slice overran). Its turns hold each encoder phase until Enaga's decoder has seen it, so a slow
-main-loop pass no longer drops detents. Menus are walked by row name (`tools/menu_rows.py`).
+slice overran). Menus are walked by row name (`tools/menu_rows.py`).
+
+Scenarios give their inputs in cycles, but the app gets them in audio blocks
+(`enaga_cached.wrap_block_inputs`, on Enaga 0.6.0's key sampler and encoder counts): each key and
+each detent is held back to the next audio interrupt, and the key sampler's clock is moved back so
+the main-loop pass after that interrupt hands it to the app. A press timed in cycles otherwise
+waited for the next 6 ms key sample, which falls at a different point in a GCC and a cl6x build,
+so the same scenario started PLAY a block or more apart on the two compilers and its peaks moved
+with the phase, not the cost. The run still takes exactly its cycles; an input lands at most one
+block (1.33 ms) later than its cycle. A turn is one detent every 12 ms, each at a block boundary.
+The first key waits for `READY_FLOOR` (400 M cycles) plus 20 M, not for this build's own
+"strata ready", so both compilers start from one cycle; boot past the floor is said on stderr.
+`STRATA_BLOCK_INPUTS=off` gives the old cycle-timed inputs, for comparing.
 
 ### 3. Why the unit may read higher than the emulator
 
