@@ -3948,18 +3948,6 @@ edit not saved yet (note which).
   its SECTION view, make entry 1's pattern the playing one, turn CHAIN on, SAVE, reopen it. PLAY:
   ENERGY reads +40 from the first bar, not only when the chain comes round again. `____`
 
-**W140. Enaga's load figures: the average, CLICKS and OVER (5 min).** A cl6x build from `main`
-on Enaga 0.6.0.
-- A01, PLAY: the top line's `%` holds still enough to read (it is Enaga's average over about
-  0.34 s), and sits near the STATUS page's average for the same beat (F1 + POWER while it
-  plays). Top line / STATUS: `____ %` / `____ %`. `____`
-- SETUP (PROJECT, screen key RIGHT three times): `CLICKS 0` dim beside `OK TWICE: BENCH`, with
-  `MAX` above. Two minutes of A01: still `CLICKS 0`. `____`
-- Force a click: four POLY tracks holding MIN11 chords, GRAIN at high DEN and SIZ, HALL and LONG
-  thrown on, until the sound crackles. CLICKS counts up and lights; the bottom line shows `GUARD`
-  at the first click even when the top line reads under 90%. STOP, PLAY: `CLICKS 0` again.
-  Clicks seen / highest GUARD: `____` / `____`. `____`
-- BENCH (W137): `BENCH.TXT`'s header ends `GUARD  OVER`, and every case's OVER reads 0. `____`
 **W139. ADD SAMPLES from the Apps page (5 min).** Enaga 0.6.0 on the unit, a release of STRATA
 that lists the sample packs, and a card without `/SAMPLES/STRATA` (move it off first).
 - Install STRATA from [Enaga's Apps page](https://seawaffle.github.io/enaga/apps/) (Chrome or Edge,
@@ -3972,3 +3960,16 @@ that lists the sample packs, and a card without `/SAMPLES/STRATA` (move it off f
   LEADS, PERC; audition a kick and a chord: they play. `____`
 - ADD SAMPLES again: `SAMPLES ALL THERE`. Delete one WAV on a computer, then again: `ADDED 1 200
   THERE`. Move the PACKS folder off, then again: `NO SAMPLE PACK`. `____`
+
+**W140. Enaga's load figures: the average, CLICKS and OVER (5 min).** A cl6x build from `main`
+on Enaga 0.6.0.
+- A01, PLAY: the top line's `%` holds still enough to read (it is Enaga's average over about
+  0.34 s), and sits near the STATUS page's average for the same beat (F1 + POWER while it
+  plays). Top line / STATUS: `____ %` / `____ %`. `____`
+- SETUP (PROJECT, screen key RIGHT three times): `CLICKS 0` dim beside `OK TWICE: BENCH`, with
+  `MAX` above. Two minutes of A01: still `CLICKS 0`. `____`
+- Force a click: four POLY tracks holding MIN11 chords, GRAIN at high DEN and SIZ, HALL and LONG
+  thrown on, until the sound crackles. CLICKS counts up and lights; the bottom line shows `GUARD`
+  at the first click even when the top line reads under 90%. STOP, PLAY: `CLICKS 0` again.
+  Clicks seen / highest GUARD: `____` / `____`. `____`
+- BENCH (W137): `BENCH.TXT`'s header ends `GUARD  OVER`, and every case's OVER reads 0. `____`
