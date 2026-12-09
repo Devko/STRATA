@@ -20,7 +20,9 @@
 //   tail from ringing metallic. SHM feeds the tail back in an octave up, through a two-grain pitch
 //   shifter, for the rising shimmer of ambient pads.
 //
-// Hot loops in ambientloops.ti.c. Both allocate in init() only.
+// Hot loops in ambientloops.ti.c. Both allocate in init() only, and every ring holds 16-bit
+// samples (ringcodec.h): half the memory traffic of float on the unit, where these lines cost
+// more as cache misses than as arithmetic.
 #pragma once
 
 #include <cstddef>

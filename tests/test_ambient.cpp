@@ -365,7 +365,7 @@ TEST(ambient_hall_reports_the_bytes_it_took) {
     const HallReverb &h = hall(1.0f, 0.5f, 1.0f, 0.0f, 0.0f);
     const std::size_t want = (std::size_t(STRATA_HALL_LINES) * STRATA_HALL_STRIDE +
                               std::size_t(STRATA_HALL_DIFFUSERS) * STRATA_HALL_DIFFUSER_RING +
-                              STRATA_SHIMMER_RING) * sizeof(float);
+                              STRATA_SHIMMER_RING) * sizeof(strata_ring16);
     CHECK(h.bytes() == want);
 }
 

@@ -608,7 +608,7 @@ void Mixer::init(float sample_rate) {
     // Two delay times: with ping-pong the echoes swap sides each pass and repeat every second.
     freeze_.init(sample_rate, 2.0f * kMaxDelaySeconds);
     reverb_.init(sample_rate);
-    // The ambient modes' own lines (dsp/ambient.hpp): 4.4 MiB for 12 s of stereo, 0.55 MiB of hall.
+    // The ambient modes' own lines (dsp/ambient.hpp), 16-bit: 2.2 MiB for 12 s of stereo, 0.3 MiB of hall.
     long_delay_.init(sample_rate);
     hall_.init(sample_rate);
     // The chorus's line: 21 ms of the mono feed, 1024 floats.

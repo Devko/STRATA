@@ -41,10 +41,11 @@ void renormalise(float &s, float &c) {
 // second (K-weighted, a pink burst, DEC 1.5 to 10 s). This takes it out, within 0.5 dB.
 float hall_level(float d) { return ed::exp2(-0.449f * d * d * d); }
 
-float *zeroed(std::size_t count) {
-    float *p = new float[count];
+// A ring of 16-bit samples (ringcodec.h), all zero.
+strata_ring16 *zeroed(std::size_t count) {
+    strata_ring16 *p = new strata_ring16[count];
     if (p == nullptr) return nullptr;
-    for (std::size_t i = 0; i < count; i++) p[i] = 0.0f;
+    for (std::size_t i = 0; i < count; i++) p[i] = 0;
     return p;
 }
 
@@ -85,7 +86,7 @@ bool LongDelay::init(float sample_rate) {
     state_.right = zeroed(std::size_t(size));
     state_.diffuse = zeroed(diffuse);
     if (state_.left == nullptr || state_.right == nullptr || state_.diffuse == nullptr) return false;
-    bytes_ = (2 * std::size_t(size) + diffuse) * sizeof(float);
+    bytes_ = (2 * std::size_t(size) + diffuse) * sizeof(strata_ring16);
     state_.size = size;
     state_.lfo_s = 0.0f;
     state_.lfo_c = 1.0f;
@@ -160,7 +161,7 @@ bool HallReverb::init(float sample_rate) {
     if (state_.lines == nullptr || state_.diffuse == nullptr || state_.shimmer == nullptr) {
         return false;
     }
-    bytes_ = (lines + diffuse + STRATA_SHIMMER_RING) * sizeof(float);
+    bytes_ = (lines + diffuse + STRATA_SHIMMER_RING) * sizeof(strata_ring16);
     state_.lfo_s = 0.0f;
     state_.lfo_c = 1.0f;
     for (int j = 0; j < STRATA_HALL_DIFFUSERS; j++) block_.diffuse_len[j] = kHallDiffuse[j];

@@ -27,9 +27,9 @@ void strata_long_delay_process(strata_long_delay *restrict d,
                                const strata_long_delay_block *restrict b,
                                const float *restrict in, float *restrict out_l,
                                float *restrict out_r, int n) {
-    float *restrict left = d->left;
-    float *restrict right = d->right;
-    float *restrict diffuse = d->diffuse;
+    strata_ring16 *restrict left = d->left;
+    strata_ring16 *restrict right = d->right;
+    strata_ring16 *restrict diffuse = d->diffuse;
     const int size = d->size;
     int w = d->write, dw = d->diffuse_write;
     int whole = d->delay_whole;
@@ -47,14 +47,14 @@ void strata_long_delay_process(strata_long_delay *restrict d,
     const int l2 = b->diffuse_len[2], l3 = b->diffuse_len[3];
     const int r0 = b->diffuse_len[4], r1 = b->diffuse_len[5];
     const int r2 = b->diffuse_len[6], r3 = b->diffuse_len[7];
-    float *restrict ring_l0 = diffuse + 0 * STRATA_LONG_DIFFUSER_RING;
-    float *restrict ring_l1 = diffuse + 1 * STRATA_LONG_DIFFUSER_RING;
-    float *restrict ring_l2 = diffuse + 2 * STRATA_LONG_DIFFUSER_RING;
-    float *restrict ring_l3 = diffuse + 3 * STRATA_LONG_DIFFUSER_RING;
-    float *restrict ring_r0 = diffuse + 4 * STRATA_LONG_DIFFUSER_RING;
-    float *restrict ring_r1 = diffuse + 5 * STRATA_LONG_DIFFUSER_RING;
-    float *restrict ring_r2 = diffuse + 6 * STRATA_LONG_DIFFUSER_RING;
-    float *restrict ring_r3 = diffuse + 7 * STRATA_LONG_DIFFUSER_RING;
+    strata_ring16 *restrict ring_l0 = diffuse + 0 * STRATA_LONG_DIFFUSER_RING;
+    strata_ring16 *restrict ring_l1 = diffuse + 1 * STRATA_LONG_DIFFUSER_RING;
+    strata_ring16 *restrict ring_l2 = diffuse + 2 * STRATA_LONG_DIFFUSER_RING;
+    strata_ring16 *restrict ring_l3 = diffuse + 3 * STRATA_LONG_DIFFUSER_RING;
+    strata_ring16 *restrict ring_r0 = diffuse + 4 * STRATA_LONG_DIFFUSER_RING;
+    strata_ring16 *restrict ring_r1 = diffuse + 5 * STRATA_LONG_DIFFUSER_RING;
+    strata_ring16 *restrict ring_r2 = diffuse + 6 * STRATA_LONG_DIFFUSER_RING;
+    strata_ring16 *restrict ring_r3 = diffuse + 7 * STRATA_LONG_DIFFUSER_RING;
     const int reach = (whole < target ? whole : target) - 1;
     const int chunk = reach < 1 ? 1 : (reach < LONG_CHUNK ? reach : LONG_CHUNK);
     float yl[LONG_CHUNK], yr[LONG_CHUNK], xl[LONG_CHUNK], xr[LONG_CHUNK];
@@ -113,8 +113,10 @@ void strata_long_delay_process(strata_long_delay *restrict d,
             bl = bl < 0 ? bl + size : bl;
             int br = ar - 1;
             br = br < 0 ? br + size : br;
-            const float ya = left[al] + (left[bl] - left[al]) * fl[i];
-            const float yb = right[ar] + (right[br] - right[ar]) * fr[i];
+            const float la = strata_echo_get(left[al]), lb = strata_echo_get(left[bl]);
+            const float ra = strata_echo_get(right[ar]), rb = strata_echo_get(right[br]);
+            const float ya = la + (lb - la) * fl[i];
+            const float yb = ra + (rb - ra) * fr[i];
             yl[i] = ya;
             yr[i] = yb;
             out_l[base + i] += level * ya;
@@ -148,16 +150,16 @@ void strata_long_delay_process(strata_long_delay *restrict d,
         wi = w;
         for (i = 0; i < m; i++) {
             const int di = (dw + i) & LONG_MASK;
-            zl0[i] = ring_l0[(di - l0) & LONG_MASK];
-            zl1[i] = ring_l1[(di - l1) & LONG_MASK];
-            zl2[i] = ring_l2[(di - l2) & LONG_MASK];
-            zl3[i] = ring_l3[(di - l3) & LONG_MASK];
-            zr0[i] = ring_r0[(di - r0) & LONG_MASK];
-            zr1[i] = ring_r1[(di - r1) & LONG_MASK];
-            zr2[i] = ring_r2[(di - r2) & LONG_MASK];
-            zr3[i] = ring_r3[(di - r3) & LONG_MASK];
-            head_l[i] = left[wi];
-            head_r[i] = right[wi];
+            zl0[i] = strata_echo_get(ring_l0[(di - l0) & LONG_MASK]);
+            zl1[i] = strata_echo_get(ring_l1[(di - l1) & LONG_MASK]);
+            zl2[i] = strata_echo_get(ring_l2[(di - l2) & LONG_MASK]);
+            zl3[i] = strata_echo_get(ring_l3[(di - l3) & LONG_MASK]);
+            zr0[i] = strata_echo_get(ring_r0[(di - r0) & LONG_MASK]);
+            zr1[i] = strata_echo_get(ring_r1[(di - r1) & LONG_MASK]);
+            zr2[i] = strata_echo_get(ring_r2[(di - r2) & LONG_MASK]);
+            zr3[i] = strata_echo_get(ring_r3[(di - r3) & LONG_MASK]);
+            head_l[i] = strata_echo_get(left[wi]);
+            head_r[i] = strata_echo_get(right[wi]);
             wi++;
             wi = wi >= size ? 0 : wi;
         }
@@ -173,36 +175,36 @@ void strata_long_delay_process(strata_long_delay *restrict d,
             float a = xl[i], e = xr[i], v, u;
             v = a - g * zl0[i];
             u = e - g * zr0[i];
-            ring_l0[di] = v;
-            ring_r0[di] = u;
+            ring_l0[di] = strata_echo_put(v);
+            ring_r0[di] = strata_echo_put(u);
             a = g * v + zl0[i];
             e = g * u + zr0[i];
             v = a - g * zl1[i];
             u = e - g * zr1[i];
-            ring_l1[di] = v;
-            ring_r1[di] = u;
+            ring_l1[di] = strata_echo_put(v);
+            ring_r1[di] = strata_echo_put(u);
             a = g * v + zl1[i];
             e = g * u + zr1[i];
             v = a - g * zl2[i];
             u = e - g * zr2[i];
-            ring_l2[di] = v;
-            ring_r2[di] = u;
+            ring_l2[di] = strata_echo_put(v);
+            ring_r2[di] = strata_echo_put(u);
             a = g * v + zl2[i];
             e = g * u + zr2[i];
             v = a - g * zl3[i];
             u = e - g * zr3[i];
-            ring_l3[di] = v;
-            ring_r3[di] = u;
+            ring_l3[di] = strata_echo_put(v);
+            ring_r3[di] = strata_echo_put(u);
             a = g * v + zl3[i];
             e = g * u + zr3[i];
 
             const float feed = in[base + i] * input;
             int ahead = w + STRATA_LONG_AHEAD;
             ahead = ahead >= size ? ahead - size : ahead;
-            left[w] = head_l[i] + a;
-            right[w] = head_r[i] + e;
-            left[ahead] = feed;
-            right[ahead] = straight * feed;
+            left[w] = strata_echo_put(head_l[i] + a);
+            right[w] = strata_echo_put(head_r[i] + e);
+            left[ahead] = strata_echo_put(feed);
+            right[ahead] = strata_echo_put(straight * feed);
             input += input_step;
             w++;
             w = w >= size ? 0 : w;
@@ -239,13 +241,14 @@ void strata_long_delay_process(strata_long_delay *restrict d,
  * corner (ambientloops.h). */
 #define HALL_LINE(j, sweep)                                                                       \
     do {                                                                                          \
-        const float *restrict ring = lines + (j) * STRATA_HALL_STRIDE;                           \
+        const strata_ring16 *restrict ring = lines + (j) * STRATA_HALL_STRIDE;                   \
         const float l = length##j + mod * (1.0f + (sweep));                                       \
         const int whole = (int)l;                                                                 \
         const float frac = l - (float)whole;                                                      \
         const int a = (wi - whole) & HALL_MASK;                                                   \
         const int bb = (a - 1) & HALL_MASK;                                                       \
-        const float y = ring[a] + (ring[bb] - ring[a]) * frac;                                    \
+        const float ya = strata_ring_get(ring[a]), yb = strata_ring_get(ring[bb]);               \
+        const float y = ya + (yb - ya) * frac;                                                    \
         damp##j += damping * (y - damp##j);                                                       \
         r##j[i] = damp##j * gain##j + y * hi##j;                                                  \
         length##j += step##j;                                                                     \
@@ -254,9 +257,9 @@ void strata_long_delay_process(strata_long_delay *restrict d,
 void strata_hall_passes(strata_hall *restrict h, const strata_hall_block *restrict b,
                         const float *restrict in, float *restrict out_l, float *restrict out_r,
                         int n) {
-    float *restrict lines = h->lines;
-    float *restrict diffuse = h->diffuse;
-    float *restrict shimmer = h->shimmer;
+    strata_ring16 *restrict lines = h->lines;
+    strata_ring16 *restrict diffuse = h->diffuse;
+    strata_ring16 *restrict shimmer = h->shimmer;
     int w = h->write;
     float s = h->lfo_s, c = h->lfo_c;
     float phase = h->shimmer_phase, shimmer_out = h->shimmer_out;
@@ -280,10 +283,10 @@ void strata_hall_passes(strata_hall *restrict h, const strata_hall_block *restri
     const float step6 = b->length_step[6], step7 = b->length_step[7];
     const int len0 = b->diffuse_len[0], len1 = b->diffuse_len[1];
     const int len2 = b->diffuse_len[2], len3 = b->diffuse_len[3];
-    float *restrict ring0 = diffuse + 0 * STRATA_HALL_DIFFUSER_RING;
-    float *restrict ring1 = diffuse + 1 * STRATA_HALL_DIFFUSER_RING;
-    float *restrict ring2 = diffuse + 2 * STRATA_HALL_DIFFUSER_RING;
-    float *restrict ring3 = diffuse + 3 * STRATA_HALL_DIFFUSER_RING;
+    strata_ring16 *restrict ring0 = diffuse + 0 * STRATA_HALL_DIFFUSER_RING;
+    strata_ring16 *restrict ring1 = diffuse + 1 * STRATA_HALL_DIFFUSER_RING;
+    strata_ring16 *restrict ring2 = diffuse + 2 * STRATA_HALL_DIFFUSER_RING;
+    strata_ring16 *restrict ring3 = diffuse + 3 * STRATA_HALL_DIFFUSER_RING;
     float sn[HALL_CHUNK], cs[HALL_CHUNK];
     float r0[HALL_CHUNK], r1[HALL_CHUNK], r2[HALL_CHUNK], r3[HALL_CHUNK];
     float r4[HALL_CHUNK], r5[HALL_CHUNK], r6[HALL_CHUNK], r7[HALL_CHUNK];
@@ -346,7 +349,7 @@ void strata_hall_passes(strata_hall *restrict h, const strata_hall_block *restri
             r6[i] = (u2 - u6) * norm;
             r7[i] = (u3 - u7) * norm;
 
-            shimmer[(w + i) & SHIMMER_MASK] = (wet_l + wet_r) * 0.5f;
+            shimmer[(w + i) & SHIMMER_MASK] = strata_ring_put((wet_l + wet_r) * 0.5f);
         }
 
         /* The shimmer: the tail an octave up, as two grains a half turn apart whose read heads
@@ -354,7 +357,15 @@ void strata_hall_passes(strata_hall *restrict h, const strata_hall_block *restri
          * shifted[i] is what goes into frame i: the last frame's shifter output. Loads only.
          * The input's tone rides here: its recurrence overlaps the phase's. */
         shifted[0] = shimmer_out;
-        for (i = 0; i < m; i++) {
+        if (shimmer_amount == 0.0f) {
+            /* No shimmer: the shifter is not read, its output and phase hold (and so do the
+             * frame loop's). Its ring is still written above, so turning SHM up finds a tail. */
+            for (i = 0; i < m; i++) {
+                tone_y = tone_keep * tone_y + tone * in[base + i];
+                toned[i] = tone_y;
+                shifted[i + 1] = shimmer_out;
+            }
+        } else for (i = 0; i < m; i++) {
             tone_y = tone_keep * tone_y + tone * in[base + i];
             toned[i] = tone_y;
             wi = w + i;
@@ -366,8 +377,10 @@ void strata_hall_passes(strata_hall *restrict h, const strata_hall_block *restri
             const float f1 = d1 - (float)w1, f2 = d2 - (float)w2;
             const int a1 = (wi - w1) & SHIMMER_MASK, b1 = (a1 - 1) & SHIMMER_MASK;
             const int a2 = (wi - w2) & SHIMMER_MASK, b2 = (a2 - 1) & SHIMMER_MASK;
-            const float y1 = shimmer[a1] + (shimmer[b1] - shimmer[a1]) * f1;
-            const float y2 = shimmer[a2] + (shimmer[b2] - shimmer[a2]) * f2;
+            const float s1a = strata_ring_get(shimmer[a1]), s1b = strata_ring_get(shimmer[b1]);
+            const float s2a = strata_ring_get(shimmer[a2]), s2b = strata_ring_get(shimmer[b2]);
+            const float y1 = s1a + (s1b - s1a) * f1;
+            const float y2 = s2a + (s2b - s2a) * f2;
             const float e1 = 2.0f * phase - 1.0f, e2 = 2.0f * p2 - 1.0f;
             const float g1 = 1.0f - (e1 < 0.0f ? -e1 : e1);
             const float g2 = 1.0f - (e2 < 0.0f ? -e2 : e2);
@@ -381,10 +394,10 @@ void strata_hall_passes(strata_hall *restrict h, const strata_hall_block *restri
         /* What the input all-passes will read, from slots no store in this chunk touches. */
         for (i = 0; i < m; i++) {
             wi = w + i;
-            z0[i] = ring0[(wi - len0) & HALL_DIFFUSER_MASK];
-            z1[i] = ring1[(wi - len1) & HALL_DIFFUSER_MASK];
-            z2[i] = ring2[(wi - len2) & HALL_DIFFUSER_MASK];
-            z3[i] = ring3[(wi - len3) & HALL_DIFFUSER_MASK];
+            z0[i] = strata_ring_get(ring0[(wi - len0) & HALL_DIFFUSER_MASK]);
+            z1[i] = strata_ring_get(ring1[(wi - len1) & HALL_DIFFUSER_MASK]);
+            z2[i] = strata_ring_get(ring2[(wi - len2) & HALL_DIFFUSER_MASK]);
+            z3[i] = strata_ring_get(ring3[(wi - len3) & HALL_DIFFUSER_MASK]);
         }
 
         /* The input, with the shifted tail of the last frame, through four all-passes, then back
@@ -395,25 +408,25 @@ void strata_hall_passes(strata_hall *restrict h, const strata_hall_block *restri
             wi = (w + i) & HALL_MASK;
             float x = toned[i] + shimmer_amount * shifted[i], v;
             v = x - g * z0[i];
-            ring0[di] = v;
+            ring0[di] = strata_ring_put(v);
             x = g * v + z0[i];
             v = x - g * z1[i];
-            ring1[di] = v;
+            ring1[di] = strata_ring_put(v);
             x = g * v + z1[i];
             v = x - g * z2[i];
-            ring2[di] = v;
+            ring2[di] = strata_ring_put(v);
             x = g * v + z2[i];
             v = x - g * z3[i];
-            ring3[di] = v;
+            ring3[di] = strata_ring_put(v);
             x = g * v + z3[i];
-            lines[0 * STRATA_HALL_STRIDE + wi] = r0[i] + x;
-            lines[1 * STRATA_HALL_STRIDE + wi] = r1[i] - x;
-            lines[2 * STRATA_HALL_STRIDE + wi] = r2[i] + x;
-            lines[3 * STRATA_HALL_STRIDE + wi] = r3[i] - x;
-            lines[4 * STRATA_HALL_STRIDE + wi] = r4[i] + x;
-            lines[5 * STRATA_HALL_STRIDE + wi] = r5[i] - x;
-            lines[6 * STRATA_HALL_STRIDE + wi] = r6[i] + x;
-            lines[7 * STRATA_HALL_STRIDE + wi] = r7[i] - x;
+            lines[0 * STRATA_HALL_STRIDE + wi] = strata_ring_put(r0[i] + x);
+            lines[1 * STRATA_HALL_STRIDE + wi] = strata_ring_put(r1[i] - x);
+            lines[2 * STRATA_HALL_STRIDE + wi] = strata_ring_put(r2[i] + x);
+            lines[3 * STRATA_HALL_STRIDE + wi] = strata_ring_put(r3[i] - x);
+            lines[4 * STRATA_HALL_STRIDE + wi] = strata_ring_put(r4[i] + x);
+            lines[5 * STRATA_HALL_STRIDE + wi] = strata_ring_put(r5[i] - x);
+            lines[6 * STRATA_HALL_STRIDE + wi] = strata_ring_put(r6[i] + x);
+            lines[7 * STRATA_HALL_STRIDE + wi] = strata_ring_put(r7[i] - x);
         }
         w = (w + m) & HALL_MASK;
     }
@@ -447,9 +460,9 @@ void strata_hall_passes(strata_hall *restrict h, const strata_hall_block *restri
 void strata_hall_frames(strata_hall *restrict h, const strata_hall_block *restrict b,
                         const float *restrict in, float *restrict out_l, float *restrict out_r,
                         int n) {
-    float *restrict lines = h->lines;
-    float *restrict diffuse = h->diffuse;
-    float *restrict shimmer = h->shimmer;
+    strata_ring16 *restrict lines = h->lines;
+    strata_ring16 *restrict diffuse = h->diffuse;
+    strata_ring16 *restrict shimmer = h->shimmer;
     int w = h->write;
     float s = h->lfo_s, c = h->lfo_c;
     float phase = h->shimmer_phase, shimmer_out = h->shimmer_out;
@@ -464,10 +477,10 @@ void strata_hall_frames(strata_hall *restrict h, const strata_hall_block *restri
         h->tone_y = b->tone_keep * h->tone_y + b->tone * in[i];
         float x = h->tone_y + shimmer_amount * shimmer_out;
         for (j = 0; j < STRATA_HALL_DIFFUSERS; j++) {
-            float *restrict ring = diffuse + j * STRATA_HALL_DIFFUSER_RING;
-            const float z = ring[(w - b->diffuse_len[j]) & HALL_DIFFUSER_MASK];
+            strata_ring16 *restrict ring = diffuse + j * STRATA_HALL_DIFFUSER_RING;
+            const float z = strata_ring_get(ring[(w - b->diffuse_len[j]) & HALL_DIFFUSER_MASK]);
             const float v = x - g * z;
-            ring[w & HALL_DIFFUSER_MASK] = v;
+            ring[w & HALL_DIFFUSER_MASK] = strata_ring_put(v);
             x = g * v + z;
         }
 
@@ -481,13 +494,14 @@ void strata_hall_frames(strata_hall *restrict h, const strata_hall_block *restri
         /* Read each line at its (gliding, modulated) length, damp it, and take its loss. */
         float r[STRATA_HALL_LINES];
         for (j = 0; j < STRATA_HALL_LINES; j++) {
-            const float *restrict ring = lines + j * STRATA_HALL_STRIDE;
+            const strata_ring16 *restrict ring = lines + j * STRATA_HALL_STRIDE;
             const float len = h->length[j] + mod * (1.0f + sweep[j & 3]);
             const int whole = (int)len;
             const float frac = len - (float)whole;
             const int a = (w - whole) & HALL_MASK;
             const int bb = (a - 1) & HALL_MASK;
-            const float y = ring[a] + (ring[bb] - ring[a]) * frac;
+            const float ya = strata_ring_get(ring[a]), yb = strata_ring_get(ring[bb]);
+            const float y = ya + (yb - ya) * frac;
             h->damp[j] += damping * (y - h->damp[j]);
             r[j] = h->damp[j] * b->gain[j] + y * b->gain_hi[j];
             h->length[j] += b->length_step[j];
@@ -518,13 +532,18 @@ void strata_hall_frames(strata_hall *restrict h, const strata_hall_block *restri
         /* Back in, with the input on every line, alternating sign so the lines start apart. */
         for (j = 0; j < STRATA_HALL_LINES; j++) {
             const float sign = (j & 1) ? -1.0f : 1.0f;
-            lines[j * STRATA_HALL_STRIDE + (w & HALL_MASK)] = m[j] + sign * x;
+            lines[j * STRATA_HALL_STRIDE + (w & HALL_MASK)] = strata_ring_put(m[j] + sign * x);
         }
 
         /* The shimmer: the tail an octave up, as two grains a half turn apart whose read heads
          * move at twice the write speed, each faded by a triangle so the two always sum to one. */
         const float mono = (wet_l + wet_r) * 0.5f;
-        shimmer[w & SHIMMER_MASK] = mono;
+        shimmer[w & SHIMMER_MASK] = strata_ring_put(mono);
+        if (shimmer_amount == 0.0f) {
+            /* No shimmer: the shifter is not read, its output and phase hold. */
+            w = (w + 1) & HALL_MASK;
+            continue;
+        }
         float p2 = phase + 0.5f;
         p2 = p2 >= 1.0f ? p2 - 1.0f : p2;
         const float d1 = 2.0f + STRATA_SHIMMER_WINDOW * (1.0f - phase);
@@ -533,8 +552,10 @@ void strata_hall_frames(strata_hall *restrict h, const strata_hall_block *restri
         const float f1 = d1 - (float)w1, f2 = d2 - (float)w2;
         const int a1 = (w - w1) & SHIMMER_MASK, b1 = (a1 - 1) & SHIMMER_MASK;
         const int a2 = (w - w2) & SHIMMER_MASK, b2 = (a2 - 1) & SHIMMER_MASK;
-        const float y1 = shimmer[a1] + (shimmer[b1] - shimmer[a1]) * f1;
-        const float y2 = shimmer[a2] + (shimmer[b2] - shimmer[a2]) * f2;
+        const float s1a = strata_ring_get(shimmer[a1]), s1b = strata_ring_get(shimmer[b1]);
+        const float s2a = strata_ring_get(shimmer[a2]), s2b = strata_ring_get(shimmer[b2]);
+        const float y1 = s1a + (s1b - s1a) * f1;
+        const float y2 = s2a + (s2b - s2a) * f2;
         const float e1 = 2.0f * phase - 1.0f, e2 = 2.0f * p2 - 1.0f;
         const float g1 = 1.0f - (e1 < 0.0f ? -e1 : e1);
         const float g2 = 1.0f - (e2 < 0.0f ? -e2 : e2);
