@@ -422,6 +422,10 @@
                 bench_bars_delta(delta);      // app/ui_bench.hpp
                 return;
             }
+            if (encoder == 2) {
+                l2hold_delta(delta);          // app/ui_project.hpp
+                return;
+            }
             if (encoder != 0) return;
             post_delta(Cmd::set_quantize, 0, 0, 0, delta * 5);
             notice("QUANTIZE");
