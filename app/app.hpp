@@ -678,6 +678,7 @@ public:
     }
 
     void on_card(bool usable) override {
+        sweeps_due_ = 2;                        // the next two update() passes sweep
         // Every file handle opened before a removal is already dead; Storage abandons whatever
         // was in flight and writes nothing until a card is back.
         storage_.on_card(usable);
@@ -1461,7 +1462,18 @@ private:
     uint32_t notice_screen_ = 0;    // screen_key() when the notice was said
     static constexpr uint32_t kWaveSliceMs = 2;   // the WAVE build's share of a pass (update)
     int waves_logged_ = 0;        // tables built, as last logged (update)
+    bool waves_building_ = true;  // step_waves had more to build when last asked (update)
     uint32_t last_ms_ = 0;
+    // update()'s sweep (app/ui_lights.hpp): every service, notice, log line and LED, on the pass
+    // after an input and otherwise every kSweepMs. The passes between do only what moves every
+    // pass while it runs (light_pass): a pass runs after every audio block, and the whole sweep
+    // there filled most of the caches between two blocks (docs/BUDGET.md, "The main loop").
+    static constexpr uint32_t kSweepMs = 4;
+    uint32_t last_sweep_ms_ = 0;
+    uint8_t sweeps_due_ = 2;      // sweeps still owed to an input: the next passes sweep
+    uint32_t ui_events_seen_ = 0; // Status::ui_events at the last sweep
+    bool sweep_was_busy_ = true;  // the last pass had something moving a step a pass
+    uint32_t sweeps_ = 0;         // sweeps so far, for tests/test_ui.cpp
     // The frame's meter: the held reading and when it was taken, and the limiter's last count.
     uint32_t meter_hold_ = 0;
     uint32_t meter_hold_ms_ = 0;

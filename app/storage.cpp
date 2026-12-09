@@ -1768,6 +1768,11 @@ bool Storage::quiet() const {
            !open_pending_ && !new_pending_ && sample_queue_ == 0 && !read_in_flight_;
 }
 
+bool Storage::needs_every_pass() const {
+    return !quiet() || backlog_n_ != 0 || audition_want_ || audition_state_ != AuditionState::idle ||
+           jam_state_ != JamState::idle || stems_state_ != JamState::idle || enaga::worker::running();
+}
+
 void Storage::begin_bench(bool from_autosave) {
     bench_dirty_[0] = project_dirty_;
     bench_dirty_[1] = kit_dirty_;

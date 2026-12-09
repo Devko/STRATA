@@ -8,6 +8,7 @@
     // --- input ------------------------------------------------------------
 
     void on_key(int key, bool down) override {
+        sweeps_due_ = 2;                        // the next two update() passes sweep
         // BENCH runs (app/ui_bench.hpp): CLR stops it, every other key says so.
         if (bench_takes_key(key, down)) return;
         // FUNC held on its own for a moment shows what FUNC does (draw_func_help). Any other

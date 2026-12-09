@@ -294,6 +294,11 @@ public:
 
     // Nothing queued or running: no job, no save, load or new project asked for, no sample read.
     bool quiet() const;
+    // Work that moves a step every main-loop pass: a job or a read, commands waiting for the ring,
+    // an audition, a jam, stems or the background job. App::update calls service() on every pass
+    // while this holds and otherwise on its sweep (every few milliseconds), where what was asked
+    // for starts and the streams are followed: nothing there waits on a deadline that short.
+    bool needs_every_pass() const;
     // Successful saves of either kind so far, and whether the last one was an autosave.
     uint32_t saves_done() const { return saves_done_; }
     bool last_save_auto() const { return last_save_auto_; }

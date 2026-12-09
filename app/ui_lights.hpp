@@ -26,6 +26,7 @@
     //   - program change on the user's MIDI CH: queues pattern 1-128 (A01-H16) in the queue
     //     mode the PROJECT page has set, as pressing it there would.
     void on_midi(const enaga::MidiMessage &message) override {
+        sweeps_due_ = 2;                        // the next two update() passes sweep
         const int channel = message.channel();
         const int track = channel < kTracks ? channel : selected_;
         switch (message.type()) {
@@ -378,6 +379,7 @@
     }
 
     void on_transport(int what, uint32_t position) override {
+        sweeps_due_ = 2;                        // the next two update() passes sweep
         // Under an external clock STRATA cannot start or stop anything; it follows. Enaga sends
         // this for every transport change whoever made it (docs/ENAGA_API.md), so a STOP from
         // MIDI or SYNC is followed exactly as F6 is: voices released and the sequencer reset,
@@ -425,10 +427,142 @@
 
     // --- LEDs -------------------------------------------------------------
 
+    // update(), every pass, light or sweep: a LEN key held with FUNC repeats. Late passes catch
+    // up one step at a time, never in a burst: a 900 ms stall in a save is one step, not eighteen.
+    void service_len_repeat(uint32_t ms) {
+        if (len_repeat_key_ >= 0 && int32_t(ms - len_repeat_due_ms_) >= 0) {
+            step_track_length(len_repeat_key_ == ENAGA_KEY_OCTAVE_LEFT ? -1 : +1);
+            len_repeat_due_ms_ = ms + kLenRepeatMs;
+        }
+    }
+
+    // The WAVE tables the tracks sound, built on demand a few small pieces a pass
+    // (Engine::step_waves). Pieces only while the pass is under kWaveSliceMs old, so the loop
+    // comes back to poll the keys (every 6 ms; the emulator holds a press 54 ms) long before a
+    // press can come and go unseen. `wav <TBL>` for each table built, for the scenarios and a
+    // unit log. On every pass while a table is building (waves_building_), on the sweep to see
+    // whether one is wanted.
+    void step_waves_slice() {
+        const uint32_t start = enaga::ms();
+        bool more = engine_.step_waves();
+        while (more && enaga::ms() - start < kWaveSliceMs) more = engine_.step_waves();
+        waves_building_ = more;
+        const int built = engine_.waves().builds();
+        if (built != waves_logged_) {
+            waves_logged_ = built;
+            char line[16];
+            char *out = line;
+            append(out, "wav ");
+            append(out, WaveLibrary::short_name(engine_.waves().last_built()));
+            *out = 0;
+            enaga::log(line);
+        }
+    }
+
+    // update(): something that moves a step on every pass while it runs, so every pass sweeps,
+    // as every pass did before there were light passes.
+    bool sweep_busy() const {
+        return waves_building_ || storage_.needs_every_pass() || storage_.browsing() ||
+               perf_riding_ || loop_riding_ || perf_hold_step_ >= 0 || len_repeat_key_ >= 0 ||
+               (prep_view_ && prep_norm_scan_);
+    }
+
+    // update(): the clock started, stopped or changed source since the sweep logged it.
+    bool clock_moved() const {
+        const enaga::clock::State clock = enaga::clock::state();
+        return (clock.running != 0) != logged_running_ || int(clock.source) != logged_source_;
+    }
+
+    // A pass between two sweeps (update): the load poll, which must see every block.
+    void light_pass(uint32_t ms) {
+        (void)ms;
+        poll_load();
+    }
+
+    // update(), on every pass, light or sweep: the held CPU maximum for SETUP. The top line's
+    // figure is an average, which hides the one block that nearly ran out. update() runs after
+    // every block, so polling here sees each block's cost. Enaga's own audio_load_peak() is held
+    // since the app started, which includes init and every load; this one restarts on PLAY.
+    void poll_load() {
+        const uint32_t load = enaga::audio_load();
+        cpu_max_ = load > cpu_max_ ? load : cpu_max_;
+
+        // Windowed figures for scenarios and unit logs: `ld <avg> <max>` in percent, one
+        // line per BAR. One block is too noisy to compare (which drum hits land in it moves it
+        // by points), and the emulator's report holds only the peak since boot
+        // (tests/scenario_freeze.sh). Enaga's log ring keeps sixteen lines and most scenarios
+        // check lines from early in the run, so the bars come only in one burst of kLoadBurst
+        // after a track freezes or comes back, while the transport runs.
+        //
+        // Bars, not half seconds, so a frozen run and a live one compare the same music: four
+        // bars are one pass of a four-bar pattern (A05 changes chord every bar, and its
+        // chords hold different numbers of voices). The part bar the change lands in and one
+        // whole bar after it are skipped: an unfrozen machine starts silent and comes back on
+        // the next trigger, without the release tails a live chord track carries over.
+        const uint8_t frozen = engine_.status().frozen.load(std::memory_order_relaxed);
+        const uint32_t bar = engine_.status().tick.load(std::memory_order_relaxed) / kTicksPerBar;
+        if (frozen != load_frozen_) {
+            load_frozen_ = frozen;
+            load_burst_ = kLoadBurst;
+            load_skip_ = 2;
+            load_bar_ = bar;
+        }
+        if (!logged_running_) load_burst_ = 0;
+        if (load_burst_ != 0 && bar != load_bar_) {
+            load_bar_ = bar;
+            if (load_skip_ != 0) {
+                load_skip_--;
+            } else if (window_polls_ != 0) {
+                char line[24];
+                char *out = line;
+                append(out, "ld ");
+                append_tenths(out, (window_sum_ + window_polls_ / 2) / window_polls_);
+                append(out, " ");
+                append_tenths(out, window_max_);
+                *out = '\0';
+                enaga::log(line);
+                load_burst_--;
+            }
+            window_sum_ = window_max_ = window_polls_ = 0;
+        }
+        if (load_burst_ != 0 && load_skip_ == 0) {
+            window_sum_ += load;
+            window_max_ = load > window_max_ ? load : window_max_;
+            window_polls_++;
+        } else {
+            window_sum_ = window_max_ = window_polls_ = 0;
+        }
+    }
+
     void update(uint32_t ms) override {
         last_ms_ = ms;
 
         service_bench();         // app/ui_bench.hpp: one step of a BENCH run, if one is on
+
+        // The sweep below runs on the two passes after an input (the second sees what the
+        // audio side made of it), on the pass after an event the engine reports (Status::
+        // ui_events) or a start or stop of the clock, on every pass while something moves a step
+        // a pass (a card job, a WAVE table, a ride), and otherwise every kSweepMs. Between, a
+        // light pass polls the load and nothing else. A pass follows every audio block (750 a
+        // second), and on the unit the sweep's code and data, met fresh each time, pushed the
+        // audio path's out of the caches between two blocks. What the audio side changes with no
+        // event (the playhead, a mute on the bar, the guard's level) shows at most kSweepMs later.
+        // A busy spell ends with one more sweep, which says what the job left (a message, a take
+        // on the card).
+        const uint32_t events = engine_.status().ui_events.load(std::memory_order_acquire);
+        const bool busy = sweep_busy();
+        const bool was_busy = sweep_was_busy_;
+        sweep_was_busy_ = busy;
+        if (sweeps_due_ == 0 && events == ui_events_seen_ && !busy && !was_busy &&
+            uint32_t(ms - last_sweep_ms_) < kSweepMs && !clock_moved()) {
+            light_pass(ms);
+            return;
+        }
+        ui_events_seen_ = events;
+        if (sweeps_due_ != 0) sweeps_due_--;
+        last_sweep_ms_ = ms;
+        sweeps_++;
+
         service_slot_menu();
         service_file_menu();
         service_track_menu();
@@ -483,38 +617,14 @@
             }
         }
 
-        // A LEN key held with FUNC repeats. Late passes catch up one step at a time, never in
-        // a burst: a 900 ms stall in a save is one step, not eighteen.
-        if (len_repeat_key_ >= 0 && int32_t(ms - len_repeat_due_ms_) >= 0) {
-            step_track_length(len_repeat_key_ == ENAGA_KEY_OCTAVE_LEFT ? -1 : +1);
-            len_repeat_due_ms_ = ms + kLenRepeatMs;
-        }
+        service_len_repeat(ms);
 
         // The mutes, read back from the engine. The UI keeps a shadow so a press shows at once,
         // but a recall or a mute that landed on the bar happened on the audio side, and without
         // this the shadow would drift from what is actually muted.
         for (int t = 0; t < kTracks; t++) muted_[t] = engine_.muted(t);
 
-        // The WAVE tables the tracks sound, built on demand a few small pieces a pass
-        // (Engine::step_waves). Pieces only while the pass is under kWaveSliceMs old, so the
-        // loop comes back to poll the keys (every 6 ms; the emulator holds a press 54 ms) long
-        // before a press can come and go unseen. `wav <TBL>` for each table built, for the
-        // scenarios and a unit log.
-        {
-            const uint32_t start = enaga::ms();
-            while (engine_.step_waves() && enaga::ms() - start < kWaveSliceMs) {
-            }
-            const int built = engine_.waves().builds();
-            if (built != waves_logged_) {
-                waves_logged_ = built;
-                char line[16];
-                char *out = line;
-                append(out, "wav ");
-                append(out, WaveLibrary::short_name(engine_.waves().last_built()));
-                *out = 0;
-                enaga::log(line);
-            }
-        }
+        step_waves_slice();
 
         // One bounded slice of whatever the card side has in flight. It never blocks and never
         // waits on the audio side: a command ring that has not drained simply means "not this
@@ -858,60 +968,7 @@
             (void)logged_position_;
         }
 
-        // The held CPU maximum for SETUP. The top line's figure is an average, which hides the
-        // one block that nearly ran out. update() runs after every
-        // block, so polling here sees each block's cost. Enaga's own audio_load_peak() is held
-        // since the app started, which includes init and every load; this one restarts on PLAY.
-        {
-            const uint32_t load = enaga::audio_load();
-            cpu_max_ = load > cpu_max_ ? load : cpu_max_;
-
-            // Windowed figures for scenarios and unit logs: `ld <avg> <max>` in percent, one
-            // line per BAR. One block is too noisy to compare (which drum hits land in it moves it
-            // by points), and the emulator's report holds only the peak since boot
-            // (tests/scenario_freeze.sh). Enaga's log ring keeps sixteen lines and most scenarios
-            // check lines from early in the run, so the bars come only in one burst of kLoadBurst
-            // after a track freezes or comes back, while the transport runs.
-            //
-            // Bars, not half seconds, so a frozen run and a live one compare the same music: four
-            // bars are one pass of a four-bar pattern (A05 changes chord every bar, and its
-            // chords hold different numbers of voices). The part bar the change lands in and one
-            // whole bar after it are skipped: an unfrozen machine starts silent and comes back on
-            // the next trigger, without the release tails a live chord track carries over.
-            const uint8_t frozen = engine_.status().frozen.load(std::memory_order_relaxed);
-            const uint32_t bar = engine_.status().tick.load(std::memory_order_relaxed) / kTicksPerBar;
-            if (frozen != load_frozen_) {
-                load_frozen_ = frozen;
-                load_burst_ = kLoadBurst;
-                load_skip_ = 2;
-                load_bar_ = bar;
-            }
-            if (!logged_running_) load_burst_ = 0;
-            if (load_burst_ != 0 && bar != load_bar_) {
-                load_bar_ = bar;
-                if (load_skip_ != 0) {
-                    load_skip_--;
-                } else if (window_polls_ != 0) {
-                    char line[24];
-                    char *out = line;
-                    append(out, "ld ");
-                    append_tenths(out, (window_sum_ + window_polls_ / 2) / window_polls_);
-                    append(out, " ");
-                    append_tenths(out, window_max_);
-                    *out = '\0';
-                    enaga::log(line);
-                    load_burst_--;
-                }
-                window_sum_ = window_max_ = window_polls_ = 0;
-            }
-            if (load_burst_ != 0 && load_skip_ == 0) {
-                window_sum_ += load;
-                window_max_ = load > window_max_ ? load : window_max_;
-                window_polls_++;
-            } else {
-                window_sum_ = window_max_ = window_polls_ = 0;
-            }
-        }
+        poll_load();
 
         // The CPU guard's level, logged when it moves: on the unit and in a scenario this is how
         // a run says the guard rose (core/cpuguard.hpp). It moves at most ten times a second, so

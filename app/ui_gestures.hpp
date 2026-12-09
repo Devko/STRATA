@@ -95,6 +95,7 @@
     }
 
     void on_encoder(int encoder, int delta) override {
+        sweeps_due_ = 2;                        // the next two update() passes sweep
         shift_alone_ = false;                   // FUNC + a knob: the hand knew; no help
         value_alone_ = false;                   // push VALUE + any turn is a chord, not a reset
         if (bench_takes_input()) return;        // BENCH runs (app/ui_bench.hpp)
@@ -683,6 +684,7 @@
     }
 
     void on_pad_press(int pad, int velocity) override {
+        sweeps_due_ = 2;                        // the next two update() passes sweep
         shift_alone_ = false;                   // FUNC + a pad: the hand knew; no help
         value_alone_ = false;
         if (bench_takes_input()) return;        // BENCH runs (app/ui_bench.hpp)
@@ -783,6 +785,7 @@
     }
 
     void on_pad_release(int pad) override {
+        sweeps_due_ = 2;                        // the next two update() passes sweep
         // A piano pad lets its note go whatever the mode is by now (leave_mode already did, if
         // the mode changed under it).
         if (pad >= 0 && pad < kPianoPads && pad_held_note_[pad] >= 0) {
@@ -838,6 +841,7 @@
     // owns the macro until it is released. Pressure events arrive about 262 times a second per
     // pad (docs/SPEC.md), which would otherwise be two streams fighting over one value.
     void on_pad_pressure(int pad, int pressure) override {
+        sweeps_due_ = 2;                        // the next two update() passes sweep
         if (bench_running()) return;            // BENCH runs: pads play nothing
         // `track_for_pad` is `pad % 2 == 0 ? pad / 2 : -1`, so this one test does three jobs:
         // it rejects the performance row (the odd pads, which are tools and not keys -- leaning

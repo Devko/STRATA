@@ -337,6 +337,8 @@ struct UiProbe {
     static uint8_t key_red(const Strata &app, int code) { return app.leds_.key_red[code]; }
     static uint8_t key_green(const Strata &app, int code) { return app.leds_.key_green[code]; }
     static uint32_t cpu_max(const Strata &app) { return app.cpu_max_; }
+    static uint32_t sweeps(const Strata &app) { return app.sweeps_; }
+    static uint32_t sweep_ms() { return Strata::kSweepMs; }
     static int project_cursor(const Strata &app) { return app.project_cursor_; }
     static bool name_entry_open(const Strata &app) { return app.name_entry_.active(); }
     static const char *name_entry_text(Strata &app) { return app.name_entry_.text(); }
@@ -4564,6 +4566,53 @@ TEST(ui_the_held_cpu_max_keeps_the_highest_block_and_restarts_on_play) {
     host.set_running(false);
     host.set_audio_load(0);
     pump();
+}
+
+// update()'s sweep (every service, notice, log line and LED) runs on the two passes after an
+// input, on the pass after an engine event, while a card job runs, and otherwise every kSweepMs;
+// the passes between only poll the load. A pass follows every audio block, and on the unit the
+// sweep's code, met fresh each pass, was the main loop's largest cost (docs/BUDGET.md).
+TEST(ui_the_sweep_runs_after_an_input_an_event_or_a_few_ms_and_light_passes_poll_the_load) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    Status &status = const_cast<Status &>(app_engine().status());
+    host.set_running(false);
+    pump(8);                                         // settled: no input, nothing busy
+    uint32_t sweeps = UiProbe::sweeps(app);
+    app.update(g_ms);                                // the same millisecond: a light pass
+    CHECK_EQ(UiProbe::sweeps(app), sweeps);
+    // A light pass still sees every block's load.
+    host.set_audio_load(170);
+    app.update(g_ms);
+    CHECK_EQ(UiProbe::sweeps(app), sweeps);
+    CHECK_EQ(UiProbe::cpu_max(app), 170u);
+    host.set_audio_load(0);
+    // kSweepMs on, the sweep comes by itself.
+    g_ms += UiProbe::sweep_ms();
+    app.update(g_ms);
+    CHECK_EQ(UiProbe::sweeps(app), sweeps + 1);
+    sweeps = UiProbe::sweeps(app);
+    // An input: the next two passes sweep (the second sees what the audio side made of it).
+    app.on_encoder(3, 0);
+    app.update(g_ms);
+    app.update(g_ms);
+    app.update(g_ms);
+    CHECK_EQ(UiProbe::sweeps(app), sweeps + 2);
+    sweeps = UiProbe::sweeps(app);
+    // An event the engine reports: the pass after it sweeps, and says it.
+    status.bump_evolve_turns();
+    app.update(g_ms);
+    CHECK_EQ(UiProbe::sweeps(app), sweeps + 1);
+    CHECK(host.logged("EVOLVE TURN"));
+    app.update(g_ms);
+    CHECK_EQ(UiProbe::sweeps(app), sweeps + 1);
+    // The clock starting: swept on the next pass, which logs it.
+    sweeps = UiProbe::sweeps(app);
+    host.set_running(true);
+    app.update(g_ms);
+    CHECK_EQ(UiProbe::sweeps(app), sweeps + 1);
+    host.set_running(false);
+    pump(4);
 }
 
 // The top line's load is Enaga's average over about 0.34 s (enaga::audio_load_average, 0.6.0),
