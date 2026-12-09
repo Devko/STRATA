@@ -77,10 +77,12 @@ Two costs the runs found, both fixed in the PR:
   `main` again: `factory` 28.88%, 0.8 points off every VA MONO scenario. Check the loop report
   after any change to these macros.
 
-GCC-only (before both fixes): 32 of 98 fail, almost all on their 60% line, as they do on `main`
-`6a08952` with the same setup (`factory` 58.04% on `main`, 59.96% here; `stack` 84.56% / 82.93%;
-`genall` 73.11% / 71.42%; `controls`, `m1` and `energy` fail on both). Not taken as baselines;
-tests/load_baselines.txt has no GCC column yet. E14: 78 ms to the first table (below).
+GCC-only, CI's run on the merge with `main` `67c1cf5` (62 scenarios, after both fixes): the default
+beat rose about 1.5 points over `main`'s baselines from CI's first full pass (`factory` 59.59%
+against 58.05%; `stack` 84.33% against 82.58%, `ambient` 68.01% against 65.81%, `cym` 60.92%
+against 58.67% with the hat's AIR page), and `gen` and `wave` fell. Taken as baselines with CI's
+cl6x figures of the same run (`tools/load_baseline.py update`). E14: 78 ms to the first table
+(below).
 
 ### The engine review's fixes, #355 (2026-12-09, emulator, Enaga v0.5.0)
 
