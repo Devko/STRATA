@@ -225,6 +225,7 @@ void FmVoice::reset() {
     for (float &i : index_) i = 0.0f;
     fb_ = 0.0f;
     fresh_ = true;
+    new_note_ = true;
     choke_left_ = 0;
     choke_gain_ = 1.0f;
 }
@@ -239,10 +240,17 @@ void FmVoice::kill() {
 void FmVoice::gate_on() {
     // A voice taken while silent starts its operators from zero, so every note of a patch has
     // the same attack; one retriggered while sounding keeps its phases, since a jump there clicks.
-    if (!sounding()) state_ = strata_fm_state{};
+    const bool sounding_now = sounding();
+    if (!sounding_now) state_ = strata_fm_state{};
     amp_.gate_on();
-    index_env_.gate_on(true);
-    fresh_ = true;
+    // The index envelope starts from nothing on a note from silence, and from where it is on a
+    // voice re-struck while it sounds (a repeated note, a common tone held across chords), as
+    // the amplitude does; and the index ramps there across the first slice. Snapping it to the
+    // new envelope's start stepped the modulation under a sounding carrier: a click, up to the
+    // note's own level on a bright held pad (engine review 2026-12-09).
+    index_env_.gate_on(!sounding_now);
+    fresh_ = !sounding_now;
+    new_note_ = true;
     choke_left_ = 0;
     choke_gain_ = 1.0f;
 }
@@ -271,7 +279,8 @@ void FmVoice::run(const FmSettings &s, float *out, int n, float *env) {
     // the sine instead, since a table is not band-limited and they would fold straight back.
     // Chosen when the note starts or the knob moves, not every slice, so VariSpeed cannot swap
     // the table under a ringing note.
-    if (fresh_ || s.wave != wave_asked_) {
+    if (new_note_ || s.wave != wave_asked_) {
+        new_note_ = false;
         wave_asked_ = s.wave;
         const float top = s.ratio[1] > s.ratio[3] ? s.ratio[1] : s.ratio[3];
         wave_ = base * top * fm_wave_band(s.wave) < 0.5f ? s.wave : 0;

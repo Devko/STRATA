@@ -705,3 +705,44 @@ TEST(fm_index_cap_counts_the_waves_harmonics) {
     // The default is the sine's.
     CHECK(fm_index_cap(0, f, 0.0f, 1.0f, 1.0f) == sine);
 }
+
+TEST(fm_a_note_re_struck_while_it_sounds_does_not_step_its_index) {
+    // A pad with an attack, held, re-struck in place (a repeated note, a common tone held across
+    // two chords: the machine retriggers a sounding voice of the same note). The amplitude
+    // carries on from its level; the index used to restart from nothing with no ramp, a step in
+    // the modulation under a sounding carrier: a click, as loud as the note itself on a bright
+    // held pad (engine review 2026-12-09). No sample-to-sample step around the re-strike may be
+    // more than half again the largest in the 100 ms before it.
+    TrackParams p = fm_params();
+    p.set(0, 5 * 16);            // ALG 6: one modulator under three carriers
+    p.set(1, 24);                // RAT 1
+    p.set(2, 100);               // IDX
+    p.set(9, 110);               // IEN
+    p.set(kOscFirst + 1, 64);    // FIN 0
+    p.set(kAsrFirst + 0, 90);    // ATK: a swell
+    p.set(kAsrFirst + 1, 127);   // SUS: held
+    p.set(kAsrFirst + 3, 127);   // FSU: the index held too
+    const FmSettings s = FmSettings::make(p, kRate, 1.0f / kRate);
+    FmVoice v;
+    v.reset();
+    v.set_note(53.0f, 100.0f / 127.0f);
+    v.gate_on();
+    static float out[96000];
+    for (float &x : out) x = 0.0f;
+    render(v, s, out, 48000);
+    CHECK(v.sounding());
+    v.set_note(53.0f, 100.0f / 127.0f);
+    v.gate_on();
+    render(v, s, out + 48000, 48000);
+    float before = 0.0f, at = 0.0f;
+    for (int i = 48000 - 4800; i < 48000 - 16; i++) {
+        const float d = std::fabs(out[i] - out[i - 1]);
+        before = d > before ? d : before;
+    }
+    for (int i = 48000 - 16; i < 48000 + 480; i++) {
+        const float d = std::fabs(out[i] - out[i - 1]);
+        at = d > at ? d : at;
+    }
+    CHECK(before > 0.0f);
+    CHECK(at < 1.5f * before);
+}

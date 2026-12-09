@@ -166,7 +166,8 @@ private:
     int cap_wave_ = -1;
     int wave_ = 0;            // the table this note reads: WAV, or the sine where WAV would fold
     int wave_asked_ = -1;
-    bool fresh_ = true;       // the first slice of a note: no ramp from the last note's index
+    bool fresh_ = true;       // the first slice of a note from silence: no ramp from the last index
+    bool new_note_ = true;    // a gate_on since the last slice: WAV is chosen for the note again
     int choke_left_ = 0;
     float choke_step_ = 0.0f;
     float choke_gain_ = 1.0f;
