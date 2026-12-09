@@ -871,3 +871,39 @@ TEST(fm_every_algorithm_at_full_index_keeps_its_folds_under_5k_down) {
         }
     }
 }
+
+TEST(fm_rt4_and_dc4_at_0_are_the_machine_as_it_was_and_up_give_op4_its_own_ratio_and_decay) {
+    // The engine review of 2026-12-09. The two-pair algorithm with operator 4 at 14:1 and its
+    // index falling fast: a tine over the body pair. At 0 both knobs leave every byte of the
+    // output as it was (the golden renders, which play them at 0, pin that).
+    TrackParams p = fm_params();
+    p.set(0, 4 * 16);            // ALG 5
+    p.set(1, 24);                // RAT 1
+    p.set(2, 95);                // IDX
+    p.set(8, 110);               // DEC: a long ring
+    p.set(9, 127);               // IEN: the index falls away
+    p.set(kOscFirst + 1, 64);    // FIN 0
+    const FmSettings s0 = FmSettings::make(p, kRate, 1.0f / kRate);
+    CHECK(s0.ratio[3] == s0.ratio[1]);
+    CHECK(s0.index_b == 1.0f);
+    p.set(kScnFirst + 2, 127);   // RT4 14
+    p.set(kScnFirst + 3, 64);    // DC4: about a sixth of the shared index decay
+    const FmSettings s1 = FmSettings::make(p, kRate, 1.0f / kRate);
+    CHECK(s1.ratio[3] == 14.0f);
+    CHECK_NEAR(s1.index_b, 1.0f / 14.0f, 1e-6f);   // the same deviation as operator 2's
+    FmVoice v;
+    v.reset();
+    v.set_note(60.0f, 1.0f);
+    v.gate_on();
+    static float out[48000];
+    for (float &x : out) x = 0.0f;
+    render(v, s1, out, 48000);
+    // The tine's sidebands (13 and 15 times the note) strike, then fall long before the body's.
+    const double f0 = 261.6256;
+    const double tine_early = harmonic(out, 2400, 13.0 * f0);
+    const double tine_late = harmonic(out + 14400, 4800, 13.0 * f0);
+    const double body_late = harmonic(out + 14400, 4800, 2.0 * f0);
+    CHECK(tine_early > 0.002);
+    CHECK(tine_late < 0.01 * tine_early);
+    CHECK(body_late > 10.0 * tine_late);
+}

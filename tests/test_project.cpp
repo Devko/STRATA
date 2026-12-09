@@ -2392,6 +2392,8 @@ int old_lfo(int t, int p) {
 int before_acc(int t, int p, int value) {
     const uint8_t m = g_kit_source.tracks[t].machine;
     if (machine_reads_drift(m) && p == kKitScnFirst) return 0;
+    // And from before RT4 and DC4 (under 5), FM4's last two at 0.
+    if (machine_is_fm(m) && p >= kKitScnFirst + 2 && p < kKitScnEnd) return 0;
     return machine_is_fm(m) && p == kKitScnFirst + 1 ? 0 : value;
 }
 int absent_param(int p) {
@@ -4476,7 +4478,7 @@ TEST(kit_a_v060_kit_zeroes_the_drum_pages_and_a_mono_wid) {
             // DRF after that.
             const bool zeroed = ((drum || machine_is_perc(m)) && asr) ||
                                 (m == uint8_t(MachineId::kick) && osc_or_scn) ||
-                                (machine_is_fm(m) && (p == kKitScnFirst || p == kKitScnFirst + 1)) ||
+                                (machine_is_fm(m) && p >= kKitScnFirst && p < kKitScnEnd) ||
                                 (machine_reads_drift(m) && p == kKitScnFirst);
             // MIX's bytes are the loaded fields (SLAP's level went with its section); WID's is
             // checked below.
@@ -4526,7 +4528,7 @@ TEST(kit_perc_noise_survives_a_new_kit_and_is_zeroed_in_one_from_before_it) {
     const uint32_t entry = section_entry_at(g_kit_file, kSectionKitLfoSlow);
     CHECK_EQ(peek_u32(g_kit_file, entry + 8), uint32_t(kTracks) + 1u);
     const uint32_t generation = section_at(g_kit_file, kSectionKitLfoSlow) + uint32_t(kTracks);
-    CHECK_EQ(int(g_kit_file[generation]), 4);
+    CHECK_EQ(int(g_kit_file[generation]), 5);
     CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
     for (int t = 0; t < kTracks; t++) {
         for (int p = 0; p < kKitParams; p++) {
@@ -4583,12 +4585,10 @@ TEST(kit_fm_wave_and_accent_survive_a_new_kit_and_are_off_in_one_from_before_the
         CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
         CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitScnFirst]), 0);
         CHECK_EQ(int(g_kit_loaded.tracks[4].params[kKitScnFirst]), 5);
-        // ACC, the second, is a generation younger and goes to 0 with it; the last two are not
-        // FM4's and are left alone.
-        CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitScnFirst + 1]), 0);
-        for (int k = 2; k < kKitScnParams; k++) {
-            CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitScnFirst + k]),
-                     int(g_kit_source.tracks[1].params[kKitScnFirst + k]));
+        // ACC, the second, is a generation younger and goes to 0 with it, and RT4 and DC4, the
+        // last two, younger still.
+        for (int k = 1; k < kKitScnParams; k++) {
+            CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitScnFirst + k]), 0);
         }
     }
     // ACC, the page's second slot, is generation 3: a kit that knows it keeps it (above, with
@@ -4607,6 +4607,37 @@ TEST(kit_fm_wave_and_accent_survive_a_new_kit_and_are_off_in_one_from_before_the
     refresh_crc(g_kit_file);
     CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
     CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitScnFirst]), kKitFmWaves - 1);
+}
+
+// FM4's RT4 and DC4, the page's last two slots: generation 5. A kit that knows them keeps them;
+// one from before them (generation 4 or less) opens with both at 0, whatever the slots held
+// (SCN's default END and CRV, 127 and 64, in every such kit), keeping WAV and ACC; a WAVE
+// track's END and CRV in the same slots stay.
+TEST(kit_fm_op4_survives_a_new_kit_and_is_off_in_one_from_before_it) {
+    fill_kit(g_kit_source);
+    g_kit_source.tracks[1].machine = uint8_t(MachineId::fm);
+    g_kit_source.tracks[4].machine = uint8_t(MachineId::wave_poly);
+    g_kit_source.tracks[1].params[kKitScnFirst] = 1;
+    g_kit_source.tracks[1].params[kKitScnFirst + 1] = 40;
+    g_kit_source.tracks[1].params[kKitScnFirst + 2] = 127;
+    g_kit_source.tracks[1].params[kKitScnFirst + 3] = 30;
+    g_kit_source.tracks[4].params[kKitScnFirst + 2] = 99;
+    g_kit_source.tracks[4].params[kKitScnFirst + 3] = 70;
+    CHECK_EQ(int(kit_write(g_kit_source, g_kit_file, uint32_t(sizeof(g_kit_file)), nullptr)),
+             int(SerializeResult::ok));
+    const uint32_t generation = section_at(g_kit_file, kSectionKitLfoSlow) + uint32_t(kTracks);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitScnFirst + 2]), 127);
+    CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitScnFirst + 3]), 30);
+    g_kit_file[generation] = 4;
+    refresh_crc(g_kit_file);
+    CHECK_EQ(int(kit_read(g_kit_loaded, g_kit_file, kKitFileBytes)), int(SerializeResult::ok));
+    CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitScnFirst]), 1);
+    CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitScnFirst + 1]), 40);
+    CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitScnFirst + 2]), 0);
+    CHECK_EQ(int(g_kit_loaded.tracks[1].params[kKitScnFirst + 3]), 0);
+    CHECK_EQ(int(g_kit_loaded.tracks[4].params[kKitScnFirst + 2]), 99);
+    CHECK_EQ(int(g_kit_loaded.tracks[4].params[kKitScnFirst + 3]), 70);
 }
 
 // The VAs' DRF, the SCN slots' first on the ANLG page (dsp/va.cpp): generation 4 of the same

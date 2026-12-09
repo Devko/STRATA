@@ -12805,11 +12805,21 @@ TEST(ui_fm4s_ninth_page_is_ops_and_wav_names_its_waves) {
     pump();
     CHECK_EQ(int(app_engine().params(0).v[kScnFirst + 1]), 5);
     check_layout(app, "EDIT OPS, FM4 with ACC turned");
-    // The two free knobs do nothing.
-    const uint8_t before = app_engine().params(0).v[kScnFirst + 2];
-    app.on_encoder(2, +5);
+    // RT4 and DC4, the last two: operator 4's own ratio (RAT at 0, then the ratio it picks) and
+    // its index decay (OFF at 0, the shared one).
+    post_cmd_track_param(0, kScnFirst + 2, 0);
+    post_cmd_track_param(0, kScnFirst + 3, 0);
+    pump(4);
+    CHECK(screen_has(app, "RT4"));
+    CHECK(screen_has(app, "DC4"));
+    CHECK(screen_has(app, "RAT"));
+    app.on_encoder(2, +20);
+    app.on_encoder(3, +30);
     pump();
-    CHECK_EQ(int(app_engine().params(0).v[kScnFirst + 2]), int(before));
+    CHECK(app_engine().params(0).v[kScnFirst + 2] > 0);
+    CHECK(app_engine().params(0).v[kScnFirst + 3] > 0);
+    CHECK(!screen_has(app, "RAT"));
+    check_layout(app, "EDIT OPS, FM4 with RT4 and DC4 turned");
     key(ENAGA_KEY_F4);
 }
 

@@ -669,6 +669,14 @@
             case kScnFirst + 1:   // ACC: a plain amount (the WAVE pair's SPD is a rate here)
                 append_number(out, value);
                 return true;
+            case kScnFirst + 2:   // RT4: RAT's ratio at 0, else its own
+                if (value == 0) append(out, "RAT");
+                else append_ratio(out, fm_ratio_b(value));
+                return true;
+            case kScnFirst + 3:   // DC4: OFF follows IEN's decay
+                if (value == 0) append(out, "OFF");
+                else append_number(out, value);
+                return true;
             default:
                 return false;
         }

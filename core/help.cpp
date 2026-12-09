@@ -848,6 +848,7 @@ void knob_rows(const HelpPlace &place, bool slc_auto, char rows[kHelpRows][kHelp
                 add_row(rows, count, "HALF NASAL  EVEN");
                 add_row(rows, count, "DBL  GLASSY");
                 add_row(rows, count, "ACC: ACCENTS BRIGHTER");
+                add_row(rows, count, "RT4 DC4: OP 4 ALONE");
                 break;
             }
             if (machine_reads_drift(place.machine)) {
@@ -1166,7 +1167,11 @@ const char *help_param_words(uint8_t machine, int index) {
                 static const char *const taps[4] = {"GHOST HITS", "DIVISION", "EACH TO NEXT", "GHOST LENGTH"};
                 return taps[slot];
             }
-            if (machine_is_fm(machine)) return slot == 0 ? "MODULATOR WAVE" : slot == 1 ? "ACCENT TO INDEX" : "";
+            if (machine_is_fm(machine)) {
+                static const char *const ops[4] = {"MODULATOR WAVE", "ACCENT TO INDEX", "OP 4 RATIO",
+                                                   "OP4 INDEX DECAY"};
+                return ops[slot];
+            }
             if (machine_reads_drift(machine)) return slot == 0 ? "ANALOG DRIFT" : "";
             return machine_reads_scn(machine) ? kScnWords[slot] : "";
         case kMixHelpPage: return kMixWords[slot];

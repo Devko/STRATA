@@ -47,6 +47,10 @@ the project file format or the controls.
   frequency-modulates the wavetable, for weight and growl an octave down rather than more top.
   New SOUNDS for WAVE POLY: GRLSTB, a dark stab built on it, and DRKPAD, a dark pad drifting
   through the vowel table.
+- **RT4 and DC4 on FM4** (OPS, knobs C and D): operator 4's own ratio, among twelve including the
+  inharmonic 1.41 and 5, 9 and 11, and its own index decay, up to 32 times faster than the rest.
+  The DX electric piano's tine and a tubular bell's clang, which one shared envelope could not
+  make. New SOUNDS DXEP and TUBBEL. Existing projects load both at 0, the machine as it was.
 
 ### Changed
 

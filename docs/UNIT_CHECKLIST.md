@@ -3972,3 +3972,6 @@ edit not saved yet (note which).
 - Track 7 to WAVE POLY (MACHINE), SOUNDS GRLSTB on a MIN chord: a dark stab with a growl under
   it. AMP knob B, SFM, from 0 to 127: weight an octave down first, then a chewing growl; it does
   not get brighter. SETUP MAX against SFM 0: `____ %` `____`
+- An FM4 track, SOUNDS DXEP: an electric piano with a bright ding on each strike that dies
+  before the body. TUBBEL: a bell's clang over a long hum. On EPIANO, OPS RT4 from `RAT` up: the
+  tine moves; DC4 up: it gets shorter. An older project with FM4 sounds as it did. `____`

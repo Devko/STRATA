@@ -105,7 +105,7 @@ arpeggiator stay as they were, and so does a MID track's page.
 Every track has **16 parameters on four pages** of four, one parameter per encoder A-D, then a
 fifth and a sixth page for its LFO and its arpeggiator (below), and last the **MIX** page, the
 track's mixer settings (section 5). Between the arpeggiator and MIX come the machine's own pages:
-ENV and OSC on the VA, WAVE and FM4 machines, then SCAN on WAVE and OPS on FM4; PNCH, TAIL and
+ENV and OSC on the VA, WAVE and FM4 machines, then SCAN on WAVE, OPS on FM4 and ANLG on the VAs; PNCH, TAIL and
 TAPS on KICK; CLAP on SNARE; CYM on HAT; NOIS on PERC (section 3). A kick has ten pages, a
 SAMPLE track seven.
 
@@ -1183,7 +1183,7 @@ and mellows as it rings (**IEN** says how much).
 | AMP | **DEC** decay, 15 ms to 8 s | **IEN** how much of IDX the index envelope moves (0 = a fixed timbre) | **VEL** velocity to index: harder is brighter (velocity always reaches the level) | **LVL** |
 | ENV | **ATK** | **SUS** (0 = one-shot) | **REL** | **ISU** index sustain: where the brightness settles while held |
 | OSC | **DET** second pair detuned: `OFF`, up to `D25` cents | **FIN** fine ratio, ±0.5 around RAT (`0` at 64) | **BRT** keytrack: high notes get less index, so they stay sweet | **CAR** carrier ratio: 1, 0.5, 2, 3, 4 |
-| OPS | **WAV** the modulators' wave: `SIN`, `SIN2`, `HALF`, `DBL` | **ACC** how much brighter an accented note is | `---` | `---` |
+| OPS | **WAV** the modulators' wave: `SIN`, `SIN2`, `HALF`, `DBL` | **ACC** how much brighter an accented note is | **RT4** operator 4's own ratio: `RAT` (0) or 0.5 to 14 | **DC4** operator 4's index decay: `OFF` (0) or up to 32 times faster |
 
 The algorithms: `A1` one stack 4>3>2>1 (the brightest), `A2` 3 and 4 into 2 into 1, `A3` 3>2>1
 with 4 into 1, `A4` 4>3>1 with 2 into 1, `A5` two pairs 2>1 and 4>3 (the e-piano), `A6` 4 into
@@ -1212,6 +1212,15 @@ with ACC up it is brighter as well, as a key struck harder is: the index rises w
 its value at 127. At 0 an accent only changes the level. Notes without an accent do not hear the
 knob, and high notes stay inside the same limit that holds IDX. EPIANO, BASS, BLIP and DUBSTB
 come with ACC up; put accents on a few steps of a bass line or a chord riff to hear it.
+
+**RT4** and **DC4** give operator 4 a life of its own, as on a DX7, where each operator has its
+ratio and envelope. RT4 at `RAT` (0) keeps it at RAT's ratio, as it always was; turned up it
+picks one of twelve ratios, RAT's and the inharmonic 1.41 for bells and metal, and 5, 9 and 11
+for tines. Operator 4 keeps the same reach in frequency as operator 2, so a high ratio is a
+bright ding over the note, not a wall of sidebands. DC4 shortens operator 4's index decay against
+IEN's, up to 32 times at 127: a strike that is gone while the body rings. `OFF` (0) decays with
+the rest. On `A5`, the two pairs, it is the classic electric piano: the body pair at 1:1 and the
+tine pair at 14:1 with a fast fall. DXEP and TUBBEL in SOUNDS are built on them.
 
 High notes at high IDX are held back so they stay clean: in a stack the sidebands multiply, and
 past a point they would fold back as harsh, out-of-tune tones. The cap looks at the whole chain

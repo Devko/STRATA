@@ -335,6 +335,8 @@ TEST(fm_machine_plays_its_rest_patch_before_the_first_prepare) {
     rest.set(kOscFirst + 2, 0);
     rest.set(kOscFirst + 3, 0);
     rest.set(kScnFirst, 0);                              // WAV: the sine
+    rest.set(kScnFirst + 2, 0);                          // RT4: RAT's
+    rest.set(kScnFirst + 3, 0);                          // DC4: the shared decay
     for (int pass = 0; pass < 2; pass++) {
         g_fm.init(kRate);
         if (pass == 1) g_fm.prepare(rest);

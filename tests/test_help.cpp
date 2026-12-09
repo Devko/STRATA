@@ -124,7 +124,10 @@ TEST(help_knob_words_fit_beside_a_three_letter_name) {
     CHECK(std::strcmp(help_param_words(uint8_t(MachineId::perc), 27), "") == 0);
     CHECK(std::strcmp(help_param_words(uint8_t(MachineId::fm), 40), "MODULATOR WAVE") == 0);  // OPS
     CHECK(std::strcmp(help_param_words(uint8_t(MachineId::fm), 41), "ACCENT TO INDEX") == 0);
-    CHECK(std::strcmp(help_param_words(uint8_t(MachineId::fm), 42), "") == 0);
+    CHECK(std::strcmp(help_param_words(uint8_t(MachineId::fm), 42), "OP 4 RATIO") == 0);
+    CHECK(std::strcmp(help_param_words(uint8_t(MachineId::va_mono), 40), "ANALOG DRIFT") == 0);  // ANLG
+    CHECK(std::strcmp(help_param_words(uint8_t(MachineId::va_poly), 41), "") == 0);
+    CHECK(std::strcmp(help_param_words(uint8_t(MachineId::wave_poly), 7), "FM FROM THE SUB") == 0);
     CHECK(std::strcmp(help_param_words(uint8_t(MachineId::midi), 24), "") == 0);  // no page
 }
 

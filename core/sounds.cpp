@@ -632,6 +632,13 @@ constexpr SoundPreset kFmPresets[] = {
     // (EPIANO, built for the classic bark, 62).
     {"AIRKEY", {5, 24, 95, 56}, FLAT, {116, 96, 120, 57}, {30, 0, 70, 42}, {75, 64, 60, 13},
      {0, 40, 0, 0}},
+    // RT4 and DC4, operator 4's own ratio and index decay (the engine review, 2026-12-09). A DX
+    // electric piano: EPIANO with operator 4 at 14:1 (RT4 127) and its index falling about four
+    // times as fast as the body's (DC4 30): the tine's ding over the strike, gone before the note.
+    {"DXEP", {72, 24, 95, 10}, FLAT, {96, 127, 120, 80}, NO_ASR, {30, 64, 60, 13}, {0, 40, 127, 30}},
+    // A tubular bell: BELL with operator 4 at the inharmonic 1.41 (RT4 25) and a quicker decay
+    // (DC4 50): the clang of the strike over the long hum.
+    {"TUBBEL", {72, 72, 60, 0}, FLAT, {115, 110, 60, 72}, NO_ASR, {40, 64, 30, 13}, {0, 0, 25, 50}},
 };
 
 // --- GRAIN: POS SIZ DEN SPR / PIT SHP DEC LVL / ATK SUS REL --- / SCN PSP (dsp/grain.cpp) ----
@@ -735,7 +742,7 @@ uint64_t sound_preset_writes(uint8_t machine) {
             return kSrcFltrAmp | kAsrBits | kOscBits | (uint64_t(1) << kSoundScnFirst);
         // And WAV and ACC, the first two of the SCN slots (dsp/fm.hpp); the other two are not read.
         case MachineId::fm:
-            return kSrcFltrAmp | kAsrBits | kOscBits | (uint64_t(3) << kSoundScnFirst);
+            return kSrcFltrAmp | kAsrBits | kOscBits | kScnBits;   // WAV ACC RT4 DC4
         case MachineId::wave_mono:
         case MachineId::wave_poly: return kSrcFltrAmp | kAsrBits | kOscBits | kScnBits;
         case MachineId::grain:
