@@ -262,10 +262,14 @@ file-scope, never locals), `fresh()`, `pump()`, `pump_until_idle()`, `settle()`,
   held MUTE pad, the track meters' fall, and the UI rig's STOP flag. A failing seed keeps its
   order in `$TMPDIR/strata-shuffle-SEED.txt`; replay it with `strata-tests --names FILE` and cut
   the file in halves to find the test that leaks. Run the tool after adding tests to a rig.
-  Known open (2026-11-27): `app_a_motion_recorded_lock_survives_the_block_copy` fails in
-  `tools/test_shuffle.sh BIN 10` (`after_lock < unlocked`); halving finds no single culprit, so it
-  takes two or more earlier tests together. The
-  shards are still contiguous blocks; round robin would now work but nothing needs it.
+  Tests added since had leaked again (2026-12-08: seeds 5 and 6 segfaulted, 7 failed 252
+  checks); fixed, seeds 1-14 clean: `fill_kit` reusing a kit with slice points (it reads past a
+  cut file), AUTO REC's threshold, MUTE MODE left on in KEYS (fresh()'s MUTE tap plays a key
+  there), a chain test's master length, a sampler's bar clock, a section kit's late count, a
+  collect still wanted or still to report, the loader's zone layout, the insert chain's pan and
+  WID gains (they move only while a track sounds), the bar count after a restart and AS WAS
+  across a load. The shards are still contiguous blocks; round robin would now work but nothing
+  needs it.
 
 ### 8. Upstream, and moving the Enaga pin
 

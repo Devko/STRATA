@@ -1081,10 +1081,17 @@ the format and the pure logic, `Engine::perf_lane_*` the playing.
   removed carries its moves (chain_insert / chain_remove), and a move can never land in another
   section after an edit. `at` counts sixteenths at 1x over the whole entry, repeats included.
   `perf_lane_add_at_bar` places a song bar for generators.
-- **Due ticks, not divisions.** Each move is due at `moves_base_ + at * 24`, the base being the
-  tick the entry (or a jump into it) started; a ride's rate is worked out once when it starts, as
-  the section morph ride does (this chip has no integer divide). Rides and holds start from the
-  move's own tick, so they end on the grid when ticks arrive late.
+- **Due ticks, not divisions.** Each move is due once the entry has played `at * 24` ticks:
+  `moves_into_` of them were behind it at `moves_base_`, and each tick since adds one. An entry's
+  start has `moves_into_` 0. A STOP and PLAY or a restart (the clock back at 0) keeps the chain's
+  pass (`ChainPlayer::played`), and a song position puts the chain on a pass and a step, so a
+  jump takes `moves_into_` from those (`perf_lane_into`, one division a jump) and passes over the
+  moves before it; an entry added or removed in front of the playing one moves the player and
+  its moves together, and `perf_lane_chain_edited` finds the cursor again past what has played.
+  A ride's rate is worked out once when it starts, as the section morph ride does (this chip has
+  no integer divide). Rides and holds start from the move's own tick, so they end on the grid
+  when ticks arrive late. A jump back with no STOP (a restart) ends the holds, which are timed
+  on the old position (`perf_lane_jumped`); a ride starts again from the new tick by itself.
 - **Hands win** the same way as with a section's RIDE: the command a hand posts on a control
   (perf_fx, set_energy, set_morph, set_macro, set_fill, set_repeat, a LOCK jump) stops the lane's
   ride or hold on that control only. FILL from the lane ORs with the pad's, so letting go of one
@@ -1097,7 +1104,9 @@ the format and the pure logic, `Engine::perf_lane_*` the playing.
   byte for byte the file it was and its sections 1-10 are what an older build reads. The record
   size is in the header, so a later field goes on the end of a record.
 - **ARR REC** writes new sections, so a take starts with an empty lane; the backup keeps the old
-  lane with the old chain and ARR UNDO swaps both. Recording moves into the lane is a later step.
+  lane with the old chain and ARR UNDO swaps both. Both take the chain off, and every place that
+  does (CHAIN off, a project loaded, ARR REC, ARR UNDO) stops the lane with it
+  (`perf_lane_off`): a lane with no chain under it never plays. Recording moves into the lane is a later step.
 - **Found on the way**: a project opened with its chain on, its live pattern the first entry,
   never started that entry (chain_resume follows at once), so its section fields waited a whole
   round of the chain. `Engine::entry_start_due_` starts it on the first tick played.

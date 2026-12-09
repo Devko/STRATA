@@ -259,6 +259,27 @@ TEST(sounds_as_was_puts_back_exactly_what_the_track_had_and_nothing_else) {
     CHECK_EQ(int(e.status().refused.load(std::memory_order_relaxed) - refused), 1);
 }
 
+// What AS WAS keeps is a track of the project it was kept in: a load or NEW forgets it, so AS WAS
+// afterwards changes nothing rather than putting the old project's sound into the new one.
+TEST(sounds_as_was_after_a_load_puts_nothing_back) {
+    using namespace strata::test;
+    Engine &e = fresh();
+    storage().request_new();
+    CHECK(settle());
+    post(Cmd::sound_preset, 5, 0, 0, kSoundPresetKeep);
+    post(Cmd::arp_preset, 5, 0, 0, kSoundPresetKeep);
+    pump(2);
+    storage().request_new();
+    CHECK(settle());
+    const TrackParams before = e.params(5);
+    const uint32_t refused = e.status().refused.load(std::memory_order_relaxed);
+    post(Cmd::sound_preset, 5, 0, uint8_t(e.machine_id(5)), kSoundPresetBack);
+    post(Cmd::arp_preset, 5, 0, 0, kSoundPresetBack);
+    pump(2);
+    CHECK(std::memcmp(e.params(5).v, before.v, kTrackParams) == 0);
+    CHECK_EQ(int(e.status().refused.load(std::memory_order_relaxed) - refused), 2);
+}
+
 // --- switching machines: the new machine's default sound (Roland, 2026-11-23) -----------------
 
 namespace {

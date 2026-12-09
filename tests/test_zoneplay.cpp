@@ -87,10 +87,19 @@ int count_sounding(const float *x, int n) {
     return count;
 }
 
+// g_sampler as the engine's boot leaves it. init() puts the voices back but not the bar clock or
+// the tempo (the engine calls it once, before either is set), so a BAR test run after one that
+// moved the clock would start its loop part way through.
+void fresh_sampler() {
+    g_sampler.init(float(ENAGA_SAMPLE_RATE));
+    g_sampler.advance_clock(0, false);   // no bar line known
+    g_sampler.set_tick_frames(0.0f);     // no tempo yet
+}
+
 // One hit of `note` on a fresh three-zone sampler, `layout` as given: what was played.
 float play_note(const ZoneLayout &layout, uint8_t note, const TrackParams &p = plain()) {
     fill_zones();
-    g_sampler.init(float(ENAGA_SAMPLE_RATE));
+    fresh_sampler();
     g_sampler.set_sample(g_pcm, kFrames, 1, float(ENAGA_SAMPLE_RATE));
     g_sampler.set_zones(layout);
     g_sampler.prepare(p);
@@ -194,7 +203,7 @@ TEST(zoneplay_one_zone_is_the_plain_file_bit_for_bit) {
     p.set(3, 30);                  // SLC
     for (int pass = 0; pass < 2; pass++) {
         float *out = pass == 0 ? g_ref : g_out;
-        g_sampler.init(float(ENAGA_SAMPLE_RATE));
+        fresh_sampler();
         g_sampler.set_sample(g_sine, kFrames, 1, float(ENAGA_SAMPLE_RATE));
         if (pass == 1) {
             ZoneLayout one;
@@ -218,7 +227,7 @@ TEST(zoneplay_one_zone_is_the_plain_file_bit_for_bit) {
 
 TEST(zoneplay_one_zone_keeps_its_window_and_tune) {
     for (int i = 0; i < kFrames; i++) g_pcm[i] = kB;
-    g_sampler.init(float(ENAGA_SAMPLE_RATE));
+    fresh_sampler();
     g_sampler.set_sample(g_pcm, kFrames, 1, float(ENAGA_SAMPLE_RATE));
     ZoneLayout one;
     one.count = 1;
@@ -266,7 +275,7 @@ TEST(zoneplay_bar_stretches_the_window_over_its_bars) {
     layout.sound[0].mode = kZoneModeBar1;
     fill_zones();
     for (int i = 0; i < kZoneFrames; i++) g_pcm[i] = int16_t(i * 5);
-    g_sampler.init(float(ENAGA_SAMPLE_RATE));
+    fresh_sampler();
     g_sampler.set_sample(g_pcm, kFrames, 1, float(ENAGA_SAMPLE_RATE));
     g_sampler.set_zones(layout);
     g_sampler.set_tick_frames(125.0f);              // 120 BPM: a bar is 48,000 frames
@@ -295,7 +304,7 @@ TEST(zoneplay_bar_ignores_a_gate_and_sus) {
     TrackParams p = plain();
     p.set(page_first(Page::asr) + 1, 100);                     // SUS up
     fill_zones();
-    g_sampler.init(float(ENAGA_SAMPLE_RATE));
+    fresh_sampler();
     g_sampler.set_sample(g_pcm, kFrames, 1, float(ENAGA_SAMPLE_RATE));
     g_sampler.set_zones(layout);
     g_sampler.set_tick_frames(125.0f);
@@ -311,7 +320,7 @@ TEST(zoneplay_loop_repeats_until_the_step_len_ends_it) {
     ZoneLayout layout = three_zones();
     layout.sound[2].mode = kZoneModeLoop;
     fill_zones();
-    g_sampler.init(float(ENAGA_SAMPLE_RATE));
+    fresh_sampler();
     g_sampler.set_sample(g_pcm, kFrames, 1, float(ENAGA_SAMPLE_RATE));
     g_sampler.set_zones(layout);
     g_sampler.prepare(plain());
@@ -335,7 +344,7 @@ TEST(zoneplay_a_layout_past_the_buffer_is_cut_there_and_set_sample_forgets_it) {
     ZoneLayout layout = three_zones();
     layout.frames[2] = kZoneFrames + 1;              // one frame past the end
     fill_zones();
-    g_sampler.init(float(ENAGA_SAMPLE_RATE));
+    fresh_sampler();
     g_sampler.set_sample(g_pcm, kFrames, 1, float(ENAGA_SAMPLE_RATE));
     g_sampler.set_zones(layout);
     CHECK_EQ(g_sampler.zone_count(), 2);
@@ -377,7 +386,7 @@ void bar_zone_on_clock(uint8_t mode, int8_t tune, uint32_t bar) {
     layout.sound[0].tune = tune;
     fill_zones();
     for (int i = 0; i < kZoneFrames; i++) g_pcm[i] = int16_t(i * 5);
-    g_sampler.init(float(ENAGA_SAMPLE_RATE));
+    fresh_sampler();
     g_sampler.set_sample(g_pcm, kFrames, 1, float(ENAGA_SAMPLE_RATE));
     g_sampler.set_zones(layout);
     g_sampler.set_tick_frames(125.0f);

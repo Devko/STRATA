@@ -1112,6 +1112,25 @@ TEST(engine_the_bar_counter_resyncs_on_a_backwards_jump) {
     CHECK_EQ(int(engine.bar()), 1);
 }
 
+// A restart is a jump to bar 1 at once: PERFORM's BAR said the bar played last until the next
+// tick, which on a stopped box (where only the next PLAY brings one) was a while.
+TEST(engine_a_restart_puts_the_bar_count_back_at_once) {
+    Engine &engine = clean();
+    FakeHost::the().set_running(true);
+    sync_bars();
+    tick_at(5u * kTicksPerBar + 20u);
+    CHECK_EQ(int(engine.bar()), 5);
+    FakeHost::the().set_running(false);
+    post(Cmd::restart);
+    pump();
+    CHECK_EQ(int(engine.bar()), 0);
+    // And the next tick counts on from there.
+    FakeHost::the().set_running(true);
+    tick_at(kTicksPerBar);
+    CHECK_EQ(int(engine.bar()), 1);
+    FakeHost::the().set_running(false);
+}
+
 TEST(engine_auto_fill_fires_on_the_last_bar_of_its_period) {
     Engine &engine = clean();
     FakeHost::the().set_running(true);
@@ -3903,6 +3922,15 @@ TEST(engine_a_width_push_steps_off_spread_unison_off) {
     CHECK_EQ(int(w), 0);
 }
 
+// One note on `track`, two blocks of it: the insert chain's pan and WID gains move only while
+// the track sounds, so the first block after a kit change ramps from the last kit's (one block,
+// so a turn never clicks). Here the last kit can be a test's before: the factory beat's.
+void play_chain_to_this_kit(uint8_t track) {
+    post(Cmd::trigger_note, track, 0, 60, 127);
+    pump();
+    pump();
+}
+
 // WID on a mono track (2026-11-29): the chain widens the machine's highs, so a lone HAT track
 // comes out with two different sides, where at WID 0 they are the same.
 TEST(engine_width_on_a_mono_track_makes_its_two_sides_differ) {
@@ -3910,6 +3938,7 @@ TEST(engine_width_on_a_mono_track_makes_its_two_sides_differ) {
     const uint8_t was = strata::test::engine().project().kit.tracks[2].machine;
     post(Cmd::set_machine, 2, 0, uint8_t(MachineId::hat));
     pump();
+    play_chain_to_this_kit(2);
     auto side_difference = [](int blocks) {
         float diff = 0.0f;
         for (int b = 0; b < blocks; b++) {
@@ -4005,6 +4034,7 @@ TEST(engine_a_macro_on_wid_is_heard) {
     post_macro_assign(0, 2, kMixWidth, 0, 127);
     post(Cmd::set_macro, 0, 0, 0, 0);
     pump();
+    play_chain_to_this_kit(2);
     auto side_difference = [](int blocks) {
         float diff = 0.0f;
         for (int b = 0; b < blocks; b++) {
@@ -5347,6 +5377,136 @@ TEST(engine_lane_plays_only_with_the_chain_and_a_stop_and_play_starts_the_entry_
     tick_at(0);
     tick_at(4 * kStep);
     CHECK_EQ(int(engine.energy()), 12);
+    lane_chain_done();
+}
+
+// A STOP and PLAY in an entry's second pass: the chain plays on from that pass (`played` is
+// kept), so the lane's moves follow the entry's pass, not its first.
+TEST(engine_lane_a_stop_and_play_in_a_later_pass_keeps_the_moves_on_their_pass) {
+    const PerfMove moves[] = {
+        lane_move(1, 8, MoveKind::energy, section_energy_byte(10)),       // pass 1, step 9
+        lane_move(1, 64 + 8, MoveKind::fill, 0, 0, 2),                     // pass 2, step 9
+        lane_move(1, 64 + 12, MoveKind::energy, section_energy_byte(30)),  // pass 2, step 13
+    };
+    Engine &engine = lane_chain(moves, 3);
+    const uint32_t entry2 = 1536;
+    tick_at(entry2);
+    tick_at(entry2 + 8 * kStep);
+    CHECK_EQ(int(engine.energy()), 10);
+    tick_at(entry2 + 64 * kStep);          // the second pass of entry 2
+    tick_at(entry2 + 66 * kStep);
+    CHECK_EQ(int(engine.chain().played), 1);
+    post(Cmd::stop, 0, 0, 0);
+    post(Cmd::set_energy, 0, 0, 0);
+    pump();
+    // PLAY: the clock starts at 0, the chain on entry 2's second pass.
+    tick_at(0);
+    CHECK_EQ(int(engine.chain().entry), 1);
+    CHECK_EQ(int(engine.chain().played), 1);
+    tick_at(8 * kStep);
+    CHECK_EQ(int(engine.energy()), 0);      // pass 1's move stays in pass 1
+    CHECK(engine.fill());                   // pass 2's FILL, on its step
+    tick_at(12 * kStep);
+    CHECK_EQ(int(engine.energy()), 30);
+    lane_chain_done();
+}
+
+// An outside sequencer's song position into an entry's second pass: the moves before that step
+// are passed over, the ones after it land on their own steps.
+TEST(engine_lane_a_song_position_picks_the_moves_up_at_its_step) {
+    const PerfMove moves[] = {
+        lane_move(1, 64 + 2, MoveKind::energy, section_energy_byte(20)),   // pass 2, step 3
+        lane_move(1, 64 + 8, MoveKind::fill, 0, 0, 2),                      // pass 2, step 9
+    };
+    Engine &engine = lane_chain(moves, 2);
+    post(Cmd::stop, 0, 0, 0);
+    pump();
+    const uint32_t pass2 = 1536 + 1536;
+    locate_to(pass2 + 4 * kStep);           // entry 2's second pass, step 5
+    CHECK_EQ(int(engine.chain().entry), 1);
+    CHECK_EQ(int(engine.chain().played), 1);
+    tick_at(pass2 + 4 * kStep);
+    tick_at(pass2 + 8 * kStep - 1);
+    CHECK(!engine.fill());
+    CHECK_EQ(int(engine.energy()), 0);      // step 3 was before the position
+    tick_at(pass2 + 8 * kStep);
+    CHECK(engine.fill());                   // on step 9, not 4 steps late
+    lane_chain_done();
+}
+
+// An entry put in front of the playing one: the player moves to its entry's new place, and so do
+// its moves; the lane keeps playing them, and not the ones it already played.
+TEST(engine_lane_a_chain_edit_while_it_plays_keeps_the_playing_entrys_moves) {
+    const PerfMove moves[] = {
+        lane_move(1, 4, MoveKind::energy, section_energy_byte(5)),
+        lane_move(1, 20, MoveKind::energy, section_energy_byte(25)),
+    };
+    Engine &engine = lane_chain(moves, 2);
+    const uint32_t entry2 = 1536;
+    tick_at(entry2);
+    tick_at(entry2 + 10 * kStep);
+    CHECK_EQ(int(engine.energy()), 5);
+    post(Cmd::set_energy, 0, 0, 0);
+    chain_op(ChainEdit::insert, 0, 0, 9, 1);   // A10 at the top: entry 2 is now entry 3
+    pump();
+    CHECK_EQ(int(engine.chain().entry), 2);
+    tick_at(entry2 + 19 * kStep);
+    CHECK_EQ(int(engine.energy()), 0);      // the move on step 5 does not play again
+    tick_at(entry2 + 20 * kStep);
+    CHECK_EQ(int(engine.energy()), 25);
+    lane_chain_done();
+}
+
+// ARR REC takes the chain off (the take writes it), and ARR UNDO gives the old chain and its lane
+// back with the chain still off: the lane plays only with the chain, so neither leaves the old
+// entry's moves playing over the jam.
+TEST(engine_lane_arr_rec_and_arr_undo_stop_the_lane_with_the_chain) {
+    const PerfMove moves[] = {
+        lane_move(0, 8, MoveKind::fill, 0, 0, 16),
+        lane_move(0, 40, MoveKind::energy, section_energy_byte(20)),
+    };
+    Engine &engine = lane_chain(moves, 2);
+    tick_at(8 * kStep);
+    CHECK(engine.fill());
+    post(Cmd::arr_rec, 0, 0, 1);
+    pump();
+    CHECK(!engine.chain().active);
+    tick_at(9 * kStep);
+    CHECK(!engine.fill());                  // the lane's hold went with the chain
+    post(Cmd::arr_rec, 0, 0, 0);            // the take ends
+    post(Cmd::arr_undo);                    // and the chain it replaced comes back, off
+    pump();
+    CHECK(!engine.chain().active);
+    CHECK_EQ(int(engine.project().perf_lane.count), 2);
+    tick_at(40 * kStep);
+    CHECK_EQ(int(engine.energy()), 0);      // the old chain's lane is back, not playing
+    lane_chain_done();
+}
+
+// A restart (FUNC + PLAY) while a move holds FILL and REPEAT: the clock goes back to 0, and a hold
+// timed on the old position would last until the clock caught up with it again.
+TEST(engine_lane_a_restart_ends_the_holds_timed_on_the_old_position) {
+    const PerfMove moves[] = {
+        lane_move(0, 20, MoveKind::fill, 0, 0, 4),
+        lane_move(0, 20, MoveKind::repeat, uint8_t(RepeatLength::eighth), 0, 4),
+    };
+    Engine &engine = lane_chain(moves, 2);
+    tick_at(20 * kStep);
+    tick_at(21 * kStep);
+    CHECK(engine.fill());
+    CHECK(engine.repeat_held());
+    post(Cmd::restart);
+    pump();
+    tick_at(0);
+    tick_at(1 * kStep);
+    CHECK(!engine.fill());
+    CHECK(!engine.repeat_held());
+    tick_at(20 * kStep);
+    CHECK(engine.fill());                   // and the moves come again on their step
+    CHECK(engine.repeat_held());
+    tick_at(24 * kStep);
+    CHECK(!engine.fill());
+    CHECK(!engine.repeat_held());
     lane_chain_done();
 }
 

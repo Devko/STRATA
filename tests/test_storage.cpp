@@ -6338,6 +6338,9 @@ TEST(storage_a_full_card_leaves_the_rest_on_their_originals) {
     CHECK(settle());
     CHECK(collect_track_local(kit_track(1)));
     CHECK(host.has_file(collected("CRAMPED", "SECOND.WAV")));
+    // And says so, taken here: left waiting, the next test's first save would show it.
+    const char *said = storage().take_collect_message();
+    CHECK(said != nullptr && std::strcmp(said, "SAVED 1 SAMPLE") == 0);
 }
 
 TEST(storage_a_card_pulled_during_a_collect_leaves_no_project_under_the_new_name) {
@@ -6358,6 +6361,11 @@ TEST(storage_a_card_pulled_during_a_collect_leaves_no_project_under_the_new_name
     host.set_card(true);
     storage().on_card(true);
     settle();
+    // HALF still wants the rest collected by its next save, which is right for HALF. clean()
+    // swaps the project in without Storage, so leave by NEW, as the unit would: otherwise the
+    // next test's plain save collects into HALF.
+    storage().request_new(true);
+    CHECK(settle());
 }
 
 TEST(storage_delete_takes_the_collected_samples_with_the_project) {
@@ -6655,6 +6663,13 @@ void sk_tick(int n = 1) {
 
 // A two-entry chain on two four-step patterns, entry 2 (index 1) naming song kit `kit`, in a
 // project saved whole, so its song kits can be stored. Track 0's fader is 10 before.
+// Storage's late and error counts only go up (the UI compares them with what it saw), so a test
+// reads them from where its project started them: an earlier test's late kit is not this one's.
+uint8_t g_sk_lates = 0;
+uint8_t g_sk_errors = 0;
+int sk_lates() { return uint8_t(storage().section_kit_lates() - g_sk_lates); }
+int sk_errors() { return uint8_t(storage().section_kit_errors() - g_sk_errors); }
+
 void section_kit_project(uint8_t kit, uint8_t first_kit = 0) {
     clean();
     Project &project = engine().project_for_load();
@@ -6673,6 +6688,8 @@ void section_kit_project(uint8_t kit, uint8_t first_kit = 0) {
     CHECK(settle());
     CHECK(storage().song_kits_ready());
     g_sk_tick = 0;
+    g_sk_lates = storage().section_kit_lates();
+    g_sk_errors = storage().section_kit_errors();
 }
 
 }  // namespace
@@ -6716,8 +6733,8 @@ TEST(storage_a_section_kit_lands_on_its_entrys_boundary) {
         }
     }
     CHECK(seen);
-    CHECK_EQ(int(storage().section_kit_lates()), 0);
-    CHECK_EQ(int(storage().section_kit_errors()), 0);
+    CHECK_EQ(sk_lates(), 0);
+    CHECK_EQ(sk_errors(), 0);
     pump(4);
     CHECK(storage().dirty());              // the kit differs from KIT.BIN, as after a recall
     // Back on entry 1, whose KIT is `--`: the kit stays as entry 2 left it.
@@ -6827,13 +6844,13 @@ TEST(storage_a_section_kit_the_first_entry_wants_lands_late_once) {
     for (int i = 0; i < 50 && kit_value(0, kLvl) != 77; i++) sk_tick();
     CHECK_EQ(int(kit_value(0, kLvl)), 77);
     CHECK_EQ(int(engine().chain().entry), 0);
-    CHECK_EQ(int(storage().section_kit_lates()), 1);
+    CHECK_EQ(sk_lates(), 1);
     // Entry 2 is `--`; entry 1 comes round again and this time its kit was read ahead.
     post(Cmd::set_param, 0, 0, uint8_t(kLvl), 10);
     for (int i = 0; i < 400 && engine().chain().entry != 1; i++) sk_tick();
     for (int i = 0; i < 400 && engine().chain().entry != 0; i++) sk_tick();
     CHECK_EQ(int(kit_value(0, kLvl)), 77);
-    CHECK_EQ(int(storage().section_kit_lates()), 1);
+    CHECK_EQ(sk_lates(), 1);
     host.set_running(false);
     post(Cmd::set_chain, 0, 0, 0);
     pump(2);
@@ -6848,7 +6865,7 @@ TEST(storage_a_section_naming_an_empty_song_kit_says_so_once_and_plays_on) {
     sk_tick();
     post(Cmd::set_chain, 0, 0, 1);
     sk_tick(40);
-    CHECK_EQ(int(storage().section_kit_errors()), 1);   // asked once, not every pass
+    CHECK_EQ(sk_errors(), 1);   // asked once, not every pass
     CHECK_EQ(int(storage().section_kit_error()), 5);
     for (int i = 0; i < 400 && engine().chain().entry != 1; i++) sk_tick();
     CHECK_EQ(int(engine().chain().entry), 1);

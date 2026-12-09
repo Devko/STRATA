@@ -236,6 +236,9 @@ struct UiProbe {
         app.take_from_track_ = -1;
         app.take_source_ = 0;
         app.take_level_ = ENAGA_INPUT_NORMAL;
+        app.take_threshold_ = 0;          // AUTO REC OFF (the RESAMPLE audit turns D)
+        app.take_auto_ = false;
+        app.take_free_ = false;
         app.input_applied_ = false;
         app.pressure_pad_ = -1;
         app.pressure_sent_ = 0;
@@ -316,6 +319,10 @@ struct UiProbe {
         app.stop_armed_ = false;
         app.field_page_ = 0;
         for (int t = 0; t < kTracks; t++) app.muted_[t] = false;
+        // MUTE MODE off. fresh() taps MUTE to turn it off, but in KEYS that pad is a piano key,
+        // so a test that ended in KEYS with FUNC + MUTE (the audit does) left it on, and the
+        // next test's STEP keys recalled mute states.
+        app.mute_mode_ = false;
         app.click_on_ = false;         // the metronome (fresh() posts the engine's off)
         app.cpu_max_ = 0;              // MAX holds since the last PLAY, which may be tests ago
     }
@@ -16158,6 +16165,9 @@ void zone_track(int n) {
     KitTrack &kit = app_engine().project_for_load().kit.tracks[0];
     zones_clear(kit);
     for (int i = 0; i < kSamplePathBytes; i++) kit.sample[i] = '\0';
+    // Written here, not loaded: empty the loader's zone layout as a load would, or a layout an
+    // earlier test loaded for track 1 (PREP's) stands in for this one.
+    app_engine().zones_for_load(0).count = 0;
     char path[] = "/SAMPLES/A.WAV";
     for (int z = 0; z < n; z++) {
         path[9] = char('A' + z);
@@ -17267,6 +17277,58 @@ TEST(ui_a_lane_move_is_said_picks_its_effect_and_value_takes_over_from_it) {
     post_cmd(Cmd::set_chain, 0);
     post_cmd(Cmd::perf_fx, 0, 0);
     post_cmd(Cmd::set_energy, 0);
+    host.set_running(false);
+    pump(2);
+}
+
+// Several moves on one step land in one audio block, and the screen says the last. What the
+// others set still reaches the UI: the effect the lane picked (VALUE turns it) and LIVE RND's
+// unit and tracks, not only when theirs was the last move.
+TEST(ui_moves_on_one_step_all_reach_the_knobs_the_ui_keeps) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    Project &incoming = app_engine().project_for_load();
+    incoming.settings.chain_length = 1;
+    incoming.chain[0] = ChainEntry{0, 0, 1, 0};
+    for (int i = 1; i < kChainEntries; i++) incoming.chain[i] = ChainEntry{};
+    for (int i = 0; i < kChainEntries; i++) incoming.chain_extra[i] = SectionExtra{};
+    perf_lane_clear(incoming.perf_lane);
+    PerfMove fx;
+    fx.kind = uint8_t(MoveKind::fx);
+    fx.at = 4;
+    fx.a = uint8_t(PerfFx::echo_riser);
+    fx.b = 90;
+    CHECK(perf_lane_add(incoming.perf_lane, fx));
+    PerfMove rnd;
+    rnd.kind = uint8_t(MoveKind::live_rnd);
+    rnd.at = 4;
+    rnd.a = 4;
+    rnd.b = 0x0C;
+    CHECK(perf_lane_add(incoming.perf_lane, rnd));
+    PerfMove energy;
+    energy.kind = uint8_t(MoveKind::energy);
+    energy.at = 4;
+    energy.a = section_energy_byte(10);
+    CHECK(perf_lane_add(incoming.perf_lane, energy));
+    post_cmd(Cmd::project_loaded);
+    pump(2);
+    host.set_running(true);
+    host.deliver_tick(0, 0);
+    pump();
+    post_cmd(Cmd::set_chain, 1);
+    pump(2);
+    host.deliver_tick(4 * 24, 0);
+    pump(2);
+    CHECK_EQ(UiProbe::notice(app), "LANE ENERGY +10");    // the last of the three
+    CHECK(app_engine().perf_fx() == PerfFx::echo_riser);
+    CHECK(UiProbe::perf_picked(app) == PerfFx::echo_riser);
+    CHECK_EQ(UiProbe::rnd_unit(app), 4);
+    CHECK_EQ(int(app_engine().live_rnd_unit()), 4);
+
+    post_cmd(Cmd::set_chain, 0);
+    post_cmd(Cmd::perf_fx, 0, 0);
+    post_cmd(Cmd::set_energy, 0);
+    post_cmd(Cmd::set_live_rnd, kLiveRndOff, kLiveRndAllTracks);
     host.set_running(false);
     pump(2);
 }

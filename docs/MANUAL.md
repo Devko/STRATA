@@ -1531,8 +1531,8 @@ and an effect move picks its slot, so VALUE turns the effect the lane brought up
 until the next move on the same control: turn VALUE, ENERGY, the morph or a macro, or press FILL
 or REPEAT, and the lane's ride or hold on it stops where it is. A ride runs on into the next
 section unless that section sets the same control (NRG, MRP). The lane plays only while the chain
-does; STOP lets every ride and hold go, and PLAY starts the playing entry's moves again from its
-start. The moves belong to their sections: an entry added or removed on the CHAIN page takes its
+does; STOP lets every ride and hold go, and PLAY starts the pass the chain is on again, with that
+pass's moves. A song position from an outside sequencer picks the moves up at its step. The moves belong to their sections: an entry added or removed on the CHAIN page takes its
 moves with it, and an ARR REC take, which writes new sections, starts with none (ARR UNDO brings
 them back with the old chain). The lane is saved in the project; a build from before it plays the
 project without the moves.
