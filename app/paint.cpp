@@ -136,7 +136,11 @@ void line(uint8_t *px, int x0, int y0, int x1, int y1, int grey) {
     }
     const int dx = ax1 - ax0;
     const int dy = ay1 - ay0;
-    const int64_t slope = dx > 0 ? (int64_t(dy) << 16) / dx : 0;   // Q16
+    // Q16. In 32 bits wherever dy << 16 fits (every line within 128 pixels of its run), the same
+    // quotient as the 64-bit divide, which is a libgcc call of hundreds of cycles on the C674x:
+    // a third of PERFORM's draw went to it, its arcs being made of short lines.
+    int64_t slope = 0;
+    if (dx > 0) slope = dy > -32768 && dy < 32768 ? (dy * 65536) / dx : (int64_t(dy) << 16) / dx;
     const int first = (ax0 + 128) >> 8;
     const int last = (ax1 + 128) >> 8;
     for (int i = first; i <= last; i++) {

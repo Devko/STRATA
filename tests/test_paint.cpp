@@ -170,6 +170,63 @@ TEST(paint_a_steep_line_lights_every_row_once_and_either_direction_is_the_same) 
     CHECK_EQ(differ, 0);
 }
 
+namespace {
+
+// The line as it was drawn before its slope was divided in 32 bits: every line must be the same.
+void reference_line(uint8_t *px, int x0, int y0, int x1, int y1, int grey) {
+    grey = grey < 0 ? 0 : (grey > 15 ? 15 : grey);
+    int ax0 = x0 * 16, ay0 = y0 * 16, ax1 = x1 * 16, ay1 = y1 * 16;
+    const int dxa = ax1 > ax0 ? ax1 - ax0 : ax0 - ax1;
+    const int dya = ay1 > ay0 ? ay1 - ay0 : ay0 - ay1;
+    const bool steep = dya > dxa;
+    if (steep) {
+        int t = ax0; ax0 = ay0; ay0 = t;
+        t = ax1; ax1 = ay1; ay1 = t;
+    }
+    if (ax0 > ax1) {
+        int t = ax0; ax0 = ax1; ax1 = t;
+        t = ay0; ay0 = ay1; ay1 = t;
+    }
+    const int dx = ax1 - ax0;
+    const int dy = ay1 - ay0;
+    const int64_t slope = dx > 0 ? (int64_t(dy) << 16) / dx : 0;
+    for (int i = (ax0 + 128) >> 8; i <= (ax1 + 128) >> 8; i++) {
+        const int64_t minor = int64_t(ay0) + (((int64_t(i) * 256 - ax0) * slope) >> 16);
+        const int whole = int(minor >> 8);
+        const int frac = int(minor & 255);
+        const int lit = (grey * (256 - frac) + 128) >> 8;
+        const int rest = (grey * frac + 128) >> 8;
+        plot_max(px, steep ? whole : i, steep ? i : whole, lit);
+        plot_max(px, steep ? whole + 1 : i, steep ? i : whole + 1, rest);
+    }
+}
+
+}  // namespace
+
+TEST(paint_a_line_is_the_same_with_its_slope_divided_in_32_bits) {
+    static uint8_t want[kWidth * kHeight];
+    uint32_t seed = 12345;
+    const auto next = [&seed](int lo, int hi) {
+        seed = seed * 1664525u + 1013904223u;
+        return lo + int((seed >> 8) % uint32_t(hi - lo + 1));
+    };
+    for (int n = 0; n < 4000; n++) {
+        // In Q4: on the screen, across its edges, and far past them, where a run of more than 128
+        // pixels keeps the 64-bit divide.
+        const int span = n % 4 == 0 ? 6000 : (n % 4 == 1 ? 2200 : 2047);
+        const int lo = n % 4 == 3 ? 0 : -span / 3;
+        const int x0 = next(lo, span), y0 = next(lo, span), x1 = next(lo, span), y1 = next(lo, span);
+        wipe();
+        for (int i = 0; i < kWidth * kHeight; i++) want[i] = 0;
+        reference_line(want, x0, y0, x1, y1, 13);
+        line(g_px, x0, y0, x1, y1, 13);
+        int differ = 0;
+        for (int i = 0; i < kWidth * kHeight; i++) differ += want[i] != g_px[i];
+        CHECK_EQ(differ, 0);
+        CHECK(guards_clean());
+    }
+}
+
 TEST(paint_lines_off_the_screen_write_nothing_outside_it) {
     wipe();
     line(g_px, q4(-200), q4(-50), q4(400), q4(300), 15);
