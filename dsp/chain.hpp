@@ -33,6 +33,7 @@
 // the chain in ChainMix, which the mixer fills from the performance mixer each block.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #include <enaga/abi.h>
@@ -215,8 +216,20 @@ public:
     float send_c_gain() const { return send_c_gain_; }
     // True when the chain would add nothing anywhere, so process() returns immediately.
     bool silent() const;
+    // How far into the chain the fields an idle chain reads every block reach, in bytes
+    // (tests/test_chain.cpp): within one cache line of its start.
+    size_t idle_bytes() const;
 
 private:
+    // What every block reads, a chain that is idle or muted too (idle, tail, forget_slap,
+    // width_on, slap_on): together at the front, so an idle track's chain costs one cache line
+    // a block, not two, and a playing one a line less. Each is described with its stage below.
+    bool width_dirty_ = false;                  // the width's line holds sound (idle)
+    bool slap_dirty_ = false;                   // SLAP's line holds sound
+    int slap_tail_ = 0;
+    float slap_target_ = 0.0f, slap_gain_ = 0.0f;
+    float width_target_ = 0.0f, width_gain_ = 0.0f;
+
     float rate_ = 48000.0f;
 
     // drive
@@ -264,11 +277,9 @@ private:
     // width (mono tracks): the split's high-pass, the side's delay line, the side gain's ramp
     enaga::dsp::DelayLine width_line_{};
     bool width_allocated_ = false;
-    bool width_dirty_ = false;                  // the line holds sound (idle)
     int width_delay_ = 0;                       // kWidthDelayMs in frames
     enaga::dsp::SvfCoefficients width_split_{};
     enaga::dsp::Svf width_hp_{};
-    float width_target_ = 0.0f, width_gain_ = 0.0f;
     static constexpr int kChainFrames = int(ENAGA_BLOCK_FRAMES);
     float width_highs_[kChainFrames] = {};
     float width_side_[kChainFrames] = {};
@@ -281,13 +292,11 @@ private:
     void forget_slap();
     enaga::dsp::DelayLine slap_line_{};
     bool slap_allocated_ = false;
-    bool slap_dirty_ = false;                   // the line holds sound
     int slap_fresh_ = 0;                        // frames written since the line was let go
     float slap_max_frames_ = 0.0f;
-    float slap_target_ = 0.0f, slap_gain_ = 0.0f;
     float slap_delay_target_ = 0.0f, slap_delay_ = 0.0f;
     float slap_feedback_ = 0.0f;
-    int slap_tail_frames_ = 0, slap_tail_ = 0;
+    int slap_tail_frames_ = 0;
     enaga::dsp::SvfCoefficients slap_band_{};
     enaga::dsp::Svf slap_bp_{};
     float slap_taps_[kChainFrames] = {};

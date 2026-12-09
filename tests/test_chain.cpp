@@ -221,6 +221,13 @@ SendSettings silent_sends() {
 
 // --- the filter ------------------------------------------------------------------------------
 
+TEST(chain_what_an_idle_chain_reads_sits_in_its_first_32_bytes) {
+    // The engine asks every chain each block whether it is idle, has a tail or a width (idle,
+    // tail, width_on, slap_on): those fields at the front, one cache line of a 1.3 KiB chain.
+    static InsertChain chain;
+    CHECK(chain.idle_bytes() <= 32u);
+}
+
 TEST(chain_low_pass_takes_out_a_nyquist_signal) {
     TrackParams open = neutral_params();
     TrackParams filtered = open;

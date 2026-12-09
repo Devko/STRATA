@@ -279,6 +279,20 @@ const char *InsertChain::param_name(int index) {
     }
 }
 
+size_t InsertChain::idle_bytes() const {
+    const char *base = reinterpret_cast<const char *>(this);
+    const char *ends[] = {reinterpret_cast<const char *>(&width_dirty_ + 1),
+                          reinterpret_cast<const char *>(&slap_dirty_ + 1),
+                          reinterpret_cast<const char *>(&slap_tail_ + 1),
+                          reinterpret_cast<const char *>(&slap_target_ + 1),
+                          reinterpret_cast<const char *>(&slap_gain_ + 1),
+                          reinterpret_cast<const char *>(&width_target_ + 1),
+                          reinterpret_cast<const char *>(&width_gain_ + 1)};
+    size_t end = 0;
+    for (const char *at : ends) end = size_t(at - base) > end ? size_t(at - base) : end;
+    return end;
+}
+
 bool InsertChain::silent() const {
     return target_l_ == 0.0f && target_r_ == 0.0f && gain_l_ == 0.0f && gain_r_ == 0.0f &&
            send_a_gain_ == 0.0f && send_b_gain_ == 0.0f && send_c_gain_ == 0.0f;
