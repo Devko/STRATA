@@ -16,7 +16,7 @@ SmplTrek. Installing it takes two downloads from two places:
 
 | What | Where | What is in it |
 | --- | --- | --- |
-| **Enaga 0.5.0**, the firmware | [Enaga's v0.5.0 release](https://github.com/seawaffle/enaga/releases/tag/v0.5.0): `enaga-v0.5.0-smpltrek.zip` | `SmplTrek.bin` |
+| **Enaga 0.6.0**, the firmware | [Enaga's v0.6.0 release](https://github.com/seawaffle/enaga/releases/tag/v0.6.0): `enaga-v0.6.0-smpltrek.zip` | `SmplTrek.bin` |
 | **STRATA**, the app | [STRATA's releases](https://github.com/Devko/STRATA/releases): `STRATA-v0.8.0-smpltrek.zip` | `SD-CARD/ENAGA/APPS/STRATA/APP.ENA`, a README.txt with these steps, the changelog and the licences |
 
 The STRATA zip does not carry Enaga's firmware: you get that from its authors, not from a copy
@@ -62,7 +62,7 @@ its source is [web/](../web/README.md). The steps below do the same by hand.
 
 ## From the browser: Enaga's Apps page
 
-With Enaga 0.5.0 already on the unit, [Enaga's Apps page](https://seawaffle.github.io/enaga/apps/)
+With Enaga 0.6.0 already on the unit, [Enaga's Apps page](https://seawaffle.github.io/enaga/apps/)
 sends STRATA over USB from Chrome or Edge. **Try it** runs it from the unit's memory without
 installing it; **Install** puts it on the card as `/ENAGA/APPS/STRATA/APP.ENA`, with the sample
 pack in STRATA's folder. On PROJECTS, hold OK and pick **ADD STARTERS** for the ten starter
@@ -96,19 +96,19 @@ STRATA built for an older Enaga (`APP ABI MISMATCH`), and the reverse.
 
 | STRATA | Enaga firmware |
 | --- | --- |
-| a build from `main` | [v0.6.0](https://github.com/seawaffle/enaga/releases/tag/v0.6.0) |
-| v0.8.0 (the current release) | [v0.5.0](https://github.com/seawaffle/enaga/releases/tag/v0.5.0) |
+| v0.9.0 (the current release), and a build from `main` | [v0.6.0](https://github.com/seawaffle/enaga/releases/tag/v0.6.0) |
+| v0.8.0 | [v0.5.0](https://github.com/seawaffle/enaga/releases/tag/v0.5.0) |
 | v0.7.1, v0.7.0, v0.6.0, v0.5.0 (the release candidate for 1.0) | [v0.4.0](https://github.com/seawaffle/enaga/releases/tag/v0.4.0) |
 | v0.4.0 | [v0.3.0](https://github.com/seawaffle/enaga/releases/tag/v0.3.0) |
 | v0.1.0 to v0.3.1 | [v0.2.0](https://github.com/seawaffle/enaga/releases/tag/v0.2.0) |
 
-## Step 1: install Enaga 0.5.0
+## Step 1: install Enaga 0.6.0
 
-Skip this step only if the unit already runs Enaga 0.5.0: the Enaga menu (**F1 + POWER**) shows
+Skip this step only if the unit already runs Enaga 0.6.0: the Enaga menu (**F1 + POWER**) shows
 its version at the top.
 
-1. Open [Enaga's v0.5.0 release](https://github.com/seawaffle/enaga/releases/tag/v0.5.0) and
-   download **`enaga-v0.5.0-smpltrek.zip`**. Not the `lofi12xt` or `cydrums` zip, and not the
+1. Open [Enaga's v0.6.0 release](https://github.com/seawaffle/enaga/releases/tag/v0.6.0) and
+   download **`enaga-v0.6.0-smpltrek.zip`**. Not the `lofi12xt` or `cydrums` zip, and not the
    SDK or the toolchain.
 2. Unzip it. It holds one file, `SmplTrek.bin`.
 3. Copy `SmplTrek.bin` to the **root** of the SD card, keeping its name exactly.
@@ -118,7 +118,8 @@ its version at the top.
 Enaga's own [README, "Installing"](https://github.com/seawaffle/enaga#installing) has the same
 steps.
 
-STRATA 0.5.0 to 0.7.1 need **Enaga 0.4.0** instead: the same steps with `enaga-v0.4.0-smpltrek.zip`
+STRATA 0.8.0 needs **Enaga 0.5.0** instead: the same steps with `enaga-v0.5.0-smpltrek.zip`
+from [Enaga's v0.5.0 release](https://github.com/seawaffle/enaga/releases/tag/v0.5.0). STRATA 0.5.0 to 0.7.1 need **Enaga 0.4.0**: the same steps with `enaga-v0.4.0-smpltrek.zip`
 from [Enaga's v0.4.0 release](https://github.com/seawaffle/enaga/releases/tag/v0.4.0). STRATA 0.4.0 needs **Enaga 0.3.0**: the same steps with `enaga-v0.3.0-smpltrek.zip`
 from [Enaga's v0.3.0 release](https://github.com/seawaffle/enaga/releases/tag/v0.3.0).
 
@@ -157,6 +158,12 @@ The [user manual](MANUAL.md) starts with a first-beat tutorial, and the
 
 ## Updating
 
+- **From STRATA 0.8.0 or earlier to 0.9.0:** the Enaga version changes (to 0.6.0), so do step 1,
+  then step 2. Projects open; KICK's knock and the master's loudness are moved on load to stay
+  where they were, while HALL, the delay, the chorus, CMP, DRV and SAT sound different by design.
+  A project saved by 0.9.0 opens in 0.8.0 with half its knock, a quieter master and without the
+  new parameters: the changelog's "Upgrading from 0.8.0" has the details. To go back to 0.8.0,
+  install Enaga 0.5.0 again with it: 0.9.0 does not run on 0.5.0.
 - **From STRATA 0.5.0 to 0.7.1 (any of them) to 0.8.0:** the Enaga version changes (to 0.5.0), so do step 1,
   then step 2. Nothing in the files changed since 0.7.0. To go back to 0.7.1, install Enaga 0.4.0
   again with it: 0.8.0 does not run on 0.4.0.

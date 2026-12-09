@@ -8,7 +8,7 @@ on single features (LFO, MOD slots, LOCK, choke, arps and the rest) are in
 [DESIGN_NOTES.md](DESIGN_NOTES.md). When a fact here becomes stale, fix it here or delete it; do
 not append a history. Measurements go to `docs/BUDGET.md`, releases to `CHANGELOG.md`.
 
-**STRATA runs on the unit and has ten releases**, v0.1.0 to v0.8.0 (`docs/PLAN.md` has the
+**STRATA runs on the unit and has eleven releases**, v0.1.0 to v0.9.0 (`docs/PLAN.md` has the
 table). v0.5.0 (2026-11-27, Enaga 0.4.0) was planned as the release candidate for 1.0; Roland lifted
 the feature freeze on 2026-11-28, and **v0.6.0** (Enaga 0.4.0, PRs #211-#262) carries what came
 after it: the CPU guard fix, triplets, stereo width and the chorus send, JAM REC, ENERGY, Track
@@ -16,7 +16,7 @@ Launch with CAPTURE, VariSpeed, song sections, ARR REC, TRANSPOSE, the line inpu
 sounds, WAVE scan and PERFORM's FUNC layer. **v0.7.0** (Enaga 0.4.0, PRs #265-#283) is the
 techno sound work: KICK's PNCH, TAIL and TAPS, CLAP and CYM, the master push, clipper and drum
 bus, SLAP, WID on every track, LFO SLOW, GENERATE's types and 71 re-voiced presets. Their combined CPU cost is `scenario_stack` (`docs/BUDGET.md`, "Everything turned up").
-**v0.7.1** (PRs #325-#329) fixes HALL's cache thrashing on the unit, not yet measured there (W131), and the MIDI importer. **v0.8.0** (PRs #332-#337) moves to Enaga 0.5.0 and adds USB OUT 1-8, ADD STARTERS and the Apps page files; it is the first full release (GitHub's Latest, so Enaga's Apps page lists it), published before W131-W133 were walked (Roland, 2026-12-04). On the unit, v0.3.1 and builds from `main` boot and
+**v0.7.1** (PRs #325-#329) fixes HALL's cache thrashing on the unit, not yet measured there (W131), and the MIDI importer. **v0.8.0** (PRs #332-#337) moves to Enaga 0.5.0 and adds USB OUT 1-8, ADD STARTERS and the Apps page files; it is the first full release (GitHub's Latest, so Enaga's Apps page lists it), published before W131-W133 were walked (Roland, 2026-12-04). **v0.9.0** (PRs #341-#362) moves to Enaga 0.6.0 and carries the engine review's fixes and sound picks, the PERF lane, BENCH, background loads and ADD SAMPLES, published before W134-W144 were walked. On the unit, v0.3.1 and builds from `main` boot and
 play; A01 reads 15-28% on the top line and dense generated parts 40-60% (Roland, 2026-11-27).
 Most of what came after v0.2.0 has not been walked through on the unit yet: the walkthrough at
 the top of `docs/UNIT_CHECKLIST.md` is the next pass.
@@ -35,7 +35,7 @@ the top of `docs/UNIT_CHECKLIST.md` is the next pass.
 | memory | init takes **105.17 MiB of a 120 MiB heap**: 14.83 MiB spare against an 8 MiB headroom rule (16 WAVE table slots since 2026-12-09). `tests/test_memory.cpp` itemises it. Never checked on the unit |
 | milestones | M0–M7 code-complete; every load and feel exit criterion waits for the unit (`docs/PLAN.md`) |
 | VA POLY | 2.16 points per voice with cl6x, 3.82 GCC-only (emulator). **A shared budget of 12 voices across all tracks** (`Engine::kPolyVoiceBudget`), WAVE POLY and FM4 included, unison counting two a note; provisional until the unit's readings |
-| Enaga | pinned at release **v0.6.0 (`0caeebc`)** since the bump PR (2026-12-09); the unit must run Enaga 0.6.0 firmware for `main`, 0.5.0 for v0.8.0 (ABI 1 against 0: neither starts on the other's firmware). `tools/enaga_check.sh` passes |
+| Enaga | pinned at release **v0.6.0 (`0caeebc`)** since the bump PR (2026-12-09); the unit must run Enaga 0.6.0 firmware for `main` and v0.9.0, 0.5.0 for v0.8.0 (ABI 1 against 0: neither starts on the other's firmware). `tools/enaga_check.sh` passes |
 | branches | work lands on `main` through PRs; merges need Roland's go-ahead in the thread |
 
 ## What to do next, in order

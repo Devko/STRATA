@@ -6,24 +6,41 @@ the project file format or the controls.
 
 ## [Unreleased]
 
-### Changed
+## [0.9.0] - {{RELEASE_DATE}}
 
-- **Built for Enaga 0.6.0.** Enaga 0.6.0 refuses apps built for 0.5.0, so this STRATA needs
-  `enaga-v0.6.0-smpltrek.zip` from Enaga's release first, and STRATA 0.8.0 does not start on
-  0.6.0. Projects and kits are unchanged. Drum and synth voices with no sustain now end once they
-  have faded below -80 dB instead of idling on, which frees them a little sooner; the sound is
-  the same.
-- **The top line's load is an average** over about a third of a second (Enaga 0.6.0's), so it
-  can be read; a single block's figure changed 750 times a second. SETUP's MAX still holds the
-  highest single block.
-- **The CPU guard also answers a click.** An overrun raises it a level at once, as one block at
-  90% does, even when the load figure did not show it.
-- **Project loads, ADD STARTERS, takes and PREP's WRITE run in the background.** They use Enaga
-  0.6.0's background job, which works while the main loop would otherwise wait. A project opens
-  with the screen and the keys live between its files, where each bank read held them for a
-  moment, and PREP's WRITE renders a long window in short pieces. Switching to another app
-  during one of them stops it cleanly: a half-written PREP file is removed, and a half-loaded
-  project is not autosaved over the card.
+STRATA on **Enaga 0.6.0** (#341 to #362): the engine review's fixes and sound picks, eleven
+signature sounds and new pages on every synth machine, the PERF lane, BENCH and CLICKS, slow jobs
+in the background, the sample pack from Enaga's Apps page and profiling on the unit. **Every
+update to 0.9.0 installs Enaga 0.6.0 first**: 0.9.0 does not run on 0.5.0, and 0.8.0 does not run
+on 0.6.0.
+Release notes: [docs/release/v0.9.0.md](docs/release/v0.9.0.md).
+
+### Upgrading from 0.8.0
+
+- **New firmware: Enaga 0.6.0.** Install `enaga-v0.6.0-smpltrek.zip` from Enaga's release first
+  (docs/INSTALL.md, step 1), then replace `/ENAGA/APPS/STRATA/APP.ENA`. To go back to 0.8.0,
+  install Enaga 0.5.0 again with it.
+- **Your projects open, and some of them sound different.** Nothing is converted on the card
+  until a project is saved. KNK and the master's push are moved on load so that kicks and
+  loudness stay where they were, and the new parameters load at the setting that sounds as
+  before. What changes is listed under Changed and Fixed: HALL rings fuller and its level no
+  longer depends on SIZ, the classic delay's repeats lose their lows (LCT 120 Hz), the chorus is
+  a BBD ensemble, CMP really compresses (about 1 dB on the factory beat), DRV and SAT are cleaner
+  when quiet and warmer when hot, and the fixed clicks and DC are gone.
+- **Going back to 0.8.0 is lossy.** A project saved by 0.9.0 opens in 0.8.0 with half its KICK
+  knock and a quieter master, without its PERF lane moves and without SAT, ACC, DRF, SFM, RT4,
+  DC4, INT, AIR and BND; saving it there keeps it that way. Copy `/ENAGA/DATA/STRATA` off the
+  card before updating if you may go back.
+
+### Known limits
+
+- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} The walkthrough items for this
+  release (W134-W144) have not been checked on the unit yet; the emulator models neither caches
+  nor USB.
+- **Enaga 0.6.0 exactly.** Enaga 0.6.0 raised its app ABI: 0.9.0 does not run on 0.5.0 or older,
+  and 0.8.0 or older does not run on 0.6.0.
+- The PERF lane is written on a computer (the showcase generators); the unit plays it but cannot
+  edit it yet.
 
 ### Added
 
@@ -37,7 +54,6 @@ the project file format or the controls.
   (hold OK) copies it into `/SAMPLES/STRATA`, where the sample browser finds it. A file already
   there at its full size is left as it is. With ADD STARTERS, an Apps page install has all the
   starter content but the quick start. A card made with the card builder needs neither.
-
 - **The PERF lane: performance moves that play themselves.** A project can hold timed moves inside
   its chain's sections: a performance effect riding up, ENERGY climbing, MORPH and macro rides,
   FILL and beat repeat held for a number of steps, LIVE RND, a mute state. The chain plays them on
@@ -102,6 +118,22 @@ the project file format or the controls.
 
 ### Changed
 
+- **Built for Enaga 0.6.0.** Enaga 0.6.0 refuses apps built for 0.5.0, so this STRATA needs
+  `enaga-v0.6.0-smpltrek.zip` from Enaga's release first, and STRATA 0.8.0 does not start on
+  0.6.0. Projects and kits are unchanged. Drum and synth voices with no sustain now end once they
+  have faded below -80 dB instead of idling on, which frees them a little sooner; the sound is
+  the same.
+- **The top line's load is an average** over about a third of a second (Enaga 0.6.0's), so it
+  can be read; a single block's figure changed 750 times a second. SETUP's MAX still holds the
+  highest single block.
+- **The CPU guard also answers a click.** An overrun raises it a level at once, as one block at
+  90% does, even when the load figure did not show it.
+- **Project loads, ADD STARTERS, takes and PREP's WRITE run in the background.** They use Enaga
+  0.6.0's background job, which works while the main loop would otherwise wait. A project opens
+  with the screen and the keys live between its files, where each bank read held them for a
+  moment, and PREP's WRITE renders a long window in short pieces. Switching to another app
+  during one of them stops it cleanly: a half-written PREP file is removed, and a half-loaded
+  project is not autosaved over the card.
 - **The techno kicks' tails are in key.** TECHNO (the factory kick), MINIM, WHOUSE and FAT start
   higher (TUN 68, 68, 66, 67), so their pitch falls onto G1, the fifth of C, where it ended
   between E1 and F1. New SOUNDS on MNO, SUBRSE (REESE's saws an octave up over a steady sub at
@@ -124,7 +156,6 @@ the project file format or the controls.
   level: a large hall was up to 7 dB quieter than a small one at the same DEC. Existing halls keep
   their settings and sound fuller; one at SIZ 0 is about 5 dB quieter, one at SIZ 120 about
   1.5 dB louder.
-
 - **The classic delay's repeats lose their lows.** ROUTE's LCT, until now only for the LONG
   delay, cuts the lows in the classic delay's feedback too, so its repeats thin out pass by pass
   as they darken instead of piling up under the kick. TON and LCT shape the first echo as well
@@ -133,7 +164,6 @@ the project file format or the controls.
   directions at an even speed between 1.7 ms and up to 9 ms, and the top end is soft. The detune
   holds steady instead of wobbling (half the pitch movement at the same DEP) and the width is
   wider. RAT and DEP keep their ranges; DEP 64 at 0.5 Hz is the Juno's chorus I.
-
 - **CMP compresses.** The master's glue compressor listened to the block's peak against -6 dB
   and moved a mix by 0.07 dB. It is now a bus compressor on the mix's average level: the knob
   lowers the threshold (-12 to -22 dB) and raises the ratio (to 4:1) together, over a soft knee,
@@ -144,7 +174,6 @@ the project file format or the controls.
   same loudness, with 1.5 to 2.8 dB more punch between the peaks and the average. A project saved
   before opens with its master moved to keep its loudness: on the LUD curve, the same position;
   off it, PSH less CLP's drive.
-
 - **DRV and SAT warm up with the level.** The insert chain's drive was a different gain on each
   half of the wave, which put the same even harmonics (-22 dB) on a whisper as on a full-level
   hit. It is now a clip biased off zero, as a tube stage is: a quiet sound comes through nearly
