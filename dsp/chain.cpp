@@ -40,8 +40,8 @@
 // sends to cl6x while this file goes through GCC (docs/archive/BUDGET_MILESTONES.md, M2, has the figures). The
 // arithmetic moved unchanged, so a bypassed stage is still bit-identical.
 //
-// Duck::render below is deliberately NOT in that file: it is a sequential state machine run
-// once per block for all eight tracks, not per track, and its per-sample work is one add.
+// Duck::render's curve joined them (strata_duck_curve): a state machine run once a block for all
+// eight tracks, but per sample in C++ it was about 2,700 cycles of every block the duck moved.
 #include "chain.hpp"
 
 #include "chainloops.h"
@@ -148,7 +148,7 @@ bool Duck::render(float *out, int frames) {
 
     // A trigger aimed past the end of this block is CARRIED, not consumed.
     //
-    // It used to be cleared unconditionally, and the `i == at` test below then never fired: the
+    // It used to be cleared unconditionally, and the retrigger's frame test then never fired: the
     // trigger was lost for good rather than deferred. Reachable, and measured: the only caller
     // hands this `StepEvent::frame`, and a ratcheted step's later hits sit thousands of frames
     // into the step -- so a kick roll on the duck-source track pumped once and then not at all.
@@ -166,34 +166,17 @@ bool Duck::render(float *out, int frames) {
             pending_ -= uint32_t(frames);        // next block, at the frame it asked for
         }
     }
-    for (int i = 0; i < frames; i++) {
-        if (uint32_t(i) == at) {                 // sample-accurate retrigger
-            stage_ = Stage::attack;
-            held_ = hold_samples_;
-        }
-        switch (stage_) {
-            case Stage::attack:
-                amount_ += attack_step_;
-                if (amount_ >= 1.0f) {
-                    amount_ = 1.0f;
-                    stage_ = Stage::hold;
-                }
-                break;
-            case Stage::hold:
-                if (--held_ <= 0) stage_ = Stage::release;
-                break;
-            case Stage::release:
-                amount_ -= release_step_;
-                if (amount_ <= 0.0f) {
-                    amount_ = 0.0f;
-                    stage_ = Stage::idle;
-                }
-                break;
-            case Stage::idle:
-                break;
-        }
-        out[i] = amount_;
-    }
+    // The curve itself, sample-accurate from the retrigger's frame: chainloops.ti.c, which cl6x
+    // pipelines. The stages are the enum's values, in its order (idle, attack, hold, release).
+    static_assert(int(Stage::idle) == 0 && int(Stage::attack) == 1 && int(Stage::hold) == 2 &&
+                      int(Stage::release) == 3,
+                  "strata_duck_curve numbers the stages as Duck::Stage does");
+    int stage = int(stage_);
+    int held = held_;
+    strata_duck_curve(out, frames, at == kNoTrigger ? -1 : int(at), attack_step_, release_step_,
+                      hold_samples_, &stage, &held, &amount_);
+    stage_ = Stage(stage);
+    held_ = held;
     return true;
 }
 

@@ -90,6 +90,14 @@ void strata_slap_mix(float *mono, float *taps, int n, float feedback, float *gai
  * what a bounce of it records: for a voice in the middle, exactly the mono track's block. */
 void strata_pair_mid(float *left, const float *right, int n);
 
+/* The sidechain duck's curve (Duck::render), a value a frame into `out`: a linear attack to 1, a
+ * hold of `hold` frames, a linear release to 0. `*stage` is 0 idle, 1 attack, 2 hold, 3 release,
+ * `*held` the hold's frames left and `*amount` the level, all carried from block to block. A
+ * retrigger at frame `at` (-1: none) starts the attack and the hold again. Branch-free: each
+ * frame works out every stage's next value and selects one, so cl6x pipelines the loop. */
+void strata_duck_curve(float *out, int n, int at, float attack_step, float release_step, int hold,
+                       int *stage, int *held, float *amount);
+
 #ifdef __cplusplus
 }
 #endif

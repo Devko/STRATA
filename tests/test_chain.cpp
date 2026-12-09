@@ -9,12 +9,14 @@
 #include "check.hpp"
 
 #include <cmath>
+#include <cstring>
 
 #include <enaga/abi.h>
 #include <enaga/dsp.hpp>
 
 #include "buses.hpp"
 #include "chain.hpp"
+#include "chainloops.h"
 #include "track.hpp"
 
 using namespace strata;
@@ -220,6 +222,79 @@ SendSettings silent_sends() {
 }  // namespace
 
 // --- the filter ------------------------------------------------------------------------------
+
+namespace {
+
+// Duck::render's loop as it was in C++, branches and all: strata_duck_curve has to match it bit
+// for bit, frame for frame (0 idle, 1 attack, 2 hold, 3 release).
+void duck_curve_reference(float *out, int n, int at, float attack_step, float release_step,
+                          int hold, int &stage, int &held, float &amount) {
+    for (int i = 0; i < n; i++) {
+        if (i == at) {
+            stage = 1;
+            held = hold;
+        }
+        switch (stage) {
+            case 1:
+                amount += attack_step;
+                if (amount >= 1.0f) {
+                    amount = 1.0f;
+                    stage = 2;
+                }
+                break;
+            case 2:
+                if (--held <= 0) stage = 3;
+                break;
+            case 3:
+                amount -= release_step;
+                if (amount <= 0.0f) {
+                    amount = 0.0f;
+                    stage = 0;
+                }
+                break;
+            default:
+                break;
+        }
+        out[i] = amount;
+    }
+}
+
+}  // namespace
+
+TEST(chain_the_duck_curve_loop_is_the_state_machine_it_replaced) {
+    // Every stage, every edge: steps that finish a ramp in one frame or never in a block, holds
+    // of 0 and 1 frame and longer than a block, retriggers on any frame and mid-ramp.
+    const float steps[] = {1.0f / 192.0f, 1.0f / 6720.0f, 0.3f, 1.0f, 2.5f, 1e-7f};
+    const int holds[] = {0, 1, 2, 63, 64, 65, 2400};
+    uint32_t rng = 12345u;
+    auto next = [&rng]() {
+        rng = rng * 1664525u + 1013904223u;
+        return rng >> 8;
+    };
+    int mismatches = 0;
+    int frames_checked = 0;
+    for (float attack : steps) {
+        for (float release : steps) {
+            for (int hold : holds) {
+                int s_ref = 0, h_ref = 0, s_new = 0, h_new = 0;
+                float a_ref = 0.0f, a_new = 0.0f;
+                for (int b = 0; b < 200; b++) {
+                    const uint32_t r = next();
+                    const int at = (r & 7u) < 3u ? int((r >> 3) % 64u) : -1;
+                    float ref[64], got[64];
+                    duck_curve_reference(ref, 64, at, attack, release, hold, s_ref, h_ref, a_ref);
+                    strata_duck_curve(got, 64, at, attack, release, hold, &s_new, &h_new, &a_new);
+                    for (int i = 0; i < 64; i++) mismatches += std::memcmp(&ref[i], &got[i], 4) != 0;
+                    mismatches += s_ref != s_new || h_ref != h_new ||
+                                  std::memcmp(&a_ref, &a_new, 4) != 0;
+                    frames_checked += 64;
+                }
+            }
+        }
+    }
+    CHECK_EQ(mismatches, 0);
+    CHECK(frames_checked > 3000000);
+}
 
 TEST(chain_what_an_idle_chain_reads_sits_in_its_first_32_bytes) {
     // The engine asks every chain each block whether it is idle, has a tail or a width (idle,
