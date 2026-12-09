@@ -4095,19 +4095,6 @@ this branch on Enaga 0.6.0 firmware.
 - SLAP on a track, let it ring out, then play again: the first echo comes from silence, with
   nothing of the old tail. `____`
 
-**W148. GEN off the audio path (10 min, headphones).** A cl6x build of this branch on Enaga 0.6.0
-firmware, A05 (the densest factory case) playing.
-- FUNC + HOME, GEN ALL, then OK ten times about a second apart: no click on any press, CLICKS on
-  SETUP unchanged (note it before and after: `____` / `____`), and every press a new part.
-  `____`
-- Hold OK on a track, GENERATE ten times on each of three tracks (a drum, the bass, the chords):
-  no click, each press a new part, FUNC + CLR takes back one press at a time. `____`
-- With EVOLVE on that track (every loop), GENERATE just before the loop ends, a few times: the
-  part lands, and the next turn evolves the new part. `____`
-- Tap a few steps on GRID, then record a few hits live with REC: no click on a tap or a hit.
-  `____`
-- EDIT on a track, turn a knob fast both ways for a few seconds, then hold a STEP and turn one
-  (a lock), then motion-record a knob for a bar: no click, CLICKS unchanged. `____`
 **W147. L2 HOLD: L2 frozen while the main loop works (30 min, needs the PC for the log).** A cl6x
 build of this branch on Enaga 0.6.0 firmware; app/l2hold.hpp, `docs/BUDGET.md`, "L2 HOLD".
 - SETUP shows `C: L2 APP` after a start; C turns it through OFF, DRAW, APP and MAIN (`L2 HOLD
@@ -4136,3 +4123,17 @@ build of this branch on Enaga 0.6.0 firmware; app/l2hold.hpp, `docs/BUDGET.md`, 
 - `tools/profile_unit.sh --send --label A01-APP` with A01 playing in APP, and again in OFF: the
   share of `(idle)` in each (the main loop's own time is the rest of the main context): OFF
   `____ %`, APP `____ %`. `____`
+
+**W148. GEN off the audio path (10 min, headphones).** A cl6x build of this branch on Enaga 0.6.0
+firmware, A05 (the densest factory case) playing.
+- FUNC + HOME, GEN ALL, then OK ten times about a second apart: no click on any press, CLICKS on
+  SETUP unchanged (note it before and after: `____` / `____`), and every press a new part.
+  `____`
+- Hold OK on a track, GENERATE ten times on each of three tracks (a drum, the bass, the chords):
+  no click, each press a new part, FUNC + CLR takes back one press at a time. `____`
+- With EVOLVE on that track (every loop), GENERATE just before the loop ends, a few times: the
+  part lands, and the next turn evolves the new part. `____`
+- Tap a few steps on GRID, then record a few hits live with REC: no click on a tap or a hit.
+  `____`
+- EDIT on a track, turn a knob fast both ways for a few seconds, then hold a STEP and turn one
+  (a lock), then motion-record a knob for a bar: no click, CLICKS unchanged. `____`
