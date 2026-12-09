@@ -53,6 +53,18 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### The engine review's fixes, #355 (2026-12-09, emulator, Enaga v0.5.0)
+
+`--changed` picked 70 scenarios. With cl6x all pass their own lines; the worst is `genall` at
+43.38% (46.22% before). The default beat rose about 0.35 points everywhere (`factory` 27.79%
+against 27.43%), GCC-only about 0.85 (`factory` 58.59% against 57.74%): VA MONO's saturating
+filter, whose state takes a multiply-add more a sample on the beat's two VA MONO tracks.
+`varispeed` read 36.11% against 31.66%, but `main` itself read 33.45% there, and the same run
+with its keys 1 M cycles later 32.16%: where the presses land moves its peak by 4 points, so the
+figure taken is the run's own. `liverand` (27.97%, `main` 26.44%) and `prep_slice` (30.69%,
+`main` 29.10%) are taken as measured too; `perflane` has its first baseline, 29.93%. GCC-only,
+the fails are the known 60% lines (`usersounds` 60.03%, new, by the beat's 0.85).
+
 ### BENCH: the unit's own figures (2026-12-06)
 
 SETUP's BENCH (`core/bench.hpp`, `app/ui_bench.hpp`) plays five cases built from the factory

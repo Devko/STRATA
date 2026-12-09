@@ -43,7 +43,7 @@ launch           27.43         -
 lfo              27.43         -
 lfoslow          27.43         -
 linein           27.36         -
-liverand         26.28         -
+liverand         27.97         -
 locks            27.43         -
 loud             28.34         -
 m0                6.99         -
@@ -61,11 +61,12 @@ nextsong         27.82         -
 nois             29.16         -
 osc              27.36         -
 pad              27.55         -
+perflane         29.93         -
 pictures         27.40         -
 playmode         27.43         -
 plock            27.43         -
 prep             28.23         -
-prep_slice       29.23         -
+prep_slice       30.69         -
 prep_write       28.23         -
 projects         27.51         -
 queuehold        27.36         -
@@ -91,7 +92,7 @@ triplets         29.36         -
 tune             27.36         -
 usbstems         30.64         -
 usersounds       27.69         -
-varispeed        31.66         -
+varispeed        36.11         -
 visuals          27.43         -
 wave             31.63         -
 wavescan         27.70         -
