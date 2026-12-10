@@ -82,6 +82,15 @@ as TEMPO GUARD (after the tweaks), and `#define STRATA_IMPORT_CHAIN_OFF 1` saves
 the chain off while the render still plays the chain. The import checks all of it after reading
 the files back.
 
+Song kits (a section's KIT field) come the same way: `#define STRATA_IMPORT_SONG_KITS 1` and
+`uint8_t import_song_kits(const Kit &kit, Kit (&kits)[kSongKits])`, where every `kits[n]` starts
+as a copy of the project's kit after the tweaks and `import_perform`, and bit n of the result
+writes `kits[n]` as `KIT_<n+1>.BIN`. `import_perform` names them on the chain sections
+(`chain_extra[i].kit = n + 1`). The render hands each to the engine ahead of its section, as the
+unit does, so it lands on the section's first step. A song kit names the same samples as the
+project's kit. Make the project's kit the first section's, since a kit named by the first entry
+lands only after the chain has started.
+
 How a set is fitted into eight tracks is the map's job, by ear: which parts become synths, which
 audio becomes a `blocks` track (whole bars of loops, every distinct block a zone, at most 16, 15 with a STOP),
 which hits a `hits` track (every distinct one-shot a zone, at most 16). `als_bounce.py --map` shows where

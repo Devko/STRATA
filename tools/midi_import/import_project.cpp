@@ -19,6 +19,14 @@
 // states, chain sections and set settings after the tweaks, and STRATA_IMPORT_CHAIN_OFF saves
 // the project with the chain off while the render still plays it.
 //
+// Song kits (the KIT field of a chain section, docs/MANUAL.md "A kit per section"): defining
+// STRATA_IMPORT_SONG_KITS and `uint8_t import_song_kits(const Kit &kit, Kit (&kits)[kSongKits])`
+// there fills them, each starting as a copy of the project's kit after the tweaks and
+// import_perform; bit n of the result writes kits[n] as KIT_<n+1>.BIN beside KIT.BIN. The render
+// hands them to the engine as the unit's Storage does: read ahead for the next entry that names
+// one, landing on its first step. A song kit must name the same samples as the project's kit
+// (the render loads samples once, at the start).
+//
 // A hits or blocks track comes as zones (STRATA_IMPORT_ZONES and kImportZones: one file a zone,
 // its MODE and CHK) unless als2strata.py ran with --merged, which gives one WAV of equal slices.
 // The render loads a zone track as the unit's loader does: the files one after another in the
@@ -127,6 +135,9 @@ void build(Project &project, SceneSet &scenes, MacroSet &macros) {
 
 static uint8_t g_buf[kBankMaxBytes + 65536];
 static Project g_project, g_check;
+// The project's song kits (STRATA_IMPORT_SONG_KITS), bit n of g_song_kit_mask for kits[n].
+static Kit g_song_kits[kSongKits];
+static uint8_t g_song_kit_mask = 0;
 static SceneSet g_scenes, g_scenes_check;
 static MacroSet g_macros, g_macros_check;
 
@@ -192,6 +203,18 @@ void write_and_verify(const char *dir) {
                 CHECK(scene_has(g_scenes.scenes[s], t, k) == scene_has(g_scenes_check.scenes[s], t, k) &&
                       (!scene_has(g_scenes.scenes[s], t, k) ||
                        g_scenes.scenes[s].values[t][k] == g_scenes_check.scenes[s].values[t][k]), "scene");
+    for (int i = 0; i < int(kSongKits); i++) {
+        if (!(g_song_kit_mask & (1u << i))) continue;
+        char leaf[16];
+        std::snprintf(leaf, sizeof leaf, "KIT_%d.BIN", i + 1);
+        CHECK(kit_write(g_song_kits[i], g_buf, sizeof g_buf, &n) == SerializeResult::ok, "song kit_write");
+        save(dir, leaf, n);
+        CHECK(kit_read(g_check.kit, g_buf, n) == SerializeResult::ok, "song kit_read");
+        for (int t = 0; t < kTracks; t++)
+            CHECK(g_check.kit.tracks[t].machine == g_song_kits[i].tracks[t].machine &&
+                  std::memcmp(g_check.kit.tracks[t].params, g_song_kits[i].tracks[t].params, kKitParams) == 0,
+                  "song kit");
+    }
     for (int b = 0; b < kBanks; b++) {
         char leaf[16];
         CHECK(bank_file_name(b, leaf, sizeof leaf), "bank name");
@@ -367,6 +390,62 @@ void load_into_engine() {
     }
 }
 
+// A section's KIT, as app/storage.cpp's service_section_kits hands it over: the next entry's
+// song kit into the engine's inbox ahead of its boundary, or the playing entry's at once when it
+// started without its kit (the chain's first entry). Called once a block.
+struct SongKitService {
+    bool busy = false;
+    uint8_t hand = 0;
+    uint8_t missed_seen = 0;
+    int lands = 0, lates = 0;
+
+    void reset() {
+        busy = false;
+        missed_seen = g_engine.status().section_kit_missed.load(std::memory_order_acquire);
+    }
+    void service() {
+        if (g_song_kit_mask == 0) return;
+        const Status &status = g_engine.status();
+        if (busy) {
+            if (status.section_kit_done.load(std::memory_order_acquire) != hand) return;
+            busy = false;
+            const uint8_t landed = status.section_kit_landed.load(std::memory_order_relaxed);
+            if (landed != 0) lands++;
+            if (landed == 2) lates++;
+        }
+        const ChainPlayer &player = g_engine.chain();
+        const uint8_t missed = status.section_kit_missed.load(std::memory_order_acquire);
+        const bool was_missed = missed != missed_seen;
+        missed_seen = missed;
+        if (!player.active) return;
+        const Project &project = g_engine.project();
+        int entry = -1;
+        bool late = false;
+        if (was_missed && !player.orphaned &&
+            int(status.section_kit_missed_entry.load(std::memory_order_relaxed)) == int(player.entry)) {
+            entry = int(player.entry);
+            late = true;
+        } else {
+            entry = chain_next_entry(project, player);
+        }
+        if (entry < 0 || entry >= kChainEntries) return;
+        const uint8_t slot = project.chain_extra[entry].kit;
+        if (slot == 0 || slot > kSongKits) return;
+        CHECK(g_song_kit_mask & (1u << (slot - 1)), "a section names a song kit the project has not");
+        g_engine.section_kit_inbox() = g_song_kits[slot - 1];
+        hand++;
+        busy = true;
+        Command c;
+        c.cmd = Cmd::section_kit;
+        c.a = uint8_t(entry);
+        c.b = slot;
+        c.c = hand;
+        c.d = late ? 1 : 0;
+        post(c);
+    }
+};
+SongKitService g_kits;
+
 struct Stats { double peak, rms; };
 
 Stats play_chain(int bars, int *frames_out, int solo) {
@@ -377,6 +456,7 @@ Stats play_chain(int bars, int *frames_out, int solo) {
     post(Cmd::project_loaded);
     for (int t = 0; t < kTracks; t++) post(Cmd::set_mute, uint8_t(t), 0, uint8_t(solo >= 0 && t != solo));
     run_blocks(20);
+    g_kits.reset();
     const float bpm = float(kTempoCenti) / 100.0f;
     host.set_tempo(bpm);
     host.set_running(true);
@@ -396,6 +476,7 @@ Stats play_chain(int bars, int *frames_out, int solo) {
         for (float &x : g_block) x = 0.0f;
         g_engine.process(nullptr, g_block, uint32_t(kBlock));
         for (int i = 0; i < 4 && g_engine.step_waves(); i++) {}
+        g_kits.service();
         for (int i = 0; i < 2 * kBlock; i++) {
             const float x = g_block[i];
             peak = std::fmax(peak, std::fabs(double(x)));
@@ -408,6 +489,12 @@ Stats play_chain(int bars, int *frames_out, int solo) {
     host.set_running(false);
     post(Cmd::stop, 0, 0, 1);
     run_blocks(3000);
+    // The stop let go of a kit held ahead; the project's own kit back for the next pass, as a
+    // fresh load would play it.
+    g_kits.service();
+    g_engine.project_for_load().kit = g_project.kit;
+    post(Cmd::kit_recall, 0, 0, 0);
+    run_blocks(4);
     *frames_out = done;
     return {peak, std::sqrt(sum / double(2 * (done ? done : 1)))};
 }
@@ -481,6 +568,21 @@ int main(int argc, char **argv) {
     // sections and set settings such as TEMPO GUARD, applied after the tweaks.
     if (from == nullptr) import_perform(g_project, g_scenes, g_macros);
 #endif
+#ifdef STRATA_IMPORT_SONG_KITS
+    if (from == nullptr) {
+        for (Kit &k : g_song_kits) k = g_project.kit;
+        g_song_kit_mask = import_song_kits(g_project.kit, g_song_kits);
+        for (int i = 0; i < int(kSongKits); i++) {
+            if (!(g_song_kit_mask & (1u << i))) continue;
+            for (int t = 0; t < kTracks; t++) {
+                const KitTrack &a = g_song_kits[i].tracks[t], &b = g_project.kit.tracks[t];
+                CHECK(std::strcmp(a.sample, b.sample) == 0 && a.zone_count == b.zone_count,
+                      "a song kit names other samples than the project's kit");
+                kit_mix_to_params(g_song_kits[i].tracks[t]);
+            }
+        }
+    }
+#endif
     // The fields (fader-side WID, duck ...) are what the import and the tweaks set; the MIX page's
     // parameter bytes mirror them, as a load would make them.
     for (int t = 0; t < kTracks; t++) kit_mix_to_params(g_project.kit.tracks[t]);
@@ -513,6 +615,7 @@ int main(int argc, char **argv) {
     std::snprintf(path, sizeof path, "%s/audio/%s_ARRANGEMENT.wav", out, kName);
     write_wav(path, frames);
     std::printf("ARRANGEMENT %.1f s peak %6.1f dBFS rms %6.1f dBFS\n", frames / 48000.0, db(s.peak), db(s.rms));
+    if (g_song_kit_mask != 0) std::printf("song kits: %d landed, %d late\n", g_kits.lands, g_kits.lates);
     if (stems) {
         for (int t = 0; t < kTracks; t++) {
             s = play_chain(kArrangementBars, &frames, t);
