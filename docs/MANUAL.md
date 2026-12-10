@@ -714,6 +714,10 @@ Then try the rest of the upper row, in any mode:
 Press **FUNC+HOME** (the FUNC menu opens on SAVE), then **OK** (`SAVING`). The PROJECT screen
 stops saying `UNSAVED`. STRATA also autosaves whenever the transport stops.
 
+While a project saves or loads, a banner across the screen says `SAVING`, `AUTOSAVING` or
+`LOADING`, with a bar for how far it has got. It stays up until the card is done. The sound can
+click once while it is up.
+
 ---
 
 ## 3. The machines
@@ -3013,6 +3017,7 @@ new one needs the transport stopped, so stop the master first.
 | Message | Meaning |
 | --- | --- |
 | `LOADING` on PLAY | A project is still loading; PLAY works when it finishes |
+| `LOADING`, `SAVING` or `AUTOSAVING` across the screen | A project is loading or saving. The screen comes back when the card is done; the sound can click once meanwhile |
 | `FULL n` on GRID | n locks refused because the pattern's 1,024-lock pool is full |
 | `DROP n` at the right of the tabs | n edits were lost because they came faster than the audio side applies them |
 | `GUARD n` at the right of the tabs | The CPU guard is shedding POLY voices and GRAIN grains to keep the load under the limit (see "The audio load") |

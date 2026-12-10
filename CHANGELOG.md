@@ -6,6 +6,14 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Added
+
+- A banner over the screen while a project loads or saves: `LOADING` (an open, a reload, NEW
+  PROJECT, LOAD DEMO, NEXT, the start's project), `SAVING` (SAVE and SAVE AS, its collect
+  included) or `AUTOSAVING` (a stop), with how far the job has got. The job starts once the
+  banner is on the display, so the click a load or save can cause on the unit comes with it
+  showing (docs/DESIGN_NOTES.md, "LOADING and SAVING banners").
+
 ### Changed
 
 - The main loop sweeps its services, notices and LEDs on the passes after an input or an engine

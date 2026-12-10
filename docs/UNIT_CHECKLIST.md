@@ -4124,3 +4124,13 @@ firmware, A05 (the densest factory case) playing.
 - A05 playing, a performance for a minute: mute and unmute tracks fast, recall a mute slot, select
   two scenes and turn the morph across, play notes on the pads and KEYS, a fill, a throw: no
   click, CLICKS unchanged, and each sounds as on `main`. `____`
+
+**W149. LOADING / SAVING banner (5 min).** A cl6x build of this branch on Enaga 0.6.0 firmware.
+- A01 playing on GRID, FUNC + HOME, OK: the screen's body turns into a lit band with `SAVING`
+  and a filling bar, then GRID comes back. Any click comes while the band is up. `____`
+- STOP: `AUTOSAVING` for a moment, then the screen it was on. `____`
+- FUNC + HOME, RELOAD PROJECT, OK twice: `LOADING` until the project is in; LOAD DEMO the same.
+  Opening a project from PROJECTS likewise. `____`
+- SAVE AS under a new name on a project with samples: `SAVING` stays up through the copies and
+  the files. `____`
+- Power off and on with STRATA starting: `LOADING` while the last project opens. `____`
