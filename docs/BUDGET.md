@@ -114,9 +114,13 @@ A01 74.9 / 30.1 / 48.7, A04 72.7 / 31.5 / 49.7, A05 65.4 / 32.9 / 46.9, AMB 80.2
 GEN 81.4 / 35.6 / 60.1 (v0.9.0: AMB 101.3 / 52.3 with 3 overruns, GEN 108.4 / 48.8 with 9). The
 model's OFF prediction for the same build (GCC, 1 bar): A01 75.7 / 30.5, A04 69.8 / 32.3, A05
 61.4 / 33.2, AMB 83.6 / 41.4, GEN 90.3 / 45.8: A01-A05 within 3 points, AMB's and GEN's means
-5-10 over, the next fit's input. Windows streaming USB audio to the unit costs it 3.7% in
-USB interrupts that land inside the audio interrupt (about 10 a block, 4.6 us each), counted as
-STRATA's load; the emulator has none.
+5-10 over, the next fit's input. This PR's head (1697a79f, cl6x, 8 bars, no overruns in any
+case): A01 68.9 / 27.9 / 44.4, A04 70.8 / 29.3 / 45.8, A05 58.4 / 29.8 / 41.5, AMB 74.8 / 33.5 /
+52.6, GEN 80.6 / 32.9 / 56.0; with Windows' USB audio stream to the unit off, the means the same to
+0.1 and the peaks within 4 points either way, so that stream does not add to the load. The factory
+demo for 5 minutes on the build with no L2CFG write: no overrun (v0.9.0: 45 to 96), the load
+average 28-34%, MAX 84.2%. Enaga counts about 3 overruns at each BENCH case change (the save, the
+load or the stop), stream or not: a click when a project loads, still to find.
 
 
 Through the unit model about a quarter of the audio block's memory stall was on lines the main
