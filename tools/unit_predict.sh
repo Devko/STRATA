@@ -6,6 +6,7 @@
 #   tools/unit_predict.sh                          1 bar a case (about 4 minutes GCC-only on 4 cores)
 #   tools/unit_predict.sh --bars 8 --save F.pickle BENCH's own length, every block kept for --fit
 #   tools/unit_predict.sh --json F --summary F     machine-readable figures, a Markdown table
+#   tools/unit_predict.sh --demo [--plan evolve]   the factory demo instead (tools/unit_demo.py)
 #
 # Every option goes to tools/unit_predict.py (--help there). The emulator is
 # third_party/smpltrek-re-unit (a worktree borrows the main checkout's, as tools/env.sh does for
@@ -34,4 +35,8 @@ strata_require_toolchain
 strata_link_emulator_toolchain
 STRATA_NO_COPY_BACK=1 tools/build.sh > /dev/null
 echo "unit model: $(strata_cgt_label) build, emulator $UNIT_EMULATOR"
+if [ "${1:-}" = --demo ]; then
+    shift
+    exec python3 -B tools/unit_demo.py "$@"
+fi
 exec python3 -B tools/unit_predict.py "$@"

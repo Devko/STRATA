@@ -180,7 +180,8 @@ jobs:
   # the build mostly comes from main's cl6x cache, and the run itself is interpreted (the cache
   # model sees every fetch, so no compiled blocks). A manual run can ask for BENCH's own 8 bars
   # (unit_bars), for a fit against the unit's readings: about an hour. Every block's counts are
-  # kept (unit-model.pickle) for tools/unit_predict.py --load and --fit.
+  # kept (unit-model.pickle) for tools/unit_predict.py --load and --fit. After BENCH, the factory
+  # demo the same way (tools/unit_demo.py, unit-demo.pickle): about 6 minutes more.
   unit-model:
     name: Unit model (cl6x, report only)
     needs: plan
@@ -259,6 +260,15 @@ jobs:
             grep -q '^UNIT WORST' unit-model.log
           fi
 
+      # The factory demo (tools/unit_demo.py): pattern switches, screens, STOP and PLAY, which
+      # BENCH does not play and where the peaks are. Same pricing, report only.
+      - name: Predict the factory demo
+        if: github.event_name != 'workflow_dispatch' || inputs.unit_ref == ''
+        run: |
+          tools/unit_predict.sh --demo --save unit-demo.pickle --json unit-demo.json \
+              --summary "$GITHUB_STEP_SUMMARY" --label "${GITHUB_SHA::7}" | tee unit-demo.log
+          grep -q -e '^SKIP' -e '^DEMO WORST' unit-demo.log
+
       # A manual run with unit_ref: the same BENCH on that release's own sources (core, dsp and app
       # at the tag; this commit's tools; linked as Enaga links, as the release was), its L2 penalty
       # fitted to the unit's readings of it (tools/unit_predict.py's UNIT_V090), and this commit
@@ -292,6 +302,9 @@ jobs:
             unit-model.json
             unit-model.log
             unit-model.pickle
+            unit-demo.json
+            unit-demo.log
+            unit-demo.pickle
             unit-ref.log
             unit-ref.pickle
           if-no-files-found: ignore
