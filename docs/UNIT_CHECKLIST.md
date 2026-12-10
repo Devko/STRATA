@@ -4070,8 +4070,10 @@ on Enaga 0.6.0.
 **W145. Load: the main loop's sweep and the skipped walks (15 min, needs the PC for the profile).**
 A cl6x build of this branch (or `main` once merged) on Enaga 0.6.0 firmware.
 - BENCH (SETUP, OK twice, 8 bars) and write `BENCH.TXT`'s peak / mean / OVER beside v0.9.0's:
-  A01 `____` (85.8 / 41.4 / 0), A04 `____` (87.3 / 42.9 / 0), A05 `____` (76.9 / 41.6 / 0),
-  AMB `____` (101.3 / 52.3 / 3), GEN `____` (108.4 / 48.8 / 9). The unit model, fitted on cl6x,
+  A01 `69.7 / 26.8 / 0` (85.8 / 41.4 / 0), A04 `67.6 / 28.2 / 0` (87.3 / 42.9 / 0), A05
+  `65.6 / 30.0 / 0` (76.9 / 41.6 / 0), AMB `72.6 / 32.2 / 0` (101.3 / 52.3 / 3), GEN
+  `79.4 / 32.2 / 0` (108.4 / 48.8 / 9): main 3a7bcfc, the v0.9.1 build, run from RAM,
+  2026-12-10. Enaga's AUDIO OVERRUNS rose 3 during the run, between cases (the loads and saves). The unit model, fitted on cl6x,
   predicts peak / mean 66.8 / 25.0, 68.7 / 26.3, 57.3 / 28.7, 76.9 / 30.4 and 81.5 / 30.1, and it
   read v0.9.0's means about 3 points low and its peaks 4-7 high (`docs/BUDGET.md`, "The fit on
   cl6x"); `BENCH.TXT` into the thread, for its re-fit. `____`
