@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """tools/profile_unit.py against a stand-in unit (CI has no SmplTrek, no emulator and no tic6x toolchain): the
-memory check against the ELFs, the sampling through Enaga's own usb_debug.Client, the samples file and the report.
+memory check against the ELFs, the sampling through Enaga's own usb_debug.Client, the samples file and the report;
+tools/profile_unit.sh --report with the app.elf where tools/build.sh leaves it; and `firmware`, the pinned Enaga's
+enaga.elf (built and checked when a tic6x toolchain is there, its refusal otherwise).
 
     python3 -B tests/test_profile_unit.py
 """
 import io
+import os
 import struct
+import subprocess
 import sys
 import tempfile
 import types
@@ -251,6 +255,43 @@ def main():
         check(False, "a short file is refused")
     except ValueError:
         check(True, "a short file is refused")
+
+    print("profile_unit.sh --report: the app.elf tools/build.sh leaves, in $ENAGA_BUILD/stage/STRATA/build")
+    build = tmp / "strata-build"
+    (build / "stage" / "STRATA" / "build").mkdir(parents=True)
+    (build / "stage" / "STRATA" / "build" / "app.elf").write_bytes(app)
+    (build / "apps" / "STRATA").mkdir(parents=True)          # an emulator's older build, which must not be read
+    (build / "apps" / "STRATA" / "app.elf").write_bytes(make_elf(APP_BASE, [("stale_build", 4096)])[0])
+    env = dict(os.environ, ENAGA_BUILD=str(build), ENAGA_TOOLCHAIN=str(tmp / "no-toolchain"))
+    shell = subprocess.run(["bash", str(STRATA / "tools" / "profile_unit.sh"), "--report", str(tmp / "run.samples")],
+                           env=env, capture_output=True, text=True)
+    text = (tmp / "run.txt").read_text() if (tmp / "run.txt").exists() else ""
+    check(shell.returncode == 0 and "strata_hall_process" in text and "stale_build" not in text,
+          "names STRATA's functions from the staged build's app.elf", shell.stderr.strip()[-300:])
+    check("no enaga.elf" in shell.stderr and "(Enaga)" in shell.stderr,
+          "with no toolchain for enaga.elf it says so and reports anyway")
+    shell = subprocess.run(["bash", str(STRATA / "tools" / "profile_unit.sh"), "--report", str(tmp / "run.samples"),
+                            "--firmware", str(tmp / "enaga.elf")], env=env, capture_output=True, text=True)
+    text = (tmp / "run.txt").read_text() if (tmp / "run.txt").exists() else ""
+    check(shell.returncode == 0 and "kernel_idle" not in shell.stderr and "(idle)" in text,
+          "--firmware names Enaga's functions from the ELF given", shell.stderr.strip()[-300:])
+
+    print("firmware: the pinned Enaga's enaga.elf")
+    toolchain = Path(os.environ.get("ENAGA_TOOLCHAIN", Path.home() / "strata-toolchain" / "tic6x"))
+    if (toolchain / "bin" / "tic6x-elf-gcc").exists():
+        env = dict(os.environ, ENAGA_TOOLCHAIN=str(toolchain), ENAGA_BUILD=str(build))
+        made = subprocess.run([sys.executable, "-B", str(STRATA / "tools" / "profile_unit.py"), "firmware"], env=env,
+                              capture_output=True, text=True)
+        elf = Path(made.stdout.strip() or tmp / "none")
+        names = {name for _, _, name in profile_unit.functions(elf.read_bytes())} if elf.is_file() else set()
+        check(made.returncode == 0 and "kernel_loop" in names, "built or taken from the cache",
+              f"{made.stdout.strip()} {made.stderr.strip()[-200:]}")
+    else:
+        print("  (no tic6x toolchain: the build itself is not tried)")
+    made = subprocess.run([sys.executable, "-B", str(STRATA / "tools" / "profile_unit.py"), "firmware"],
+                          env=dict(os.environ, ENAGA_TOOLCHAIN=str(tmp / "no-toolchain")), capture_output=True, text=True)
+    check(made.returncode == 1 and not made.stdout and "no tic6x toolchain" in made.stderr,
+          "no toolchain: refused, nothing on stdout", made.stderr.strip())
 
     print(f"{'FAILED: ' + ', '.join(failures) if failures else 'all passed'}")
     return 1 if failures else 0

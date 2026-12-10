@@ -158,24 +158,24 @@
             const SampleState state = pool.slot(t).state;
             const int x = 15 + t * 4;
             if (state == SampleState::ready && storage_.streaming(t)) {
-                canvas.rect(x, 33, 3, 3, 13);
-                canvas.rect(x + 1, 34, 1, 1, 0);
+                paint::fill(canvas.data(), x, 33, 3, 3, 13);
+                paint::fill(canvas.data(), x + 1, 34, 1, 1, 0);
             } else if (state == SampleState::ready &&
                        engine_.project().kit.tracks[t].zone_count >= 2) {
                 // A zone track (docs/DESIGN_NOTES.md, "Zones"): a Z in the three by three.
-                canvas.rect(x, 33, 3, 1, 13);
+                paint::fill(canvas.data(), x, 33, 3, 1, 13);
                 paint::plot(px, x + 1, 34, 13);
-                canvas.rect(x, 35, 3, 1, 13);
+                paint::fill(canvas.data(), x, 35, 3, 1, 13);
             } else if (state == SampleState::ready) {
-                canvas.rect(x, 33, 3, 3, 13);
+                paint::fill(canvas.data(), x, 33, 3, 3, 13);
             } else if (state == SampleState::loading) {
-                canvas.rect(x, 34, 3, 1, 9);
+                paint::fill(canvas.data(), x, 34, 3, 1, 9);
             } else if (state == SampleState::failed) {
                 paint::plot(px, x, 33, 15); paint::plot(px, x + 2, 33, 15);
                 paint::plot(px, x + 1, 34, 15);
                 paint::plot(px, x, 35, 15); paint::plot(px, x + 2, 35, 15);
             } else {
-                canvas.rect(x + 1, 34, 1, 1, 4);
+                paint::fill(canvas.data(), x + 1, 34, 1, 1, 4);
             }
         }
         out = line;
@@ -214,7 +214,7 @@
                 int grey = has ? (b == shown_bank_ ? 9 : 7) : 2;
                 if (b == live_bank && s == live_slot) grey = 15;
                 if (queued && b == queued_bank && s == queued_slot) grey = blink ? 15 : 4;
-                canvas.rect(x, y, 2, 2, uint8_t(grey));
+                paint::fill(canvas.data(), x, y, 2, 2, uint8_t(grey));
             }
         }
 
@@ -249,7 +249,7 @@
             } else {
                 paint::small_text(px, x + 3, y + 3, num, has ? 15 : 5);
             }
-            if (is_queued) canvas.rect(x + 2, y + 10, 9, 1, blink ? 15 : 4);
+            if (is_queued) paint::fill(canvas.data(), x + 2, y + 10, 9, 1, blink ? 15 : 4);
             if (!has) {
                 if (!live) paint::small_text(px, x + 15, y + 4, "--", 3);
                 continue;
@@ -268,10 +268,10 @@
 
     // A one-pixel frame.
     static void frame_rect(enaga::Canvas &canvas, int x, int y, int w, int h, int grey) {
-        canvas.rect(x, y, w, 1, uint8_t(grey));
-        canvas.rect(x, y + h - 1, w, 1, uint8_t(grey));
-        canvas.rect(x, y, 1, h, uint8_t(grey));
-        canvas.rect(x + w - 1, y, 1, h, uint8_t(grey));
+        paint::fill(canvas.data(), x, y, w, 1, uint8_t(grey));
+        paint::fill(canvas.data(), x, y + h - 1, w, 1, uint8_t(grey));
+        paint::fill(canvas.data(), x, y, 1, h, uint8_t(grey));
+        paint::fill(canvas.data(), x + w - 1, y, 1, h, uint8_t(grey));
     }
 
     // --- MACHINE: the kit, the machines as pictures, and what the track's is for ---------------
@@ -545,7 +545,7 @@
             const int name_x = x + 15 - (paint::small_width(name) + 1) / 2;
             if (on) {
                 frame_rect(canvas, x, y, 29, 17, 15);
-                canvas.rect(x + 1, y + 11, 27, 6, 15);
+                paint::fill(canvas.data(), x + 1, y + 11, 27, 6, 15);
                 paint::small_text(px, name_x, y + 12, name, 0);
             } else {
                 frame_rect(canvas, x, y, 29, 17, 3);

@@ -440,7 +440,7 @@
                 const int up = int(prep_hi_[x]) > 0 ? int(prep_hi_[x]) * kPrepAmp / 127 : 0;
                 const int down = int(prep_lo_[x]) < 0 ? -int(prep_lo_[x]) * kPrepAmp / 128 : 0;
                 const bool in = at + per > zone.start && at < end;
-                canvas.rect(x, kPrepMid - up, 1, up + down + 1, uint8_t(in ? 9 : 3));
+                paint::fill(canvas.data(), x, kPrepMid - up, 1, up + down + 1, uint8_t(in ? 9 : 3));
             }
             // The markers, where they are in view.
             const uint32_t marks[2] = {zone.start, end};
@@ -448,7 +448,7 @@
                 if (marks[i] < view.first || marks[i] > view.first + view.frames) continue;
                 int x = int((marks[i] - view.first) / per);
                 if (x >= kPrepColumns) x = kPrepColumns - 1;
-                canvas.rect(x, kPrepMid - kPrepAmp - 2, 1, 2 * kPrepAmp + 5, 15);
+                paint::fill(canvas.data(), x, kPrepMid - kPrepAmp - 2, 1, 2 * kPrepAmp + 5, 15);
             }
         }
 
@@ -840,7 +840,7 @@
                 const int up = int(prep_hi_[x]) > 0 ? int(prep_hi_[x]) * kPrepAmp / 127 : 0;
                 const int down = int(prep_lo_[x]) < 0 ? -int(prep_lo_[x]) * kPrepAmp / 128 : 0;
                 const bool in = at + per > first && at < end;
-                canvas.rect(x, kPrepMid - up, 1, up + down + 1, uint8_t(in ? 6 : 2));
+                paint::fill(canvas.data(), x, kPrepMid - up, 1, up + down + 1, uint8_t(in ? 6 : 2));
             }
             // The points: the selected one full height and bright, the rest a dashed line.
             for (int i = 0; i < n; i++) {
@@ -848,7 +848,7 @@
                 int x = int((list[i] - view.first) / per);
                 if (x >= kPrepColumns) x = kPrepColumns - 1;
                 if (i == prep_point_) {
-                    canvas.rect(x, kPrepMid - kPrepAmp - 2, 1, 2 * kPrepAmp + 5, 15);
+                    paint::fill(canvas.data(), x, kPrepMid - kPrepAmp - 2, 1, 2 * kPrepAmp + 5, 15);
                 } else {
                     for (int y = kPrepMid - kPrepAmp; y <= kPrepMid + kPrepAmp; y += 2) {
                         canvas.pixel(x, y, 11);
@@ -861,7 +861,7 @@
                 uint32_t(wave.frame) < view.first + view.frames) {
                 int x = int((uint32_t(wave.frame) - view.first) / per);
                 if (x >= kPrepColumns) x = kPrepColumns - 1;
-                canvas.rect(x, kPrepMid + kPrepAmp + 4, 1, 3, 15);
+                paint::fill(canvas.data(), x, kPrepMid + kPrepAmp + 4, 1, 3, 15);
             }
         }
 

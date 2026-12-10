@@ -76,6 +76,12 @@ void strata_ramp_width_add(const float *mono, const float *side, float *out_l, f
  * DelayLine::read_linear. *current carries on. */
 void strata_slap_glide(float *delay, int n, float *current, float target, float rate);
 
+/* SLAP's line is never cleared (InsertChain::forget_slap): a tap reaching back past the `fresh`
+ * frames written since the line was let go reads silence, as a cleared line would. `delays` is
+ * each frame's delay when gliding (strata_slap_glide), or null with `delay` the whole delay of
+ * every frame (DelayLine::read). The newest frame written is 0 back. */
+void strata_slap_fresh(float *taps, const float *delays, int delay, int fresh, int n);
+
 /* SLAP's mix, in place: `mono` += gain * echo, and `taps` becomes what the line takes next,
  * mono (as it was) + feedback * echo. The gain ramps by `step` before each frame. */
 void strata_slap_mix(float *mono, float *taps, int n, float feedback, float *gain, float step);
@@ -83,6 +89,14 @@ void strata_slap_mix(float *mono, float *taps, int n, float feedback, float *gai
 /* The pair's middle, in place into `left`: (left + right) / 2. What a stereo track sends and
  * what a bounce of it records: for a voice in the middle, exactly the mono track's block. */
 void strata_pair_mid(float *left, const float *right, int n);
+
+/* The sidechain duck's curve (Duck::render), a value a frame into `out`: a linear attack to 1, a
+ * hold of `hold` frames, a linear release to 0. `*stage` is 0 idle, 1 attack, 2 hold, 3 release,
+ * `*held` the hold's frames left and `*amount` the level, all carried from block to block. A
+ * retrigger at frame `at` (-1: none) starts the attack and the hold again. Branch-free: each
+ * frame works out every stage's next value and selects one, so cl6x pipelines the loop. */
+void strata_duck_curve(float *out, int n, int at, float attack_step, float release_step, int hold,
+                       int *stage, int *held, float *amount);
 
 #ifdef __cplusplus
 }

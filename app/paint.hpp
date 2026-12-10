@@ -33,6 +33,16 @@ inline constexpr bool kSmallLabels = true;
 void plot(uint8_t *px, int x, int y, int grey);
 void plot_max(uint8_t *px, int x, int y, int grey);
 
+// The whole canvas to one grey, eight pixels a store. Enaga's Canvas::clear stores a byte at a
+// time and reloads the canvas pointer before each store (a byte store may alias it): about six
+// cycles a pixel on the C674x, 100,000 a frame, which was a third of GRID's draw.
+void clear(uint8_t *px, int grey = 0);
+
+// A filled rectangle: the same pixels as Enaga's Canvas::rect, clipped to the screen, the grey
+// written as given. Canvas::rect clips each pixel and reloads the canvas pointer for each, and
+// is inlined, unrolled, at every call; this clips once and is one copy of the code.
+void fill(uint8_t *px, int x, int y, int w, int h, uint8_t grey);
+
 // Positions in sixteenths of a pixel (Q4), so a curve's points can fall between pixels.
 constexpr int kSub = 16;
 constexpr int q4(int pixels) { return pixels * kSub; }

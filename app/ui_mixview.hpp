@@ -177,13 +177,13 @@
             const TrackParams &p = engine_.params(t);
             const int fx = page_first(Page::fx);
             // The pan: a tick on a line.
-            canvas.rect(x + 1, 28, 11, 1, 3);
-            canvas.rect(x + 1 + p.v[fx + 1] * 10 / 127, 27, 1, 3, uint8_t(active ? 13 : 7));
+            paint::fill(canvas.data(), x + 1, 28, 11, 1, 3);
+            paint::fill(canvas.data(), x + 1 + p.v[fx + 1] * 10 / 127, 27, 1, 3, uint8_t(active ? 13 : 7));
             // The sends: two thin bars.
-            canvas.rect(x + 1, 31, 11, 1, 2);
-            canvas.rect(x + 1, 33, 11, 1, 2);
-            if (p.v[fx + 2] > 0) canvas.rect(x + 1, 31, 1 + p.v[fx + 2] * 10 / 127, 1, 8);
-            if (p.v[fx + 3] > 0) canvas.rect(x + 1, 33, 1 + p.v[fx + 3] * 10 / 127, 1, 8);
+            paint::fill(canvas.data(), x + 1, 31, 11, 1, 2);
+            paint::fill(canvas.data(), x + 1, 33, 11, 1, 2);
+            if (p.v[fx + 2] > 0) paint::fill(canvas.data(), x + 1, 31, 1 + p.v[fx + 2] * 10 / 127, 1, 8);
+            if (p.v[fx + 3] > 0) paint::fill(canvas.data(), x + 1, 33, 1 + p.v[fx + 3] * 10 / 127, 1, 8);
 
             // The meter, x + 1 .. x + 5, every other row.
             const uint32_t level = running ? status.track_milli[t].load(std::memory_order_relaxed) : 0u;
@@ -194,10 +194,10 @@
             }
             for (int r = 0; r < lit; r += 2) {
                 const uint8_t g = muted ? 4 : (r >= kDeskRows - kDeskRows / 4 ? 15 : 9);
-                canvas.rect(x + 1, bottom - r, 5, 1, g);
+                paint::fill(canvas.data(), x + 1, bottom - r, 5, 1, g);
             }
-            if (desk_hold_[t] > 1) canvas.rect(x + 1, bottom - desk_hold_[t] + 1, 5, 1, muted ? 5 : 15);
-            canvas.rect(x + 1, bottom + 1, 5, 1, 3);
+            if (desk_hold_[t] > 1) paint::fill(canvas.data(), x + 1, bottom - desk_hold_[t] + 1, 5, 1, muted ? 5 : 15);
+            paint::fill(canvas.data(), x + 1, bottom + 1, 5, 1, 3);
 
             if (kind == DeskKind::width) {
                 // The width, standing up from the bottom; on a POLY track unison's half above a
@@ -206,13 +206,13 @@
                 const int width = int(width_sanitized(kit.tracks[t].width));
                 const int rows = width * kDeskRows / int(kWidthMax);
                 const int zone = poly ? int(kWidthUnison) * kDeskRows / int(kWidthMax) : kDeskRows;
-                canvas.rect(x + 8, kDeskTop, 5, kDeskRows, 2);
-                if (poly) canvas.rect(x + 7, bottom - zone + 1, 7, 1, 6);
+                paint::fill(canvas.data(), x + 8, kDeskTop, 5, kDeskRows, 2);
+                if (poly) paint::fill(canvas.data(), x + 7, bottom - zone + 1, 7, 1, 6);
                 if (rows > 0) {
                     const int low = rows < zone ? rows : zone;
-                    canvas.rect(x + 8, bottom - low + 1, 5, low, uint8_t(active ? 9 : 5));
+                    paint::fill(canvas.data(), x + 8, bottom - low + 1, 5, low, uint8_t(active ? 9 : 5));
                     if (rows > zone) {
-                        canvas.rect(x + 8, bottom - rows + 1, 5, rows - zone, uint8_t(active ? 15 : 7));
+                        paint::fill(canvas.data(), x + 8, bottom - rows + 1, 5, rows - zone, uint8_t(active ? 15 : 7));
                     }
                 }
                 char *out = text;
@@ -224,8 +224,8 @@
                 // The chorus send, standing up from the bottom.
                 const int send = int(chorus_send_sanitized(kit.tracks[t].chorus));
                 const int rows = send * kDeskRows / int(kChorusSendMax);
-                canvas.rect(x + 8, kDeskTop, 5, kDeskRows, 2);
-                if (rows > 0) canvas.rect(x + 8, bottom - rows + 1, 5, rows, uint8_t(active ? 12 : 6));
+                paint::fill(canvas.data(), x + 8, kDeskTop, 5, kDeskRows, 2);
+                if (rows > 0) paint::fill(canvas.data(), x + 8, bottom - rows + 1, 5, rows, uint8_t(active ? 12 : 6));
                 char *out = text;
                 if (send == 0) append(out, "OFF");
                 else append_number(out, uint32_t(send));
@@ -235,10 +235,10 @@
                 const float gain = engine_.level(t);
                 int at = int(gain * float(kDeskRows - 4) / 1.2f);
                 at = at < 0 ? 0 : (at > kDeskRows - 4 ? kDeskRows - 4 : at);
-                canvas.rect(x + 10, kDeskTop, 1, kDeskRows, 3);
+                paint::fill(canvas.data(), x + 10, kDeskTop, 1, kDeskRows, 3);
                 const int cy = bottom - at - 2;
-                canvas.rect(x + 8, cy, 5, 3, uint8_t(active ? 15 : 8));
-                if (muted) canvas.rect(x + 9, cy + 1, 3, 1, 0);
+                paint::fill(canvas.data(), x + 8, cy, 5, 3, uint8_t(active ? 15 : 8));
+                if (muted) paint::fill(canvas.data(), x + 9, cy + 1, 3, 1, 0);
                 char *out = text;
                 append_padded(out, uint32_t(gain * 100.0f + 0.5f), 3);
                 *out = 0;
@@ -247,10 +247,10 @@
                 // ducking now lit over it.
                 const int depth = t == source ? 0 : int(kit.tracks[t].duck);
                 const int rows = depth * kDeskRows / int(kDuckDepthMax);
-                canvas.rect(x + 8, kDeskTop, 5, kDeskRows, 2);
-                if (rows > 0) canvas.rect(x + 8, kDeskTop, 5, rows, uint8_t(active ? 7 : 4));
+                paint::fill(canvas.data(), x + 8, kDeskTop, 5, kDeskRows, 2);
+                if (rows > 0) paint::fill(canvas.data(), x + 8, kDeskTop, 5, rows, uint8_t(active ? 7 : 4));
                 const int now = int(float(rows) * dip + 0.5f);
-                if (now > 0) canvas.rect(x + 8, kDeskTop, 5, now, 15);
+                if (now > 0) paint::fill(canvas.data(), x + 8, kDeskTop, 5, now, 15);
                 char *out = text;
                 if (t == source) append(out, "SRC");
                 else if (depth == 0) append(out, "OFF");
@@ -258,13 +258,13 @@
                 *out = 0;
                 if (t == source) {
                     const int age = edit_trig_live_[t] ? int(last_ms_ - edit_trig_ms_[t]) : 9999;
-                    if (running && age < 120) canvas.rect(x + 8, kDeskTop, 5, kDeskRows, 12);
+                    if (running && age < 120) paint::fill(canvas.data(), x + 8, kDeskTop, 5, kDeskRows, 12);
                 }
             }
             paint::small_text(px, x + 1, 102, text, muted ? 4 : (active ? 15 : 7));
             paint::small_text(px, x + 1, 110, machine_name(engine_.machine_id(t)),
                               muted ? 3 : (t == selected_ ? 15 : 8));
-            if (muted) canvas.rect(x + 1, 116, 11, 1, 6);
+            if (muted) paint::fill(canvas.data(), x + 1, 116, 11, 1, 6);
             // The choke group under the machine on the fader pages (push A-D steps it).
             const uint8_t choke = kit.tracks[t].choke;
             if (kind == DeskKind::faders && choke != 0) {
@@ -319,7 +319,7 @@
             for (int fy = kTop + 2; fy < y; fy += 2) paint::plot_max(px, x, fy, 2);
         }
         paint::polyline(px, xs, ys, 5, 12);
-        canvas.rect(xr, kTop, 120 - xr, 1, 12);
+        paint::fill(canvas.data(), xr, kTop, 120 - xr, 1, 12);
         const float g = duck_gain_now(source);
         if (g > 0.0f) {
             const float age = float(last_ms_ - edit_trig_ms_[source]);
@@ -331,7 +331,7 @@
         paint::small_badge(px, xa - 2 < 1 ? 1 : xa - 2, kBottom - 8, letters[0]);
         if (xh - xa > 8) paint::small_badge(px, xh - 2, kBottom - 8, letters[1]);
         if (xr < 116 && xr - xh > 8) paint::small_badge(px, xr - 2, kTop + 2, letters[2]);
-        canvas.rect(0, kBottom + 1, 120, 1, 6);
+        paint::fill(canvas.data(), 0, kBottom + 1, 120, 1, 6);
         paint::small_text(px, 0, kBottom + 4, "0", 8);
         char text[12];
         char *o = text;
@@ -404,18 +404,18 @@
                 if (r <= 0) continue;
                 for (int w = 0; w < soft; w++) {
                     const int rr = r * (soft - w) / soft;
-                    if (up) canvas.rect(x + d * 2 + w, kMid - rr, 1, rr, uint8_t(w == 0 ? grey : grey / 2));
-                    else canvas.rect(x + d * 2 + w, kMid + 1, 1, rr, uint8_t(w == 0 ? grey : grey / 2));
+                    if (up) paint::fill(canvas.data(), x + d * 2 + w, kMid - rr, 1, rr, uint8_t(w == 0 ? grey : grey / 2));
+                    else paint::fill(canvas.data(), x + d * 2 + w, kMid + 1, 1, rr, uint8_t(w == 0 ? grey : grey / 2));
                 }
             }
             amp *= k == 0 ? 0.8f : s.delay_feedback;
         }
-        if (head >= 0.0f) canvas.rect(x_of(head), kMid - kAmp - 2, 1, 2 * kAmp + 5, 6);
+        if (head >= 0.0f) paint::fill(canvas.data(), x_of(head), kMid - kAmp - 2, 1, 2 * kAmp + 5, 6);
         if (s.delay_ping_pong) {
             paint::small_text(px, 113, kMid - kAmp, "L", 8);
             paint::small_text(px, 113, kMid + kAmp - 4, "R", 8);
         }
-        canvas.rect(0, kMid + kAmp + 3, 120, 1, 6);
+        paint::fill(canvas.data(), 0, kMid + kAmp + 3, 120, 1, 6);
         paint::small_text(px, 0, kMid + kAmp + 5, "0", 8);
         paint::small_text(px, 104, kMid + kAmp + 5, s.delay_long ? "8S" : "2S", 8);
         paint::small_text(px, 48, kMid + kAmp + 5, s.delay_long ? "LONG" : "CLASSIC", 7);
@@ -457,16 +457,16 @@
             float wob = 1.0f;
             if (s.reverb_hall) wob += s.reverb_mod * 0.25f * float(paint::sin_q12((x * 9 + int(running ? last_ms_ / 20u : 0u)) & 255)) / 4096.0f;
             const int rows = int(env * float(kTall) * (0.45f + 0.55f * grain) * wob);
-            if (rows > 0) canvas.rect(x, kBottom - rows, 1, rows, uint8_t(dim ? 4 : (x < 20 ? 12 : 8)));
+            if (rows > 0) paint::fill(canvas.data(), x, kBottom - rows, 1, rows, uint8_t(dim ? 4 : (x < 20 ? 12 : 8)));
         }
         // Early reflections.
         const float size = s.reverb_hall ? s.reverb_size : 1.0f;
         for (int k = 1; k <= 5; k++) {
             const float t = 0.012f * size * float(k) * (1.0f + 0.3f * float(k % 2));
             const int x = int(15.0f * enaga::dsp::log2((t + 0.01f) * 100.0f));
-            if (x >= 0 && x < 120) canvas.rect(x, kBottom - kTall / 2 + k * 4, 1, kTall / 2 - k * 4, 13);
+            if (x >= 0 && x < 120) paint::fill(canvas.data(), x, kBottom - kTall / 2 + k * 4, 1, kTall / 2 - k * 4, 13);
         }
-        canvas.rect(0, kBottom - kTall, 1, kTall, 15);                  // the hit
+        paint::fill(canvas.data(), 0, kBottom - kTall, 1, kTall, 15);                  // the hit
         if (s.reverb_hall && s.reverb_shimmer > 0.0f) {
             for (int k = 0; k < int(s.reverb_shimmer * 24.0f); k++) {
                 seed = seed * 1664525u + 1013904223u;
@@ -475,7 +475,7 @@
                 if (x < 120) paint::dot(px, x, y, 10);
             }
         }
-        canvas.rect(0, kBottom + 1, 120, 1, 6);
+        paint::fill(canvas.data(), 0, kBottom + 1, 120, 1, 6);
         paint::small_text(px, 0, kBottom + 3, "10MS", 8);
         paint::small_text(px, 52, kBottom + 3, "1S", 8);
         paint::small_text(px, 100, kBottom + 3, "30S", 8);
@@ -515,14 +515,14 @@
         for (int beat = 1; beat < 4; beat++) {
             paint::dotted_v(px, kLeft + beat * kWidth / 4, kBase - kTall, kBase, 3, 3);
         }
-        canvas.rect(kLeft, kBase - kTall, 2, kTall, 15);   // the hit
+        paint::fill(canvas.data(), kLeft, kBase - kTall, 2, kTall, 15);   // the hit
         const int spacing = int(kSlapTicks[slap_byte(1)]) * kWidth / 384;
         float height = float(slap_byte(0)) * (1.0f / float(kSlapMax));
         const float feedback = float(slap_byte(2)) * (0.9f / float(kSlapMax));
         int x = kLeft + spacing;
         for (int k = 0; k < 24 && x <= kLeft + kWidth; k++) {
             const int rows = on ? int(height * float(kTall)) : kTall / (k + 3);
-            if (rows > 0) canvas.rect(x, kBase - rows, 2, rows, shade);
+            if (rows > 0) paint::fill(canvas.data(), x, kBase - rows, 2, rows, shade);
             height *= feedback;
             x += spacing > 0 ? spacing : 1;
         }
@@ -540,17 +540,17 @@
         const int lit = on ? paint::level_rows(milli, kRows / 2, 36) : 0;
         const int held = on ? paint::level_rows(input_meter_.hold, kRows / 2, 36) : 0;
         for (int r = 0; r < kRows / 2; r++) {
-            canvas.rect(kX, bottom - 2 * r, 6, 1,
+            paint::fill(canvas.data(), kX, bottom - 2 * r, 6, 1,
                         uint8_t(r < lit ? (r >= kRows / 2 - 3 ? 15 : 11) : (r == held - 1 ? 13 : 2)));
         }
         // The fader's slot and its cap: 127 at the top, 0 at the bottom.
-        canvas.rect(kX + 10, kTop, 1, kRows, 4);
+        paint::fill(canvas.data(), kX + 10, kTop, 1, kRows, 4);
         const int cap = bottom - int(input_byte(InputField::level)) * (kRows - 3) / 127 - 3;
-        if (on) canvas.rect(kX + 8, cap, 5, 3, 15);
+        if (on) paint::fill(canvas.data(), kX + 8, cap, 5, 3, 15);
         else frame_rect(px, kX + 8, cap, 5, 3, 8);
         // The unity mark.
         const int unity = bottom - int(kInputLevelUnity) * (kRows - 3) / 127 - 2;
-        canvas.rect(kX + 14, unity, 2, 1, 6);
+        paint::fill(canvas.data(), kX + 14, unity, 2, 1, 6);
 
         const int tx = 30;
         const uint8_t text = uint8_t(on ? 15 : 7);
@@ -572,23 +572,23 @@
         // The pan, a tick on a line.
         const int pan_y = kTop + 24;
         paint::small_text(px, tx, pan_y - 2, "PAN", 7);
-        canvas.rect(tx + 20, pan_y + 1, 41, 1, 3);
-        canvas.rect(tx + 20 + int(input_byte(InputField::pan)) * 40 / 127, pan_y - 1, 1, 5, text);
+        paint::fill(canvas.data(), tx + 20, pan_y + 1, 41, 1, 3);
+        paint::fill(canvas.data(), tx + 20 + int(input_byte(InputField::pan)) * 40 / 127, pan_y - 1, 1, 5, text);
         // The three sends, a bar each.
         static const char *const sends[3] = {"DLY", "REV", "CHO"};
         static const InputField fields[3] = {InputField::delay, InputField::reverb, InputField::chorus};
         for (int k = 0; k < 3; k++) {
             const int y = pan_y + 10 + k * 8;
             paint::small_text(px, tx, y - 2, sends[k], 7);
-            canvas.rect(tx + 20, y + 1, 41, 1, 2);
+            paint::fill(canvas.data(), tx + 20, y + 1, 41, 1, 2);
             const int amount = int(input_byte(fields[k]));
-            if (amount > 0) canvas.rect(tx + 20, y, 1 + amount * 40 / 127, 3, uint8_t(on ? 10 : 5));
+            if (amount > 0) paint::fill(canvas.data(), tx + 20, y, 1 + amount * 40 / 127, 3, uint8_t(on ? 10 : 5));
         }
         // The duck: how far it goes down, and how far it is down now.
         const int depth = int(input_byte(InputField::duck));
         const int dx = 100, dtop = kTop + 9, drows = kRows - 9;
         paint::small_text(px, dx, kTop, "DCK", 7);
-        canvas.rect(dx + 4, dtop, 1, drows, 3);
+        paint::fill(canvas.data(), dx + 4, dtop, 1, drows, 3);
         if (depth > 0) {
             const Kit &kit = engine_.project().kit;
             const int source_track = kit.duck.source < kTracks ? int(kit.duck.source) : 0;
@@ -597,7 +597,7 @@
             const int reach = depth * (drows - 1) / 100;
             frame_rect(px, dx + 1, dtop, 7, reach + 1, 6);
             const int now = int(dip * float(reach));
-            if (now > 0) canvas.rect(dx + 2, dtop + 1, 5, now, 12);
+            if (now > 0) paint::fill(canvas.data(), dx + 2, dtop + 1, 5, now, 12);
         }
     }
 
@@ -627,7 +627,7 @@
         }
         paint::small_text(px, 113, kMid - kAmp, "L", 14);
         paint::small_text(px, 113, kMid + kAmp - 4, "R", 9);
-        canvas.rect(0, kMid + kAmp + 6, 120, 1, 6);
+        paint::fill(canvas.data(), 0, kMid + kAmp + 6, 120, 1, 6);
         // The sweep's range: 1.66 ms up to 9 ms at the deepest (dsp/buses.cpp).
         char range[12], *o = range;
         append(o, "2-");
@@ -637,8 +637,8 @@
         paint::small_text(px, 0, kMid + kAmp + 8, range, 8);
         // C>R: the chorus into the reverb.
         const int into = int(s.chorus_to_reverb * 40.0f + 0.5f);
-        canvas.rect(78, kMid + kAmp + 9, 40, 2, 3);
-        if (into > 0) canvas.rect(78, kMid + kAmp + 9, into, 2, 11);
+        paint::fill(canvas.data(), 78, kMid + kAmp + 9, 40, 2, 3);
+        if (into > 0) paint::fill(canvas.data(), 78, kMid + kAmp + 9, into, 2, 11);
         paint::small_text(px, 62, kMid + kAmp + 8, "REV", 8);
     }
 
@@ -677,7 +677,7 @@
         if (s.delay_ping_pong) {                                       // the return, left and right
             for (int k = 0; k < 4; k++) {
                 const int x = dly.x + 26 + k * 4;
-                canvas.rect(x, dly.y - 4 + (k % 2) * 4, 3, 1, 10);
+                paint::fill(canvas.data(), x, dly.y - 4 + (k % 2) * 4, 3, 1, 10);
             }
             paint::small_text(px, dly.x + 26, dly.y - 10, "L R", 8);
         }
@@ -704,7 +704,7 @@
         constexpr int kTop = 26, kRows = 38, kBottom = kTop + kRows;
         if (running) {
             uint16_t milli[spectrum::kBands];
-            spectrum::analyse(scope_history_, spectrum_work_, milli);
+            spectrum::analyse(scope_history(), spectrum_work_, milli);
             for (int b = 0; b < spectrum::kBands; b++) {
                 const int lit = paint::level_rows(uint32_t(milli[b]) * 4u, kRows, 54);
                 band_rows_[b] = uint8_t(lit > band_rows_[b] - 3 ? lit : band_rows_[b] - 3);
@@ -719,11 +719,11 @@
             const int x = b * 5;
             for (int r = 0; r < band_rows_[b]; r += 2) {
                 const uint8_t g = r >= kRows - 10 ? 15 : (r >= kRows - 22 ? 11 : 7);
-                canvas.rect(x, kBottom - 1 - r, 4, 1, g);
+                paint::fill(canvas.data(), x, kBottom - 1 - r, 4, 1, g);
             }
-            canvas.rect(x, kBottom - 1 - band_peak_[b], 4, 1, band_peak_[b] > 0 ? 15 : 3);
+            paint::fill(canvas.data(), x, kBottom - 1 - band_peak_[b], 4, 1, band_peak_[b] > 0 ? 15 : 3);
         }
-        canvas.rect(0, kBottom + 1, 120, 1, 4);
+        paint::fill(canvas.data(), 0, kBottom + 1, 120, 1, 4);
         paint::small_text(px, 8, kBottom + 3, "100", 8);
         paint::small_text(px, 50, kBottom + 3, "1K", 8);
         paint::small_text(px, 98, kBottom + 3, "10K", 8);
@@ -735,9 +735,10 @@
         paint::dotted_h(px, kVx + 1, kVx + 41, kVy + 21, 4, 3);
         if (running) {
             master_glow_.fade(128);
+            const ScopeHistory &history = scope_history();
             for (uint32_t ago = 0; ago < 600; ago += 3) {
-                const int l = scope_history_.left(ago);
-                const int r = scope_history_.right(ago);
+                const int l = history.left(ago);
+                const int r = history.right(ago);
                 master_glow_.plot(20 + (l - r) * 18 / 46341, 20 - (l + r) * 18 / 46341, 15);
             }
         } else {
@@ -751,10 +752,10 @@
         const uint32_t gain = engine_.status().comp_gain_milli.load(std::memory_order_relaxed);
         const int gr_tenths = -paint::level_db_q8(gain) * 10 / 256;                  // 0..600
         const int cmp = running ? (gr_tenths * 38 / 60 > 38 ? 38 : gr_tenths * 38 / 60) : 0;   // 6 dB fills
-        canvas.rect(50, 74, 8, 38, 2);
-        if (cmp > 0) canvas.rect(50, 74, 8, cmp, 13);
-        canvas.rect(68, 74, 8, 38, 2);
-        if (running && limit_lit_) canvas.rect(68, 74, 8, 15, 13);
+        paint::fill(canvas.data(), 50, 74, 8, 38, 2);
+        if (cmp > 0) paint::fill(canvas.data(), 50, 74, 8, cmp, 13);
+        paint::fill(canvas.data(), 68, 74, 8, 38, 2);
+        if (running && limit_lit_) paint::fill(canvas.data(), 68, 74, 8, 15, 13);
         paint::small_text(px, 48, 115, "CMP", 8);
         paint::small_text(px, 66, 115, "LIM", 8);
 
@@ -781,8 +782,9 @@
     // a frame that came late loses what the history no longer holds). The K filters' two stages
     // are designed for 24 kHz: a high shelf of +4 dB from 1.7 kHz and a high-pass at 38 Hz.
     int mixer_loudness() {
-        uint32_t fresh = scope_history_.arrived() - loud_seen_;
-        loud_seen_ = scope_history_.arrived();
+        const ScopeHistory &history = scope_history();
+        uint32_t fresh = history.arrived() - loud_seen_;
+        loud_seen_ = history.arrived();
         if (fresh > ScopeHistory::kHistory) fresh = ScopeHistory::kHistory;
         if (fresh == 0) return loud_tenths_;
         static constexpr float kS[5] = {1.4772469f, -2.1462167f, 0.8468185f, -1.3213797f, 0.4992284f};
@@ -790,7 +792,7 @@
         float sum = 0.0f;
         for (uint32_t ago = fresh; ago-- > 0;) {
             for (int c = 0; c < 2; c++) {
-                const float x = float(c == 0 ? scope_history_.left(ago) : scope_history_.right(ago)) * (1.0f / 32768.0f);
+                const float x = float(c == 0 ? history.left(ago) : history.right(ago)) * (1.0f / 32768.0f);
                 float *z = loud_z_[c];
                 const float y1 = kS[0] * x + z[0];
                 z[0] = kS[1] * x - kS[3] * y1 + z[1];
@@ -813,7 +815,7 @@
     void loudness_reset() {
         loud_ms_ = 0.0f;
         loud_tenths_ = -999;
-        loud_seen_ = scope_history_.arrived();
+        loud_seen_ = scope_history().arrived();
         for (auto &z : loud_z_) z[0] = z[1] = z[2] = z[3] = 0.0f;
     }
 
@@ -856,5 +858,5 @@
             paint::small_badge(px, x - 1, (y > kRespBottom - 8 ? kRespBottom - 8 : (y < kRespTop + 1 ? kRespTop + 1 : y)) - 3, letter);
             if (((kills >> b) & 1u) != 0) paint::small_badge(px, x - 7, kRespTop + 3, "KILL");
         }
-        canvas.rect(0, kRespBottom, 120, 1, 6);
+        paint::fill(canvas.data(), 0, kRespBottom, 120, 1, 6);
     }

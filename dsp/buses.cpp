@@ -607,8 +607,8 @@ void Mixer::init(float sample_rate) {
     delay_hp_[0] = delay_hp_[1] = 0.0f;
     // Two delay times: with ping-pong the echoes swap sides each pass and repeat every second.
     freeze_.init(sample_rate, 2.0f * kMaxDelaySeconds);
-    reverb_.init(sample_rate);
-    // The ambient modes' own lines (dsp/ambient.hpp): 4.4 MiB for 12 s of stereo, 0.55 MiB of hall.
+    init_reverb(sample_rate);
+    // The ambient modes' own lines (dsp/ambient.hpp), 16-bit: 2.2 MiB for 12 s of stereo, 0.3 MiB of hall.
     long_delay_.init(sample_rate);
     hall_.init(sample_rate);
     // The chorus's line: 21 ms of the mono feed, 1024 floats.
@@ -658,7 +658,7 @@ void Mixer::init(float sample_rate) {
 void Mixer::prepare(const SendSettings &sends, const MasterSettings &master_settings) {
     // Everything either call below resolves is derived purely from its struct, so a knob that
     // has not moved costs one comparison instead of a biquad design, the eight exp2 calls
-    // inside Reverb::set and the rest of it.
+    // inside set_reverb and the rest of it.
     if (!resolved_ || !(sends == last_sends_)) {
         last_sends_ = sends;
         resolve_sends(sends);
@@ -726,7 +726,7 @@ void Mixer::resolve_sends(const SendSettings &sends) {
     return_shaped_ = return_drive_ > 1.0f || return_lp_on_;
 
     // --- send B: the reverb and the high-pass on its input -----------------------------------
-    reverb_.set(sends.reverb_decay_s, sends.reverb_damping);
+    set_reverb(sends.reverb_decay_s, sends.reverb_damping);
     reverb_level_ = ed::clamp(sends.reverb_level, 0.0f, 4.0f);
     reverb_high_pass_coefficients_ = ed::BiquadCoefficients::make(
         ed::BiquadCoefficients::high_pass, ed::clamp(sends.reverb_high_pass_hz, 20.0f, 2000.0f),
@@ -1129,8 +1129,10 @@ void Mixer::finish_block(float *out, int frames) {
     }
     if (n > 0 && reverb_tail_ > 0) {
         reverb_tail_--;
-        reverb_.process(hall_mode_ ? kSilence : send_b_, kSilence, rev_l, rev_r, n,
-                        reverb_level_ * 2.0f);
+        if (reverb_.line[0] != nullptr) {
+            strata_reverb_process(&reverb_, hall_mode_ ? kSilence : send_b_, rev_l, rev_r, n,
+                                  reverb_level_ * 2.0f);
+        }
     }
     // --- send B's HALL mode -------------------------------------------------------------------
     if (n > 0 && hall_tail_ > 0) {
@@ -1169,6 +1171,28 @@ void Mixer::finish_block(float *out, int frames) {
     // audio()'s buffer is L R L R (CLAUDE.md); everything above worked in planes because that
     // is the layout every Enaga block function wants.
     strata_interleave(out, mix_l_, mix_r_, n, frames);
+}
+
+void Mixer::init_reverb(float sample_rate) {
+    // A cache line more, to start the rings on one: every ring is a power of two and a block
+    // writes 64 samples at a multiple of 64 into each, so from a base on a 128-byte line a ring's
+    // write is one line a block, not two (twelve rings: twelve lines a block, by where the heap
+    // happened to put them; docs/BUDGET.md, "The engine's own state a block reads").
+    constexpr uint32_t kLine = 128u / sizeof(strata_ring16);
+    const uint32_t frames = strata_reverb_frames(sample_rate) + kLine;
+    strata_ring16 *block = new strata_ring16[frames];
+    reverb_ = strata_reverb{};
+    reverb_bytes_ = 0;
+    if (block == nullptr) return;
+    for (uint32_t i = 0; i < frames; i++) block[i] = 0;
+    reverb_bytes_ = std::size_t(frames) * sizeof(strata_ring16);
+    const uintptr_t at = reinterpret_cast<uintptr_t>(block);
+    strata_ring16 *rings = block + ((128u - (at & 127u)) & 127u) / sizeof(strata_ring16);
+    strata_reverb_init(&reverb_, rings, sample_rate);
+}
+
+void Mixer::set_reverb(float decay_s, float damping) {
+    if (reverb_.line[0] != nullptr) strata_reverb_set(&reverb_, decay_s, damping);
 }
 
 void Mixer::freeze_delay(bool held) {

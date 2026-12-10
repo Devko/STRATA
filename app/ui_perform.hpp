@@ -407,7 +407,7 @@
             paint::small_text(px, cx - paint::small_width(line) / 2, 36, line,
                               off_rest ? 15 : 8);
             const char letter[2] = {char('A' + m), 0};
-            canvas.rect(cx - 11, 43, 7, 7, 4);
+            paint::fill(canvas.data(), cx - 11, 43, 7, 7, 4);
             paint::small_text(px, cx - 9, 44, letter, 13);
             paint::small_text(px, cx - 2, 44, kMoveNames[m], off_rest ? 15 : 11);
         }
@@ -421,7 +421,7 @@
             draw_gauge(canvas, cx, 30, 11, int(engine_.macro_position(m)),
                        int(macro_position_[m]), targets != 0);
             const bool picked = m == macro_selected_;
-            canvas.rect(cx - 11, 43, 7, 7, picked ? 15 : 4);
+            paint::fill(canvas.data(), cx - 11, 43, 7, 7, picked ? 15 : 4);
             const char letter[2] = {char('A' + m), 0};
             paint::small_text(px, cx - 9, 44, letter, picked ? 0 : 13);
             // What it moves: its first target's parameter, on that target's own track, and a

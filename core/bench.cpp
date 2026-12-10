@@ -105,7 +105,7 @@ struct Out {
 }  // namespace
 
 int bench_report(char *out, int max, const BenchResult *results, const char *device,
-                 const char *compiler, int bars, uint32_t tempo_tenths) {
+                 const char *compiler, int bars, uint32_t tempo_tenths, const char *l2hold) {
     if (max <= 0) return 0;
     Out o{out, out + max - 1};
     o.text("STRATA BENCH\n");
@@ -118,6 +118,9 @@ int bench_report(char *out, int max, const BenchResult *results, const char *dev
     o.text("  BARS ");
     o.number(uint32_t(bench_bars_clamp(bars)));
     o.text(" EACH\n");
+    o.text("L2 HOLD ");
+    o.text(l2hold);
+    o.text("\n");
     o.text("LOAD IN % OF THE AUDIO BLOCK\n");
     o.text("CASE  PEAK  MEAN  P99   BLOCKS  GUARD  OVER\n");
     for (int i = 0; i < kBenchCases; i++) {

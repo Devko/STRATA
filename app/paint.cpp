@@ -38,17 +38,71 @@ constexpr uint16_t kSmallGlyphs[] = {
 static_assert(sizeof kSmallChars - 1 == sizeof kSmallGlyphs / sizeof kSmallGlyphs[0],
               "one glyph a character");
 
-uint16_t small_glyph(char c) {
-    if (c >= 'a' && c <= 'z') c = char(c - 'a' + 'A');
-    for (int i = 0; kSmallChars[i] != '\0'; i++) {
-        if (kSmallChars[i] == c) return kSmallGlyphs[i];
+// Every 7-bit character to its glyph: lower case as upper case, anything not in kSmallChars as
+// '?'. Looked up once a character, where a search of kSmallChars took up to 57 compares.
+struct SmallTable {
+    uint16_t bits[128];
+    constexpr SmallTable() : bits() {
+        for (int c = 0; c < 128; c++) bits[c] = 0x7282;   // '?'
+        for (int i = 0; kSmallChars[i] != '\0'; i++) bits[int(kSmallChars[i])] = kSmallGlyphs[i];
+        for (int c = 'a'; c <= 'z'; c++) bits[c] = bits[c - 'a' + 'A'];
     }
-    return 0x7282;   // '?'
+};
+constexpr SmallTable kSmallTable{};
+
+uint16_t small_glyph(char c) {
+    const unsigned u = static_cast<unsigned char>(c);
+    return u < 128u ? kSmallTable.bits[u] : uint16_t(0x7282);
 }
 
 int clamp_grey(int grey) { return grey < 0 ? 0 : (grey > 15 ? 15 : grey); }
 
 }  // namespace
+
+void clear(uint8_t *px, int grey) {
+    const uint8_t g = uint8_t(grey);
+    uint8_t *p = px;
+    uint8_t *const end = px + kWidth * kHeight;
+    while (p < end && (reinterpret_cast<uintptr_t>(p) & 7u) != 0) *p++ = g;
+    using Word = uint64_t __attribute__((may_alias));
+    const uint64_t word = uint64_t(g) * 0x0101010101010101ull;
+    Word *w = reinterpret_cast<Word *>(p);
+    for (int n = int(end - p) >> 3; n > 0; n--) *w++ = word;
+    for (p = reinterpret_cast<uint8_t *>(w); p < end; p++) *p = g;
+}
+
+// Four bytes at any address: the C674x stores a word at any byte (STNW), which GCC emits for a
+// type aligned to one byte.
+typedef uint32_t Bytes4 __attribute__((aligned(1), may_alias));
+
+// A row in word stores, the last one overlapping the one before, and a row under four pixels in
+// three byte stores: GRID's 5 x 6 cells take two stores a row. A byte loop here, unrolled, took
+// a branch for each remainder, and a taken branch costs six cycles on the C674x. (No optimize
+// attribute: on this function it makes tic6x GCC 13.3 fail, "in emit_nop_after".)
+void fill(uint8_t *px, int x, int y, int w, int h, uint8_t grey) {
+    const int x0 = x < 0 ? 0 : x;
+    const int x1 = x + w > kWidth ? kWidth : x + w;
+    const int y0 = y < 0 ? 0 : y;
+    const int y1 = y + h > kHeight ? kHeight : y + h;
+    if (x0 >= x1 || y0 >= y1) return;
+    uint8_t *row = px + y0 * kWidth + x0;
+    const int n = x1 - x0;
+    const int rows = y1 - y0;
+    if (n < 4) {
+        for (int r = 0; r < rows; r++, row += kWidth) {
+            row[0] = grey;
+            row[n >> 1] = grey;
+            row[n - 1] = grey;
+        }
+        return;
+    }
+    const uint32_t word = uint32_t(grey) * 0x01010101u;
+    const int words = (n - 1) >> 2;                     // the rest: one more, ending at x1
+    for (int r = 0; r < rows; r++, row += kWidth) {
+        for (int i = 0; i < words; i++) *reinterpret_cast<Bytes4 *>(row + 4 * i) = word;
+        *reinterpret_cast<Bytes4 *>(row + n - 4) = word;
+    }
+}
 
 void plot(uint8_t *px, int x, int y, int grey) {
     if (unsigned(x) < unsigned(kWidth) && unsigned(y) < unsigned(kHeight)) {
@@ -82,7 +136,11 @@ void line(uint8_t *px, int x0, int y0, int x1, int y1, int grey) {
     }
     const int dx = ax1 - ax0;
     const int dy = ay1 - ay0;
-    const int64_t slope = dx > 0 ? (int64_t(dy) << 16) / dx : 0;   // Q16
+    // Q16. In 32 bits wherever dy << 16 fits (every line within 128 pixels of its run), the same
+    // quotient as the 64-bit divide, which is a libgcc call of hundreds of cycles on the C674x:
+    // a third of PERFORM's draw went to it, its arcs being made of short lines.
+    int64_t slope = 0;
+    if (dx > 0) slope = dy > -32768 && dy < 32768 ? (dy * 65536) / dx : (int64_t(dy) << 16) / dx;
     const int first = (ax0 + 128) >> 8;
     const int last = (ax1 + 128) >> 8;
     for (int i = first; i <= last; i++) {
@@ -177,11 +235,25 @@ int small_badge(uint8_t *px, int x, int y, const char *text) {
     return x + w + 2;
 }
 
+// A glyph wholly on the screen is written row by row with no clipping; one that is not goes
+// through plot, pixel by pixel, as every glyph once did. The same pixels either way.
 int small_glyphs(uint8_t *px, int x, int y, const char *text, int grey) {
+    const uint8_t g = uint8_t(clamp_grey(grey));
+    const bool rows_in = y >= 0 && y + kSmallHeight <= kHeight;
     for (; *text != '\0'; text++) {
-        const uint16_t bits = small_glyph(*text);
-        for (int i = 0; i < 15; i++) {
-            if ((bits >> (14 - i)) & 1u) plot(px, x + i % 3, y + i / 3, grey);
+        const unsigned bits = small_glyph(*text);
+        if (rows_in && x >= 0 && x + 3 <= kWidth) {
+            uint8_t *row = px + y * kWidth + x;
+            for (int r = 0; r < kSmallHeight; r++, row += kWidth) {
+                const unsigned three = bits >> (12 - 3 * r);
+                if (three & 4u) row[0] = g;
+                if (three & 2u) row[1] = g;
+                if (three & 1u) row[2] = g;
+            }
+        } else {
+            for (int i = 0; i < 15; i++) {
+                if ((bits >> (14 - i)) & 1u) plot(px, x + i % 3, y + i / 3, grey);
+            }
         }
         x += kSmallAdvance;
     }

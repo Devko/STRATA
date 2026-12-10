@@ -4066,3 +4066,78 @@ on Enaga 0.6.0.
   same. MNO SOUNDS REESE then SUBRSE on a held low note: the same loudness, SUBRSE's low end steady
   instead of pulsing in and out. WMN SOUNDS REESE: a held, beating bass. FM4 EPIANO: the tine
   still rings a second after the strike. `____`
+
+**W145. Load: the main loop's sweep and the skipped walks (15 min, needs the PC for the profile).**
+A cl6x build of this branch (or `main` once merged) on Enaga 0.6.0 firmware.
+- BENCH (SETUP, OK twice, 8 bars) and write `BENCH.TXT`'s peak / mean / OVER beside v0.9.0's:
+  A01 `____` (85.8 / 41.4 / 0), A04 `____` (87.3 / 42.9 / 0), A05 `____` (76.9 / 41.6 / 0),
+  AMB `____` (101.3 / 52.3 / 3), GEN `____` (108.4 / 48.8 / 9). The unit model, fitted on cl6x,
+  predicts peak / mean 66.8 / 25.0, 68.7 / 26.3, 57.3 / 28.7, 76.9 / 30.4 and 81.5 / 30.1, and it
+  read v0.9.0's means about 3 points low and its peaks 4-7 high (`docs/BUDGET.md`, "The fit on
+  cl6x"); `BENCH.TXT` into the thread, for its re-fit. `____`
+- `tools/profile_unit.sh --send --label A01` with A01 playing: `Strata::update`'s share of all
+  samples (8.2% on v0.9.0): `____ %`. `____`
+- A01 playing: every key and knob answers at once; the playhead LED steps evenly; a mute queued
+  for the bar lights when it lands; GUARD and CLICKS still show on the bottom line and SETUP.
+  `____`
+- Code size against cycles: build with `STRATA_GCC_FLAGS=-Os tools/build.sh`, send it, BENCH;
+  then `STRATA_GCC_FLAGS=-fno-unroll-loops STRATA_GCC_FLAGS_EXCEPT="chord.cpp generate.cpp"`.
+  Peak / mean per case, -Os `____`, no unroll `____`. `____`
+
+**W146. The sends' lines in 16 bits (15 min, headphones).** A cl6x build of
+this branch on Enaga 0.6.0 firmware.
+- BENCH (SETUP, OK twice, 8 bars), peak / mean / OVER beside W145's: A01 `____`, A04 `____`,
+  A05 `____`, AMB `____`, GEN `____`. `____`
+- A01, then A05 with send B on HALL (MIXER, REV+), DEC long, SHM 0 and then up: the tail rings
+  as long as on `main`, with no hiss or grit as it dies away; the shimmer still rises.
+  `____`
+- A01 with send A on LONG, FBK high, then FRZ: the frozen loop holds without noise building up.
+  `____`
+- SLAP on a track, let it ring out, then play again: the first echo comes from silence, with
+  nothing of the old tail. `____`
+
+**W147. L2 HOLD: L2 frozen while the main loop works (30 min, needs the PC for the log).** A cl6x
+build of this branch on Enaga 0.6.0 firmware; app/l2hold.hpp, `docs/BUDGET.md`, "L2 HOLD".
+- SETUP shows `C: L2 APP` after a start; C turns it through OFF, DRAW, APP and MAIN (`L2 HOLD
+  MAIN`), stopping at either end. `____`
+- BENCH (SETUP, OK twice, 8 bars) once in each setting, `BENCH.TXT` copied off after each (its
+  fourth line says `L2 HOLD OFF` and so on). Peak / mean / p99 / OVER per case:
+  OFF A01 `____` A04 `____` A05 `____` AMB `____` GEN `____`;
+  DRAW A01 `____` A04 `____` A05 `____` AMB `____` GEN `____`;
+  APP A01 `____` A04 `____` A05 `____` AMB `____` GEN `____`;
+  MAIN A01 `____` A04 `____` A05 `____` AMB `____` GEN `____`.
+  The unit model predicts APP's means 2-3 points under OFF's and its p99s 3-7 under; the four
+  files into the thread for the re-fit. `____`
+- In APP and in MAIN, A01 playing: every key and knob answers at once, the playhead LED steps
+  evenly, the screen moves smoothly on GRID, PERFORM and MIXER; turn an encoder fast on EDIT and
+  the value follows without lag. `____`
+- In MAIN, A01 playing: save the project (FUNC menu, SAVE), open another and back, load a long
+  WAV onto a SAMPLE track (SAMPLES, OK): each finishes, the sound does not stop, and the time a
+  save takes is about as in OFF (stopwatch: OFF `____ s`, MAIN `____ s`). `____`
+- In MAIN (Enaga's audio interrupt then runs with L2 frozen around `audio()`): the line input
+  (MIXER's IN page, a source playing into LINE IN) sounds clean, with no repeated or stale
+  blocks; the screen draws without torn or stale rows; a saved project opens again intact. Each
+  depends on the cache's block write-backs and invalidates acting while L2 is frozen. `____`
+- The Enaga menu (FUNC + POWER) with A01 playing in MAIN, then STOCK FIRMWARE's page and back
+  out without starting it, then close the menu: the menu draws and answers as in OFF, and STRATA
+  carries on. Switch to another Enaga app from the menu and back: both start and play. `____`
+- `tools/profile_unit.sh --send --label A01-APP` with A01 playing in APP, and again in OFF: the
+  share of `(idle)` in each (the main loop's own time is the rest of the main context): OFF
+  `____ %`, APP `____ %`. `____`
+
+**W148. GEN off the audio path (10 min, headphones).** A cl6x build of this branch on Enaga 0.6.0
+firmware, A05 (the densest factory case) playing.
+- FUNC + HOME, GEN ALL, then OK ten times about a second apart: no click on any press, CLICKS on
+  SETUP unchanged (note it before and after: `____` / `____`), and every press a new part.
+  `____`
+- Hold OK on a track, GENERATE ten times on each of three tracks (a drum, the bass, the chords):
+  no click, each press a new part, FUNC + CLR takes back one press at a time. `____`
+- With EVOLVE on that track (every loop), GENERATE just before the loop ends, a few times: the
+  part lands, and the next turn evolves the new part. `____`
+- Tap a few steps on GRID, then record a few hits live with REC: no click on a tap or a hit.
+  `____`
+- EDIT on a track, turn a knob fast both ways for a few seconds, then hold a STEP and turn one
+  (a lock), then motion-record a knob for a bar: no click, CLICKS unchanged. `____`
+- A05 playing, a performance for a minute: mute and unmute tracks fast, recall a mute slot, select
+  two scenes and turn the morph across, play notes on the pads and KEYS, a fill, a throw: no
+  click, CLICKS unchanged, and each sounds as on `main`. `____`

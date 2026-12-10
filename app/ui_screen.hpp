@@ -8,16 +8,18 @@
     // --- screen -----------------------------------------------------------
 
     void draw(enaga::Canvas &canvas) override {
+        l2hold_.on_draw();       // DRAW: L2 frozen until the next update() (app/l2hold.hpp)
         const uint32_t draw_start = enaga::ms();
         char line[40];
         char *out = line;
 
-        canvas.clear();
+        paint::clear(canvas.data());
         draw_frame_++;
         // Every frame on every screen, so a picture that plays a note through knows when it came.
         update_track_triggers();
-        // Every frame on every screen, so the ring never fills while a scope is not up.
-        scope_history_.drain(engine_.scope());
+        // The scope's ring is drained by the first reader this frame (scope_history()), and
+        // emptied at the end of a frame nothing read it on, so it never fills.
+        scope_drained_ = false;
         if (echo_ != Echo::none && notice_ == echo_buffer_) refresh_echo();
 
         const Status &status = engine_.status();
@@ -41,7 +43,7 @@
         *out++ = bank_letter(int(status.live_bank.load(std::memory_order_relaxed)));
         append_padded(out, uint32_t(status.live_slot.load(std::memory_order_relaxed)) + 1, 2);
         *out = 0;
-        canvas.rect(0, 0, 21, 8, 15);
+        paint::fill(canvas.data(), 0, 0, 21, 8, 15);
         canvas.text(2, 0, line, 0);
         out = line;
         append_number(out, into / kTicksPerBar % 10u + 1u);
@@ -68,7 +70,7 @@
         paint::small_text(px, 80, 2, line, 6);
         // JAM REC: a lit dot before the load, blinking once a second while the jam records and
         // steady while its file is being closed, on every screen.
-        if (jam_mark_on()) canvas.rect(75, 2, 3, 4, 15);
+        if (jam_mark_on()) paint::fill(canvas.data(), 75, 2, 3, 4, 15);
         if (lock_mark() != nullptr) paint::small_text(px, 96, 2, lock_mark(), 15);
         out = line;
         if (mode_ == Mode::mixer && kMixerPages[mixer_bank_].master && !func_help_showing()) {
@@ -78,7 +80,7 @@
             append_number(out, uint32_t(selected_) + 1);
         }
         *out = 0;
-        canvas.rect(106, 0, 20, 8, 15);
+        paint::fill(canvas.data(), 106, 0, 20, 8, 15);
         canvas.text(108, 0, line, 0);
 
         draw_progress(canvas, into, loop, running);
@@ -88,7 +90,7 @@
         // else nothing (clock trouble the same way). GRID shows its notice in its own line.
         const int y2 = kFrameStripY;
         const auto toast = [&](const char *text) {
-            canvas.rect(0, y2 - 1, 124, 9, 15);
+            paint::fill(canvas.data(), 0, y2 - 1, 124, 9, 15);
             canvas.text(1, y2, text, 0);
         };
         if (func_help_showing()) {
@@ -171,11 +173,12 @@
             *out = 0;
             int width = 0;
             while (line[width] != 0) width++;
-            canvas.rect(124 - width * 6 - 2, 119, width * 6 + 2, 9, 0);
+            paint::fill(canvas.data(), 124 - width * 6 - 2, 119, width * 6 + 2, 9, 0);
             canvas.text(124 - width * 6, 120, line, 15);
         }
 
         draw_frame_meter(canvas);
+        if (!scope_drained_) scope_history_.discard(engine_.scope());
         count_draw_time(draw_start);
     }
 
@@ -183,10 +186,10 @@
     // left on a dim track, its head brightest, and the beats (dim) and bars (brighter) marked on
     // the part still to come, so the line reads as the pattern's shape and not only a fraction.
     void draw_progress(enaga::Canvas &canvas, uint32_t into, uint32_t loop, bool running) {
-        canvas.rect(0, kFrameProgressY, 128, 1, 2);
+        paint::fill(canvas.data(), 0, kFrameProgressY, 128, 1, 2);
         const uint32_t progress = loop > 0 ? (into + 1u) * 128u / loop : 0u;
         const int lit = running ? int(progress > 128u ? 128u : progress) : 0;
-        if (lit > 0) canvas.rect(0, kFrameProgressY, lit, 1, 11);
+        if (lit > 0) paint::fill(canvas.data(), 0, kFrameProgressY, lit, 1, 11);
         if (loop > 0) {
             // Beats only when they are at least three pixels apart, bars at least two.
             const bool beats = uint32_t(kPpqn) * 128u >= 3u * loop;
@@ -378,7 +381,7 @@
         }
         if (limit_lit_ && uint32_t(last_ms_ - limit_ms_) >= kMeterHoldMs) limit_lit_ = false;
 
-        canvas.rect(kFrameMeterX, kFrameMeterTop, 2, kFrameMeterRows, 0);
+        paint::fill(canvas.data(), kFrameMeterX, kFrameMeterTop, 2, kFrameMeterRows, 0);
         // Lit every other row, so it reads as segments: the top 6 dB brightest, the next 12 dB
         // bright, the rest dim, as on a desk.
         const int bar = meter_rows(level);
@@ -386,13 +389,13 @@
         for (int r = 0; r < bar; r += 2) {
             const uint8_t grey = r >= kFrameMeterRows - kMeterRowsPer6Db ? 15
                                : (r >= kFrameMeterRows - 3 * kMeterRowsPer6Db ? 11 : 7);
-            canvas.rect(kFrameMeterX, bottom - r, 2, 1, grey);
+            paint::fill(canvas.data(), kFrameMeterX, bottom - r, 2, 1, grey);
         }
         const int held = meter_rows(meter_hold_);
         if (held > 0) {
-            canvas.rect(kFrameMeterX, kFrameMeterTop + kFrameMeterRows - held, 2, 1, 15);
+            paint::fill(canvas.data(), kFrameMeterX, kFrameMeterTop + kFrameMeterRows - held, 2, 1, 15);
         }
-        if (limit_lit_) canvas.rect(kFrameMeterX, kFrameMeterTop, 2, 1, 15);
+        if (limit_lit_) paint::fill(canvas.data(), kFrameMeterX, kFrameMeterTop, 2, 1, 15);
     }
 
     // Milli of full scale to rows, in decibels: the column shows the top kMeterRangeDb, so a
@@ -475,14 +478,14 @@
     // Title on the second line, ten rows, and the page line: "LEFT/RIGHT: PAGE 1/7", which is
     // also how anyone finds out there is more than one page.
     void draw_func_help(enaga::Canvas &canvas) {
-        canvas.rect(0, 9, 128, 110, 0);
+        paint::fill(canvas.data(), 0, 9, 128, 110, 0);
         const HelpPlace place = help_place();
         char title[kHelpChars + 1];
         char rows[kHelpRows][kHelpChars + 1];
         const int pages = help_page_count(place);
         const int count = help_page(place, help_page_, title, rows);
         // The title as the frame's toast is drawn: a lit band, the name of the help page.
-        canvas.rect(0, kFrameStripY - 1, 124, 9, 15);
+        paint::fill(canvas.data(), 0, kFrameStripY - 1, 124, 9, 15);
         canvas.text(1, kFrameStripY, title, 0);
         for (int r = 0; r < count; r++) {
             int length = 0;
@@ -518,7 +521,7 @@
         if (running) {
             const int head = status.playhead[selected_].load(std::memory_order_relaxed);
             if (head / 16 == page_) {
-                canvas.rect(kGridX + (head % 16) * kGridPitch - 1, grid_top, 7, kTracks * kGridRow, 2);
+                paint::fill(canvas.data(), kGridX + (head % 16) * kGridPitch - 1, grid_top, 7, kTracks * kGridRow, 2);
             }
         }
         for (int t = 0; t < kTracks; t++) {
@@ -532,11 +535,11 @@
             if (!queued || queue_blink_on()) {
                 paint::small_text(px, 2, y + 2, number, t == selected_ ? 15 : (muted_[t] ? 3 : 7));
             }
-            if (borrowed) canvas.rect(2, y + 8, 3, 1, 9);
+            if (borrowed) paint::fill(canvas.data(), 2, y + 8, 3, 1, 9);
             if (running) {
                 const uint32_t level = status.track_milli[t].load(std::memory_order_relaxed);
                 const int lit = paint::level_rows(level, 6, 36);
-                if (lit > 0) canvas.rect(6, y + 7 - lit, 2, lit, muted_[t] ? 4 : 10);
+                if (lit > 0) paint::fill(canvas.data(), 6, y + 7 - lit, 2, lit, muted_[t] ? 4 : 10);
             }
             for (int i = 0; i < 16; i++) {
                 const int step = i + page_ * 16;
@@ -551,7 +554,7 @@
 
                 const int x = kGridX + i * kGridPitch;           // step 16 ends at x 118
                 if (trig || on_head) {
-                    canvas.rect(x, y + 1, 5, 6, grey);
+                    paint::fill(canvas.data(), x, y + 1, 5, 6, grey);
                     if (trig) {
                         draw_step_glyph(canvas, x, y + 1, s,
                                         s.lock_count > 0 &&
@@ -561,11 +564,11 @@
                     draw_trigless_cell(canvas, x, y + 1);
                 } else {
                     // An empty step: a dot, a beat's first a little brighter.
-                    canvas.rect(x + 2, y + 3, 1, 2, i % 4 == 0 ? 5 : 3);
+                    paint::fill(canvas.data(), x + 2, y + 3, 1, 2, i % 4 == 0 ? 5 : 3);
                 }
             }
-            if (t == selected_) canvas.rect(0, y, 1, kGridRow - 1, 12);   // the selected track's marker
-            if (muted_[t]) canvas.rect(0, y + 3, 128, 1, 4);     // a muted track is struck out
+            if (t == selected_) paint::fill(canvas.data(), 0, y, 1, kGridRow - 1, 12);   // the selected track's marker
+            if (muted_[t]) paint::fill(canvas.data(), 0, y + 3, 128, 1, 4);     // a muted track is struck out
         }
         update_grid_glow(running);
         draw_grid_glow(canvas, grid_top);
@@ -633,7 +636,7 @@
     static void draw_step_glyph(enaga::Canvas &canvas, int x, int y, const Step &s, bool locked) {
         if (condition_kind(s.condition) != Condition::NONE) canvas.pixel(x, y, 0);
         if (s.probability < 100) canvas.pixel(x + 4, y, 0);
-        if (locked) canvas.rect(x + 2, y + 2, 1, 2, 0);
+        if (locked) paint::fill(canvas.data(), x + 2, y + 2, 1, 2, 0);
         if (ratchet_count(s.ratchet) > 1 || ratchet_spans(s.ratchet)) {
             canvas.pixel(x + 1, y + 5, 0);
             canvas.pixel(x + 3, y + 5, 0);
@@ -643,10 +646,10 @@
     // A trigless step -- locks with no note -- as the outline of a cell: something happens here,
     // but nothing hits. It used to draw as an empty step on GRID.
     static void draw_trigless_cell(enaga::Canvas &canvas, int x, int y) {
-        canvas.rect(x, y, 5, 1, 6);
-        canvas.rect(x, y + 5, 5, 1, 6);
-        canvas.rect(x, y + 1, 1, 4, 6);
-        canvas.rect(x + 4, y + 1, 1, 4, 6);
+        paint::fill(canvas.data(), x, y, 5, 1, 6);
+        paint::fill(canvas.data(), x, y + 5, 5, 1, 6);
+        paint::fill(canvas.data(), x, y + 1, 1, 4, 6);
+        paint::fill(canvas.data(), x + 4, y + 1, 1, 4, 6);
     }
 
     // The line that says what editing mode you are in: recording, the quantize amount, the
@@ -757,7 +760,7 @@
 
         // Which of the field pages is showing. Same language as EDIT's parameter pages.
         for (int p = 0; p < kFieldPages; p++) {
-            canvas.rect(p * 32 + 2, 26, 28, 2, p == field_page_ ? 14 : 4);
+            paint::fill(canvas.data(), p * 32 + 2, 26, 28, 2, p == field_page_ ? 14 : 4);
         }
 
         // Four fields, each a letter, a name and a value. No bars: a condition or a note name is
@@ -797,18 +800,18 @@
             const Step &s = track.steps[first + i];
             const int x = kX0 + i * kPitch;
             if ((s.flags & kStepTrig) != 0) {
-                canvas.rect(x, kLaneY, 5, 6, (s.flags & kStepAccent) ? 15 : 9);
+                paint::fill(canvas.data(), x, kLaneY, 5, 6, (s.flags & kStepAccent) ? 15 : 9);
             } else if ((s.flags & kStepTrigless) != 0) {
                 draw_trigless_cell(canvas, x, kLaneY);
             } else {
-                canvas.rect(x + 2, kLaneY + 2, 1, 2, i % 4 == 0 ? 5 : 3);
+                paint::fill(canvas.data(), x + 2, kLaneY + 2, 1, 2, i % 4 == 0 ? 5 : 3);
             }
         }
         const int at = kX0 + (page_step_ - first) * kPitch;
-        canvas.rect(at - 2, kLaneY - 2, 9, 1, 15);
-        canvas.rect(at - 2, kLaneY + 7, 9, 1, 15);
-        canvas.rect(at - 2, kLaneY - 2, 1, 10, 15);
-        canvas.rect(at + 6, kLaneY - 2, 1, 10, 15);
+        paint::fill(canvas.data(), at - 2, kLaneY - 2, 9, 1, 15);
+        paint::fill(canvas.data(), at - 2, kLaneY + 7, 9, 1, 15);
+        paint::fill(canvas.data(), at - 2, kLaneY - 2, 1, 10, 15);
+        paint::fill(canvas.data(), at + 6, kLaneY - 2, 1, 10, 15);
         const char number[4] = {char('1' + selected_), 0, 0, 0};
         paint::small_text(px, 2, kLaneY + 1, number, 15);
         // Its note over the lane: LEN long (a step is seven pixels), MICR's share of a step off
@@ -820,19 +823,19 @@
             const int w = len < 1 ? 1 : (x0 + len > 124 ? 124 - x0 : len);
             int grey = 4 + int(step.velocity) * 11 / 127;
             if (step.probability < 100) grey = grey * (50 + int(step.probability) / 2) / 100;
-            canvas.rect(x0, kLaneY - 7, w, 3, uint8_t(grey));
+            paint::fill(canvas.data(), x0, kLaneY - 7, w, 3, uint8_t(grey));
             if (ratchet_spans(step.ratchet)) {
                 // A roll over LEN: a cut at every hit, at the rate (a step is kPitch pixels and
                 // 24 ticks at 1x). Rolls faster than two pixels a hit show as every other pixel.
                 const int rate = int(kRatchetRateTicks[ratchet_rate(step.ratchet)]);
                 const int gap = rate * kPitch / 24 < 2 ? 2 : rate * kPitch / 24;
                 for (int x = x0 + gap; x < x0 + w && w > 2; x += gap) {
-                    canvas.rect(x, kLaneY - 8, 1, 5, 0);
+                    paint::fill(canvas.data(), x, kLaneY - 8, 1, 5, 0);
                 }
             } else {
                 const int hits = ratchet_count(step.ratchet);
                 for (int h = 1; h < hits && w > 2; h++) {
-                    canvas.rect(x0 + w * h / hits, kLaneY - 8, 1, 5, 0);
+                    paint::fill(canvas.data(), x0 + w * h / hits, kLaneY - 8, 1, 5, 0);
                 }
             }
         }

@@ -47,6 +47,7 @@
 #include "sounds.hpp"       // SOUNDS: the factory sounds for one track
 #include "usersounds.hpp"   // and your own, saved on the card
 #include "bench.hpp"        // BENCH: SETUP's load cases and BENCH.TXT
+#include "l2hold.hpp"       // L2 HOLD: L2 frozen while the main loop works (SETUP's C)
 #include "benchid.h"        // which compiler built the loops, for BENCH.TXT
 #include "arppresets.hpp"   // ARPS: the factory arps for one track
 #include "stepnotes.hpp"    // a chord step's extra notes: counted on the step page, not as locks
@@ -648,6 +649,8 @@ class Strata : public enaga::App {
 
 public:
     bool init() override {
+        // First, so a run that crashed in a frozen stretch leaves nothing frozen behind it.
+        l2hold_.begin(kL2HoldDefault);
         if (!engine_.init(float(ENAGA_SAMPLE_RATE))) return false;
 
         // Storage takes the sample region and the staging buffers and hands the region's base to
@@ -669,6 +672,9 @@ public:
     void stop() override {
         // Destructors never run on this platform (CLAUDE.md), so this is the last chance. The
         // budget is 3 s including the save.
+        // L2 thawed first: the save runs at full speed, and whatever runs after STRATA gets a
+        // cache that allocates (app/l2hold.hpp).
+        l2hold_.release();
         // MIDI first: a note left sounding on outboard gear would hang there, and the save can
         // take most of the budget. Enaga has already removed the audio callback, so the main
         // context may end the notes itself.
@@ -678,6 +684,7 @@ public:
     }
 
     void on_card(bool usable) override {
+        sweeps_due_ = 2;                        // the next two update() passes sweep
         // Every file handle opened before a removal is already dead; Storage abandons whatever
         // was in flight and writes nothing until a card is back.
         storage_.on_card(usable);
@@ -687,7 +694,9 @@ public:
     }
 
     void audio(const float *in, float *out, uint32_t frames) override {
+        l2hold_.audio_enter();               // the audio path always runs with L2 allocating
         engine_.process(in, out, frames);
+        l2hold_.audio_leave();
     }
 
 #include "ui_input.hpp"
@@ -745,8 +754,8 @@ private:
     // queued pattern, a macro assignment, a morph move and a mixer level each changed a file
     // while the screen went on claiming the project was saved. The ring and the dirty flags have
     // to be fed by one function or they drift apart again the next time someone needs a float.
-    void post_command(const Command &command) {
-        engine_.commands().post(command);
+    bool post_command(const Command &command) {
+        const bool posted = engine_.commands().post(command);
 
         // Which of a project's ten files this edit will have changed. The live bank is read from
         // the status rather than assumed, because a chain may have moved the live pattern without
@@ -754,6 +763,14 @@ private:
         storage_.note_command(
             command.cmd, int(engine_.status().live_bank.load(std::memory_order_relaxed)),
             int(command.track));
+        return posted;
+    }
+
+    // GEN and GEN ALL: the part written here, in the main context, and carried by the command
+    // (Engine::gen_offer, core/genjob.hpp), so the audio side's block only checks and copies it.
+    void post_generate(Command command) {
+        const bool offered = engine_.gen_offer(command);
+        if (!post_command(command) && offered) engine_.gen_withdraw();
     }
 
     // The tempo, as the engine wants it: BPM in `f` (app/commands.hpp). The engine stores it in
@@ -1461,16 +1478,29 @@ private:
     uint32_t notice_screen_ = 0;    // screen_key() when the notice was said
     static constexpr uint32_t kWaveSliceMs = 2;   // the WAVE build's share of a pass (update)
     int waves_logged_ = 0;        // tables built, as last logged (update)
+    bool waves_building_ = true;  // step_waves had more to build when last asked (update)
     uint32_t last_ms_ = 0;
+    // update()'s sweep (app/ui_lights.hpp): every service, notice, log line and LED, on the pass
+    // after an input and otherwise every kSweepMs. The passes between do only what moves every
+    // pass while it runs (light_pass): a pass runs after every audio block, and the whole sweep
+    // there filled most of the caches between two blocks (docs/BUDGET.md, "The main loop").
+    static constexpr uint32_t kSweepMs = 4;
+    uint32_t last_sweep_ms_ = 0;
+    uint8_t sweeps_due_ = 2;      // sweeps still owed to an input: the next passes sweep
+    uint32_t ui_events_seen_ = 0; // Status::ui_events at the last sweep
+    bool sweep_was_busy_ = true;  // the last pass had something moving a step a pass
+    uint32_t sweeps_ = 0;         // sweeps so far, for tests/test_ui.cpp
     // The frame's meter: the held reading and when it was taken, and the limiter's last count.
     uint32_t meter_hold_ = 0;
     uint32_t meter_hold_ms_ = 0;
     uint8_t limit_seen_ = 0;
     uint32_t limit_ms_ = 0;
     bool limit_lit_ = false;
-    // The live views (app/ui_live.hpp): the newest output, drained from the engine's ring every
-    // frame; the scope's afterglow; GRID's fading outlines and the trigger counts they follow.
+    // The live views (app/ui_live.hpp): the newest output, drained from the engine's ring on a
+    // frame that reads it (scope_history()) and thrown away on one that does not; the scope's
+    // afterglow; GRID's fading outlines and the trigger counts they follow.
     ScopeHistory scope_history_;
+    bool scope_drained_ = false;
     paint::Glow<124, 35> scope_glow_;
     uint8_t grid_glow_[kTracks][16] = {};
     uint8_t grid_seen_[kTracks] = {};
@@ -1540,6 +1570,7 @@ private:
     uint8_t logged_guard_ = 0;     // the CPU guard level last logged
     uint32_t cpu_max_ = 0;         // per mille, the highest block cost since the last start
     uint32_t overruns_at_play_ = 0;    // enaga::audio_overruns() at the last start (SETUP's CLICKS)
+    L2Holder l2hold_;                  // L2 frozen while the main loop works (app/l2hold.hpp)
     static constexpr uint8_t kLoadBurst = 4;       // `ld` lines (bars) after a freeze or unfreeze
     uint8_t load_skip_ = 0;        // bar lines to pass before the burst's first bar
     uint32_t load_bar_ = 0;        // the bar the last poll was in

@@ -27,6 +27,7 @@
 #include "project.hpp"
 #include "serialize.hpp"
 
+#include <cstddef>
 #include <cstring>
 #include <initializer_list>
 
@@ -388,6 +389,33 @@ TEST(project_the_file_sizes_are_what_the_format_says) {
     // 16 patterns at their largest, plus the header and a one-entry table.
     CHECK_EQ(kBankMaxBytes, kHeaderBytes + kSectionEntryBytes +
                                 uint32_t(kPatternsPerBank) * kPatternMaxBytes);
+}
+
+TEST(project_a_kit_tracks_audio_fields_sit_together_after_its_params) {
+    // The fields the audio path reads every block or every note (the drum bus, run_lfos,
+    // publish_heard, prepare_chain, fire) follow `params` in 18 bytes, so with params[0] (KICK's
+    // TUN, the drum bus's BOM) they take a track's first cache line or two, not three.
+    constexpr size_t from = offsetof(KitTrack, machine);
+    CHECK_EQ(int(from), kKitParams);
+    const size_t fields[] = {offsetof(KitTrack, lfo_trig),  offsetof(KitTrack, mod),
+                             offsetof(KitTrack, choke),     offsetof(KitTrack, arp),
+                             offsetof(KitTrack, slap),      offsetof(KitTrack, slap_time),
+                             offsetof(KitTrack, slap_feedback), offsetof(KitTrack, slap_tone),
+                             offsetof(KitTrack, lfo_slow)};
+    for (size_t at : fields) CHECK(at > from && at < from + 18);
+    CHECK(offsetof(KitTrack, level) >= from + 18);
+}
+
+TEST(project_only_sample_folds_by_its_slice_count) {
+    // Engine::fire reads a track's slice count (Sampler::note_picks) only on a SAMPLE track and
+    // hands every other machine 0: their fold must not depend on it.
+    for (int id = 0; id < int(MachineId::count); id++) {
+        if (id == int(MachineId::sample)) continue;
+        const bool folds = machine_folds_note(uint8_t(id), 0);
+        for (int slices : {1, 2, 16, 64}) CHECK_EQ(machine_folds_note(uint8_t(id), slices), folds);
+    }
+    CHECK(machine_folds_note(uint8_t(MachineId::sample), 0));
+    CHECK(!machine_folds_note(uint8_t(MachineId::sample), 16));
 }
 
 TEST(project_index_validity_covers_exactly_the_eight_banks_of_sixteen) {

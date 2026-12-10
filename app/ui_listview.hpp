@@ -227,13 +227,13 @@
             const bool on = s < lit;
             const uint8_t g = !on ? (s == held - 1 ? 13 : 2)
                                   : (s >= kSegments - 3 ? 15 : (s >= kSegments * 3 / 4 ? 12 : 9));
-            canvas.rect(s * 4, 31, 3, 7, g);
+            paint::fill(canvas.data(), s * 4, 31, 3, 7, g);
         }
         if (autorec) {
             const int mark = paint::level_rows(auto_rec_milli(take_threshold_),
                                                kSegments, 48);
             const int mx = mark * 4 - 1 < 0 ? 0 : mark * 4 - 1;
-            canvas.rect(mx, 31, 1, 7, 15);
+            paint::fill(canvas.data(), mx, 31, 1, 7, 15);
         }
         if (level >= kMeterClipMilli || take_meter_.clip(last_ms_)) {
             paint::small_badge(px, 107, 32, "CLIP");
@@ -266,20 +266,20 @@
             const bool live = state == 2u;
             for (int c = 0; c < take_wave_cols_ && c < kTakeCols; c++) {
                 const int a = take_wave_[c];
-                if (a > 0) canvas.rect(c, kTakeMid - a, 1, 2 * a + 1, live ? 13 : 8);
+                if (a > 0) paint::fill(canvas.data(), c, kTakeMid - a, 1, 2 * a + 1, live ? 13 : 8);
             }
             if (live && take_wave_cols_ < kTakeCols) {
-                canvas.rect(take_wave_cols_, top, 1, bottom - top + 1, 15);
+                paint::fill(canvas.data(), take_wave_cols_, top, 1, bottom - top + 1, 15);
             }
         } else {
             for (int c = 0; c < kTakeCols; c++) {
                 const int a = level_history_[c];
-                if (a > 0) canvas.rect(c, kTakeMid - a, 1, 2 * a + 1, 5);
+                if (a > 0) paint::fill(canvas.data(), c, kTakeMid - a, 1, 2 * a + 1, 5);
             }
             if (state == 1u || state == 4u) {
                 const char *wait = state == 4u ? "STARTS ON THE INPUT" : "STARTS ON THE NEXT BAR";
                 const int w = paint::small_width(wait);
-                canvas.rect(60 - w / 2 - 2, kTakeMid - 4, w + 4, 9, 0);
+                paint::fill(canvas.data(), 60 - w / 2 - 2, kTakeMid - 4, w + 4, 9, 0);
                 paint::small_text(px, 60 - w / 2, kTakeMid - 2, wait, 15);
             }
         }
@@ -293,7 +293,7 @@
             else append_auto_rec(out, take_threshold_);
             *out = 0;
             const int w = paint::small_width(line);
-            canvas.rect(0, top + 1, w + 2, 8, 0);
+            paint::fill(canvas.data(), 0, top + 1, w + 2, 8, 0);
             paint::small_text(px, 0, top + 2, line, autorec ? 13 : 7);
             if (kTakeSources[take_source_].input >= 0 && (state == 0u || state == 4u)) {
                 out = line;
@@ -302,7 +302,7 @@
                 *out = 0;
                 const int fw = paint::small_width(line);
                 const bool under = autorec && take_meter_.noise >= auto_rec_milli(take_threshold_);
-                canvas.rect(124 - fw, top + 1, fw + 2, 8, 0);
+                paint::fill(canvas.data(), 124 - fw, top + 1, fw + 2, 8, 0);
                 paint::small_text(px, 125 - fw, top + 2, line, under ? 15 : 9);
             }
         }
@@ -318,9 +318,9 @@
         for (int b = 0; b < bars; b++) {
             const int x0 = b * kTakeCols / bars;
             const int x1 = (b + 1) * kTakeCols / bars - 2;
-            canvas.rect(x0, kBarY, x1 - x0 + 1, 4, 3);
+            paint::fill(canvas.data(), x0, kBarY, x1 - x0 + 1, 4, 3);
             const int f = filled > x1 + 1 ? x1 + 1 : filled;
-            if (f > x0) canvas.rect(x0, kBarY, f - x0, 4, state == 2u ? 15 : 9);
+            if (f > x0) paint::fill(canvas.data(), x0, kBarY, f - x0, 4, state == 2u ? 15 : 9);
         }
 
         // The last take, the clamp, or what is wrong with the input.
@@ -438,7 +438,7 @@
             list_row(canvas, 0, y, line, at == sample_cursor_, folder ? 11 : 9);
             // The entry being heard: a mark at the row's right.
             if (at == audition_row_ && storage_.auditioning() && at != sample_cursor_) {
-                canvas.rect(121, y + 1, 3, 5, 13);
+                paint::fill(canvas.data(), 121, y + 1, 3, 5, 13);
             }
         }
 
@@ -492,17 +492,17 @@
         const uint32_t total = storage_.audition_frames();
         const uint32_t now = engine_.status().audition_frame.load(std::memory_order_relaxed);
         const int head = !sounding || total == 0u ? 0 : int(uint64_t(now > total ? total : now) * 119u / total);
-        canvas.rect(0, kY, 120, kH, 2);
-        if (head > 0) canvas.rect(0, kY, head, kH, 7);
+        paint::fill(canvas.data(), 0, kY, 120, kH, 2);
+        if (head > 0) paint::fill(canvas.data(), 0, kY, head, kH, 7);
         const uint32_t seconds = storage_.audition_seconds();
         if (seconds > 0u && seconds < 120u) {
             for (uint32_t s = 1; s < seconds; s++) {
                 const int tx = int(s * 119u / seconds);
                 const int len = s % 5u == 0u ? 5 : 2;
-                canvas.rect(tx, kY + kH - len, 1, len, tx < head ? 2 : 6);
+                paint::fill(canvas.data(), tx, kY + kH - len, 1, len, tx < head ? 2 : 6);
             }
         }
-        canvas.rect(head, kY - 3, 1, kH + 6, 15);
+        paint::fill(canvas.data(), head, kY - 3, 1, kH + 6, 15);
         paint::dot(px, head, kY - 3, 15);
     }
 
@@ -550,16 +550,16 @@
         for (int i = 0; i < WaveView::kMarks; i++) {
             if (view.mark[i] >= kWaveColumns || view.glow[i] == 0) continue;
             const int g = view.glow[i] > 15 ? 15 : view.glow[i];
-            canvas.rect(view.mark[i], kMid - kAmp - 1, 1, 2 * kAmp + 3, uint8_t(g));
+            paint::fill(canvas.data(), view.mark[i], kMid - kAmp - 1, 1, 2 * kAmp + 3, uint8_t(g));
         }
         if (view.lo < kWaveColumns && view.hi < kWaveColumns) {
-            canvas.rect(view.lo, kMid - kAmp - 2, 1, 2 * kAmp + 5, 15);
-            canvas.rect(view.hi, kMid - kAmp - 2, 1, 2 * kAmp + 5, 15);
+            paint::fill(canvas.data(), view.lo, kMid - kAmp - 2, 1, 2 * kAmp + 5, 15);
+            paint::fill(canvas.data(), view.hi, kMid - kAmp - 2, 1, 2 * kAmp + 5, 15);
         }
         if (!storage_.has_overview(selected_)) {
             const char *why = storage_.loading_track() == selected_ ? "LOADING" : "NO FILE";
             const int w = paint::small_width(why);
-            canvas.rect(60 - w / 2 - 2, kMid - 4, w + 4, 9, 0);
+            paint::fill(canvas.data(), 60 - w / 2 - 2, kMid - 4, w + 4, 9, 0);
             paint::small_text(px, 60 - w / 2, kMid - 2, why, 15);
         }
     }
@@ -780,9 +780,9 @@
                 const int current = now[firsts[g] + k];
                 const int value = values[g] != nullptr ? values[g][k] : current;
                 const int h = 1 + value * (kTall - 1) / 127;
-                canvas.rect(x, kBottom - h + 1, 4, h, before ? 8 : 13);
+                paint::fill(canvas.data(), x, kBottom - h + 1, 4, h, before ? 8 : 13);
                 const int t = kBottom - current * (kTall - 1) / 127;
-                if (current != value) canvas.rect(x, t, 4, 1, uint8_t(current > value ? 6 : 0));
+                if (current != value) paint::fill(canvas.data(), x, t, 4, 1, uint8_t(current > value ? 6 : 0));
             }
             paint::small_text(px, gx + 4, 106, kGroups[g], reads ? 8 : 3);
         }
@@ -876,7 +876,7 @@
                 const int x1 = acc * 124 / total - 1;
                 const bool here = i == chain_cursor_;
                 const bool now = playing_chain && int(player.entry) == i;
-                canvas.rect(x0, 24, x1 - x0 < 1 ? 1 : x1 - x0, 3, uint8_t(now ? 15 : (here ? 10 : 4)));
+                paint::fill(canvas.data(), x0, 24, x1 - x0 < 1 ? 1 : x1 - x0, 3, uint8_t(now ? 15 : (here ? 10 : 4)));
             }
         }
 
@@ -902,12 +902,12 @@
             const bool now = playing_chain && int(player.entry) == i;
             const int right = x + w - 1 > 123 ? 123 : x + w - 1;
             const int bw = right - x + 1;
-            canvas.rect(x, kLaneY, bw, kLaneH, uint8_t(here ? 4 : 2));
+            paint::fill(canvas.data(), x, kLaneY, bw, kLaneH, uint8_t(here ? 4 : 2));
             if (now) {
                 const int head = x + chain_play_fraction(entry) * w / 256;
-                if (running && head > x) canvas.rect(x, kLaneY, (head > right ? right : head) - x, kLaneH, 6);
+                if (running && head > x) paint::fill(canvas.data(), x, kLaneY, (head > right ? right : head) - x, kLaneH, 6);
                 if (head <= right) {
-                    canvas.rect(head, kLaneY - 2, 1, kLaneH + 4, 15);
+                    paint::fill(canvas.data(), head, kLaneY - 2, 1, kLaneH + 4, 15);
                     paint::dot(px, head, kLaneY - 2, 15);
                 }
             }
@@ -954,8 +954,8 @@
             // Nothing after the last: the song's end, a double bar.
             const int end = x - 2;
             if (end + 3 < 124) {
-                canvas.rect(end + 1, kLaneY, 1, kLaneH, 9);
-                canvas.rect(end + 3, kLaneY, 1, kLaneH, 9);
+                paint::fill(canvas.data(), end + 1, kLaneY, 1, kLaneH, 9);
+                paint::fill(canvas.data(), end + 3, kLaneY, 1, kLaneH, 9);
             }
         }
 
@@ -976,7 +976,7 @@
         for (int c = 0; c < 16; c++) {
             for (int t = 0; t < kTracks; t++) {
                 const bool on = (chain_thumb_[c] >> t) & 1u;
-                canvas.rect(c * 3, 77 + t * 2, 2, 1, on ? 13 : (c % 4 == 0 ? 3 : 1));
+                paint::fill(canvas.data(), c * 3, 77 + t * 2, 2, 1, on ? 13 : (c % 4 == 0 ? 3 : 1));
             }
         }
         paint::small_text(px, 54, 77, "MUTES", 6);
@@ -1000,7 +1000,7 @@
                 if ((mask >> t) & 1u) {
                     frame_rect(canvas, bx, 85, 7, 7, 6);
                 } else {
-                    canvas.rect(bx, 85, 7, 7, 12);
+                    paint::fill(canvas.data(), bx, 85, 7, 7, 12);
                 }
             }
         }
@@ -1105,7 +1105,7 @@
                 append_padded(out, uint32_t(slot + 1), 2);
             }
             *out = 0;
-            if (here) canvas.rect(0, y, 124, 10, 15);
+            if (here) paint::fill(canvas.data(), 0, y, 124, 10, 15);
             paint::small_text(px, 1, y + 3, num, here ? 0 : 10);
             switch (info.state) {
                 case Storage::SlotState::used:
@@ -1206,7 +1206,7 @@
             const bool at_root = note >= 0 && note % 12 == root;
             const bool in_scale = note >= 0 && scale_fold(uint8_t(note), root, scale) == uint8_t(note);
             const bool held = pad_held_note_[pad] >= 0;
-            canvas.rect(x + 1, y, 14, 14, held ? 15 : (at_root ? 6 : (in_scale ? 3 : 1)));
+            paint::fill(canvas.data(), x + 1, y, 14, 14, held ? 15 : (at_root ? 6 : (in_scale ? 3 : 1)));
             canvas.text(x + 3, y + 4, line, held ? 0 : (in_scale ? 15 : 8));
         }
 
@@ -1340,7 +1340,7 @@
             for (int i = 0; i < 4; i++) {
                 const int late = (i & 1) ? (int(pattern.swing) - 50) * 2 * kStep / 50 : 0;
                 const int bx = kX + i * kStep + late;
-                canvas.rect(bx, 35, 2, (i & 1) ? 4 : 6, on ? 0 : uint8_t((i & 1) ? 13 : 9));
+                paint::fill(canvas.data(), bx, 35, 2, (i & 1) ? 4 : 6, on ? 0 : uint8_t((i & 1) ? 13 : 9));
             }
         }
 
@@ -1367,12 +1367,12 @@
             const uint8_t swing = pattern.tracks[t].swing;
             const bool inherit = swing == kSwingInherit;
             const int y = 62 + t * 6;
-            if (here) canvas.rect(0, y - 1, 124, 7, 15);
+            if (here) paint::fill(canvas.data(), 0, y - 1, 124, 7, 15);
             char num[4] = {char('1' + t), 0, 0, 0};
             paint::small_text(px, 1, y, num, here ? 0 : 8);
             paint::small_text(px, 6, y, machine_name(engine_.machine_id(t)), here ? 0 : 6);
             const int to = swing_x(inherit ? int(pattern.swing) : int(swing));
-            canvas.rect(swing_x(50), y + 1, to - swing_x(50) + 1, 3,
+            paint::fill(canvas.data(), swing_x(50), y + 1, to - swing_x(50) + 1, 3,
                         uint8_t(here ? 0 : (inherit ? 4 : 12)));
             if (!here) paint::plot(px, pat_x, y + 4, 7);
             out = line;

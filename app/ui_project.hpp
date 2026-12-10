@@ -561,6 +561,19 @@
         }
     }
 
+    // SETUP's C: L2 HOLD's mode (app/l2hold.hpp), OFF DRAW APP MAIN, for an A/B with BENCH. Not
+    // saved: every start begins at the default. Stops at either end.
+    void l2hold_delta(int delta) {
+        int next = int(l2hold_.mode()) + (delta > 0 ? 1 : -1);
+        next = next < 0 ? 0 : (next >= kL2HoldModes ? kL2HoldModes - 1 : next);
+        l2hold_.set_mode(L2Hold(next));
+        char *out = notice_buffer_;
+        append(out, "L2 HOLD ");
+        append(out, l2hold_name(l2hold_.mode()));
+        *out = 0;
+        notice(notice_buffer_);
+    }
+
     void draw_setup(enaga::Canvas &canvas) {
         char line[40];
         char *out = line;
@@ -613,8 +626,8 @@
         *out = 0;
         canvas.text(0, 70, line, 15);
         const int bar = quantize() * 60 / 100;
-        canvas.rect(0, 80, 60, 5, 3);
-        if (bar > 0) canvas.rect(0, 80, bar, 5, 12);
+        paint::fill(canvas.data(), 0, 80, 60, 5, 3);
+        if (bar > 0) paint::fill(canvas.data(), 0, 80, bar, 5, 12);
 
         // What the frame's bottom line said before the tabs took it: the tracks sounding, the
         // held CPU maximum (since the last PLAY) and the device.
@@ -649,6 +662,12 @@
         append_number(out, uint32_t(bench_bars_));
         *out = 0;
         paint::small_text(canvas.data(), 0, 113, line, 10);
+        // And C: L2 HOLD (app/l2hold.hpp), lit while it is on.
+        out = line;
+        append(out, "C: L2 ");
+        append(out, l2hold_name(l2hold_.mode()));
+        *out = 0;
+        paint::small_text(canvas.data(), 80, 113, line, l2hold_.mode() != L2Hold::off ? 12 : 10);
     }
 
     void draw_project(enaga::Canvas &canvas) {

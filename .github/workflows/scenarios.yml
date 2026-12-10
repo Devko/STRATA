@@ -20,6 +20,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      unit_bars:
+        description: "Unit model: measured bars a BENCH case (8 for a run to fit against the unit's BENCH.TXT)"
+        default: "1"
+      unit_ref:
+        description: "Unit model only: a tag the unit has a BENCH.TXT for (v0.9.0): BENCH that build too, fit the L2 penalty to the unit's figures and price this commit with it (no scenarios run)"
+        default: ""
 
 permissions:
   contents: read
@@ -42,12 +49,18 @@ jobs:
           fetch-depth: 2      # the merge commit and its base, as in ci.yml
 
       # A pull request runs what it changes needs (the merge commit's first parent is the base);
-      # main and a manual run, every scenario. Shards keep each runner near 20 minutes of
-      # scenario time (about 6 wall minutes at -j 4).
+      # main and a manual run, every scenario; a manual run with unit_ref, none (the unit model's
+      # fit only). Shards keep each runner near 20 minutes of scenario time (about 6 wall minutes
+      # at -j 4).
       - name: Pick
         id: pick
+        env:
+          UNIT_REF: ${{ inputs.unit_ref }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ] && files=$(git diff --name-only HEAD^1 HEAD); then
+          if [ -n "$UNIT_REF" ]; then
+            echo "a fit of the unit model on $UNIT_REF: no scenarios"
+            names=""
+          elif [ "${{ github.event_name }}" = "pull_request" ] && files=$(git diff --name-only HEAD^1 HEAD); then
             python3 -B tools/scenario_pick.py --why $files
             names=$(python3 -B tools/scenario_pick.py $files | tr '\n' ' ')
           else
@@ -158,6 +171,131 @@ jobs:
         with:
           path: ~/strata-build/cache
           key: scen-${{ matrix.compiler }}-${{ steps.pins.outputs.emulator }}-${{ steps.pins.outputs.enaga }}-${{ github.run_id }}-${{ strategy.job-index }}
+
+  # The unit model (tools/unit_predict.py; docs/BUDGET.md, "The unit model"): BENCH's five cases,
+  # one bar each, on the cl6x build in the emulator with tools/emulator/unit-model.patch, priced
+  # into the unit's peak, p99 and mean and written to the job summary. Report only until the
+  # model is fitted on cl6x: it is not part of the Scenarios check and its failure fails nothing.
+  # About 15 minutes on a runner: the patched core compiles (the stock one's work/ is not shared),
+  # the build mostly comes from main's cl6x cache, and the run itself is interpreted (the cache
+  # model sees every fetch, so no compiled blocks). A manual run can ask for BENCH's own 8 bars
+  # (unit_bars), for a fit against the unit's readings: about an hour. Every block's counts are
+  # kept (unit-model.pickle) for tools/unit_predict.py --load and --fit.
+  unit-model:
+    name: Unit model (cl6x, report only)
+    needs: plan
+    if: needs.plan.outputs.shards != '[]' || (github.event_name == 'workflow_dispatch' && inputs.unit_ref != '')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    continue-on-error: true
+    env:
+      STRATA_EMU_SLOTS: "0"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Pins
+        id: pins
+        run: |
+          echo "enaga=$(tools/fetch_enaga_toolchain.sh --tag)" >> "$GITHUB_OUTPUT"
+          echo "ticgt=$(tools/fetch_ti_cgt.sh --version)" >> "$GITHUB_OUTPUT"
+          echo "emulator=$(sed -nE 's/^STRATA_EMULATOR_COMMIT="([0-9a-f]+)"/\1/p' tools/env.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Toolchain cache
+        id: toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/strata-toolchain/tic6x
+          key: enaga-toolchain-${{ steps.pins.outputs.enaga }}
+
+      - name: Enaga's prebuilt toolchain
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: tools/fetch_enaga_toolchain.sh
+
+      - name: TI cl6x cache
+        id: ticgt
+        uses: actions/cache@v4
+        with:
+          path: ~/ti
+          key: ti-cgt-${{ steps.pins.outputs.ticgt }}
+
+      - name: TI cl6x
+        if: steps.ticgt.outputs.cache-hit != 'true'
+        run: tools/fetch_ti_cgt.sh
+
+      # Exit 3: the patch no longer applies to the pinned emulator. The clone stays stock, the
+      # prediction below says SKIP, and the summary shows git's reason.
+      - name: Emulator with the unit model
+        run: |
+          rc=0
+          tools/fetch_emulator.sh --unit-model 2> "$RUNNER_TEMP/fetch.err" || rc=$?
+          cat "$RUNNER_TEMP/fetch.err" >&2
+          if [ "$rc" -eq 3 ]; then
+            { echo '```'; cat "$RUNNER_TEMP/fetch.err"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$rc" -ne 0 ]; then
+            exit "$rc"
+          fi
+
+      # main's cl6x objects and the emulator's decode cache, read only: this job saves nothing.
+      - name: Build cache (main's, read only)
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/strata-build/cache
+          key: scen-cl6x-${{ steps.pins.outputs.emulator }}-${{ steps.pins.outputs.enaga }}-${{ github.run_id }}
+          restore-keys: |
+            scen-cl6x-${{ steps.pins.outputs.emulator }}-${{ steps.pins.outputs.enaga }}-
+
+      - name: Predict the unit's BENCH
+        env:
+          UNIT_BARS: ${{ inputs.unit_bars || '1' }}
+        run: |
+          case "$UNIT_BARS" in [1-8]) ;; *) echo "unit_bars: 1 to 8, not $UNIT_BARS" >&2; exit 2 ;; esac
+          tools/unit_predict.sh --bars "$UNIT_BARS" --save unit-model.pickle \
+              --json unit-model.json --summary "$GITHUB_STEP_SUMMARY" --label "${GITHUB_SHA::7}" | tee unit-model.log
+          if grep -q '^SKIP' unit-model.log; then
+            { echo "### Unit model: skipped"; echo; grep '^SKIP' unit-model.log; echo; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            grep -q '^UNIT WORST' unit-model.log
+          fi
+
+      # A manual run with unit_ref: the same BENCH on that release's own sources (core, dsp and app
+      # at the tag; this commit's tools; linked as Enaga links, as the release was), its L2 penalty
+      # fitted to the unit's readings of it (tools/unit_predict.py's UNIT_V090), and this commit
+      # priced again with the fitted penalty: the prediction calibrated on a cl6x build.
+      - name: The reference release, for the fit
+        if: github.event_name == 'workflow_dispatch' && inputs.unit_ref != ''
+        env:
+          UNIT_REF: ${{ inputs.unit_ref }}
+          UNIT_BARS: ${{ inputs.unit_bars || '1' }}
+        run: |
+          git fetch --no-tags --depth=1 origin "refs/tags/$UNIT_REF"
+          rm -rf core dsp app
+          git checkout FETCH_HEAD -- core dsp app
+          STRATA_HOT_TEXT=off tools/unit_predict.sh --bars "$UNIT_BARS" --save unit-ref.pickle \
+              --summary "$GITHUB_STEP_SUMMARY" --label "$UNIT_REF, before the fit" | tee unit-ref.log
+          python3 -B tools/unit_predict.py --load unit-ref.pickle --fit --summary "$GITHUB_STEP_SUMMARY" \
+              --label "$UNIT_REF, fitted" | tee -a unit-ref.log
+          l2=$(sed -n 's/^best fit: l2_line \([0-9.]*\);.*/\1/p' unit-ref.log)
+          test -n "$l2"
+          python3 -B tools/unit_predict.py --load unit-model.pickle --penalty "l2_line=$l2" \
+              --summary "$GITHUB_STEP_SUMMARY" --label "${GITHUB_SHA::7}, L2 penalty fitted on $UNIT_REF" \
+              | sed 's/^UNIT /UNIT FITTED /' | tee -a unit-ref.log
+          git checkout HEAD -- core dsp app
+
+      - name: Keep the figures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-model
+          path: |
+            unit-model.json
+            unit-model.log
+            unit-model.pickle
+            unit-ref.log
+            unit-ref.pickle
+          if-no-files-found: ignore
+          retention-days: 30
 
   # One check to require, whatever the shard count: green when every shard passed or none ran.
   result:

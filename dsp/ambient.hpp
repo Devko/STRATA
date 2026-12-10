@@ -20,7 +20,9 @@
 //   tail from ringing metallic. SHM feeds the tail back in an octave up, through a two-grain pitch
 //   shifter, for the rising shimmer of ambient pads.
 //
-// Hot loops in ambientloops.ti.c. Both allocate in init() only.
+// Hot loops in ambientloops.ti.c. Both allocate in init() only, and every ring holds 16-bit
+// samples (ringcodec.h): half the memory traffic of float on the unit, where these lines cost
+// more as cache misses than as arithmetic.
 #pragma once
 
 #include <cstddef>
@@ -61,6 +63,8 @@ public:
         return float(state_.delay_whole + kDiffuserFrames) + state_.delay_frac;
     }
     std::size_t bytes() const { return bytes_; }
+    // Where the all-passes' rings start (on a 128-byte line, ambient.cpp's zeroed), for the tests.
+    const void *diffuse_rings() const { return state_.diffuse; }
 
 private:
     float rate_ = 48000.0f;
@@ -88,6 +92,11 @@ public:
     void process(const float *in, float *out_l, float *out_r, int n, float level);
 
     std::size_t bytes() const { return bytes_; }
+    // Where the eight lines, the all-passes and the shimmer start (each on a 128-byte line,
+    // ambient.cpp's zeroed), for the tests.
+    const void *line_rings() const { return state_.lines; }
+    const void *diffuse_rings() const { return state_.diffuse; }
+    const void *shimmer_ring() const { return state_.shimmer; }
 
     static constexpr float kMinSize = 0.35f;
     static constexpr float kMaxSize = 1.8f;

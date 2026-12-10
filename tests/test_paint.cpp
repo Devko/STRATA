@@ -32,7 +32,81 @@ int lit_count() {
     return n;
 }
 
+// Enaga's Canvas::rect, pixel by pixel (third_party/enaga/include/enaga/app.hpp): what fill
+// must match exactly, because 209 rects on the screens moved to it.
+void reference_rect(uint8_t *px, int x, int y, int w, int h, uint8_t grey) {
+    for (int j = y; j < y + h; j++) {
+        for (int i = x; i < x + w; i++) {
+            if (unsigned(i) < unsigned(kWidth) && unsigned(j) < unsigned(kHeight)) {
+                px[j * kWidth + i] = grey;
+            }
+        }
+    }
+}
+
+// The small font as it was drawn before the fast path: a 15-bit glyph, a pixel at a time through
+// plot, from `bits`, the glyphs as the clipped path draws them (read back in the test below).
+void reference_small(uint8_t *px, int x, int y, const char *text, int grey, const uint16_t *bits) {
+    for (; *text != '\0'; text++) {
+        const uint16_t b = bits[static_cast<unsigned char>(*text) & 127u];
+        for (int i = 0; i < 15; i++) {
+            if ((b >> (14 - i)) & 1u) plot(px, x + i % 3, y + i / 3, grey);
+        }
+        x += kSmallAdvance;
+    }
+}
+
 }  // namespace
+
+TEST(paint_clear_sets_every_pixel_and_nothing_else) {
+    wipe();
+    for (int i = 0; i < kWidth * kHeight; i++) g_px[i] = uint8_t(i * 7);
+    clear(g_px);
+    CHECK_EQ(lit_count(), 0);
+    clear(g_px, 9);
+    int nines = 0;
+    for (int i = 0; i < kWidth * kHeight; i++) nines += g_px[i] == 9;
+    CHECK_EQ(nines, kWidth * kHeight);
+    CHECK(guards_clean());
+    // From an address that is not eight-aligned: the head and the tail go a byte at a time.
+    wipe();
+    clear(g_px + 3, 5);
+    CHECK_EQ(at(0, 0), 0);
+    CHECK_EQ(at(3, 0), 5);
+    CHECK_EQ(int(g_px[kWidth * kHeight + 2]), 5);    // the last of the shifted canvas, in the guard
+    CHECK_EQ(int(g_px[kWidth * kHeight + 3]), 0);
+}
+
+TEST(paint_fill_writes_the_same_pixels_as_enagas_rect) {
+    static uint8_t want[kWidth * kHeight];
+    // Every edge: inside, across each side and corner, wholly off, empty and negative sizes.
+    const int xs[] = {-200, -9, -1, 0, 1, 5, 60, 120, 126, 127, 128, 300};
+    const int ws[] = {-3, 0, 1, 2, 3, 4, 5, 7, 8, 9, 12, 13, 17, 128, 129, 400};
+    int checked = 0;
+    for (int x : xs) {
+        for (int w : ws) {
+            for (int y : xs) {
+                for (int h : ws) {
+                    if ((x + y + w + h) % 3 != 0) continue;      // a third of the grid is plenty
+                    wipe();
+                    for (int i = 0; i < kWidth * kHeight; i++) want[i] = 0;
+                    reference_rect(want, x, y, w, h, 11);
+                    fill(g_px, x, y, w, h, 11);
+                    int differ = 0;
+                    for (int i = 0; i < kWidth * kHeight; i++) differ += want[i] != g_px[i];
+                    CHECK_EQ(differ, 0);
+                    CHECK(guards_clean());
+                    checked++;
+                }
+            }
+        }
+    }
+    CHECK(checked > 3000);
+    // The grey as given, as Canvas::rect writes it: no clamp.
+    wipe();
+    fill(g_px, 0, 0, 1, 1, 200);
+    CHECK_EQ(at(0, 0), 200);
+}
 
 TEST(paint_plot_clips_to_the_screen_and_plot_max_keeps_the_brighter) {
     wipe();
@@ -94,6 +168,63 @@ TEST(paint_a_steep_line_lights_every_row_once_and_either_direction_is_the_same) 
     int differ = 0;
     for (int i = 0; i < kWidth * kHeight; i++) differ += first[i] != g_px[i];
     CHECK_EQ(differ, 0);
+}
+
+namespace {
+
+// The line as it was drawn before its slope was divided in 32 bits: every line must be the same.
+void reference_line(uint8_t *px, int x0, int y0, int x1, int y1, int grey) {
+    grey = grey < 0 ? 0 : (grey > 15 ? 15 : grey);
+    int ax0 = x0 * 16, ay0 = y0 * 16, ax1 = x1 * 16, ay1 = y1 * 16;
+    const int dxa = ax1 > ax0 ? ax1 - ax0 : ax0 - ax1;
+    const int dya = ay1 > ay0 ? ay1 - ay0 : ay0 - ay1;
+    const bool steep = dya > dxa;
+    if (steep) {
+        int t = ax0; ax0 = ay0; ay0 = t;
+        t = ax1; ax1 = ay1; ay1 = t;
+    }
+    if (ax0 > ax1) {
+        int t = ax0; ax0 = ax1; ax1 = t;
+        t = ay0; ay0 = ay1; ay1 = t;
+    }
+    const int dx = ax1 - ax0;
+    const int dy = ay1 - ay0;
+    const int64_t slope = dx > 0 ? (int64_t(dy) << 16) / dx : 0;
+    for (int i = (ax0 + 128) >> 8; i <= (ax1 + 128) >> 8; i++) {
+        const int64_t minor = int64_t(ay0) + (((int64_t(i) * 256 - ax0) * slope) >> 16);
+        const int whole = int(minor >> 8);
+        const int frac = int(minor & 255);
+        const int lit = (grey * (256 - frac) + 128) >> 8;
+        const int rest = (grey * frac + 128) >> 8;
+        plot_max(px, steep ? whole : i, steep ? i : whole, lit);
+        plot_max(px, steep ? whole + 1 : i, steep ? i : whole + 1, rest);
+    }
+}
+
+}  // namespace
+
+TEST(paint_a_line_is_the_same_with_its_slope_divided_in_32_bits) {
+    static uint8_t want[kWidth * kHeight];
+    uint32_t seed = 12345;
+    const auto next = [&seed](int lo, int hi) {
+        seed = seed * 1664525u + 1013904223u;
+        return lo + int((seed >> 8) % uint32_t(hi - lo + 1));
+    };
+    for (int n = 0; n < 4000; n++) {
+        // In Q4: on the screen, across its edges, and far past them, where a run of more than 128
+        // pixels keeps the 64-bit divide.
+        const int span = n % 4 == 0 ? 6000 : (n % 4 == 1 ? 2200 : 2047);
+        const int lo = n % 4 == 3 ? 0 : -span / 3;
+        const int x0 = next(lo, span), y0 = next(lo, span), x1 = next(lo, span), y1 = next(lo, span);
+        wipe();
+        for (int i = 0; i < kWidth * kHeight; i++) want[i] = 0;
+        reference_line(want, x0, y0, x1, y1, 13);
+        line(g_px, x0, y0, x1, y1, 13);
+        int differ = 0;
+        for (int i = 0; i < kWidth * kHeight; i++) differ += want[i] != g_px[i];
+        CHECK_EQ(differ, 0);
+        CHECK(guards_clean());
+    }
 }
 
 TEST(paint_lines_off_the_screen_write_nothing_outside_it) {
@@ -177,6 +308,57 @@ TEST(paint_an_arc_runs_clockwise_from_its_start_and_stops_at_its_span) {
     arc(g_px, 2, 2, 20, 0, kTurn, 15, 2);      // off the corner, clipped
     CHECK(guards_clean());
 }
+
+TEST(paint_the_small_font_is_the_same_on_and_off_the_fast_path) {
+    // The glyphs read back through the clipped path only, so the reference owes nothing to the
+    // fast one: each character half off the right edge (x 126: its first two columns show) and
+    // half off the left (x -1: its last two show).
+    uint16_t bits[128];
+    for (int c = 0; c < 128; c++) {
+        const char one[2] = {char(c == 0 ? ' ' : c), '\0'};
+        uint16_t b = 0;
+        wipe();
+        small_glyphs(g_px, 126, 20, one, 15);
+        for (int r = 0; r < 5; r++) {
+            if (at(126, 20 + r) != 0) b = uint16_t(b | (1u << (14 - 3 * r)));
+        }
+        wipe();
+        small_glyphs(g_px, -1, 20, one, 15);
+        for (int r = 0; r < 5; r++) {
+            if (at(0, 20 + r) != 0) b = uint16_t(b | (1u << (13 - 3 * r)));
+            if (at(1, 20 + r) != 0) b = uint16_t(b | (1u << (12 - 3 * r)));
+        }
+        bits[c] = b;
+    }
+    CHECK_EQ(int(bits[int('?')]), 0x7282);
+    CHECK_EQ(int(bits[int('a')]), int(bits[int('A')]));
+    CHECK_EQ(int(bits[int('@')]), 0x7282);
+    // Every position across the edges, with a string that holds every kind of character: the
+    // whole-glyph rows and the clipped pixels must draw what plot alone drew.
+    static uint8_t want[kWidth * kHeight];
+    const char text[] = "Az09?@%<_ ~";
+    for (int y = -6; y <= kHeight + 1; y += (y > 4 && y < kHeight - 7) ? 9 : 1) {
+        for (int x = -50; x <= kWidth + 1; x += (x > 4 && x < kWidth - 8) ? 13 : 1) {
+            wipe();
+            for (int i = 0; i < kWidth * kHeight; i++) want[i] = 0;
+            reference_small(want, x, y, text, 12, bits);
+            const int end = small_glyphs(g_px, x, y, text, 12);
+            CHECK_EQ(end, x + 11 * kSmallAdvance);
+            int differ = 0;
+            for (int i = 0; i < kWidth * kHeight; i++) differ += want[i] != g_px[i];
+            CHECK_EQ(differ, 0);
+            CHECK(guards_clean());
+        }
+    }
+    // Characters past 7 bits are '?', and a grey past 15 is 15, as plot clamps it.
+    wipe();
+    const char high[2] = {char(0xC9), '\0'};
+    small_glyphs(g_px, 0, 0, high, 40);
+    CHECK_EQ(at(0, 0), 15);
+    CHECK_EQ(at(1, 0), 15);
+    CHECK_EQ(at(0, 1), 0);
+}
+
 
 TEST(paint_the_small_font_draws_three_by_five_with_a_four_pixel_advance) {
     wipe();

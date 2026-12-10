@@ -135,6 +135,17 @@ void strata_slap_glide(float *restrict delay, int n, float *current, float targe
     *current = d;
 }
 
+void strata_slap_fresh(float *restrict taps, const float *restrict delays, int delay, int fresh,
+                       int n) {
+    int i;
+    if (delays != 0) {
+        /* read_linear's two taps are whole - i and one more back: both must be fresh. */
+        for (i = 0; i < n; i++) taps[i] = (int)delays[i] + 1 - i < fresh ? taps[i] : 0.0f;
+    } else {
+        for (i = 0; i < n; i++) taps[i] = delay - i < fresh ? taps[i] : 0.0f;
+    }
+}
+
 void strata_slap_mix(float *restrict mono, float *restrict taps, int n, float feedback,
                      float *gain, float step) {
     float g = *gain;
@@ -147,4 +158,34 @@ void strata_slap_mix(float *restrict mono, float *restrict taps, int n, float fe
         taps[i] = x + feedback * echo;
     }
     *gain = g;
+}
+
+void strata_duck_curve(float *restrict out, int n, int at, float attack_step, float release_step,
+                       int hold, int *stage_io, int *held_io, float *amount_io) {
+    int stage = *stage_io, held = *held_io;
+    float amount = *amount_io;
+    int i;
+    for (i = 0; i < n; i++) {
+        /* The retrigger: the attack again, and the hold from the top. */
+        const int trig = i == at;
+        const int s = trig ? 1 : stage;
+        const int h = trig ? hold : held;
+        /* Every stage's next value, then one picked: attack adds to 1, hold counts down, release
+         * takes back to 0, idle stays. The same adds and compares as the branches they replace. */
+        const float up = amount + attack_step;
+        const float down = amount - release_step;
+        const int h1 = h - 1;
+        const int up_done = up >= 1.0f;
+        const int down_done = down <= 0.0f;
+        amount = s == 1 ? (up_done ? 1.0f : up) : (s == 3 ? (down_done ? 0.0f : down) : amount);
+        held = s == 2 ? h1 : h;
+        stage = s == 1   ? (up_done ? 2 : 1)
+                : s == 2 ? (h1 <= 0 ? 3 : 2)
+                : s == 3 ? (down_done ? 0 : 3)
+                         : s;
+        out[i] = amount;
+    }
+    *stage_io = stage;
+    *held_io = held;
+    *amount_io = amount;
 }

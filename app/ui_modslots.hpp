@@ -231,7 +231,7 @@
             hi = hi > 127 ? 127 : hi;
             const int x0 = x + lo * (width - 1) / 127;
             const int x1 = x + hi * (width - 1) / 127;
-            canvas.rect(x0, y, x1 - x0 + 1, 1, 6);
+            paint::fill(canvas.data(), x0, y, x1 - x0 + 1, 1, 6);
             // From Status (Engine::publish_heard): `modulated_` is the audio side's.
             const uint8_t heard =
                 engine_.status().mod_heard[selected_][s].load(std::memory_order_relaxed);

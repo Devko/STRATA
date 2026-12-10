@@ -6,6 +6,36 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Added
+
+- L2 HOLD (SETUP, C: OFF, DRAW, APP, MAIN; APP at every start): the processor's L2 cache is
+  frozen while STRATA draws the screen and runs its main-loop work, so that work stops pushing
+  the sound's code and data out of it. Through the unit model APP lowers the predicted mean load
+  2-3 points and the p99 3-8, and halves the bump after each screen frame; the main loop itself
+  runs slower (docs/BUDGET.md, "L2 HOLD"). `BENCH.TXT` says which setting it ran with. Not saved.
+
+### Changed
+
+- The main loop sweeps its services, notices and LEDs on the passes after an input or an engine
+  event and otherwise every 4 ms, instead of after every audio block: about a third of the code
+  per pass on the beat (docs/BUDGET.md, "The main loop"). The playhead and other changes the
+  audio side makes on its own show at most 4 ms later.
+- The send effects keep their delay lines in 16 bits: HALL, LONG and the classic reverb stream
+  half the bytes through the cache each block, and init takes 2.56 MiB less memory. The error is
+  over 50 dB under the effect. SLAP no longer clears its line after a tail; it ignores what is
+  left in it until written again (docs/BUDGET.md, "The sends' lines in 16 bits").
+- GEN and GEN ALL write their part in the main loop, on a copy of the pattern, and the audio side
+  takes it in the block it landed in before; the same part, the same undo level. A step tap, a
+  recorded hit, a lock written (motion recording included), MUTATE, a Euclid rhythm, undo, redo
+  and GEN no longer make every track's sound prepare again in their block, and a knob's turn prepares only
+  its own track again. A GEN ALL press's block drops from about 110% to 65% of a block under the
+  unit model, a one-track GEN's from 65-100% to 50-70% (docs/BUDGET.md, "GEN off the audio
+  path").
+- The presses of a performance no longer make every track's sound prepare again in their block:
+  notes from the pads, KEYS and MIDI IN, mutes and mute slots, fills, scenes, the morph, macros,
+  the performance mixer, throws, repeats, a queued pattern or launch, a fader, ENERGY and
+  TRANSPOSE. The sound is the same, sample for sample.
+
 ## [0.9.0] - 2026-12-09
 
 STRATA on **Enaga 0.6.0** (#341 to #362): the engine review's fixes and sound picks, eleven

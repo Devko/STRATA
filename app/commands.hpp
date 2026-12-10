@@ -256,14 +256,16 @@ enum class Cmd : uint8_t {
     mutate,            // track, step: the first step, a: Mutation, b: amount 0-100, c: how many
 
     // GEN (core/generate.hpp): a new part for the track, one undo level like `mutate`, of the
-    // track's TYPE (`gen_type`, below). `u` is the variant.
-    generate,          // track, a: density 0-100, b: range 1-3, c: leap 0-100, d: GenWhat
+    // track's TYPE (`gen_type`, below). `u` is the variant. `e` is kGenOffered when the main
+    // context has written the part already (Engine::gen_offer, core/genjob.hpp), 0 when the
+    // audio side is to write it.
+    generate,          // track, a: density 0-100, b: range 1-3, c: leap 0-100, d: GenWhat, e
     // The track's GEN TYPE, PROJECT.BIN's (core/project.hpp): a: 1 + GenType, 0 the machine's.
     gen_type,          // track, a: the saved byte
     // GEN ALL (FUNC menu): `generate` on every unmuted track with its own TYPE, the same knobs
     // and the same variant, as ONE edit, so the UI's one mark makes it one undo level. A track
     // a launched lane borrows is passed over, not refused (Engine::launch_refuses).
-    generate_all,      // a-d as `generate`; `track` is ignored
+    generate_all,      // a-e as `generate`; `track` is ignored
 
     // EVOLVE (core/evolve.hpp): RAM only, no undo level. `evolve_set` with a: 0 is a KEEP.
     evolve_set,        // track, a: period index 0-4
@@ -611,6 +613,9 @@ struct Command {
 };
 
 static_assert(sizeof(Command) == 16, "the spec fixes commands at 16 bytes");
+
+// Cmd::generate's and Cmd::generate_all's `e`: the part rides in Engine's hand-over slot.
+constexpr uint8_t kGenOffered = 1;
 static_assert(alignof(Command) == 4, "a misaligned 32-bit read on this chip silently misreads");
 
 // A single-producer single-consumer ring. Capacity must be a power of two so the wrap is a mask
@@ -982,6 +987,15 @@ struct Status {
     // otherwise have cleared the flag the launch command set).
     std::atomic<uint8_t> launch_landed{0};
 
+    // Bumped after each event below that the UI says or follows (not the per-trig and per-block
+    // counters): the main loop's light passes watch this one word, and sweep every other only
+    // when it moves (Strata::update). Audio context only, one writer, after the event's own
+    // store, so a reader that sees the bump (acquire) sees the event.
+    std::atomic<uint32_t> ui_events{0};
+    void note_ui_event() {
+        ui_events.store(ui_events.load(std::memory_order_relaxed) + 1u, std::memory_order_release);
+    }
+
     // Audio context only, one writer: the payload first, so a reader that sees the new event
     // (with acquire) sees what it was.
     void bump_launch_event(uint8_t last, uint8_t arg) {
@@ -989,6 +1003,7 @@ struct Status {
         launch_arg.store(arg, std::memory_order_relaxed);
         launch_event.store(uint8_t(launch_event.load(std::memory_order_relaxed) + 1),
                            std::memory_order_release);
+        note_ui_event();
     }
 
     // Audio context only, one writer: the tempo first, so a reader that sees the bump (with
@@ -997,6 +1012,7 @@ struct Status {
         section_tempo.store(centi, std::memory_order_relaxed);
         tempo_due.store(uint8_t(tempo_due.load(std::memory_order_relaxed) + 1),
                         std::memory_order_release);
+        note_ui_event();
     }
 
     // Audio context only, one writer: what happened first, so a reader that sees the bump (with
@@ -1006,6 +1022,7 @@ struct Status {
         arr_arg.store(arg, std::memory_order_relaxed);
         arr_event.store(uint8_t(arr_event.load(std::memory_order_relaxed) + 1),
                         std::memory_order_release);
+        note_ui_event();
     }
 
     // Audio context only, one writer, as bump_song_end. Before bump_lane_event for the same move.
@@ -1013,12 +1030,14 @@ struct Status {
         lane_fx.store(fx, std::memory_order_relaxed);
         lane_fx_event.store(uint8_t(lane_fx_event.load(std::memory_order_relaxed) + 1),
                             std::memory_order_release);
+        note_ui_event();
     }
     void bump_lane_rnd(uint8_t unit, uint8_t armed) {
         lane_rnd_unit.store(unit, std::memory_order_relaxed);
         lane_rnd_armed.store(armed, std::memory_order_relaxed);
         lane_rnd_event.store(uint8_t(lane_rnd_event.load(std::memory_order_relaxed) + 1),
                              std::memory_order_release);
+        note_ui_event();
     }
 
     // Audio context only, one writer, as bump_song_end.
@@ -1028,47 +1047,55 @@ struct Status {
         lane_b.store(b, std::memory_order_relaxed);
         lane_event.store(uint8_t(lane_event.load(std::memory_order_relaxed) + 1),
                          std::memory_order_release);
+        note_ui_event();
     }
 
     // Audio context only, one writer, as bump_song_end.
     void bump_section_event() {
         section_event.store(uint8_t(section_event.load(std::memory_order_relaxed) + 1),
                             std::memory_order_release);
+        note_ui_event();
     }
 
     // Audio context only, one writer, as bump_song_end.
     void bump_project_loads() {
         project_loads.store(uint8_t(project_loads.load(std::memory_order_relaxed) + 1),
                             std::memory_order_release);
+        note_ui_event();
     }
 
     // Audio context only, one writer, as bump_triggered.
     void bump_song_end() {
         song_end.store(uint8_t(song_end.load(std::memory_order_relaxed) + 1),
                        std::memory_order_release);
+        note_ui_event();
     }
 
     // Audio context only, so the load and the store cannot interleave with another writer.
     void bump_sample_epoch(int track) {
         const uint8_t next = uint8_t(sample_epoch[track].load(std::memory_order_relaxed) + 1);
         sample_epoch[track].store(next, std::memory_order_relaxed);
+        note_ui_event();
     }
 
     // Audio context only, as bump_sample_epoch.
     void bump_freeze_epoch(int track) {
         const uint8_t next = uint8_t(freeze_epoch[track].load(std::memory_order_relaxed) + 1);
         freeze_epoch[track].store(next, std::memory_order_relaxed);
+        note_ui_event();
     }
 
     // Audio context only, as bump_sample_epoch.
     void bump_freeze_refused() {
         freeze_refused.store(uint8_t(freeze_refused.load(std::memory_order_relaxed) + 1),
                              std::memory_order_relaxed);
+        note_ui_event();
     }
 
     // Audio context only, so load-then-store is safe with one writer (see the note above).
     void bump_refused() {
         refused.store(refused.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+        note_ui_event();
     }
 
     // Audio context only, one writer: the track first, so a reader that sees the bump (acquire)
@@ -1077,6 +1104,7 @@ struct Status {
         slices_reset_track.store(uint8_t(track), std::memory_order_relaxed);
         slices_reset.store(uint8_t(slices_reset.load(std::memory_order_relaxed) + 1),
                            std::memory_order_release);
+        note_ui_event();
     }
 
     // Audio context only, one writer, as bump_song_end.
@@ -1091,23 +1119,27 @@ struct Status {
         lock_last.store(last, std::memory_order_relaxed);
         lock_event.store(uint8_t(lock_event.load(std::memory_order_relaxed) + 1),
                          std::memory_order_release);
+        note_ui_event();
     }
 
     // Audio context only, one writer, as bump_song_end.
     void bump_evolve_loaded() {
         evolve_loaded.store(uint8_t(evolve_loaded.load(std::memory_order_relaxed) + 1),
                             std::memory_order_release);
+        note_ui_event();
     }
 
     void bump_evolve_turns() {
         evolve_turns.store(uint8_t(evolve_turns.load(std::memory_order_relaxed) + 1),
                            std::memory_order_release);
+        note_ui_event();
     }
 
     // Audio context only, one writer, as bump_song_end.
     void bump_mutate_unchanged() {
         mutate_unchanged.store(uint8_t(mutate_unchanged.load(std::memory_order_relaxed) + 1),
                                std::memory_order_release);
+        note_ui_event();
     }
 
     void publish_playhead(int track, uint8_t step) {

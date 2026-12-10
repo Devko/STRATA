@@ -3837,7 +3837,80 @@ TEST(engine_skipping_an_unchanged_prepare_is_bit_exact) {
             load.e = uint8_t(48000 >> 16);
             for (Engine *e : engines) CHECK(e->commands().post(load));
         }
+        // Pattern edits, which leave the memo standing (app/engine.cpp, leaves_prepares): a
+        // mark and GEN ALL, a step tapped, a recorded hit and its length, a MUTATE and a Euclid
+        // rhythm, all while notes sound.
+        if (b == 1200) post_both(Cmd::undo_mark, 0, 0, uint8_t(GestureKind::paste), 1);
+        if (b == 1200) post_both(Cmd::generate_all, 0, 0, 80, 2);
+        if (b == 1500) post_both(Cmd::toggle_trig, 2, 3, 0, 0);
+        if (b == 1700) post_both(Cmd::record_hit, kMono, 6, 50, 110);
+        if (b == 1701) post_both(Cmd::record_length, kMono, 6, 50, 12);
+        if (b == 1900) post_both(Cmd::set_step_length, kMono, 6, 4, 0);
+        if (b == 2100) post_both(Cmd::mutate, 1, 0, uint8_t(Mutation::velocity), 80);
+        if (b == 2300) post_both(Cmd::euclid, 3, 0, 5, 16);
+        if (b == 2400) post_both(Cmd::generate, kMono, 0, 70, 3);
+        if (b == 2420) post_both(Cmd::lock_delta, 1, 4, kDec, uint8_t(int8_t(25)));
+        if (b == 2430) post_both(Cmd::step_field_delta, kMono, 6, 0, 2);
+        if (b == 2440) post_both(Cmd::clear_lock, 0, 8, kDrv, 0);
+        if (b == 2460) post_both(Cmd::undo, 0, 0, 0, 0);             // the last edit goes
+        if (b == 2480) post_both(Cmd::redo, 0, 0, 0, 0);             // and comes back
+        // Knobs, which forget only their own track's memo: a sound byte on a sounding track,
+        // and DCK, which moves the mixer's duck depths for every chain.
+        if (b == 2450) post_both(Cmd::set_param, 1, 0, kDec, 30);
+        if (b == 2500) post_both(Cmd::set_param, 2, 0, uint8_t(kMixDuck), 60);
+        if (b == 2550) post_both(Cmd::set_param, 0, 0, uint8_t(kMixDuck), 20);
+        // Playing live, which leaves the memo standing too (leaves_prepares' second group):
+        // notes held and tapped, two scenes and the morph between them (which moves the sounding
+        // bytes, so the memo's compare must prepare the tracks it moves), a macro, the
+        // performance mixer, a fader, ENERGY, TRANSPOSE, a fill, a throw, a repeat, mutes and
+        // their slots, a queued pattern taken back.
+        if (b == 2700) post_both(Cmd::trigger_note, kPoly, 0, 60, 100);
+        if (b == 2700) {
+            Command held;
+            held.cmd = Cmd::trigger_note;
+            held.track = kMono;
+            held.a = 43;
+            held.b = 110;
+            held.c = 1;
+            for (Engine *e : engines) CHECK(e->commands().post(held));
+        }
+        if (b == 2760) post_both(Cmd::release_note, kMono, 0, 43, 0);
+        if (b == 2800) post_both(Cmd::scene_capture, 0, 0, 0, 0);
+        if (b == 2805) post_both(Cmd::set_param, kMono, 0, kDec, 20);
+        if (b == 2806) post_both(Cmd::set_param, 0, 0, kFilterMod, 110);
+        if (b == 2810) post_both(Cmd::scene_capture, 0, 0, 1, 0);
+        if (b == 2820) post_both(Cmd::scene_select, 0, 0, 0, 0);
+        if (b == 2821) post_both(Cmd::scene_select, 0, 0, 1, 1);
+        for (int m = 0; m < 4; m++) {
+            if (b == 2830 + 20 * m) {
+                Command morph;
+                morph.cmd = Cmd::set_morph;
+                morph.u = uint32_t(kMorphScale / 4 * (3 - m));
+                for (Engine *e : engines) CHECK(e->commands().post(morph));
+            }
+        }
+        if (b == 2920) post_both(Cmd::perf_fx, 0, 0, uint8_t(PerfFx::lp_sweep), 90);
+        if (b == 2960) post_both(Cmd::perf_fx, 0, 0, uint8_t(PerfFx::none), 0);
+        if (b == 3000) {
+            Command fader;
+            fader.cmd = Cmd::set_track_level;
+            fader.track = 2;
+            fader.f = 0.5f;
+            for (Engine *e : engines) CHECK(e->commands().post(fader));
+        }
+        if (b == 3050) post_both(Cmd::set_energy, 0, 0, uint8_t(int8_t(30)), 0);
+        if (b == 3100) post_both(Cmd::set_transpose, 0, 0, uint8_t(int8_t(2)), 1);
+        if (b == 3150) post_both(Cmd::set_fill, 0, 0, 1, 0);
+        if (b == 3200) post_both(Cmd::set_fill, 0, 0, 0, 0);
+        if (b == 3250) post_both(Cmd::set_throw, 1, 0, 2, 0);
+        if (b == 3300) post_both(Cmd::set_throw, 1, 0, 0, 0);
+        if (b == 3320) post_both(Cmd::set_repeat, 0, 0, 0, 1);
+        if (b == 3340) post_both(Cmd::set_repeat, 0, 0, 0, 0);
+        if (b == 3350) post_both(Cmd::mute_store, 0, 0, 0, 0);
         if (b == 3400) post_both(Cmd::set_mute, 3, 0, 1, 0);
+        if (b == 3450) post_both(Cmd::mute_recall, 0, 0, 0, 0);
+        if (b == 3500) post_both(Cmd::queue_pattern, 0, 0, 0, 1);
+        if (b == 3520) post_both(Cmd::cancel_queue, 0, 0, 0, 0);
         if (b == 3600) {
             stage_recall();
             post_both(Cmd::kit_recall, 0, 0, 1, 0);       // the kit browser

@@ -9,12 +9,14 @@
 #include "check.hpp"
 
 #include <cmath>
+#include <cstring>
 
 #include <enaga/abi.h>
 #include <enaga/dsp.hpp>
 
 #include "buses.hpp"
 #include "chain.hpp"
+#include "chainloops.h"
 #include "track.hpp"
 
 using namespace strata;
@@ -220,6 +222,86 @@ SendSettings silent_sends() {
 }  // namespace
 
 // --- the filter ------------------------------------------------------------------------------
+
+namespace {
+
+// Duck::render's loop as it was in C++, branches and all: strata_duck_curve has to match it bit
+// for bit, frame for frame (0 idle, 1 attack, 2 hold, 3 release).
+void duck_curve_reference(float *out, int n, int at, float attack_step, float release_step,
+                          int hold, int &stage, int &held, float &amount) {
+    for (int i = 0; i < n; i++) {
+        if (i == at) {
+            stage = 1;
+            held = hold;
+        }
+        switch (stage) {
+            case 1:
+                amount += attack_step;
+                if (amount >= 1.0f) {
+                    amount = 1.0f;
+                    stage = 2;
+                }
+                break;
+            case 2:
+                if (--held <= 0) stage = 3;
+                break;
+            case 3:
+                amount -= release_step;
+                if (amount <= 0.0f) {
+                    amount = 0.0f;
+                    stage = 0;
+                }
+                break;
+            default:
+                break;
+        }
+        out[i] = amount;
+    }
+}
+
+}  // namespace
+
+TEST(chain_the_duck_curve_loop_is_the_state_machine_it_replaced) {
+    // Every stage, every edge: steps that finish a ramp in one frame or never in a block, holds
+    // of 0 and 1 frame and longer than a block, retriggers on any frame and mid-ramp.
+    const float steps[] = {1.0f / 192.0f, 1.0f / 6720.0f, 0.3f, 1.0f, 2.5f, 1e-7f};
+    const int holds[] = {0, 1, 2, 63, 64, 65, 2400};
+    uint32_t rng = 12345u;
+    auto next = [&rng]() {
+        rng = rng * 1664525u + 1013904223u;
+        return rng >> 8;
+    };
+    int mismatches = 0;
+    int frames_checked = 0;
+    for (float attack : steps) {
+        for (float release : steps) {
+            for (int hold : holds) {
+                int s_ref = 0, h_ref = 0, s_new = 0, h_new = 0;
+                float a_ref = 0.0f, a_new = 0.0f;
+                for (int b = 0; b < 200; b++) {
+                    const uint32_t r = next();
+                    const int at = (r & 7u) < 3u ? int((r >> 3) % 64u) : -1;
+                    float ref[64], got[64];
+                    duck_curve_reference(ref, 64, at, attack, release, hold, s_ref, h_ref, a_ref);
+                    strata_duck_curve(got, 64, at, attack, release, hold, &s_new, &h_new, &a_new);
+                    for (int i = 0; i < 64; i++) mismatches += std::memcmp(&ref[i], &got[i], 4) != 0;
+                    mismatches += s_ref != s_new || h_ref != h_new ||
+                                  std::memcmp(&a_ref, &a_new, 4) != 0;
+                    frames_checked += 64;
+                }
+            }
+        }
+    }
+    CHECK_EQ(mismatches, 0);
+    CHECK(frames_checked > 3000000);
+}
+
+TEST(chain_what_an_idle_chain_reads_sits_in_its_first_32_bytes) {
+    // The engine asks every chain each block whether it is idle, has a tail or a width (idle,
+    // tail, width_on, slap_on): those fields at the front, one cache line of a 1.3 KiB chain.
+    static InsertChain chain;
+    CHECK(chain.idle_bytes() <= 32u);
+}
 
 TEST(chain_low_pass_takes_out_a_nyquist_signal) {
     TrackParams open = neutral_params();
@@ -760,8 +842,9 @@ TEST(chain_slap_rings_on_through_its_tail_and_then_stops) {
     }
     CHECK(heard > 0.01f);                // the echoes went on after the hit
     CHECK(blocks > 10 && blocks < 1000); // to -60 dB at 0.5 a pass: about 11 passes of 50 ms
-    // Then the idle chain clears its line a chunk a block, and a later hit's gap is silent.
-    for (int b = 0; b < 40; b++) chain.idle();
+    // Then the idle chain lets its line go (one block is enough: nothing is cleared), and a
+    // later hit's gap is silent.
+    chain.idle();
     float mono[kFrames];
     float gap = 0.0f;
     for (int b = 0; b < 30; b++) {
@@ -771,6 +854,43 @@ TEST(chain_slap_rings_on_through_its_tail_and_then_stops) {
         chain.process(mono, kFrames, buses.out());
         if (b > 0) gap = std::fmax(gap, peak_of(buses.l, kFrames));
     }
+    CHECK(gap < 1e-6f);
+}
+
+// The line is let go, not cleared (InsertChain::forget_slap): a time turned longer after the tail
+// reaches back into what the tail left in the line, and must hear silence there all the same.
+TEST(chain_slap_a_longer_time_after_the_tail_does_not_replay_the_old_echoes) {
+    ChainMix mix;
+    mix.slap = 1.0f;
+    mix.slap_frames = 2400.0f;
+    mix.slap_feedback = 0.7f;
+    static InsertChain chain;
+    run_slap_impulse(mix, 4, chain);
+    TrackParams p = neutral_params();
+    float silence[kFrames];
+    Buses buses;
+    int blocks = 0;
+    while (chain.tail() && blocks < 10000) {
+        for (int i = 0; i < kFrames; i++) silence[i] = 0.0f;
+        buses.clear();
+        chain.prepare(p, mix);
+        chain.process_tail(silence, kFrames, buses.out());
+        blocks++;
+    }
+    CHECK(!chain.tail());
+    chain.idle();
+    // Twice the time: the read now lands in the old echoes, written before the line was let go.
+    mix.slap_frames = 20000.0f;
+    float mono[kFrames];
+    float gap = 0.0f;
+    for (int b = 0; b < 300; b++) {
+        fill_signal(Signal::impulse, mono, kFrames, b, 1.0f);
+        buses.clear();
+        chain.prepare(p, mix);
+        chain.process(mono, kFrames, buses.out());
+        if (b > 0) gap = std::fmax(gap, peak_of(buses.l, kFrames));
+    }
+    CHECK(chain.slap_delay() > 15000.0f);   // it glided out there
     CHECK(gap < 1e-6f);
 }
 

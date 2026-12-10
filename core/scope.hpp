@@ -14,6 +14,8 @@
 //
 // Cost on the audio side: 32 frames a block through strata_scope_decimate (core/scopeloops.ti.c),
 // a few cycles each, about 0.05% of a block. Memory: 8 KiB in the ring, 4 KiB in the history.
+// On the main side the copy is the cost that matters: about 75 L2 cache lines a frame, each one
+// an audio line evicted on the unit, so a frame whose screen shows no scope copies nothing.
 #pragma once
 
 #include <atomic>
@@ -33,6 +35,10 @@ public:
     // Main context only. Up to `max` frames, oldest first; returns how many.
     uint32_t take(int16_t *left, int16_t *right, uint32_t max);
 
+    // Main context only. Throws away all but the newest `keep` frames waiting; returns how many
+    // it threw away. The frames are not read: no cache line of the ring is touched.
+    uint32_t skip(uint32_t keep);
+
     uint32_t dropped() const { return dropped_.load(std::memory_order_relaxed); }
 
 private:
@@ -50,8 +56,15 @@ public:
     static constexpr uint32_t kHistory = 1024;         // 42.7 ms at 24 kHz
     static_assert((kHistory & (kHistory - 1)) == 0, "the history's size is a power of two");
 
-    // Everything new from the ring. Main context, once a frame.
+    // Everything new from the ring. Main context, once a frame. Only the newest kHistory frames
+    // are copied (the older ones would be overwritten by them), but arrived() counts them all.
     void drain(ScopeRing &ring);
+
+    // Everything new from the ring thrown away uncopied, arrived() moved past it: a frame where
+    // no screen reads the history (app/ui_live.hpp, scope_history()). The next drain() leaves
+    // the history as if every frame had been drained, as long as at least kHistory frames
+    // arrive in between: a draw comes every 50 ms or more, 1,200 frames.
+    void discard(ScopeRing &ring);
 
     // `ago` frames back from the newest (0 the newest), as -32768..32767. Past kHistory, 0.
     int16_t left(uint32_t ago) const { return ago < kHistory ? left_[(head_ - 1u - ago) & kMask] : 0; }

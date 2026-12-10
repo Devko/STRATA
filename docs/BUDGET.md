@@ -53,6 +53,405 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### L2 HOLD (2026-12-09, unit model, GCC-only, Enaga v0.6.0)
+
+Through the unit model about a quarter of the audio block's memory stall was on lines the main
+loop had evicted from L2 since the audio path last used them, and the block after each draw and
+convert carried 8 to 12 points more than the others. `app/l2hold.hpp` freezes L2 while the main
+context works and thaws it for `audio()`; SETUP's C picks the mode (not saved; BENCH.TXT names
+it), so the unit can A/B it without a rebuild (W147).
+
+**Freeze mode.** L2CFG (0x01840000) bits 3-4 are L2CC: 0 normal, 1 freeze (SYS/BIOS's C64x+/C674x
+`Cache_setMode`: `L2CFG_L2CC_FREEZE 0x8`, written with L2MODE kept and L2CFG read back
+after, interrupts off for its read-modify-write; its `Mode_FREEZE` is "no new cache lines are
+allocated"). In freeze mode hits are served as usual and a miss allocates nothing, so nothing is
+evicted (SPRUFK5A 2.4.4 says so for L1P in so many words, with the same write-then-read rule;
+4.3.5 is L2's, whose text could not be fetched here). A write hit still dirties its line; a write
+miss goes to DDR. Taken as given and not yet read in TI's text: that the block coherence
+operations (L2WIBAR / L2IBAR, which Enaga runs on the audio buffers, the panel's frame and the
+card's DMA buffers) act on the lines L2 holds whatever the mode, as SYS/BIOS's `Cache_wbInv` and
+`Cache_inv` assume (they take no account of it). Were they ignored while frozen, the line input,
+the screen and the card would show it at once; W147 checks all three in MAIN. L1P and L1D are
+not frozen (L1D's freeze needs two data-free cycles before the write, a silicon issue SYS/BIOS
+works round; L1P's would make the main loop miss L1P on every line). The C6748 errata (SPRZ301)
+list nothing on freeze; their L1D/SDMA advisories need L2 RAM, and Enaga makes all of L2 cache.
+STRATA writes only L2MODE (as read at init) and L2CC, with ID and IP 0, then reads L2CFG back.
+Enaga runs apps in supervisor mode, which may write it. With L2MODE 0 (no L2 cache) it writes
+nothing.
+
+**The emulator.** The pinned emulator (d1941f3) models L2CFG: a write keeps L2MODE, drops L2CC
+and reads back without it; nothing stops, and the scenarios run as before (stock emulator, L2
+HOLD MAIN with the beat playing: app running, no crash, no overrun). Its cache model emptied L2
+on every L2CFG write; the unit-model patch now resizes only on a new L2MODE and honours L2CC
+(no allocation while frozen), counts `l2_frozen_reads` (in the L2 misses, priced 250 as any) and
+`l2_frozen_writes` (no line filled: priced apart, 0 like write-backs), and counts each stretch's
+IDLE cycles so the main loop's busy time can be priced. The guest sees the same register as on
+the stock emulator.
+
+**The modes, BENCH one bar a case** (`tools/unit_predict.sh --l2hold MODE`, GCC build with cl6x's
+code at 1/2.6). Predicted unit mean / p99 / peak, %:
+
+| case | OFF | DRAW | APP | MAIN |
+| --- | --- | --- | --- | --- |
+| A01 | 31.3 / 48.8 / 72.1 | 30.7 / 47.7 / 69.7 | **29.2 / 45.4** / 70.2 | 30.4 / 44.2 / 68.1 |
+| A04 | 33.0 / 54.6 / 71.0 | 32.4 / 48.9 / 71.4 | **30.8 / 46.2** / 69.4 | 31.9 / 46.3 / 70.0 |
+| A05 | 34.5 / 48.8 / 65.9 | 33.7 / 47.2 / 62.9 | **32.5 / 43.2** / 58.6 | 33.7 / 44.1 / 59.4 |
+| AMB | 42.9 / 66.2 / 92.5 | 42.3 / 64.0 / 89.1 | **40.0 / 61.4** / 88.5 | 40.2 / 59.1 / 86.4 |
+| GEN | 47.3 / 72.3 / 95.3 | 46.7 / 71.7 / 103.0 | **44.0 / 64.9** / 96.6 | 43.7 / 64.3 / 92.6 |
+
+| A01 (the others alike) | OFF | DRAW | APP | MAIN |
+| --- | --- | --- | --- | --- |
+| stall on lines the main loop evicted | 3.7 | 3.2 | 2.2 | 1.1 (L1P and L1D only) |
+| the block after a draw, over the others | +8.0 (A04-GEN +9 to +12) | +4.1 (+2 to +4) | +2.1 (+1 to +3) | +1.4 (+1 to +2) |
+| L2 misses with L2 frozen in the audio block | 0 | 0.9 | 1.3 | **95.8** |
+| the main loop, % of each block on the unit | 8.9 | 9.1 | 20.2 | 33.3 |
+
+Peaks are single blocks and move a few points from run to run (GEN's DRAW peak is its first
+bar's); read means and p99s. The main loop's emulator cycles are the same in every mode (3.9-4.0%
+of a block): what changes is its memory time on the unit.
+
+- **DRAW** takes half of the after-draw penalty (the draw's code, the canvas and the frame no
+  longer allocate) for 0.5-0.8 points of mean, and costs the main loop almost nothing: a frame's
+  stretch takes about 670 frozen misses where it took 270 allocating ones, about 100,000 cycles
+  more a frame on the unit, 0.5% of the CPU at 20 frames a second.
+- **APP** (DRAW's stretch and every `update()`) is the best of the four on mean and close to
+  MAIN on p99: 2.1-3.3 points of mean and 3.4-8.4 of p99 under OFF. STRATA's update code is
+  fetched from DDR on every pass, so the main loop's memory time doubles (9% to 20% of each
+  block). Freezing only the sweeps (every 4 ms) and leaving the light passes allocating costs
+  the main loop 17-18% but gives back 1.1-1.4 points of mean: the light passes' lines, few as they
+  are, still crowd the audio path's.
+- **MAIN** evicts nothing but pays for it twice. Enaga's interrupt code around `audio()` (its
+  entry, the input's conversion before the call, the output's after it) runs with L2 as the main
+  context left it, frozen, so it never keeps a line: 96 misses a block, about 4.8 points of every
+  block, which is why MAIN's mean is no better than APP's. And the main loop's every line comes
+  from DDR: a third of each block. APP leaves the sleep between passes allocating, where nearly
+  every audio interrupt lands, so Enaga's lines stay.
+
+**OFF against APP, 8 bars a case** (BENCH's own length), the same build and model:
+
+| 8 bars | unit mean | unit p99 | unit peak | the block after a draw | main loop, % a block |
+| --- | --- | --- | --- | --- | --- |
+| A01 | 31.8 -> **29.0** | 51.3 -> 44.4 | 78.7 -> 71.5 | +9.6 -> +2.7 | 8.9 -> 19.8 |
+| A04 | 33.5 -> **30.7** | 53.9 -> 48.2 | 84.8 -> 74.8 | +11.2 -> +3.3 | 9.1 -> 19.8 |
+| A05 | 34.0 -> **31.5** | 48.7 -> 42.6 | 69.3 -> 64.1 | +9.7 -> +2.5 | 8.6 -> 19.4 |
+| AMB | 39.2 -> **36.5** | 60.4 -> 56.0 | 96.2 -> 89.4 | +10.4 -> +2.1 | 9.4 -> 20.4 |
+| GEN | 37.6 -> **34.7** | 64.8 -> 59.1 | 96.1 -> 92.8 | +11.1 -> +1.9 | 9.5 -> 20.3 |
+
+2.5-2.9 points of mean, 4.4-6.9 of p99; the stall on lines the main loop evicted falls from about
+4 points to 2 (what is left is L1P and L1D, which stay unfrozen, and Enaga's polls).
+
+**The main loop under freeze.** A frozen L2 costs the main context its own misses' allocation,
+so its time on the unit grows, not its work: per block about 44,000 cycles OFF, 100,000 APP,
+165,000 MAIN (out of 496,000), before the frozen writes (about 10,800 a frame from the canvas and
+the frame; at an assumed 15 cycles each, one point more of a block in every freezing mode). The
+pass still follows every block while the audio path leaves the time; the watchdog's 1 s and the
+panel's 650 ms ring are far off. A long `update()` (a project opened, BENCH's case built) is
+frozen for at most 64 blocks: with no `update()` for 85 ms `audio()` stops freezing L2 again,
+which also thaws it under the Enaga menu (it pauses `update()` and `draw()`, not `audio()`).
+Saves and loads run on the main context and the background job; frozen, their code comes from
+DDR and their streams no longer pass through L2 (W147 times a save). `stop()` thaws first, and
+`init()` thaws what an earlier run left.
+
+**A crash.** A fault or a hang in a frozen stretch drops the app without a word to it, and
+Enaga's crash path writes no cache register: L2 stays frozen for Enaga's status page, its menu
+and whatever app starts next, until STRATA starts again (init thaws) or the unit is switched off
+(a power-on reset clears L2CFG; Enaga's `cache_setup` and `stock_start` change L2MODE only, by
+read-modify-write, so nothing else clears it). Nothing breaks: L2 still serves hits and memory
+stays coherent; the next app runs with whatever L2 held and its misses from DDR, at a higher
+load until then. A hang (APP NOT RESPONDING) is thawed by `audio()` 85 ms in.
+The app cannot do more without a hook in Enaga's drop path (one write, `L2CFG &= ~0x18`): an
+upstream request, not a bug.
+
+**Default: APP.** The predicted gain is the largest for the main loop's time spent, the frozen
+stretches are STRATA's own code, and DRAW is one turn away if the unit says otherwise. The unit
+has the last word: W147 BENCHes each mode on a cl6x build. CI's unit-model job runs the default
+(`tools/unit_predict.sh` with no `--l2hold`), so its figures from here on are APP's.
+
+### The main loop (2026-12-09, emulator, GCC-only, Enaga v0.6.0)
+
+On the unit, A01's PC profile put `Strata::update` first of all functions (8.2% of all samples,
+self time). The emulator splits the window at each audio interrupt's entry and at Enaga's
+`account()` (the ISR's last call), so the main loop's cycles and its code are counted apart from
+the audio path's (`mlprof.py` in the team's scratch folder: `run_until` on interrupt 8, a
+breakpoint on `account`, the PC sampler per segment, the megamodule's sleep cycles as idle).
+750 blocks from 900 M cycles, PLAY on the factory beat:
+
+| A01, GCC-only | before (`d46c758`) | sweep every 4 ms |
+| --- | --- | --- |
+| main-context cycles a block (passes 1.05 a block) | 32,239 | **26,638** |
+| a pass with no draw, median | 12,251 | **4,287** (a light pass) |
+| a pass with a draw (every 50 ms), median | 315,873 | 314,136 |
+| code a non-draw pass executes (32-byte L1P lines) | 835 (26.1 KiB) | **518 (16.2 KiB)** |
+| of it STRATA's | 17.3 KiB | **7.4 KiB** |
+| `Strata::update`'s own lines a pass | 350 | 137 (a sweep every third pass) |
+
+GEN (GEN ALL, menu closed): 32,326 -> 26,717 cycles a block. The audio side's cycles are the
+same to the cycle in both builds (142,508,683 over the GEN window). The audio path itself
+executes about 68 KiB of code a block (2,187 lines; 82 KiB over the window), more than L1P's
+32 KiB, so the main loop costs it L2 room rather than L1P. The data side is small: through the
+emulator's cache model the main loop takes about 2.4 L2 misses a pass, `update` 0.3. So the
+unit's 8.2% (about 40,000 cycles a pass, against 6,400 in the emulator) is mostly code fetched
+from DDR, about 100 cycles a line: the sweep's lines are what a light pass no longer fetches.
+
+What stays in every pass is Enaga's: the key matrix scan (six rows, `delay_us(20)` each, every
+6 ms: about 45,000 cycles, the p90 pass, 2% of the CPU spent spinning, interrupts on),
+`files_service` and `stream_need` (about 1,800 cycles a pass with nothing loading), the USB,
+MIDI and panel polls. A changed LED is five blocking UART1 bytes at 465 kbaud (about 65 us,
+interrupts on). The critical sections the main loop reaches (`timer_ms`, `clock_state`,
+`log_line`) are tens of cycles each. The draw is the other cost: about 315,000 cycles every
+50 ms, 44-53 KiB of code (`Strata::draw` 33% of its samples, Enaga's `convert` 21%,
+`paint::small_glyphs` 18%, `draw_grid` 9%), unchanged here.
+
+### GEN off the audio path (2026-12-09, emulator with a cache model, GCC-only, Enaga v0.6.0)
+
+A GEN or GEN ALL press wrote its part in the audio context (`Cmd::generate`, `Cmd::generate_all`),
+and the command that carried it, like every command, made every track's machine and insert chain
+prepare again in that block. The block pulled in the generator (`generate_track` alone is 13.6 KB)
+and the eight prepares (`Hat`, `Kick`, `Snare`, `Perc::prepare`, `InsertChain::prepare` and
+`VaSettings::make`, 9-12 KB each) from DDR at once. The changes, each exact:
+
+- **The part is written in the main context** (`core/genjob.hpp`): the UI copies the live pattern
+  and what GEN reads of each track, writes the part on the copy and posts the command marked as
+  carrying it. The audio side, in the block the command lands as before, compares the live pattern
+  and the tracks' info with the copy (8 KiB a word at a time) and takes the written pattern if
+  they match; if anything moved in between it writes the part itself, as before.
+- **Pattern edits keep the prepare memo** (`app/engine.cpp`, `leaves_prepares`): a mark, GEN, GEN
+  ALL, MUTATE, a Euclid rhythm, a step tap, a recorded hit, a lock written or cleared, undo and
+  redo change none of a prepare's inputs beyond its parameters, so the block after them prepares
+  only what changed. A knob's turn (`set_param`) forgets only its own track's memo.
+
+The factory beat playing, the press's block (the heaviest of the three after the key) through
+the cache model, in percent of a block; in brackets the median block of the 40 M cycles before.
+Emulator: GCC-only cycles. Unit: predicted (the model's penalties, cl6x's code at 1/2.6). L2: the
+block's L2 code misses, of which the main loop evicted the second figure:
+
+| press | emulator before | after | unit before | after | L2 code before | after |
+| --- | --- | --- | --- | --- | --- | --- |
+| GEN ALL, 1st | 70.0 (49.8) | **51.5** | 110.6 (35.1) | **64.8** | 833 / 159 | 390 / 211 |
+| GEN ALL, 2nd | 66.9 (47.1) | **49.6** | 117.5 (35.4) | **66.2** | 996 / 254 | 436 / 264 |
+| GEN ALL, 3rd | 54.9 (34.8) | **39.5** | 102.5 (26.6) | **63.0** | 835 / 262 | 449 / 245 |
+| GEN T1 KICK | 38.8 (42.2) | 38.0 | 72.9 (32.4) | **56.9** | 622 / 158 | 363 / 187 |
+| GEN T2 SNARE | 47.1 (41.2) | 45.3 | 89.7 (31.9) | **68.7** | 781 / 212 | 456 / 202 |
+| GEN T3 HATS | 40.6 (31.0) | 38.1 | 78.5 (27.3) | **55.1** | 706 / 215 | 351 / 166 |
+| GEN T4 PERC | 34.1 (36.9) | 33.4 | 64.5 (32.9) | **49.3** | 542 / 156 | 325 / 141 |
+| GEN T5 MONO | 52.4 (44.9) | 49.4 | 91.0 (33.1) | **67.9** | 752 / 246 | 427 / 219 |
+| GEN T6 MONO | 46.8 (37.3) | 44.0 | 91.2 (32.1) | **61.7** | 846 / 278 | 416 / 221 |
+| GEN T7 POLY | 35.1 (45.0) | 30.7 | 63.2 (33.2) | **47.7** | 506 / 146 | 320 / 171 |
+| GEN T8 PERC | 53.1 (46.9) | 50.0 | 98.5 (38.8) | **70.4** | 880 / 243 | 464 / 217 |
+
+The main context alone (the first change without the second) took GEN ALL's block to 54.5 /
+85.3, 52.4 / 91.6 and 41.8 / 83.5 and left one track's GEN where it was: the generator was what
+GEN ALL added in the emulator, about 100,000 cycles, and the prepares most of the cache misses.
+GEN ALL's block now costs 2-5 points over its neighbours in the emulator (the undo mark's
+8 KiB copy, the compare and the copy of the part), a one-track GEN's nothing measurable. What is
+left on the unit is about 200 code lines the press's own main-loop pass evicted (a key press's
+sweep, as on any key) and the new part's first notes. The main loop runs the generator once a
+press, about 100,000 cycles for GEN ALL. Measured as `tools/unit_predict.py` drives BENCH, with
+the factory beat playing and the model on from 250 M cycles before the first press: the FUNC
+menu's GEN ALL three times, then GENERATE from the track menu on each track in turn.
+
+The same run from the factory beat for other one-offs, the heaviest block of the four after
+the input (EVOLVE: of the 14 before its log line), unit predicted, median in brackets:
+
+| input | unit before | after | L2 code before | after |
+| --- | --- | --- | --- | --- |
+| EDIT, encoder B one detent (1st) | 67.2 (32.2) | **52.0** | 629 | 395 |
+| the same (2nd) | 38.5 (26.4) | 35.9 | 327 | 276 |
+| the same (3rd) | 69.1 (34.8) | **54.1** | 578 | 353 |
+| STEP 5 on GRID, on / off | 44.8 / 34.5 | 44.8 / 36.4 | 233 / 175 | 230 / 190 |
+| EVOLVE T1 every loop, a turn | 56.7 / 52.2 | 53.7 / 50.7 | 329 / 312 | 289 / 273 |
+
+Still in the audio context and not moved: an EVOLVE turn (`evolve_turn`, MUTATE's 6 KB
+`mutate_apply` on the pass boundary, about +17 points on its block; it would need the next turn
+written ahead and checked at the boundary as GEN's is), MUTATE's own press (the same code after
+an undo mark; a pad, which the emulator has none of, so not measured), undo and redo (an 8 KiB
+copy and the scheduler rebuilt, the prepares kept), and the commands that still make every track
+prepare again in their block: the transport, the mixer's other pages, sound presets
+(`apply_sound` 12 KB), kit recalls and the rest of the edits. Turning that list round (forgetting
+only on the commands that change a prepare's hidden inputs: a sample, a machine, a kit, a
+project) is the next cut of the same kind.
+
+**The presses of a performance keep the memo too** (`leaves_prepares`' second group): notes from
+the pads, KEYS and MIDI IN, mutes and their slots, fills, scenes, the morph and the macros, the
+performance mixer, throws and repeats, a queued pattern or launch, a fader, ENERGY and TRANSPOSE.
+Each re-prepared all eight tracks in its block, as a knob's detent did (67.2 -> 52.0 above, by the
+same code); not measured one by one. Bit-exact: the memo's two-engine test
+(`engine_skipping_an_unchanged_prepare_is_bit_exact`) plays them all, the morph between two
+scenes included, which moves the sounding bytes the memo compares; adding `set_sample` to the
+list makes that test fail, so it sees a missed input.
+
+### Hot code first (2026-12-09, cache model, GCC-only, Enaga v0.6.0)
+
+Enaga's `app.ld` places `.text` file by file, so the ~150 functions an audio block runs lie
+spread over the 2.4 MB image, and on the unit they evict each other in L1P (32 KiB,
+direct-mapped) and crowd some of L2's sets. `tools/hot_text.txt` names them in the order a block
+first runs them (`tools/hot_text.py`, from a single-stepped trace of ten blocks a BENCH case), and
+`tools/enaga_cached.py` links them first in `.text`, together and in that order: 152 sections,
+186 KB of whole functions, of which about 70 KB runs in a block. Nothing else in the image moves
+and the emulator's cycles do not change. `STRATA_HOT_TEXT=off` links as Enaga does.
+
+BENCH, one bar a case, through the cache model (an emulator whose cache observer also models L1P,
+penalties fitted on the unit's v0.9.0 BENCH; GCC build with cl6x's code at 1/2.6). Per block,
+mean; "predicted unit" in percent:
+
+| case | L1P misses | conflict misses | L2 code misses | predicted peak | p99 | mean |
+| --- | --- | --- | --- | --- | --- | --- |
+| A01 | 2632 → 2253 | 381 → 2 | 163 → 116 | 82.5 → 81.2 | 58.9 → 55.0 | 36.7 → 33.9 |
+| A04 | 2788 → 2357 | 487 → 56 | 170 → 121 | 83.3 → 78.3 | 60.3 → 56.9 | 38.4 → 35.5 |
+| A05 | 2970 → 2030 | 864 → 0 | 145 → 82 | 79.0 → 77.1 | 57.5 → 50.2 | 40.1 → 35.2 |
+| AMB | 2803 → 2455 | 386 → 39 | 217 → 201 | 99.1 → 99.7 | 76.5 → 74.0 | 49.0 → 48.1 |
+| GEN | 3137 → 2641 | 588 → 91 | 251 → 232 | 102.2 → 101.8 | 82.6 → 80.3 | 54.3 → 53.0 |
+
+(Conflict misses: misses over the distinct lines a block fetches. Emulator cycles: the same in
+every block.) What is left in L1P is capacity: a block runs more than twice L1P's size. AMB and GEN gain least because their L2 code misses come
+from the HALL's and LONG delay's lines evicting code, which no placement of the code avoids.
+Run-to-run noise in this model is about half a point of mean (the main loop's timing moves data
+misses by a few percent). The unit has the final word: BENCH on a cl6x build, against v0.9.0's.
+
+Two things measured and left out. Moving `Engine::process`'s mode-only paths (JAM REC, STEMS, a
+bounce's tap, the not-ready block) out of line shrank it from 16.6 to 13.0 KB and moved the
+predicted mean by -0.7 to +0.1 points in one run and 0.0 to +0.5 in another (with and without
+`[[unlikely]]` on its branches), within the noise, for about 100 emulator cycles a block more.
+GEN ALL's press block (65% in the emulator, GCC, and 139% under the model on BENCH) is "GEN off
+the audio path" above.
+
+### The draw (2026-12-09, emulator, GCC-only, Enaga v0.6.0)
+
+Per frame, from `Strata::draw`'s entry to the end of Enaga's `convert` (breakpoints, audio
+interrupts inside taken out), 20 frames, the factory beat playing; code in 32-byte lines run a
+frame. Every screen is pixel-identical (the 54 `ui_screenshots` dumps match byte for byte):
+
+| screen | draw() before | after | code a frame before | after |
+| --- | --- | --- | --- | --- |
+| GRID | 269,000 | **82,900** | 28.3 KiB | 24.7 KiB |
+| PERFORM | 602,000 | **232,000** | 26.7 KiB | 22.3 KiB |
+| MIXER MST | 513,000 | **328,000** | 27.5 KiB | 24.6 KiB |
+| EDIT SRC (kick) | 406,000 | **215,000** | 30.3 KiB | 27.1 KiB |
+| BENCH (SETUP) | 221,000 | **48,400** | 16.3 KiB | 14.3 KiB |
+
+Enaga's `convert` is 42,300 more on every frame. What went: Enaga's `Canvas::clear` and `rect`
+reload the canvas pointer before every byte (about six cycles a pixel: the clear alone was
+100,000 of GRID's frame), replaced by `paint::clear` and `paint::fill`; the small font's search
+of its character list and per-pixel clipping; `paint::line`'s 64-bit divide (`__c6xabi_divlli`,
+36% of PERFORM's frame); and the scope history's copy on screens that show no scope.
+
+Through the cache model (`unit_predict.py`, BENCH, one bar a case) none of this moves the
+predicted unit load past the noise of a new code layout (about 1.5 points either way): A01 peak,
+p99, mean 82.5 / 58.9 / 36.7 before, 82.8 / 58.7 / 35.6 after; AMB 99.1 / 76.5 / 49.0 and
+99.8 / 77.0 / 50.0. The audio block after a draw carries about 12 points more than the others;
+with the app drawing nothing at all, Enaga's `convert` alone (the 16 KiB canvas read, the 8 KiB
+frame written: 192 L2 lines, every frame) leaves 8 to 9.5 of them. So the app's draw is about 4
+points on one block in 37, and what the cache sees of it is its code (about 25 KiB a frame on
+GRID, 250 L2 misses), not its cycles.
+
+### The sends' lines in 16 bits (2026-12-09, emulator with a cache model, GCC-only, Enaga v0.6.0)
+
+The send effects stream their delay lines through L2 every block: each line is read at its
+length behind a write head, so every line costs about two new 128-byte L2 lines a block for
+the read and two for the write, and a miss is a DDR fill (the unit model's 250 cycles, 0.05
+points). Per 64-frame block in float: the classic reverb (eight lines, Enaga's, then four
+all-passes) about 4 KiB, HALL about 4 KiB plus the shifter's taps, LONG 1-2 KiB, the classic
+delay 1 KiB (Enaga's), the chorus nothing (its 4 KiB ring stays in L1D). SLAP cleared its line
+in chunks over the blocks after a tail ended, a burst of stores on one block in each.
+
+What was done, each its own commit:
+
+| Change | Sound | Unit-model points |
+| --- | --- | --- |
+| HALL and LONG lines in 16 bits (a float's top 16 bits for HALL; a half float with a 15-bit mantissa, scaled by 2^-106, for LONG's echoes); no shifter reads at SHM 0 | error 53-66 dB under the wet, no build-up | about -2 on AMB, -1.5 on GEN |
+| The classic reverb: STRATA's copy of Enaga's (the same arithmetic) on 16-bit lines | -64 dB under A01's mix | about -1.5 on A01 to A05 |
+| SLAP: a rung-out line is masked until written again, not cleared | bit-exact in the goldens | none in BENCH; removes the clear burst |
+| (not kept) the classic delay in 16 bits | 71 dB under the float | +1 net: the codec cost more than 3 L2 lines a block |
+
+`tools/unit_predict.py --bars 1` (the BENCH cases, GCC build, cl6x-class code scaled 1/2.6),
+unit mean / p99 / peak and L2 data misses a block:
+
+| Case | `f7894d1` | 16-bit + reverb + SLAP (`9619c2d`) |
+| --- | --- | --- |
+| A01 | 36.7 / 58.9 / 82.5, 111 | 35.0 / 56.0 / 79.9, 80 |
+| AMB | 49.0 / 76.5 / 99.1, 214 | 45.0 / 69.9 / 103.7, 136 |
+| GEN | 54.3 / 82.6 / 102.2, 233 | 50.3 / 74.5 / 95.4, 152 |
+
+HALL at 24 kHz inside (half-band filters, cubic taps) was built and measured too: about -1 point of
+compute on HALL patterns, lost in the run-to-run layout noise of about 1.5 points (A01, which runs
+no HALL code, moved as much), for a wet with nothing above 12 kHz and a slightly brighter late
+tail. Not kept. AMB's peak block is the main loop evicting the audio path's code (about 1,373 M
+cycles into the case), not a send. Memory: init 102.61 MiB of 120 (105.17 before): the 16-bit lines
+give back 2.56 MiB. A/B renders: the team's scratch folder (`rings/ab`). The unit's BENCH decides.
+
+### The engine's own state a block reads (2026-12-09, host probe and the unit model, GCC-only, Enaga v0.6.0)
+
+Besides the sends' lines and the voices, every block read bookkeeping spread over the Engine: a
+flag here and a byte there, each in a cache line of its own, and on the unit each line the last
+blocks let go is a DDR fill (250 cycles, 0.05 points). The tick blocks read more, and the blocks
+that fire a step more again: those are the peaks. Measured with a host probe (the host engine with
+Enaga's heap layout under valgrind's memory trace, split at each block: distinct 128-byte data
+lines a block, those of the Engine object apart), 768 blocks from the first bar of A01, GEN and
+AMB.
+
+Each change its own commit, each bit-exact (the goldens, and the five BENCH cases' output byte for
+byte on the host):
+
+| Change | A01's lines it took |
+| --- | --- |
+| Arps and rolls: a bit a run that may be on; arp_tick, arp_free and span_tick walk only those | 17 on a tick block |
+| KitTrack: what the audio path reads every block or note (machine, LFO TRIG and SLOW, the mod slots, CHOKE, the arp's, SLAP's) together after `params` | 8 a block |
+| The samplers: one bar clock for the engine's eight (Sampler::share_clock), moved once a block | 5 a block |
+| InsertChain: the seven fields an idle chain is asked about every block, at its front | 22 a block |
+| fire: the slice count read only on SAMPLE tracks; span_start writes no SpanRun when none runs | 5 on a block that fires |
+| Frozen tracks and streams: a bit a track | 5 a block |
+| Duck::render's curve in chainloops.ti.c, branch-free | none: per sample in C++ it was about 2,700 GCC cycles a block the duck moves |
+| The classic reverb's twelve rings start on a 128-byte line (Mixer::init_reverb takes a line more) | 9 a block in A01 here; it moved by up to 12 between builds with where the heap put them |
+| LONG's and HALL's rings likewise (ambient.cpp, zeroed) | 19 a block in AMB: HALL's lines 4, its all-passes 4, LONG's sides 2, the rest where later allocations moved |
+
+The probe, lines a block (mean / max; the Engine's own in brackets):
+
+| Case | blocks | before (`43268dc2`) | after (`92a0d4ac`) |
+| --- | --- | --- | --- |
+| A01 | all 768 | 374 / 469 | 327 / 400 |
+| | no tick (555) | 364 (202) | 322 (174) |
+| | a tick (204) | 401 (239) | 339 (191) |
+| | a step fires (9) | 427 (251) | 362 (201) |
+| GEN | all 768 | 386 / 472 | 337 / 401 |
+| | no tick | 375 (208) | 332 (179) |
+| | a tick | 412 (245) | 349 (197) |
+| | a step fires | 439 (259) | 372 (208) |
+| AMB | all 768 | 399 / 495 | 353 / 427 |
+| | no tick | 389 (202) | 348 (174) |
+| | a tick | 425 (239) | 365 (191) |
+| | a step fires | 454 (251) | 388 (201) |
+
+The unit model (`tools/unit_predict.sh --bars 1`), predicted unit mean / p99 / peak, and L2 data
+misses a block, mean and over the busiest 5% of blocks:
+
+| Case | before (`43268dc2`) | after (`92a0d4ac`) | L2 data before | after |
+| --- | --- | --- | --- | --- |
+| A01 | 32.3 / 52.3 / 71.9 | 30.9 / 49.5 / 68.6 | 73.7, 118.5 | 62.9, 101.5 |
+| A04 | 34.2 / 54.7 / 74.0 | 32.7 / 52.4 / 68.4 | 77.3, 125.3 | 65.5, 105.6 |
+| A05 | 34.8 / 50.5 / 64.9 | 33.9 / 49.2 / 58.1 | 67.9, 111.1 | 60.8, 103.1 |
+| AMB | 42.9 / 67.1 / 88.0 | 40.7 / 62.2 / 83.4 | 124.8, 191.6 | 108.3, 162.1 |
+| GEN | 47.5 / 72.7 / 95.1 | 44.8 / 68.2 / 90.1 | 140.0, 209.7 | 120.8, 177.5 |
+
+The emulator's own mean (cl6x's code at 1/2.6) falls 0.2 points a case, the duck's loop; the data
+stall 0.4 to 1.1 points; the busiest blocks' L2 data misses 7-16%. The L2 code misses move 10-15%
+between builds of the same code (the model's layout noise), which is the rest of the means'
+movement and hides part of this one: an intermediate build with the first four changes read 59.9
+L2 data misses a block in A01 and a mean of 30.2, and the build before LONG's and HALL's commit
+61.4 and 30.5 (their pad comes from the heap and moves everything allocated after them).
+The probe showed one source of that noise: the classic reverb's rings took 33.5, 42.9 and 45.5
+lines a block in three builds whose arithmetic is identical, by where the heap put them against
+the 128-byte lines (the Engine's size moves every later allocation). Their rings start on a line
+now, and so do LONG's and HALL's.
+
+Left: the scheduler's per-tick reads (each track's TrackPattern header and the line of steps near
+its playhead, about 12 lines a tick block; a micro-timing column kept on every edit would take
+them, and every writer of a step would have to keep it); `effective_` from `performed_` every block
+(6 lines; fifteen writers of `effective_`); the kit's line a track (a mirror would need every
+writer of the kit, the main context's loads among them); HALL's odd lines (STRATA_HALL_STRIDE is
+64 bytes past a multiple of 128, so lines 1, 3, 5 and 7 still take two L2 lines a block's write: a
+stride of RING + 1088 keeps the eight write heads in eight L2 and eight L1D sets and aligns all
+eight, about 4 lines a block in AMB, a change to ambientloops.h's recorded choice).
+
 ### The engine review's picks, #355 (2026-12-09, emulator, Enaga v0.6.0)
 
 After the merge onto Enaga 0.6.0 (emulator `d1941f3`), cl6x: `--changed` picked every scenario
@@ -108,14 +507,18 @@ where the cache costs most (AMB's HALL and LONG rings against A01's dry beat).
 
 | case | what | emulator cl6x peak / mean | unit cl6x peak / mean | ratio (mean) |
 | --- | --- | --- | --- | --- |
-| A01 | the factory beat | | | |
-| A04 | PEAK | | | |
-| A05 | PAD, held VA POLY chords | | | |
-| AMB | A01 into LONG and HALL | | | |
-| GEN | A01, GEN ALL on every track | | | |
+| A01 | the factory beat | | 85.8 / 41.4 | |
+| A04 | PEAK | | 87.3 / 42.9 | |
+| A05 | PAD, held VA POLY chords | | 76.9 / 41.6 | |
+| AMB | A01 into LONG and HALL | | 101.3 / 52.3 (3 overruns) | |
+| GEN | A01, GEN ALL on every track | | 108.4 / 48.8 (9 overruns) | |
 
-Waiting for the first unit run (W137). The per-PR scenario plays one bar a case to stay near
-`scenario_stack`'s length; its figures are a check that BENCH works, not the emulator column.
+The unit column is v0.9.0's first BENCH (cl6x, 8 bars, Enaga 0.6.0; W145 sets the next run beside
+it). The emulator column is owed: CI's Unit model job run by hand on `v0.9.0` with `unit_bars` 8
+gives the cl6x emulator figures in its log (below, "The unit model"). The per-PR scenario plays
+one bar a case to stay near `scenario_stack`'s length; its figures are a check that BENCH works,
+not the emulator column. A mean of 41-52% on the unit against 18-22% in the emulator, and peaks
+over 100% where the emulator reads 35%, are what the unit model below sets out to explain.
 
 ### Profiles from the unit (tools/profile_unit.sh)
 
@@ -123,6 +526,141 @@ Waiting for the first unit run (W137). The per-PR scenario plays one bar a case 
 "Profiling on the unit"): the unit-side counterpart of `tools/profile_guest.py`. Set against the
 emulator's profile of the same music, a function whose share grows on the unit is paying for the
 caches. No unit run yet (W140).
+
+### The unit model (2026-12-09, emulator with a cache model, fitted on v0.9.0's BENCH)
+
+The emulator charges nothing for memory. `tools/emulator/unit-model.patch` gives its cache
+observer an L1P (32 KiB, direct-mapped, 32-byte lines) beside the L1D and L2 it already modelled,
+a record per audio block (from `audio_isr` to its `account()`, the main loop's stretch before it
+kept apart), the misses on lines the other context evicted, and a class of code whose cycles are
+counted apart (what cl6x builds). `tools/fetch_emulator.sh --unit-model` makes that emulator in
+`third_party/smpltrek-re-unit`, and `tools/unit_predict.sh` runs BENCH in it, as
+`tests/scenario_bench.sh` does, and prices every block:
+
+    unit block = emulator block + 5 a sequential L1P miss + 12 a branch L1P miss
+                 + 10 an L1D read miss + 1.5 an L1D write miss + 250 an L2 miss (code or data)
+
+in cycles. The L1 costs are held at values inside the C674x cache guide's ranges (SPRUG82); the
+DDR2 line, 250 cycles, is the one number fitted. On a GCC build the emulator cycles spent in the
+code cl6x builds on the unit (`*.ti.c`, Enaga's DSP library: 30-42% of the block in BENCH's cases)
+are divided by a loop ratio, 2.6, to stand in for the cl6x build; on a cl6x build they stand.
+
+**The fit**: the unit's v0.9.0 BENCH against the model on `d46c758` (v0.9.0's code), GCC-only, 8
+bars, the case windows BENCH measures. The L2 line alone fits best at 235 cycles on these data
+(`--fit`); 250 stays, the figure the team's wider search settled on.
+
+| case | unit peak / mean | predicted peak / p99 / mean | stall a block: code / data / main-evicted (points) |
+| --- | --- | --- | --- |
+| A01 | 85.8 / 41.4 | 87.4 / 62.3 / 41.1 | 13.8 / 8.4 / 6.8 |
+| A04 | 87.3 / 42.9 | 88.2 / 63.7 / 42.4 | 14.4 / 8.2 / 6.7 |
+| A05 | 76.9 / 41.6 | 90.3 / 58.9 / 42.6 | 12.6 / 7.5 / 5.8 |
+| AMB | 101.3 / 52.3 | 107.9 / 74.6 / 48.8 | 14.9 / 12.7 / 7.8 |
+| GEN | 108.4 / 48.8 | 115.1 / 78.0 / 48.3 | 16.2 / 10.6 / 7.6 |
+
+The rms error is 1.7 points on the means and 7.4 on the peaks (A05's peak 13 points high). The
+stall is about 22 points of a 41% A01: code fetched from L2 and DDR (the audio path runs about
+68 KiB of code a block through a 32 KiB L1P, "The main loop" above) more than data. "Main-evicted"
+is the part of the stall on lines the main loop pushed out since the audio path last used them:
+about 7 points, 30% of the stall.
+
+**What it cannot say yet:**
+
+- **GCC standing in for cl6x.** Every figure above is a GCC build with one ratio for the cl6x
+  code. cl6x's code is smaller and laid out differently, so its L1P and L2 misses are not GCC's.
+  The fit on CI's cl6x run (below, "The fit on cl6x") agrees: 245 cycles against this fit's 250.
+- **Five data points, one free number.** The L2 cost and the loop ratio trade against each
+  other: with both free a GCC run fits a ratio of 1.8 as readily as 2.6. So the ratio is to be
+  measured (a cl6x and a GCC run of one commit; both runs print the cl6x code's own cycles), not
+  fitted.
+- **One DDR cost.** No DDR2 page or bank effects, no write buffer, no EDMA or bus contention, no
+  difference between a code and a data line. Write-backs are priced at 0.
+- **Peaks are single blocks.** A predicted peak moves with where the case's busiest block falls,
+  as the scenarios' peaks do; trust means first, p99 next, peaks least. A 1-bar run (CI's) sees an
+  eighth of the blocks BENCH's 8 bars do, so its peaks read lower than BENCH's.
+
+**#366, the main loop's sweep every 4 ms** (and three bit-exact audio-path cuts), predicted, GCC-only,
+the same penalties; before is `d46c758` (`main`, v0.9.0), after the PR's head:
+
+| 8 bars | unit mean | unit p99 | unit peak | emulator mean | stall | main-evicted (of the stall) |
+| --- | --- | --- | --- | --- | --- | --- |
+| A01 | 41.1 -> **36.9** | 62.3 -> 58.4 | 87.4 -> 83.7 | 18.8 -> 18.2 | 22.3 -> 18.6 | 6.8 -> 4.8 (30% -> 26%) |
+| A04 | 42.4 -> **38.4** | 63.7 -> 59.9 | 88.2 -> 86.7 | 19.8 -> 19.2 | 22.6 -> 19.2 | 6.7 -> 4.7 (30% -> 25%) |
+| A05 | 42.6 -> **39.5** | 58.9 -> 55.4 | 90.3 -> 88.9 | 22.5 -> 22.0 | 20.1 -> 17.5 | 5.8 -> 4.1 (29% -> 23%) |
+| AMB | 48.8 -> **44.3** | 74.6 -> 68.6 | 107.9 -> 106.7 | 21.2 -> 20.6 | 27.6 -> 23.6 | 7.8 -> 5.4 (28% -> 23%) |
+| GEN | 48.3 -> **43.5** | 78.0 -> 72.1 | 115.1 -> 102.9 | 21.4 -> 20.9 | 26.8 -> 22.6 | 7.6 -> 5.4 (28% -> 24%) |
+
+One bar a case (CI's length) moves the means by the same 3-5 points (A01 41.1 -> 36.9; GEN, whose
+first measured bar is its heaviest, 59.8 -> 54.3) and the peaks by 4-10.
+
+The emulator's own audio cycles fall 0.5-0.6 points of mean (the three cuts); the predicted unit
+mean falls 3-5 points, the rest of it in the stall: a light pass of the main loop fetches 16 KiB of
+code where it fetched 26 KiB, so the audio path finds more of its own lines still in L1P and L2.
+The main-evicted part falls by 2 points a case, and the stall by 3-4: lines the main loop no
+longer brings in are also lines it no longer pushes the audio path's out of L2 with. Peaks move
+less and unevenly (one block each). W145's BENCH on the unit is the check.
+
+**In CI** (the Scenarios workflow, job "Unit model (cl6x, report only)"): on every run that runs
+scenarios, the cl6x build, the patched emulator and BENCH one bar a case under the model; the
+predicted unit peak, p99 and mean per case go to the job summary, and `unit-model.json`,
+`unit-model.log` and `unit-model.pickle` (every block's counts) to an artifact. It is
+`continue-on-error` and outside the Scenarios check. Expected 10-15 minutes on a runner, not yet
+timed there: the toolchains and caches as the scenario shards, the patched emulator core compiled
+(30 s here), the build mostly from `main`'s cl6x cache, and the run interpreted, since the cache
+model sees every fetch (1 bar: 3.5-4 minutes GCC-only in a 4-core cloud session shared with four
+other runs; a cl6x build runs the same guest cycles). When an emulator pin move breaks the patch,
+`fetch_emulator.sh --unit-model` exits 3, the summary shows git's reason and the job says SKIP:
+refresh the patch against the new pin (apply it by hand, fix the rejects, `git diff >
+tools/emulator/unit-model.patch` from `third_party/smpltrek-re-unit`).
+
+**The fit on cl6x** (2026-12-09, CI's manual run with `unit_ref=v0.9.0`, 8 bars a case): v0.9.0's
+own `core/`, `dsp/` and `app/` built with cl6x and priced with the penalties above, against the
+unit's readings of that build, and the PR's head (`a3539520`, L2 HOLD APP) the same way. Unit
+peak / p99 / mean:
+
+| case | unit, v0.9.0 | model, v0.9.0 | model, the PR | stall (code / data), v0.9.0 -> the PR |
+| --- | --- | --- | --- | --- |
+| A01 | 85.8 / - / 41.4 | 93.1 / 61.7 / 38.7 | **66.8 / 39.6 / 25.0** | 14.3 / 8.0 -> 5.4 / 4.0 |
+| A04 | 87.3 / - / 42.9 | 91.3 / 62.8 / 39.9 | **68.7 / 40.7 / 26.3** | 14.7 / 7.9 -> 5.6 / 4.2 |
+| A05 | 76.9 / - / 41.6 | 81.3 / 54.5 / 37.7 | **57.3 / 37.3 / 28.7** | 10.9 / 7.0 -> 6.0 / 3.7 |
+| AMB | 101.3 / - / 52.3 | 106.8 / 76.1 / 50.1 | **76.9 / 46.9 / 30.4** | 20.3 / 12.5 -> 7.5 / 5.6 |
+| GEN | 108.4 / - / 48.8 | 111.9 / 79.1 / 46.2 | **81.5 / 51.0 / 30.1** | 17.4 / 10.2 -> 7.1 / 5.0 |
+
+On cl6x the model reads every mean 2.2-3.9 points under the unit and every peak 3.5-7.3 over it;
+the L2 cost that fits best is 245 cycles (rms 3.3 points on means, 3.9 on peaks), so 250 stays.
+The GCC fit's loop ratio of 2.6 did not matter in the end: the code cl6x builds is 6.6-9.1 points
+of a cl6x block, and the stall is what moves. Through the model the PR takes 9-20 points off the
+means (AMB most), 17-29 off the p99s and 23-30 off the peaks; the stall falls by about 60%, the
+emulator's own cycles by under a point. Read with the model's own offsets, the unit should show
+means near 27-34% and peaks near 50-80%, every case under 100. The main loop's own time on the
+unit rises from about 16% to 20% of a block (L2 frozen), which it has room for. To run it again:
+
+    gh workflow run scenarios.yml --ref <branch> -f unit_ref=v0.9.0 -f unit_bars=8
+
+runs no scenarios: the unit-model job BENCHes the branch, then the tag's own `core/`, `dsp/` and
+`app/` with the branch's tools (linked as Enaga links, `STRATA_HOT_TEXT=off`), fits the L2 cost to
+the unit's v0.9.0 readings (`UNIT_V090`), and prints the branch priced with it (`UNIT FITTED`
+lines, the job summary's last table). About 45 minutes at 8 bars, 15 at 1.
+
+**Re-fitting, with each BENCH from the unit:**
+
+1. On the unit, BENCH (SETUP, OK twice, 8 bars) on a cl6x build of commit X; `BENCH.TXT` into the
+   thread and its figures into the unit column of the BENCH table above.
+2. Run the Scenarios workflow by hand on X with `unit_bars` 8 (`gh workflow run scenarios.yml
+   --ref <branch or tag> -f unit_bars=8`; about an hour) and download its `unit-model` artifact.
+3. `python3 -B tools/unit_predict.py --load unit-model.pickle --unit BENCH.TXT --fit` prints the
+   L2 cost that fits and the rms error on means and peaks; `--load A --unit A.TXT --load B --unit
+   B.TXT` fits several runs together, which is the point: each new BENCH is another five cases.
+4. Put the cost in `PENALTY` (`tools/unit_predict.py`), and this section's table and errors with
+   the date, the commits and the compiler. The loop ratio matters only to GCC-only runs (a cloud
+   session): the cl6x code's cycles in a GCC run over those in a cl6x run of the same commit.
+
+**Next, designed and not enforced: unit baselines.** Once two unit runs agree with the cl6x fit
+within its error, `tests/unit_baselines.txt` keeps the predicted figures of CI's cl6x job, one row
+a case (`case mean p99 peak`), taken from the job's JSON as `tools/load_baseline.py update` takes
+scenario peaks, and the job becomes a check: a predicted mean more than 1 point up, or a p99 more
+than 2, fails; peaks are reported only. A file of its own rather than a column of
+`tests/load_baselines.txt`, whose rows are scenario peaks, one per compiler: the model gives three
+figures per case for one compiler, and its runs and its tolerance are not the scenarios'.
 
 ### HALL's lines and the cache (2026-12-01, unit report and a cache model)
 

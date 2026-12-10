@@ -164,6 +164,7 @@ bool Engine::init(float sample_rate) {
         pool_[t].wave_poly.init(rate_);
         pool_[t].fm.init(rate_);
         pool_[t].sampler.init(rate_);
+        pool_[t].sampler.share_clock(&sampler_clock_);
         pool_[t].grain.init(rate_);
         pool_[t].midi.init(rate_);
         // A seed per track, so eight S&H LFOs do not move together. Fixed, so a render is
@@ -385,6 +386,73 @@ void Engine::switch_machine(int track, uint8_t id) {
     perform_dirty_ = true;
 }
 
+// A command that writes only the live pattern's steps and lock pool, the undo history or GEN's
+// slot (and a lock's sounding copy, an argument the memo compares), or one that plays the
+// project live (the second group below): none of the inputs a prepare() reads beyond its parameters (the resident sample, which
+// machine a track hosts, the kit, the line input's scale), so the memo stands. Forgetting it on
+// one of these re-prepared all eight machines and chains in the edit's block, about 60 KiB of
+// code the block otherwise does not run: on the unit, a GEN press or a step tap cost a block
+// most of the way to full (docs/BUDGET.md, "GEN off the audio path"). Undo and redo put a
+// pattern back and rebuild the scheduler's timing from it (reconfigure), which no prepare reads.
+namespace {
+
+bool leaves_prepares(Cmd cmd) {
+    switch (cmd) {
+        case Cmd::undo_mark:
+        case Cmd::undo:
+        case Cmd::redo:
+        case Cmd::toggle_trig:
+        // A lock written or cleared (and a motion-recorded knob is one each detent): the step's
+        // bytes, and on the step playing the sounding copy, which the memo compares.
+        case Cmd::lock_delta:
+        case Cmd::clear_lock:
+        case Cmd::lock_range_delta:
+        case Cmd::lock_slide:
+        case Cmd::step_field_delta:
+        case Cmd::record_hit:
+        case Cmd::record_length:
+        case Cmd::set_step_length:
+        case Cmd::euclid:
+        case Cmd::mutate:
+        case Cmd::generate:
+        case Cmd::generate_all:
+        // Playing live: notes from the pads, KEYS and MIDI IN; mutes, fills and their slots;
+        // the scenes, the morph and the macros, which move what `sounding()` reads and nothing
+        // else, so the memo's compare sees them; the performance mixer, throws and repeats; a
+        // queued pattern or launch (a pattern switch reads no prepare input); a fader, whose
+        // level the chain's memo compares; ENERGY and TRANSPOSE. These are the presses of a
+        // performance, each of which re-prepared every track in its block.
+        case Cmd::trigger_note:
+        case Cmd::release_note:
+        case Cmd::set_mute:
+        case Cmd::mute_store:
+        case Cmd::mute_recall:
+        case Cmd::set_fill:
+        case Cmd::set_auto_fill:
+        case Cmd::scene_select:
+        case Cmd::scene_erase:
+        case Cmd::set_morph:
+        case Cmd::set_macro:
+        case Cmd::perf_fx:
+        case Cmd::set_throw:
+        case Cmd::set_repeat:
+        case Cmd::note_repeat:
+        case Cmd::step_stutter:
+        case Cmd::queue_pattern:
+        case Cmd::cancel_queue:
+        case Cmd::launch:
+        case Cmd::launch_cancel:
+        case Cmd::set_track_level:
+        case Cmd::set_energy:
+        case Cmd::set_transpose:
+            return true;
+        default:
+            return false;
+    }
+}
+
+}  // namespace
+
 void Engine::apply_commands() {
     Command command;
     // The spec's limit: a burst of edits must not be able to break the deadline.
@@ -392,10 +460,19 @@ void Engine::apply_commands() {
         if (!commands_.take(command)) break;
         // Before apply(), not after: some commands prepare a machine themselves (a machine
         // switch), and that prepare must not be mistaken for one made with today's inputs.
-        // Any command at all, because the inputs a prepare() reads beyond its parameters -- the
-        // resident sample, which machine the track hosts, the kit -- change only here.
-        forget_prepared();
+        // Any command but the pattern edits and live presses above, because the inputs a prepare() reads beyond
+        // its parameters -- the resident sample, which machine the track hosts, the kit --
+        // change only here. A knob's turn (set_param) writes one track's parameter and, on a
+        // MIX byte, that track's kit field and the mixer's duck depths, which the chains' memo
+        // compares: it forgets that track's memo alone, not all eight. Forgetting all of them
+        // made every detent's block prepare every track again, about 60 KiB of cold code.
+        if (command.cmd == Cmd::set_param) {
+            forget_prepared(int(command.track));
+        } else if (!leaves_prepares(command.cmd)) {
+            forget_prepared();
+        }
         apply(command);
+        gen_hand_back(command);
     }
 }
 
@@ -541,11 +618,14 @@ void Engine::shed_poly_voices() {
 }
 
 void Engine::forget_prepared() {
-    for (int t = 0; t < kTracks; t++) {
-        machine_prepared_for_[t] = nullptr;
-        chain_prepared_valid_[t] = false;
-    }
+    for (int t = 0; t < kTracks; t++) forget_prepared(t);
     input_prepared_scale_ = -1.0f;
+}
+
+void Engine::forget_prepared(int track) {
+    if (track < 0 || track >= kTracks) return;
+    machine_prepared_for_[track] = nullptr;
+    chain_prepared_valid_[track] = false;
 }
 
 void Engine::prepare_machine(int track) {
@@ -1233,15 +1313,11 @@ bool Engine::apply_perform(const Command &command, int track, int step) {
         }
 
         case Cmd::generate: {
-            // The track's TYPE: the user's, or the machine's while none is chosen.
+            // The track's TYPE: the user's, or the machine's while none is chosen. Written in
+            // the main context when it could be (gen_write).
             const GenSettings settings = GenSettings::make(int(command.a), int(command.b),
                                                            int(command.c), int(command.d));
-            // In the ensemble (core/generate.hpp): the track's role read off the others.
-            GenTrackInfo info[kTracks];
-            gen_infos(info);
-            info[track].skip = false;
-            if (!generate_track(live(), track, gen_type(track), settings, command.u,
-                                gen_context(live(), info, track))) {
+            if (gen_write(command, track, settings) == 0) {
                 status_.bump_refused();
                 status_.bump_mutate_unchanged();
             }
@@ -1255,11 +1331,7 @@ bool Engine::apply_perform(const Command &command, int track, int step) {
             // (launch_refuses); the rest of the pattern still gets its parts.
             const GenSettings settings = GenSettings::make(int(command.a), int(command.b),
                                                            int(command.c), int(command.d));
-            // Written as an ensemble (review of 2026-11-30, proposal 2): the kicks, then the
-            // bass off them, then the answers in the bass's gaps (core/generate.hpp).
-            GenTrackInfo info[kTracks];
-            gen_infos(info);
-            if (generate_all(live(), info, settings, command.u) == 0) status_.bump_refused();
+            if (gen_write(command, track, settings) == 0) status_.bump_refused();
             break;
         }
 
@@ -2883,6 +2955,7 @@ bool Engine::apply_samples(const Command &command, int track, int) {
             }
             StreamState &st = stream_state_[track];
             st.on = true;
+            streams_on_ = uint8_t(streams_on_ | 1u << track);
             st.attached = false;
             st.encoding = info.encoding;
             st.frame_bytes = info.frame_bytes;
@@ -3053,8 +3126,11 @@ bool Engine::apply_capture(const Command &command, int track, int) {
                                 bytes <= sample_region_bytes_ - command.u;
             const int16_t *data =
                 usable ? sample_region_ + command.u / sizeof(int16_t) : nullptr;
-            if (data == nullptr || !frozen_[track].set(data, frames, command.a, capture_bar_,
-                                                       capture_lead_, bar_)) {
+            const bool set = data != nullptr && frozen_[track].set(data, frames, command.a,
+                                                                   capture_bar_, capture_lead_, bar_);
+            frozen_on_ = uint8_t(frozen_[track].on() ? frozen_on_ | 1u << track
+                                                     : frozen_on_ & ~(1u << track));
+            if (!set) {
                 status_.bump_refused();
                 break;
             }
@@ -3069,6 +3145,7 @@ bool Engine::apply_capture(const Command &command, int track, int) {
 
         case Cmd::freeze_clear:
             frozen_[track].clear();
+            frozen_on_ = uint8_t(frozen_on_ & ~(1u << track));
             status_.frozen.store(uint8_t(status_.frozen.load(std::memory_order_relaxed) &
                                          ~(1u << track)),
                                  std::memory_order_relaxed);
@@ -3515,8 +3592,10 @@ void Engine::on_bar() {
     // master looper, which also starts an armed take here.
     for (int t = 0; t < kTracks; t++) frozen_[t].on_bar(bar_, bar_line);
     looper_.on_bar(bar_, bar_line);
-    // And BAR zones (dsp/sample.hpp, on_bar): every track's sampler, playing or not, so one
-    // switched to SAMPLE mid-bar knows where the bar is.
+    // And BAR zones (dsp/sample.hpp, on_bar): the samplers' one clock, which every track's
+    // reads, playing or not, so one switched to SAMPLE mid-bar knows where the bar is; and each
+    // sampler's playing BAR zones put in place.
+    sampler_clock_.on_bar(bar_, bar_line);
     for (int t = 0; t < kTracks; t++) pool_[t].sampler.on_bar(bar_, bar_line);
 }
 
@@ -3639,6 +3718,77 @@ void Engine::gen_infos(GenTrackInfo (&info)[kTracks]) const {
             i.zones = zones >= 2;
         }
     }
+}
+
+// --- GEN off the audio path (core/genjob.hpp) ---------------------------------------------------
+
+// Main context. The copy of the live pattern and of the tracks' info may tear against a block
+// that writes them while this runs; the audio side compares both before it takes the part
+// (gen_write), so a torn copy only costs the part being written there instead.
+bool Engine::gen_offer(Command &command) {
+    command.e = 0;
+    if (command.cmd != Cmd::generate && command.cmd != Cmd::generate_all) return false;
+    if (command.track >= kTracks) return false;
+    const uint32_t offered = gen_offered_.load(std::memory_order_relaxed);
+    if (gen_taken_.load(std::memory_order_acquire) != offered) return false;   // not back yet
+    GenJob &job = gen_job_;
+    job.all = command.cmd == Cmd::generate_all;
+    job.track = command.track;
+    job.settings = GenSettings::make(int(command.a), int(command.b), int(command.c),
+                                     int(command.d));
+    job.variant = command.u;
+    gen_infos(job.info);
+    if (!job.all) job.info[command.track].skip = false;
+    job.before = live();
+    gen_job_run(job);
+    command.e = kGenOffered;
+    gen_offered_.store(offered + 1u, std::memory_order_release);
+    return true;
+}
+
+// Main context, after a marked command failed to post: no command will take the slot, and the
+// audio side reads it only for one, so it is the main context's to hand back.
+void Engine::gen_withdraw() {
+    gen_offered_.store(gen_taken_.load(std::memory_order_acquire), std::memory_order_release);
+}
+
+const GenJob *Engine::gen_offered(const Command &command) const {
+    if (command.e != kGenOffered) return nullptr;
+    if (gen_offered_.load(std::memory_order_acquire) == gen_taken_.load(std::memory_order_relaxed)) {
+        return nullptr;                       // nothing in the slot: written here instead
+    }
+    return &gen_job_;
+}
+
+void Engine::gen_hand_back(const Command &command) {
+    if (command.e != kGenOffered ||
+        (command.cmd != Cmd::generate && command.cmd != Cmd::generate_all)) {
+        return;
+    }
+    gen_taken_.store(gen_offered_.load(std::memory_order_acquire), std::memory_order_release);
+}
+
+int Engine::gen_write(const Command &command, int track, const GenSettings &settings) {
+    const bool all = command.cmd == Cmd::generate_all;
+    // In the ensemble (core/generate.hpp): each track's role read off the others. GEN writes its
+    // own track even when it is muted; GEN ALL passes over the muted and the borrowed.
+    GenTrackInfo info[kTracks];
+    gen_infos(info);
+    if (!all) info[track].skip = false;
+    const GenJob *job = gen_offered(command);
+    if (job != nullptr && gen_job_fits(*job, all, track, settings, command.u, live(), info)) {
+        if (job->changed != 0) live() = job->after;
+        gen_parts_taken_.store(gen_parts_taken_.load(std::memory_order_relaxed) + 1u,
+                               std::memory_order_release);
+        return job->changed;
+    }
+    // Written as an ensemble (review of 2026-11-30, proposal 2): the kicks, then the bass off
+    // them, then the answers in the bass's gaps.
+    if (all) return generate_all(live(), info, settings, command.u);
+    return generate_track(live(), track, gen_type(track), settings, command.u,
+                          gen_context(live(), info, track))
+               ? 1
+               : 0;
 }
 
 // The project's copy, which is what PROJECT.BIN saves (core/project.hpp). Written whenever the
@@ -4463,9 +4613,11 @@ void Engine::dispatch(const StepEvent &event, uint32_t frames) {
 // --- spanning ratchets ----------------------------------------------------
 
 void Engine::span_start(int track, const StepEvent &event) {
-    SpanRun &run = span_[track];
-    run.on = false;
+    // A trig ends the track's roll. A clear bit in span_live_ is a roll already off, so a step
+    // with no roll on a track with none touches no SpanRun.
+    if ((span_live_ >> track & 1u) != 0) span_[track].on = false;
     if (event.span_ticks == 0 || event.span_hits < 2) return;
+    SpanRun &run = span_[track];
     if (arp_settings(track).on()) return;           // the arp takes the step
     run.rate = event.span_ticks;
     run.ramp = RatchetRamp(event.span_ramp);
@@ -4478,15 +4630,21 @@ void Engine::span_start(int track, const StepEvent &event) {
     run.base = event;
     run.base.ratchet_index = 1;
     run.on = true;
+    span_live_ = uint8_t(span_live_ | 1u << track);
 }
 
 // On every tick: each roll whose next hit is due fires it on the tick's frame. A track that is
 // stuttering keeps counting silently, as its steps do.
 void Engine::span_tick(uint32_t tick, uint32_t frame) {
+    if (span_live_ == 0) return;
     const uint32_t silenced = stutter_step_ >= 0 ? uint32_t(stutter_tracks_) : 0u;
     for (int t = 0; t < kTracks; t++) {
+        if ((span_live_ >> t & 1u) == 0) continue;     // off (span_live_)
         SpanRun &run = span_[t];
-        if (!run.on) continue;
+        if (!run.on) {
+            span_live_ = uint8_t(span_live_ & ~(1u << t));
+            continue;
+        }
         if (tick < run.start_tick) {                // the transport went back: the roll is gone
             run.on = false;
             continue;
@@ -4670,6 +4828,7 @@ void Engine::arp_hit(int track, ArpRun &run, uint32_t frame) {
     arp_play(track, note, run.velocity, accent, frame, gate_frames);
     if (count > 1) {
         run.ratchet_left = uint8_t(count - 1);
+        arp_ratchets_pending_ = true;
         run.ratchet_note = note;
         run.ratchet_gate = gate_frames;
         run.ratchet_spacing = each;
@@ -4702,7 +4861,17 @@ void Engine::arp_play(int track, uint8_t note, uint8_t velocity, bool accent, ui
 
 // The repeats of ratcheted slots that land in this block. A run that ended (its step's length,
 // a stop, OFF) takes its repeats with it.
+//
+// Every block, and nearly always with no repeat due anywhere: then the sixteen runs, one cache
+// line each, are not walked at all (arp_ratchets_pending_, set where a repeat is queued).
 void Engine::arp_ratchets(uint32_t frames) {
+    if (!arp_ratchets_pending_) {
+        arp_ratchets_done_ = true;
+        return;
+    }
+    // Cleared, then set again by any run still holding repeats after this block, and by an
+    // arp_hit that queues new ones while this walk runs.
+    arp_ratchets_pending_ = false;
     for (int t = 0; t < kTracks; t++) {
         ArpRun *runs[2] = {&seq_arp_[t], &held_arp_[t]};
         for (ArpRun *run : runs) {
@@ -4718,6 +4887,7 @@ void Engine::arp_ratchets(uint32_t frames) {
                 run->ratchet_countdown += run->ratchet_spacing;
             }
             run->ratchet_countdown -= float(frames);
+            if (run->ratchet_left != 0) arp_ratchets_pending_ = true;
         }
     }
     arp_ratchets_done_ = true;
@@ -4725,9 +4895,16 @@ void Engine::arp_ratchets(uint32_t frames) {
 
 void Engine::arp_tick(uint32_t tick, uint32_t frame) {
     for (int t = 0; t < kTracks; t++) {
+        // Read afresh for each track: a hit may start a run on a later track (arp_live_).
+        if ((arp_live_ & (arp_bit(t, false) | arp_bit(t, true))) == 0) continue;
         ArpRun *runs[2] = {&seq_arp_[t], &held_arp_[t]};
         for (ArpRun *run : runs) {
-            if (!run->on) continue;
+            const uint16_t bit = arp_bit(t, run == &held_arp_[t]);
+            if ((arp_live_ & bit) == 0) continue;
+            if (!run->on) {
+                arp_live_ = uint16_t(arp_live_ & ~bit);
+                continue;
+            }
             if (run == &held_arp_[t]) arp_follow(t);
             if (!run->on) continue;
             // (Written as a sum: next_tick - rate would wrap below a run started near tick 0.)
@@ -4750,8 +4927,12 @@ void Engine::arp_tick(uint32_t tick, uint32_t frame) {
 // Held runs with the transport stopped: free from the first key, at the tempo's spacing.
 void Engine::arp_free(uint32_t frames) {
     for (int t = 0; t < kTracks; t++) {
+        if ((arp_live_ & arp_bit(t, true)) == 0) continue;      // off (arp_live_)
         ArpRun &run = held_arp_[t];
-        if (!run.on) continue;
+        if (!run.on) {
+            arp_live_ = uint16_t(arp_live_ & ~arp_bit(t, true));
+            continue;
+        }
         arp_follow(t);
         if (!run.on) continue;
         const float spacing = float(run.rate) * samples_per_tick_;
@@ -4806,6 +4987,7 @@ void Engine::arp_held_changed(int track) {
     run.end_tick = 0xFFFFFFFFu;
     if (run.on) return;
     run.on = true;
+    arp_live_ = uint16_t(arp_live_ | arp_bit(track, true));
     run.hit = 0;
     run.slot = 0;
     run.seed = arp_new_seed(track, 7);
@@ -4988,7 +5170,11 @@ void Engine::fire(const StepEvent &event) {
         const Pattern &folding = playing;
         const uint8_t key_root_now = key_root();
         const int key_scale_now = int(key_scale());
-        const int slices = pool_[track].sampler.note_picks();
+        // The slice or zone count, which only SAMPLE's fold reads (machine_folds_note): any
+        // other track leaves its idle sampler, a cache line, alone.
+        const int slices = machine_id_[track] == uint8_t(MachineId::sample)
+                               ? pool_[track].sampler.note_picks()
+                               : 0;
         const uint8_t folded = machine_folds_note(machine_id_[track], slices)
                                    ? scale_fold(event.note, key_root_now, key_scale_now)
                                    : event.note;
@@ -5073,6 +5259,7 @@ void Engine::fire(const StepEvent &event) {
                 run.end_tick = tick_ + uint32_t(float(gate) * inv_samples_per_tick_ + 0.5f);
             }
             run.on = run.length > 0;
+            if (run.on) arp_live_ = uint16_t(arp_live_ | arp_bit(track, false));
             if (run.on) arp_hit(track, run, event.frame);
             if (track == duck_source_) mixer_.trigger_duck(event.frame);
             return;
@@ -5589,7 +5776,7 @@ void Engine::process(const float *in, float *out, uint32_t frames) {
 
         // A frozen track plays its loop instead of its machine (dsp/frozen.hpp): through its
         // chain, fader, pan, sends and duck as ever. Muted, it only keeps its place.
-        if (frozen_[t].on()) {
+        if ((frozen_on_ >> t & 1u) != 0) {          // frozen_[t].on() (frozen_on_)
             if (muted_[t]) {
                 frozen_[t].skip(int(frames));
                 continue;
@@ -5820,10 +6007,9 @@ void Engine::process(const float *in, float *out, uint32_t frames) {
     status_.running.store(clock.running ? 1u : 0u, std::memory_order_relaxed);
     status_.bump_blocks();
     waves_.audio_block();   // a WAVE slot taken out two blocks ago is no longer being read
-    // The samplers' bar clock moves on by this block (on_bar above sets it on each bar line).
-    for (int t = 0; t < kTracks; t++) {
-        pool_[t].sampler.advance_clock(int(frames), clock.running != 0);
-    }
+    // The samplers' bar clock moves on by this block (on_bar above sets it on each bar line):
+    // one for the eight, so a block reads no sampler that is not playing.
+    sampler_clock_.advance(int(frames), clock.running != 0);
     status_.voices.store(voices, std::memory_order_relaxed);
     status_.undo_depth.store(uint8_t(undo_.depth()), std::memory_order_relaxed);
     status_.redo_depth.store(uint8_t(undo_.redo_depth()), std::memory_order_relaxed);
@@ -6012,6 +6198,7 @@ void Engine::midi_all_notes_off() {
 void Engine::stop_stream(int track) {
     StreamState &st = stream_state_[track];
     st.on = false;
+    streams_on_ = uint8_t(streams_on_ & ~(1u << track));
     st.attached = false;
     st.carry = 0;
 }
@@ -6045,6 +6232,7 @@ void Engine::fill_fifo(enaga::files::Stream &stream, StreamFifo &fifo, uint32_t 
 
 void Engine::top_up_streams() {
     for (int t = 0; t < kTracks; t++) {
+        if ((streams_on_ >> t & 1u) == 0) continue;      // !st.on (streams_on_)
         StreamState &st = stream_state_[t];
         if (!st.on || !st.attached) continue;
         fill_fifo(streams_[t], fifos_[t], st.total, st.frame_bytes, st.encoding, st.carry,
@@ -6077,6 +6265,7 @@ void Engine::end_audition() {
 
 void Engine::watch_streams() {
     for (int t = 0; t < kTracks; t++) {
+        if ((streams_on_ >> t & 1u) == 0) continue;      // !st.on (streams_on_)
         StreamState &st = stream_state_[t];
         if (!st.on) continue;
         const Sampler &sampler = pool_[t].sampler;

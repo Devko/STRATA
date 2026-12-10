@@ -40,8 +40,8 @@
 // sends to cl6x while this file goes through GCC (docs/archive/BUDGET_MILESTONES.md, M2, has the figures). The
 // arithmetic moved unchanged, so a bypassed stage is still bit-identical.
 //
-// Duck::render below is deliberately NOT in that file: it is a sequential state machine run
-// once per block for all eight tracks, not per track, and its per-sample work is one add.
+// Duck::render's curve joined them (strata_duck_curve): a state machine run once a block for all
+// eight tracks, but per sample in C++ it was about 2,700 cycles of every block the duck moved.
 #include "chain.hpp"
 
 #include "chainloops.h"
@@ -148,7 +148,7 @@ bool Duck::render(float *out, int frames) {
 
     // A trigger aimed past the end of this block is CARRIED, not consumed.
     //
-    // It used to be cleared unconditionally, and the `i == at` test below then never fired: the
+    // It used to be cleared unconditionally, and the retrigger's frame test then never fired: the
     // trigger was lost for good rather than deferred. Reachable, and measured: the only caller
     // hands this `StepEvent::frame`, and a ratcheted step's later hits sit thousands of frames
     // into the step -- so a kick roll on the duck-source track pumped once and then not at all.
@@ -166,34 +166,17 @@ bool Duck::render(float *out, int frames) {
             pending_ -= uint32_t(frames);        // next block, at the frame it asked for
         }
     }
-    for (int i = 0; i < frames; i++) {
-        if (uint32_t(i) == at) {                 // sample-accurate retrigger
-            stage_ = Stage::attack;
-            held_ = hold_samples_;
-        }
-        switch (stage_) {
-            case Stage::attack:
-                amount_ += attack_step_;
-                if (amount_ >= 1.0f) {
-                    amount_ = 1.0f;
-                    stage_ = Stage::hold;
-                }
-                break;
-            case Stage::hold:
-                if (--held_ <= 0) stage_ = Stage::release;
-                break;
-            case Stage::release:
-                amount_ -= release_step_;
-                if (amount_ <= 0.0f) {
-                    amount_ = 0.0f;
-                    stage_ = Stage::idle;
-                }
-                break;
-            case Stage::idle:
-                break;
-        }
-        out[i] = amount_;
-    }
+    // The curve itself, sample-accurate from the retrigger's frame: chainloops.ti.c, which cl6x
+    // pipelines. The stages are the enum's values, in its order (idle, attack, hold, release).
+    static_assert(int(Stage::idle) == 0 && int(Stage::attack) == 1 && int(Stage::hold) == 2 &&
+                      int(Stage::release) == 3,
+                  "strata_duck_curve numbers the stages as Duck::Stage does");
+    int stage = int(stage_);
+    int held = held_;
+    strata_duck_curve(out, frames, at == kNoTrigger ? -1 : int(at), attack_step_, release_step_,
+                      hold_samples_, &stage, &held, &amount_);
+    stage_ = Stage(stage);
+    held_ = held;
     return true;
 }
 
@@ -219,24 +202,19 @@ void InsertChain::allocate_slap() {
     slap_allocated_ = true;
     // The pool's memory is not promised to be zero: cleared now, at init, in one go.
     slap_dirty_ = false;
-    slap_clear_ = 0;
-    while (slap_clear_ >= 0) clear_slap_step();
+    float *buffer = slap_line_.state_.buffer;
+    for (uint32_t i = 0; i < slap_line_.capacity(); i++) buffer[i] = 0.0f;
+    slap_fresh_ = int(slap_line_.capacity());
 }
 
-void InsertChain::clear_slap_step() {
-    // A tail that is over, or a SLAP turned off: the line is cleared a chunk a block, so the next
-    // echo starts from silence and no block pays for the whole line at once.
-    if (slap_dirty_ && (!slap_on() || slap_tail_ <= 0) && slap_clear_ < 0) {
-        slap_clear_ = 0;
+void InsertChain::forget_slap() {
+    // A tail that is over, or a SLAP turned off: from here on the line reads as silence up to
+    // where it is written again, so the next echo starts from silence.
+    if (slap_dirty_ && (!slap_on() || slap_tail_ <= 0)) {
         slap_dirty_ = false;
+        slap_fresh_ = 0;
+        slap_bp_.reset();
     }
-    if (slap_clear_ < 0 || !slap_allocated_) return;
-    const int size = int(slap_line_.capacity());
-    float *buffer = slap_line_.state_.buffer;
-    const int end = slap_clear_ + kSlapClearChunk < size ? slap_clear_ + kSlapClearChunk : size;
-    for (int i = slap_clear_; i < end; i++) buffer[i] = 0.0f;
-    slap_clear_ = end >= size ? -1 : end;
-    if (slap_clear_ < 0) slap_bp_.reset();
 }
 
 void InsertChain::reset() {
@@ -282,6 +260,20 @@ const char *InsertChain::param_name(int index) {
         case 15: return "SNB";
         default: return "---";
     }
+}
+
+size_t InsertChain::idle_bytes() const {
+    const char *base = reinterpret_cast<const char *>(this);
+    const char *ends[] = {reinterpret_cast<const char *>(&width_dirty_ + 1),
+                          reinterpret_cast<const char *>(&slap_dirty_ + 1),
+                          reinterpret_cast<const char *>(&slap_tail_ + 1),
+                          reinterpret_cast<const char *>(&slap_target_ + 1),
+                          reinterpret_cast<const char *>(&slap_gain_ + 1),
+                          reinterpret_cast<const char *>(&width_target_ + 1),
+                          reinterpret_cast<const char *>(&width_gain_ + 1)};
+    size_t end = 0;
+    for (const char *at : ends) end = size_t(at - base) > end ? size_t(at - base) : end;
+    return end;
 }
 
 bool InsertChain::silent() const {
@@ -426,13 +418,12 @@ void InsertChain::prepare(const TrackParams &params, const ChainMix &mix, bool t
                 : ed::clamp(-9.966f * ed::reciprocal(ed::log2(slap_feedback_)), 1.0f, 64.0f);
         slap_tail_frames_ = int((passes + 1.0f) * slap_delay_target_);
         if (!slap_on()) {
-            // From off: a line still being cleared is finished now (a rare quick re-toggle), and
-            // the time starts where it is set rather than gliding in from the last one.
+            // From off: the line is let go if it was not yet (a quick re-toggle), and the time
+            // starts where it is set rather than gliding in from the last one.
             if (slap_dirty_) {
-                slap_clear_ = 0;
                 slap_dirty_ = false;
+                slap_fresh_ = 0;
             }
-            while (slap_clear_ >= 0) clear_slap_step();
             slap_delay_ = slap_delay_target_;
             slap_bp_.reset();
         }
@@ -476,7 +467,7 @@ void InsertChain::process(float *mono, int frames, const ChainOut &out) {
         run_slap(mono, frames);
         slap_tail_ = slap_tail_frames_;
     } else {
-        clear_slap_step();
+        forget_slap();
     }
 
     // --- a bounce's tap: one copy, on one track, only while a take records it ------------------
@@ -532,7 +523,6 @@ void InsertChain::process(float *mono, int frames, const ChainOut &out) {
 }
 
 void InsertChain::run_slap(float *mono, int frames) {
-    slap_clear_ = -1;     // a note came back mid-clear: keep what is new
     if (frames != ramp_frames_) {
         ramp_frames_ = frames;
         inv_frames_ = ed::reciprocal(float(frames));
@@ -540,9 +530,15 @@ void InsertChain::run_slap(float *mono, int frames) {
     if (slap_delay_ == slap_delay_target_) {
         // Settled, which is nearly always: a plain block read at the whole delay.
         slap_line_.read(uint32_t(slap_delay_target_), slap_taps_, frames);
+        if (slap_fresh_ < int(slap_line_.capacity())) {
+            strata_slap_fresh(slap_taps_, nullptr, int(slap_delay_target_), slap_fresh_, frames);
+        }
     } else {
         strata_slap_glide(slap_delays_, frames, &slap_delay_, slap_delay_target_, kSlapGlide);
         slap_line_.read_linear(slap_delays_, slap_taps_, frames);
+        if (slap_fresh_ < int(slap_line_.capacity())) {
+            strata_slap_fresh(slap_taps_, slap_delays_, 0, slap_fresh_, frames);
+        }
         const float gap = slap_delay_ - slap_delay_target_;
         if (gap < 0.25f && gap > -0.25f) slap_delay_ = slap_delay_target_;   // arrived
     }
@@ -552,6 +548,8 @@ void InsertChain::run_slap(float *mono, int frames) {
     slap_gain_ = slap_target_;
     slap_line_.write(slap_taps_, frames);
     slap_dirty_ = true;
+    const int cap = int(slap_line_.capacity());
+    slap_fresh_ = slap_fresh_ < cap - frames ? slap_fresh_ + frames : cap;
 }
 
 void InsertChain::process_tail(float *silence, int frames, const ChainOut &out) {
@@ -620,7 +618,7 @@ void InsertChain::process_pair(float *left, float *right, int frames, const Chai
             right[i] += echo;
         }
     } else {
-        clear_slap_step();
+        forget_slap();
     }
     // A bounce's tap: the pair's middle before the duck, as process() takes it.
     if (out.tap != nullptr) {

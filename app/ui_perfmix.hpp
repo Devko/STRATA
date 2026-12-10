@@ -1143,7 +1143,7 @@
         command.c = uint8_t(gen_leap_);
         command.d = uint8_t(gen_what_);
         command.u = gen_variant_++;          // the track menu's counter: a new idea each press
-        post_command(command);
+        post_generate(command);
         end_gesture();
         char *out = notice_buffer_;
         append(out, "GEN ALL ");

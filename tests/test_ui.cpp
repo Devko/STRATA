@@ -62,6 +62,10 @@ struct UiProbe {
     // The live strip's words: drawn in the small font, which the fake host does not record.
     static bool live_strip(Strata &app, char *line) { return app.live_strip(line); }
     static Storage &storage(Strata &app) { return app.storage_; }
+    static L2Holder &l2hold(Strata &app) { return app.l2hold_; }
+    // The output's history as the scopes read it, and whether this frame copied it.
+    static const ScopeHistory &scope_history(Strata &app) { return app.scope_history_; }
+    static bool scope_drained(const Strata &app) { return app.scope_drained_; }
 
     static int mode(const Strata &app) { return int(app.mode_); }
     // Straight to an EDIT page, for a page the keys step over on this machine (a drum's ENV).
@@ -337,6 +341,8 @@ struct UiProbe {
     static uint8_t key_red(const Strata &app, int code) { return app.leds_.key_red[code]; }
     static uint8_t key_green(const Strata &app, int code) { return app.leds_.key_green[code]; }
     static uint32_t cpu_max(const Strata &app) { return app.cpu_max_; }
+    static uint32_t sweeps(const Strata &app) { return app.sweeps_; }
+    static uint32_t sweep_ms() { return Strata::kSweepMs; }
     static int project_cursor(const Strata &app) { return app.project_cursor_; }
     static bool name_entry_open(const Strata &app) { return app.name_entry_.active(); }
     static const char *name_entry_text(Strata &app) { return app.name_entry_.text(); }
@@ -4163,6 +4169,49 @@ TEST(ui_mixer_master_page_shows_the_spectrum_while_playing) {
     key(ENAGA_KEY_F4);
 }
 
+// The output's history is copied only on a frame whose screen reads it (app/ui_live.hpp,
+// scope_history()): GRID shows no scope, so its frames throw the ring's frames away uncopied and
+// only count them; MST's spectrum copies them, and finds the newest output there.
+TEST(ui_the_scope_history_is_copied_only_on_a_screen_that_shows_it) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    enaga::Canvas canvas(g_pixels);
+    const ScopeHistory &history = UiProbe::scope_history(app);
+    toggle_trig_0_0();
+    pump(2);
+    host.set_running(true);
+    host.deliver_tick(0, 0);
+    pump(6);
+    app.draw(canvas);                                      // GRID, playing
+    CHECK(!UiProbe::scope_drained(app));
+    CHECK_EQ(app_engine().scope().skip(0), 0u);            // the ring was emptied all the same
+    const uint32_t arrived = history.arrived();
+    CHECK(arrived > 0u);
+    int16_t held[8];
+    for (uint32_t i = 0; i < 8; i++) held[i] = history.left(i);
+    pump(6);
+    app.draw(canvas);
+    CHECK_EQ(history.arrived(), arrived + 6u * 32u);       // counted: six blocks, 32 frames each
+    // ... and not copied: what was newest is 192 frames back now, untouched.
+    for (uint32_t i = 0; i < 8; i++) CHECK_EQ(history.left(i + 6u * 32u), held[i]);
+
+    mixer_page(app, kMixerEqPage - 1);                     // MST: the spectrum reads it
+    pump(6);
+    app.draw(canvas);
+    CHECK(UiProbe::scope_drained(app));
+    CHECK_EQ(history.arrived(), arrived + 12u * 32u);
+    CHECK_EQ(app_engine().scope().skip(0), 0u);
+    int moving = 0;
+    for (uint32_t i = 0; i < 6u * 32u; i++) moving += history.left(i) != 0 ? 1 : 0;
+    CHECK(moving > 0);                                     // the kick, fresh in the history
+
+    host.set_running(false);
+    pump(2);
+    toggle_trig_0_0();
+    pump(2);
+    key(ENAGA_KEY_F4);
+}
+
 // Hold REPEAT, then a STEP: step stutter (CyDrums' P2). REPEAT first, so the STEP performs: it
 // toggles nothing, writes nothing to undo, and its release is the stutter's even after REPEAT.
 TEST(ui_hold_repeat_and_a_step_stutters_until_it_comes_up) {
@@ -4566,6 +4615,53 @@ TEST(ui_the_held_cpu_max_keeps_the_highest_block_and_restarts_on_play) {
     pump();
 }
 
+// update()'s sweep (every service, notice, log line and LED) runs on the two passes after an
+// input, on the pass after an engine event, while a card job runs, and otherwise every kSweepMs;
+// the passes between only poll the load. A pass follows every audio block, and on the unit the
+// sweep's code, met fresh each pass, was the main loop's largest cost (docs/BUDGET.md).
+TEST(ui_the_sweep_runs_after_an_input_an_event_or_a_few_ms_and_light_passes_poll_the_load) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    Status &status = const_cast<Status &>(app_engine().status());
+    host.set_running(false);
+    pump(8);                                         // settled: no input, nothing busy
+    uint32_t sweeps = UiProbe::sweeps(app);
+    app.update(g_ms);                                // the same millisecond: a light pass
+    CHECK_EQ(UiProbe::sweeps(app), sweeps);
+    // A light pass still sees every block's load.
+    host.set_audio_load(170);
+    app.update(g_ms);
+    CHECK_EQ(UiProbe::sweeps(app), sweeps);
+    CHECK_EQ(UiProbe::cpu_max(app), 170u);
+    host.set_audio_load(0);
+    // kSweepMs on, the sweep comes by itself.
+    g_ms += UiProbe::sweep_ms();
+    app.update(g_ms);
+    CHECK_EQ(UiProbe::sweeps(app), sweeps + 1);
+    sweeps = UiProbe::sweeps(app);
+    // An input: the next two passes sweep (the second sees what the audio side made of it).
+    app.on_encoder(3, 0);
+    app.update(g_ms);
+    app.update(g_ms);
+    app.update(g_ms);
+    CHECK_EQ(UiProbe::sweeps(app), sweeps + 2);
+    sweeps = UiProbe::sweeps(app);
+    // An event the engine reports: the pass after it sweeps, and says it.
+    status.bump_evolve_turns();
+    app.update(g_ms);
+    CHECK_EQ(UiProbe::sweeps(app), sweeps + 1);
+    CHECK(host.logged("EVOLVE TURN"));
+    app.update(g_ms);
+    CHECK_EQ(UiProbe::sweeps(app), sweeps + 1);
+    // The clock starting: swept on the next pass, which logs it.
+    sweeps = UiProbe::sweeps(app);
+    host.set_running(true);
+    app.update(g_ms);
+    CHECK_EQ(UiProbe::sweeps(app), sweeps + 1);
+    host.set_running(false);
+    pump(4);
+}
+
 // The top line's load is Enaga's average over about 0.34 s (enaga::audio_load_average, 0.6.0),
 // not the last block's figure, which changed 750 times a second and could not be read.
 TEST(ui_the_top_line_shows_enagas_average_load) {
@@ -4579,6 +4675,61 @@ TEST(ui_the_top_line_shows_enagas_average_load) {
     host.set_audio_load(0);
     host.set_audio_load_average(0);
     pump();
+}
+
+// SETUP's C: L2 HOLD (app/l2hold.hpp), OFF DRAW APP MAIN, stopping at either end, said in a notice
+// and on the page's last line; the app freezes L2 in the stretches the mode names, audio()
+// always runs with it allocating, and stop() thaws it.
+TEST(ui_setup_c_sets_l2_hold_and_the_app_keeps_to_it) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    L2Holder &l2 = UiProbe::l2hold(app);
+    enaga::Canvas canvas(g_pixels);
+    setup_page(app, true);                           // from wherever the input audit left it
+    for (int i = 0; i < kL2HoldModes; i++) app.on_encoder(2, -1);
+    CHECK(l2.mode() == L2Hold::off);
+    CHECK(screen_has(app, "C: L2 OFF"));
+    app.on_encoder(2, 1);
+    CHECK(l2.mode() == L2Hold::draw);
+    CHECK(screen_has(app, "C: L2 DRAW"));
+    CHECK(UiProbe::notice(app) != nullptr && std::strcmp(UiProbe::notice(app), "L2 HOLD DRAW") == 0);
+
+    // DRAW: frozen from the draw to the next update(), never inside audio().
+    pump(1);
+    CHECK(!host.l2_frozen());
+    app.draw(canvas);
+    CHECK(host.l2_frozen());
+    app.audio(nullptr, g_out, uint32_t(kBlk));
+    CHECK(host.l2_frozen());                         // frozen again for the rest of the stretch
+    app.update(g_ms++);
+    CHECK(!host.l2_frozen());
+
+    // APP: DRAW's stretch, and update() from its start to its end.
+    app.on_encoder(2, 1);
+    CHECK(l2.mode() == L2Hold::app);
+    CHECK(screen_has(app, "C: L2 APP"));
+    pump(1);
+    CHECK(!host.l2_frozen());                        // thawed after update(), for Enaga's polls
+    app.draw(canvas);
+    CHECK(host.l2_frozen());
+    app.update(g_ms++);
+    CHECK(!host.l2_frozen());
+
+    // MAIN: frozen from the first update() on, between every two blocks.
+    app.on_encoder(2, 1);
+    app.on_encoder(2, 1);                            // held at the last mode
+    CHECK(l2.mode() == L2Hold::main);
+    CHECK(screen_has(app, "C: L2 MAIN"));
+    pump(3);
+    CHECK(host.l2_frozen());
+
+    // stop() thaws (the save runs at full speed, and the next app gets a cache that allocates).
+    app.stop();
+    CHECK(!host.l2_frozen());
+
+    l2.set_mode(kL2HoldDefault);
+    pump(1);
+    setup_page(app, false);
 }
 
 // SETUP's CLICKS: the blocks Enaga counted as overruns (enaga::audio_overruns, 0.6.0) since the
@@ -5908,12 +6059,15 @@ TEST(ui_gen_all_writes_every_unmuted_track_in_one_undo_level) {
     post_cmd_track(Cmd::set_mute, 5, 1);                // track 6 out
     pump(2);
     const int depth = int(undo_depth());
+    const uint32_t taken = app_engine().gen_parts_taken();
 
     menu_run(kMenuGenAll);
     pump(2);
     CHECK_EQ(UiProbe::notice(app), "GEN ALL 7 TRACKS");
     CHECK_EQ(UiProbe::mode(app), int(Mode::menu));
     CHECK_EQ(int(undo_depth()), depth + 1);
+    // Written in the main context and taken whole by the audio side (core/genjob.hpp).
+    CHECK_EQ(app_engine().gen_parts_taken(), taken + 1);
     auto trigs = [&](int t) {
         int count = 0;
         for (int s = 0; s < kStepsPerTrack; s++) count += (step_of(t, s).flags & kStepTrig) != 0;
@@ -5929,6 +6083,7 @@ TEST(ui_gen_all_writes_every_unmuted_track_in_one_undo_level) {
     key(ENAGA_KEY_OK);
     pump(2);
     CHECK_EQ(int(undo_depth()), depth + 2);
+    CHECK_EQ(app_engine().gen_parts_taken(), taken + 2);
     bool differs = false;
     for (int t = 0; t < kTracks; t++) {
         for (int s = 0; s < kStepsPerTrack; s++) {
@@ -9514,9 +9669,9 @@ const char *quiet_reason(int s, const Probe &p, bool func) {
         // SETUP shows settings that live in the Enaga menu; A (quantize) and BENCH are STRATA's.
         {s_setup, false, "UP", "SETUP only shows"}, {s_setup, false, "DOWN", "ditto"},
         {s_setup, false, "LEFT", "ditto"}, {s_setup, false, "RIGHT", "ditto"},
-        {s_setup, false, "B+", "ditto"}, {s_setup, false, "C+", "ditto"},
+        {s_setup, false, "B+", "ditto"},
         // SETUP's D is BENCH's bars, with FUNC or without; OK twice runs BENCH (app/ui_bench.hpp).
-        {s_setup, true, "B+", "ditto"}, {s_setup, true, "C+", "ditto"},
+        {s_setup, true, "B+", "ditto"},
     };
     for (const auto &q : kQuiet) {
         if (q.screen == s && q.func == func && std::strcmp(q.name, p.name) == 0) return q.why;
@@ -15226,10 +15381,13 @@ TEST(ui_hold_ok_in_grid_opens_the_track_menu_for_gen_and_evolve) {
     CHECK(screen_has(app, "OK: RUN"));
 
     const uint8_t depth = app_engine().status().undo_depth.load(std::memory_order_relaxed);
+    const uint32_t taken = app_engine().gen_parts_taken();
     key(ENAGA_KEY_OK);
     CHECK_EQ(UiProbe::notice(app), "GEN T1 KICK BOTH");    // the kick's own type
     pump(2);
     CHECK_EQ(int(app_engine().status().undo_depth.load(std::memory_order_relaxed)), depth + 1);
+    // Written in the main context and taken whole by the audio side (core/genjob.hpp).
+    CHECK_EQ(app_engine().gen_parts_taken(), taken + 1);
 
     for (int i = 0; i < 6; i++) key(ENAGA_KEY_DOWN);
     CHECK(screen_has(app, ">EVOLVE"));

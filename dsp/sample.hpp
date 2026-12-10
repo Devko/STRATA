@@ -168,6 +168,23 @@ public:
     // the place it started. Stopped, or before the first bar line, a BAR zone starts at its START.
     void on_bar(uint32_t bar, int32_t frame);
     void advance_clock(int frames, bool running);
+    // The bar clock itself (on_bar, advance_clock). An engine with a sampler on every track
+    // keeps one for all of them, since they all hear the same bar lines and blocks, and moves it
+    // on once a block instead of each sampler's (Engine::process): share_clock(&its clock).
+    // A shared clock is the owner's to move; a sampler's own on_bar and advance_clock then
+    // move only its own, which nothing reads, and on_bar still puts its BAR zones in place.
+    struct BarClock {
+        bool known = false;
+        uint32_t bar = 0;
+        int32_t line = 0;      // the last bar line's frame relative to this block's start
+        void on_bar(uint32_t at_bar, int32_t frame) {
+            known = true;
+            bar = at_bar;
+            line = frame;
+        }
+        void advance(int frames, bool running);
+    };
+    void share_clock(const BarClock *clock) { shared_clock_ = clock; }
     bool auto_slices() const { return auto_; }
     // How many slices the next trigger chooses among, and whether they are the detected ones.
     int slice_count() const {
@@ -388,10 +405,11 @@ private:
     float bar_frames_ = 0.0f;      // one 4/4 bar at the tempo now, for BAR; 0 before the first
     float inv_bar_frames_ = 0.0f;
     // The bar clock (on_bar, advance_clock): the last bar line's bar and its frame relative to
-    // this block's start (0 or less once the block it fell in is over).
-    bool clock_known_ = false;
-    uint32_t clock_bar_ = 0;
-    int32_t clock_line_ = 0;
+    // this block's start (0 or less once the block it fell in is over). The shared one when an
+    // owner gave one (share_clock).
+    BarClock own_clock_;
+    const BarClock *shared_clock_ = nullptr;
+    const BarClock &clock() const { return shared_clock_ != nullptr ? *shared_clock_ : own_clock_; }
 
     // Stream mode (set_stream). data_ and frames_ are the head.
     StreamFifo *fifo_ = nullptr;

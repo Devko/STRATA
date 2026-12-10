@@ -8,8 +8,8 @@
 // both from the same state through blocks of every length from 1 to 64 with the parameters
 // moving -- the delay gliding down to its 16-frame floor (where its chunks are shortest) and back,
 // ping-pong on and off, the feedback ramping to the freeze; the hall's lines gliding and sitting
-// at their 64-frame floor, the shimmer and the modulation on -- and compares every output and
-// every byte of the rings and of the state.
+// at their 64-frame floor, the shimmer and the modulation on and off -- and compares every output
+// and every byte of the rings (16-bit samples, ringcodec.h) and of the state.
 #include "check.hpp"
 
 #include <cstdint>
@@ -27,9 +27,9 @@ namespace {
 void reference_long(strata_long_delay *__restrict d, const strata_long_delay_block *__restrict b,
                     const float *__restrict in, float *__restrict out_l, float *__restrict out_r,
                     int n) {
-    float *__restrict left = d->left;
-    float *__restrict right = d->right;
-    float *__restrict diffuse = d->diffuse;
+    strata_ring16 *__restrict left = d->left;
+    strata_ring16 *__restrict right = d->right;
+    strata_ring16 *__restrict diffuse = d->diffuse;
     const int size = d->size;
     int w = d->write, dw = d->diffuse_write;
     int whole = d->delay_whole;
@@ -67,8 +67,10 @@ void reference_long(strata_long_delay *__restrict d, const strata_long_delay_blo
         ar = ar < 0 ? ar + size : ar;
         int br = ar - 1;
         br = br < 0 ? br + size : br;
-        const float yl = left[al] + (left[bl] - left[al]) * fl;
-        const float yr = right[ar] + (right[br] - right[ar]) * fr;
+        const float la = strata_echo_get(left[al]), lb = strata_echo_get(left[bl]);
+        const float ra = strata_echo_get(right[ar]), rb = strata_echo_get(right[br]);
+        const float yl = la + (lb - la) * fl;
+        const float yr = ra + (rb - ra) * fr;
 
         out_l[i] += level * yl;
         out_r[i] += level * yr;
@@ -91,14 +93,14 @@ void reference_long(strata_long_delay *__restrict d, const strata_long_delay_blo
         xr = feedback * (xr - 0.00512f * xr2 * xr2 * xr);
 
         for (k = 0; k < STRATA_LONG_DIFFUSERS; k++) {
-            float *__restrict ring_l = diffuse + k * STRATA_LONG_DIFFUSER_RING;
-            float *__restrict ring_r = diffuse + (k + STRATA_LONG_DIFFUSERS) * STRATA_LONG_DIFFUSER_RING;
-            const float zl = ring_l[(dw - b->diffuse_len[k]) & LONG_MASK];
-            const float zr = ring_r[(dw - b->diffuse_len[k + STRATA_LONG_DIFFUSERS]) & LONG_MASK];
+            strata_ring16 *__restrict ring_l = diffuse + k * STRATA_LONG_DIFFUSER_RING;
+            strata_ring16 *__restrict ring_r = diffuse + (k + STRATA_LONG_DIFFUSERS) * STRATA_LONG_DIFFUSER_RING;
+            const float zl = strata_echo_get(ring_l[(dw - b->diffuse_len[k]) & LONG_MASK]);
+            const float zr = strata_echo_get(ring_r[(dw - b->diffuse_len[k + STRATA_LONG_DIFFUSERS]) & LONG_MASK]);
             const float vl = xl - g * zl;
             const float vr = xr - g * zr;
-            ring_l[dw] = vl;
-            ring_r[dw] = vr;
+            ring_l[dw] = strata_echo_put(vl);
+            ring_r[dw] = strata_echo_put(vr);
             xl = g * vl + zl;
             xr = g * vr + zr;
         }
@@ -106,10 +108,10 @@ void reference_long(strata_long_delay *__restrict d, const strata_long_delay_blo
         const float feed = in[i] * input;
         int ahead = w + STRATA_LONG_AHEAD;
         ahead = ahead >= size ? ahead - size : ahead;
-        left[w] += xl;
-        right[w] += xr;
-        left[ahead] = feed;
-        right[ahead] = straight * feed;
+        left[w] = strata_echo_put(strata_echo_get(left[w]) + xl);
+        right[w] = strata_echo_put(strata_echo_get(right[w]) + xr);
+        left[ahead] = strata_echo_put(feed);
+        right[ahead] = strata_echo_put(straight * feed);
 
         w++;
         w = w >= size ? 0 : w;
@@ -162,17 +164,17 @@ bool same_scalars(strata_long_delay a, strata_long_delay b) {
 
 constexpr int kLongSize = 9000;
 constexpr int kLongDiffuse = 2 * STRATA_LONG_DIFFUSERS * STRATA_LONG_DIFFUSER_RING;
-float long_rings[2][2 * kLongSize + kLongDiffuse];
+strata_ring16 long_rings[2][2 * kLongSize + kLongDiffuse];
 
 constexpr int kHallLines = STRATA_HALL_LINES * STRATA_HALL_STRIDE;
 constexpr int kHallDiffuse = STRATA_HALL_DIFFUSERS * STRATA_HALL_DIFFUSER_RING;
-float hall_rings[2][kHallLines + kHallDiffuse + STRATA_SHIMMER_RING];
+strata_ring16 hall_rings[2][kHallLines + kHallDiffuse + STRATA_SHIMMER_RING];
 
 }  // namespace
 
 TEST(ambientloops_the_long_delay_in_passes_is_bit_exact_against_the_frame_loop) {
     uint32_t seed = 0x2468ACE1u;
-    for (float &x : long_rings[0]) x = 0.5f * noise(seed);
+    for (strata_ring16 &x : long_rings[0]) x = strata_echo_put(0.5f * noise(seed));
     std::memcpy(long_rings[1], long_rings[0], sizeof long_rings[0]);
 
     strata_long_delay d[2];
@@ -237,7 +239,7 @@ TEST(ambientloops_the_long_delay_in_passes_is_bit_exact_against_the_frame_loop) 
 
 TEST(ambientloops_the_hall_in_passes_is_bit_exact_against_the_frame_loop) {
     uint32_t seed = 0x13579BDFu;
-    for (float &x : hall_rings[0]) x = 0.25f * noise(seed);
+    for (strata_ring16 &x : hall_rings[0]) x = strata_ring_put(0.25f * noise(seed));
     std::memcpy(hall_rings[1], hall_rings[0], sizeof hall_rings[0]);
 
     strata_hall h[2];
@@ -285,6 +287,8 @@ TEST(ambientloops_the_hall_in_passes_is_bit_exact_against_the_frame_loop) {
             b.length_step[j] = floor ? 0.0f : ((block / 40) % 2 == 0 ? 0.25f : -0.25f);
         }
         b.mod = (block / 90) % 2 == 0 ? 40.0f : 0.0f;
+        // SHM off for a stretch: the shifter is skipped, its output and phase held, in both.
+        b.shimmer = (block / 120) % 3 == 1 ? 0.0f : 0.4f;
         for (int i = 0; i < n; i++) in[i] = noise(seed);
         for (int k = 0; k < 2; k++) {
             for (int i = 0; i < n; i++) out[k][0][i] = out[k][1][i] = -0.5f;
@@ -310,7 +314,7 @@ TEST(ambientloops_the_hall_lines_write_heads_fall_in_different_cache_sets) {
     for (const Level &c : levels) {
         unsigned seen[STRATA_HALL_LINES];
         for (int j = 0; j < STRATA_HALL_LINES; j++) {
-            const unsigned bytes = unsigned(j) * STRATA_HALL_STRIDE * unsigned(sizeof(float));
+            const unsigned bytes = unsigned(j) * STRATA_HALL_STRIDE * unsigned(sizeof(strata_ring16));
             seen[j] = (bytes / c.line) % c.sets;
             for (int k = 0; k < j; k++) CHECK(seen[k] != seen[j]);
         }

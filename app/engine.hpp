@@ -37,6 +37,7 @@
 #include "mutate.hpp"      // Cmd::mutate
 #include "evolve.hpp"      // EVOLVE: a track mutating every few passes
 #include "generate.hpp"    // Cmd::generate
+#include "genjob.hpp"      // and the part written in the main context (gen_offer)
 #include "pattern.hpp"
 #include "perc.hpp"
 #include "perform.hpp"   // scenes, the morph, macros, mute states, auto-fill
@@ -152,6 +153,19 @@ public:
         return (g & 1u) == 0 && bench_seen_.load(std::memory_order_acquire) == g;
     }
     const BenchMeter &bench_meter() const { return bench_meter_; }
+
+    // GEN and GEN ALL off the audio path (core/genjob.hpp). Main context only: writes the part
+    // for `command` (Cmd::generate or Cmd::generate_all) on a copy of the live pattern, and marks
+    // the command (`e`) as carrying it. False, with the command unmarked, while the last part
+    // offered has not been taken yet: the audio side then writes this one itself, as it always
+    // did. The slot has one writer at a time: the main context fills it and bumps `gen_offered_`;
+    // the audio side reads it only for a marked command and hands it back by catching
+    // `gen_taken_` up, whether it took the part or not. If the post fails, gen_withdraw hands
+    // it back instead (no command will ever take it).
+    bool gen_offer(Command &command);
+    void gen_withdraw();
+    // How many parts the audio side has taken as written in the main context, for the tests.
+    uint32_t gen_parts_taken() const { return gen_parts_taken_.load(std::memory_order_acquire); }
 
     // A track's MIDI OUT channel, 0 off or 1-16 (ProjectSettings::midi_out). For the screen.
     uint8_t midi_out(int track) const {
@@ -636,6 +650,9 @@ private:
         MidiMachine midi;   // no state at all: the vtable pointer
     };
     TrackMachines pool_[kTracks];
+    // Every track's sampler reads this one bar clock (Sampler::share_clock): on_bar sets it and
+    // each block moves it on, once, rather than in eight samplers.
+    Sampler::BarClock sampler_clock_;
     // The WAVE pair's tables: kWaveSlots slots (1.25 MiB) reserved in init(), a table built into
     // one when a track first sounds it (step_waves), shared by every track (dsp/wavetable.hpp).
     WaveLibrary waves_;
@@ -675,6 +692,9 @@ private:
     // set_sample's body, for set_sample and for a staged sample taken at a section boundary.
     void apply_set_sample(int track, uint32_t offset, uint32_t frames, int channels);
     StreamState stream_state_[kTracks]{};
+    // Bit t: stream_state_[t].on, written beside it (Cmd::set_stream, stop_stream), so a
+    // block with no track streaming reads no StreamState (top_up_streams, watch_streams).
+    uint8_t streams_on_ = 0;
     StreamFifo fifos_[kTracks];
     enaga::files::Stream streams_[kTracks];
     uint8_t stream_bytes_[kStreamReadFrames * 8u + 8u] = {};
@@ -1067,6 +1087,20 @@ private:
     std::atomic<uint32_t> bench_gen_{0};
     std::atomic<uint32_t> bench_seen_{0};
     BenchMeter bench_meter_{};
+    // GEN's hand-over (gen_offer above): the slot, the main context's count of parts offered and
+    // the audio side's of parts handed back. The slot is the main context's while the two are
+    // equal, the audio side's to read while they differ.
+    GenJob gen_job_;
+    std::atomic<uint32_t> gen_offered_{0};
+    std::atomic<uint32_t> gen_taken_{0};
+    std::atomic<uint32_t> gen_parts_taken_{0};
+    // Audio context: the slot, when `command` is the marked command it was written for; null
+    // otherwise. gen_hand_back returns the slot after any marked command, applied or refused.
+    const GenJob *gen_offered(const Command &command) const;
+    void gen_hand_back(const Command &command);
+    // Audio context: the part `command` asks for, taken from the slot when it fits and written
+    // here otherwise. Returns generate_all's count, or 1 if generate_track changed the track.
+    int gen_write(const Command &command, int track, const GenSettings &settings);
     int poly_budget_ = kPolyVoiceBudget;
 
     void prepare_machine(int track);
@@ -1081,6 +1115,7 @@ private:
     float input_prepared_scale_ = -1.0f;         // the MUTE BUS's fader scale it was prepared at
     bool input_prepared_on_ = false;
     void forget_prepared();
+    void forget_prepared(int track);   // one track's machine and chain only
     TrackParams machine_prepared_[kTracks] = {};
     const Machine *machine_prepared_for_[kTracks] = {};
     TrackParams chain_prepared_[kTracks] = {};
@@ -1247,11 +1282,23 @@ private:
     };
     ArpRun seq_arp_[kTracks];
     ArpRun held_arp_[kTracks];
+    // The runs that may be on: bit t a track's sequenced run, bit 8 + t its held run. Set where
+    // a run starts (fire, arp_held_changed), cleared by arp_tick and arp_free when they find the
+    // run off, so a clear bit is always a run that is off. On every tick the walk then reads only
+    // the runs that may play, not sixteen runs of about 100 bytes: on the unit, a cache line each
+    // that the blocks between ticks let go.
+    uint16_t arp_live_ = 0;
+    static constexpr uint16_t arp_bit(int track, bool held) {
+        return uint16_t(1u << (held ? kTracks + track : track));
+    }
     uint8_t held_notes_[kTracks][kArpMaxInput] = {};
     uint8_t held_count_[kTracks] = {};
     // Set once `arp_ratchets` has run in this block, so a hit after it counts its ratchet from
     // the next block's start and a hit before it (a command, a deferred step) from this one's.
     bool arp_ratchets_done_ = false;
+    // True while any run may hold ratchet repeats (arp_hit queues them): false lets arp_ratchets
+    // skip its walk over the sixteen runs, which every block made.
+    bool arp_ratchets_pending_ = false;
     uint32_t arp_runs_ = 0;      // runs started, for arp_new_seed
     uint32_t arp_new_seed(int track, int step);
     ArpSettings arp_settings(int track) const;
@@ -1284,6 +1331,9 @@ private:
         StepEvent base{};
     };
     SpanRun span_[kTracks];
+    // The rolls that may be on, a bit a track: set by span_start, cleared by span_tick when it
+    // finds the roll off (as arp_live_).
+    uint8_t span_live_ = 0;
     void span_start(int track, const StepEvent &event);
     void span_tick(uint32_t tick, uint32_t frame);
     void span_clear() {
@@ -1413,6 +1463,10 @@ private:
 
     // Freeze: per track, the loop it plays instead of its machine while frozen.
     FrozenLoop frozen_[kTracks];
+    // Bit t: frozen_[t].on(), set again from it wherever a freeze is set or cleared (Cmd::freeze_set,
+    // Cmd::freeze_clear), so the block's walk over the tracks asks no FrozenLoop of a track that
+    // is not frozen.
+    uint8_t frozen_on_ = 0;
 
     // Which track's trigs fire the sidechain duck: the kit's KitDuck::source, as apply_duck last
     // read it. docs/SPEC.md: track 1 by default.

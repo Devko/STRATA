@@ -551,15 +551,11 @@ struct KitSliceMan {
 struct KitTrack {
     uint8_t params[kKitParams] = {};
     uint8_t machine = 0;                        // which machine the track hosts
-    float level = 1.0f;                         // the mixer fader
-    char sample[kSamplePathBytes] = {};         // empty when the track plays no file
-    // SLC AUTO: 1 cuts a SAMPLE track's slices at the hits found in its sample
-    // (core/onsets.hpp), 0 into equal slices. Not a parameter, so no lock, scene or LFO moves
-    // it: it says what kind of sample this is, like the path beside it.
-    uint8_t slice_mode = 0;
-    // How far this track ducks under the sidechain duck, in percent: 0 never, 100 fully. Also
-    // EDIT's MIX page DCK, parameter 47, in the same percent.
-    uint8_t duck = kDuckDepthDefault;
+    // The audio path reads the fields from here to `lfo_slow` every block or every note (the
+    // drum bus, run_lfos, publish_heard, prepare_chain, fire): together beside `params` they
+    // take a track's first line or two of the cache, where spread over the track they took two
+    // or three (tests/test_project.cpp pins it). KIT.BIN is written and read field by field, so
+    // their order here is not the file's.
     // LFO TRIG (dsp/lfo.hpp): when the track's LFO starts a cycle -- kLfoTrigFree, Retrig or
     // OneShot. A kit setting on the LFO page (push RAT), not a parameter: there is no 33rd byte
     // for a lock to name, and the 32 a track has are all spoken for.
@@ -575,20 +571,6 @@ struct KitTrack {
     // ARP page or set by an ARPS preset. Not parameters, for TRIG's reason; KIT.BIN's optional
     // section 12.
     KitArp arp;
-    // How much of the track goes to the chorus, send C (dsp/buses.hpp), 0-127: 0 none, 127 all,
-    // post-fader as SNA and SNB are. Turned on MIXER's CHO 1-4 / 5-8 or as EDIT's MIX page CHO,
-    // parameter 45 (kit_mix_to_params); KIT.BIN's optional section 14.
-    uint8_t chorus = 0;
-    // WID, the stereo width of a POLY track (VA POLY, WAVE POLY, FM4), 0-127, in zones:
-    //   0       mono, as every track played before: the machine renders one channel
-    //   1-63    the voices fanned across the stereo field, wider as it rises; a single note
-    //           stays in the middle (core/width.hpp has the fan)
-    //   64-127  unison: every note takes two voices, detuned apart (more as it rises) and
-    //           panned hard left and right
-    // Turned on MIXER's WID 1-4 / 5-8 or as EDIT's MIX page WID, parameter 44.
-    // On every other (mono) machine 1-127 widens the track's highs in its insert chain, no zones
-    // (dsp/chain.hpp, ChainMix::width; 2026-11-29). KIT.BIN's optional section 15.
-    uint8_t width = 0;
     // SLAP, the track's own short echo (dsp/chain.hpp, 2026-11-29): separate from send A, so a
     // rim's 1/16 and a dub chord's dotted 1/8 can differ. Four kit settings on MIXER's SLAP page
     // (the selected track); the level is also EDIT's MIX page SLP, parameter 46, and the other
@@ -607,6 +589,29 @@ struct KitTrack {
     // on the LFO page (push WAV), not a parameter, for TRIG's reason; KIT.BIN's optional
     // section 18.
     uint8_t lfo_slow = 0;
+    float level = 1.0f;                         // the mixer fader
+    char sample[kSamplePathBytes] = {};         // empty when the track plays no file
+    // SLC AUTO: 1 cuts a SAMPLE track's slices at the hits found in its sample
+    // (core/onsets.hpp), 0 into equal slices. Not a parameter, so no lock, scene or LFO moves
+    // it: it says what kind of sample this is, like the path beside it.
+    uint8_t slice_mode = 0;
+    // How far this track ducks under the sidechain duck, in percent: 0 never, 100 fully. Also
+    // EDIT's MIX page DCK, parameter 47, in the same percent.
+    uint8_t duck = kDuckDepthDefault;
+    // How much of the track goes to the chorus, send C (dsp/buses.hpp), 0-127: 0 none, 127 all,
+    // post-fader as SNA and SNB are. Turned on MIXER's CHO 1-4 / 5-8 or as EDIT's MIX page CHO,
+    // parameter 45 (kit_mix_to_params); KIT.BIN's optional section 14.
+    uint8_t chorus = 0;
+    // WID, the stereo width of a POLY track (VA POLY, WAVE POLY, FM4), 0-127, in zones:
+    //   0       mono, as every track played before: the machine renders one channel
+    //   1-63    the voices fanned across the stereo field, wider as it rises; a single note
+    //           stays in the middle (core/width.hpp has the fan)
+    //   64-127  unison: every note takes two voices, detuned apart (more as it rises) and
+    //           panned hard left and right
+    // Turned on MIXER's WID 1-4 / 5-8 or as EDIT's MIX page WID, parameter 44.
+    // On every other (mono) machine 1-127 widens the track's highs in its insert chain, no zones
+    // (dsp/chain.hpp, ChainMix::width; 2026-11-29). KIT.BIN's optional section 15.
+    uint8_t width = 0;
     // The zones (above): 0 plays `sample` as a single file. Like `sample`, the main context's:
     // only Storage and the screens write them, and the audio side never reads them here.
     // KIT.BIN's optional section 19, written only by a kit that has zones.

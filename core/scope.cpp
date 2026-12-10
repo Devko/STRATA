@@ -39,7 +39,22 @@ uint32_t ScopeRing::take(int16_t *left, int16_t *right, uint32_t max) {
     return n;
 }
 
+uint32_t ScopeRing::skip(uint32_t keep) {
+    const uint32_t write = write_.load(std::memory_order_acquire);
+    const uint32_t read = read_.load(std::memory_order_relaxed);
+    const uint32_t n = write - read;
+    if (n <= keep) return 0;
+    read_.store(write - keep, std::memory_order_release);
+    return n - keep;
+}
+
+void ScopeHistory::discard(ScopeRing &ring) {
+    head_ += ring.skip(0);
+}
+
 void ScopeHistory::drain(ScopeRing &ring) {
+    // Past the newest kHistory, a frame would only be overwritten by a newer one in this drain.
+    head_ += ring.skip(kHistory);
     // Straight into the history, a run at a time up to its wrap: no buffer in between.
     for (;;) {
         const uint32_t at = head_ & kMask;

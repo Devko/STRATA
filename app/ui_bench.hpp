@@ -103,7 +103,10 @@
                 }
                 if (c.gen_all) {
                     // GEN ALL as the FUNC menu does it, with the track menu's starting knobs and
-                    // the first variant, so every run writes the same parts.
+                    // the first variant, so every run writes the same parts. Written on the audio
+                    // side (no post_generate): the switch to the case's pattern is still in the
+                    // ring, so a copy taken here would be of the pattern before it, and the
+                    // press's block is a bar before the meter arms.
                     Command command;
                     command.cmd = Cmd::generate_all;
                     command.a = uint8_t(kBenchGenDensity);
@@ -169,7 +172,8 @@
         static char text[640];               // main context only; kept off the stack
         bench_report(text, int(sizeof text), bench_results_, device_name(enaga::system::device()),
                      strata_bench_cl6x() != 0 ? "CL6X" : "GCC", bench_bars_,
-                     bench_tempo_tenths_ != 0 ? bench_tempo_tenths_ : 1300u);
+                     bench_tempo_tenths_ != 0 ? bench_tempo_tenths_ : 1300u,
+                     l2hold_name(l2hold_.mode()));
         char path[ENAGA_FILE_PATH_MAX + 1];
         char *out = path;
         const char *end = path + sizeof path - 1;

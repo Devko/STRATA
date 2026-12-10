@@ -214,3 +214,52 @@ TEST(sendloops_the_chorus_keeps_its_level_and_takes_the_top_off) {
     CHECK(level[0] > -1.0 && level[0] < 0.5);
     CHECK(level[1] < -3.5);
 }
+
+// Send B's classic reverb is Enaga's on rings of 16-bit samples (sendloops.h): the same tail,
+// with the rings' rounding as noise far under it. A 0.3 s noise burst through both, DEC 3 s, DMP
+// 0.3: every half second of the tail the 16-bit one's difference from Enaga's is 40 dB or more
+// under Enaga's, and both fade alike.
+TEST(sendloops_the_classic_reverb_in_16_bits_is_enagas_reverb_under_a_noise_floor) {
+    static float enaga_memory[1 << 16];
+    static strata_ring16 rings[1 << 15];
+    CHECK(enaga_reverb_memory(kRate) <= sizeof enaga_memory / sizeof enaga_memory[0]);
+    CHECK(strata_reverb_frames(kRate) <= sizeof rings / sizeof rings[0]);
+    CHECK(strata_reverb_frames(kRate) == enaga_reverb_memory(kRate));   // as many samples
+    CHECK(2u * sizeof(strata_ring16) == sizeof(float));                 // in half the bytes
+    std::memset(enaga_memory, 0, sizeof enaga_memory);
+    std::memset(rings, 0, sizeof rings);
+    enaga_reverb a;
+    strata_reverb b;
+    enaga_reverb_init(&a, enaga_memory, kRate);
+    strata_reverb_init(&b, rings, kRate);
+    enaga_reverb_set(&a, 3.0f, 0.3f);
+    strata_reverb_set(&b, 3.0f, 0.3f);
+    for (int j = 0; j < STRATA_REVERB_LINES; j++) CHECK_EQ(a.gain[j], b.gain[j]);
+    CHECK_EQ(a.damping, b.damping);
+
+    uint32_t seed = 0x9E3779B9u;
+    const float silent[kBlock] = {};
+    float in[kBlock], al[kBlock], ar[kBlock], bl[kBlock], br[kBlock];
+    double wet[8] = {}, diff[8] = {};
+    const int half = int(kRate / 2);
+    for (int at = 0; at < 8 * half; at += kBlock) {
+        for (int i = 0; i < kBlock; i++) {
+            seed = seed * 1664525u + 1013904223u;
+            in[i] = at + i < int(0.3f * kRate) ? float(int32_t(seed)) * (0.5f / 2147483648.0f) : 0.0f;
+            al[i] = ar[i] = bl[i] = br[i] = 0.0f;
+        }
+        enaga_reverb_process(&a, in, silent, al, ar, kBlock, 2.0f);
+        strata_reverb_process(&b, in, bl, br, kBlock, 2.0f);
+        for (int i = 0; i < kBlock; i++) {
+            const int k = (at + i) / half;
+            wet[k] += double(al[i]) * al[i] + double(ar[i]) * ar[i];
+            diff[k] += double(bl[i] - al[i]) * (bl[i] - al[i]) + double(br[i] - ar[i]) * (br[i] - ar[i]);
+        }
+    }
+    for (int k = 0; k < 8; k++) {
+        CHECK(wet[k] > 0.0);
+        CHECK(diff[k] < wet[k] * 1e-4);   // -40 dB
+        CHECK(diff[k] > 0.0);             // and the rings do round
+    }
+    CHECK(wet[7] < wet[1] * 1e-3);        // the tail fell 30 dB in 3 s of a 3 s RT60
+}
