@@ -6,7 +6,7 @@ the project file format or the controls.
 
 ## [Unreleased]
 
-## [0.9.1] - {{RELEASE_DATE}}
+## [0.9.1] - 2026-12-10
 
 STRATA 0.9.1 on the same **Enaga 0.6.0** (#366 to #369): the clicks 0.9.0 made on the unit are
 gone, with a LOADING / SAVING banner and CHAIN following the song. Updating from 0.9.0 is the app
@@ -21,7 +21,7 @@ alone. Release notes: [docs/release/v0.9.1.md](docs/release/v0.9.1.md).
 
 ### Known limits
 
-- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} The walkthrough items for this
+- Tested on one SmplTrek, with the cl6x build. On the unit, BENCH's five cases peaked at 66-79% with means of 27-32% and no block out of time, and the factory demo played five minutes without a click. The walkthrough items for this
   release (W145-W150) have not been ticked on the unit yet.
 
 ### Fixed
