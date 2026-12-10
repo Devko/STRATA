@@ -97,11 +97,9 @@ HOME "system", PLAY "◀◀", STOP "▶▶", MIXER "fx", EDIT "rec src".
      D say `HOLD OK: MENU` (review 2026-11-30, proposal 8: DELETE sat one knob from NEXT, the live
      action). On SOUNDS, push B renames and push C deletes your own saved sounds
      (core/usersounds.hpp); on a factory sound or in ARPS they say `YOUR OWN SOUNDS ONLY`.
-     On SETUP, A is the record quantize, C is L2 HOLD (`L2 HOLD OFF`, `DRAW`, `APP`, `MAIN`, stopping at
-     either end; app/l2hold.hpp: the L2 cache frozen while the main loop works, an A/B for
-     BENCH; not saved), D the bars BENCH measures a case (1-16, 8 to start: `BENCH 8 BARS`) and
-     OK twice runs BENCH (`OK AGAIN: BENCH`; app/ui_bench.hpp). While it runs, CLR stops it and
-     every other key, knob and pad says `BENCH: CLR STOPS`.
+     On SETUP, A is the record quantize, D the bars BENCH measures a case (1-16, 8 to start:
+     `BENCH 8 BARS`) and OK twice runs BENCH (`OK AGAIN: BENCH`; app/ui_bench.hpp). While it
+     runs, CLR stops it and every other key, knob and pad says `BENCH: CLR STOPS`.
    - **VALUE is the crossfader.** Push VALUE + STEP picks what it fades: an effect, the morph
      (13) or the looper (16), on every screen (the performance mixer, below). With nothing
      picked it is the tempo (PERFORM: the morph; CHAIN/PATTERN: the field under the cursor).

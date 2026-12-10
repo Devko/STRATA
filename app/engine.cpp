@@ -445,6 +445,97 @@ bool leaves_prepares(Cmd cmd) {
         case Cmd::set_track_level:
         case Cmd::set_energy:
         case Cmd::set_transpose:
+        // The rest of the pattern edits: ranges, a track's or the pattern's steps, lengths, speeds,
+        // play modes, swing and feel, other patterns' slots, EVOLVE's settings and its HOME, the
+        // key and scale the notes are read in.
+        case Cmd::range_copy:
+        case Cmd::range_paste:
+        case Cmd::range_erase:
+        case Cmd::range_transpose:
+        case Cmd::range_nudge:
+        case Cmd::track_erase:
+        case Cmd::pattern_erase:
+        case Cmd::pattern_copy:
+        case Cmd::pattern_clear:
+        case Cmd::pattern_double:
+        case Cmd::set_track_length:
+        case Cmd::set_track_speed:
+        case Cmd::set_track_play:
+        case Cmd::set_track_swing:
+        case Cmd::set_pattern_swing:
+        case Cmd::set_pattern_feel:
+        case Cmd::set_master_length:
+        case Cmd::evolve_set:
+        case Cmd::evolve_config:
+        case Cmd::evolve_keep:
+        case Cmd::evolve_home:
+        case Cmd::gen_type:
+        case Cmd::set_root:
+        case Cmd::set_scale:
+        // The transport and the tempo: STOP silences voices (Machine::kill_all) and clears the
+        // chains' filter state, neither of which a prepare wrote; the tempo reaches a machine
+        // through set_tick_frames every block, and SLAP's delay through the chain's mix, which
+        // the memo compares.
+        case Cmd::play:
+        case Cmd::stop:
+        case Cmd::restart:
+        case Cmd::locate:
+        case Cmd::set_tempo:
+        case Cmd::set_varispeed:
+        // Settings no prepare reads: the click, the count-in, quantize and REC MODE, MIDI's
+        // routing, the tempo guard, the KEYS layout.
+        case Cmd::set_click:
+        case Cmd::count_in:
+        case Cmd::set_quantize:
+        case Cmd::set_rec_mode:
+        case Cmd::set_midi_out:
+        case Cmd::set_program_out:
+        case Cmd::set_midi_channel:
+        case Cmd::set_tempo_guard:
+        case Cmd::set_keys_layout:
+        // More of a performance: the looper, the kill EQ, LIVE RND, MOVE ALL, the lock, a pin,
+        // pad pressure, the sends' and master's bytes (the mixer's, not a track's prepare), the
+        // macros' targets, and the line input, whose strip keeps a memo of its own.
+        case Cmd::looper:
+        case Cmd::eq_kill:
+        case Cmd::set_live_rnd:
+        case Cmd::set_move_all:
+        case Cmd::lock_store:
+        case Cmd::lock_tap:
+        case Cmd::launch_pin:
+        case Cmd::set_pressure:
+        case Cmd::set_sends:
+        case Cmd::set_master:
+        case Cmd::set_loud:
+        case Cmd::set_input:
+        case Cmd::macro_assign:
+        case Cmd::macro_clear:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// A command that writes one track's sound or kit settings, and nothing another track's prepare
+// reads: a factory or user sound, an arp, the kit fields beside the parameters (CHOKE, the
+// chorus, WID, SLAP, the LFO's trigger and SLOW, the mod slots, the slice mode). It forgets that
+// track's memo alone, as a knob's turn does, since a hidden input of its own may move (a sound
+// can switch the machine; SLC moves the slice points a SAMPLE prepare reads).
+bool forgets_its_track(Cmd cmd) {
+    switch (cmd) {
+        case Cmd::set_param:
+        case Cmd::sound_preset:
+        case Cmd::sound_bytes:
+        case Cmd::arp_preset:
+        case Cmd::set_arp_ext:
+        case Cmd::set_choke:
+        case Cmd::set_chorus:
+        case Cmd::set_width:
+        case Cmd::set_slap:
+        case Cmd::set_lfo_trig:
+        case Cmd::set_lfo_slow:
+        case Cmd::set_mod_slot:
+        case Cmd::set_slice_mode:
             return true;
         default:
             return false;
@@ -460,13 +551,15 @@ void Engine::apply_commands() {
         if (!commands_.take(command)) break;
         // Before apply(), not after: some commands prepare a machine themselves (a machine
         // switch), and that prepare must not be mistaken for one made with today's inputs.
-        // Any command but the pattern edits and live presses above, because the inputs a prepare() reads beyond
+        // Any command but those above (the pattern edits, a performance's presses, the
+        // transport and the settings no prepare reads; one track's sound and kit fields forget
+        // that track alone), because the inputs a prepare() reads beyond
         // its parameters -- the resident sample, which machine the track hosts, the kit --
         // change only here. A knob's turn (set_param) writes one track's parameter and, on a
         // MIX byte, that track's kit field and the mixer's duck depths, which the chains' memo
         // compares: it forgets that track's memo alone, not all eight. Forgetting all of them
         // made every detent's block prepare every track again, about 60 KiB of cold code.
-        if (command.cmd == Cmd::set_param) {
+        if (forgets_its_track(command.cmd)) {
             forget_prepared(int(command.track));
         } else if (!leaves_prepares(command.cmd)) {
             forget_prepared();

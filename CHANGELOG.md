@@ -6,14 +6,6 @@ the project file format or the controls.
 
 ## [Unreleased]
 
-### Added
-
-- L2 HOLD (SETUP, C: OFF, DRAW, APP, MAIN; APP at every start): the processor's L2 cache is
-  frozen while STRATA draws the screen and runs its main-loop work, so that work stops pushing
-  the sound's code and data out of it. Through the unit model APP lowers the predicted mean load
-  2-3 points and the p99 3-8, and halves the bump after each screen frame; the main loop itself
-  runs slower (docs/BUDGET.md, "L2 HOLD"). `BENCH.TXT` says which setting it ran with. Not saved.
-
 ### Changed
 
 - The main loop sweeps its services, notices and LEDs on the passes after an input or an engine
@@ -35,6 +27,10 @@ the project file format or the controls.
   notes from the pads, KEYS and MIDI IN, mutes and mute slots, fills, scenes, the morph, macros,
   the performance mixer, throws, repeats, a queued pattern or launch, a fader, ENERGY and
   TRANSPOSE. The sound is the same, sample for sample.
+- Neither do PLAY, STOP, a tempo change, range and pattern edits, the sends' and master's settings
+  or the line input; a sound preset, an arp preset or a track's kit setting (CHOKE, chorus, WID,
+  SLAP, LFO trigger, mod slots, SLC) prepares only its own track again. The sound is the same,
+  sample for sample.
 
 ## [0.9.0] - 2026-12-09
 

@@ -271,21 +271,6 @@ public:
     // The struct the app sees. `enaga::host()` returns this.
     const enaga_host_t &abi() const { return abi_; }
 
-    // --- L2CFG, for L2 HOLD (app/l2hold.hpp) ---------------------------------
-    //
-    // Not Enaga's: the one megamodule register STRATA writes itself, through l2cfg_read and
-    // l2cfg_write (app/l2reg.cpp on the device). Here a word that keeps L2MODE and L2CC as the
-    // chip does (the megamodule's number in the bits above reads back unchanged), and the count
-    // of writes. reset() gives what Enaga's cache_setup leaves: L2MODE 4, all cache, not frozen.
-    uint32_t l2cfg() const { return l2cfg_; }
-    bool l2_frozen() const { return ((l2cfg_ >> 3) & 3u) == 1u; }
-    int l2cfg_writes() const { return l2cfg_writes_; }
-    void set_l2cfg(uint32_t value) { l2cfg_ = value; }
-    void l2cfg_write(uint32_t value) {
-        l2cfg_ = (l2cfg_ & ~0x1fu) | (value & 0x1fu);
-        l2cfg_writes_++;
-    }
-
 private:
     FakeHost();
     void install();                            // fill abi_ with the trampolines below
@@ -297,9 +282,6 @@ private:
     // for the same reason there is none in the app.
     // ENAGA_FILES_OPEN is an unsigned macro and this build is -Werror=sign-compare, so the
     // handle count gets a signed name rather than a cast at each of its six comparisons.
-    uint32_t l2cfg_ = 0x01010004u;
-    int l2cfg_writes_ = 0;
-
     static constexpr int kHandles = int(ENAGA_FILES_OPEN);
 
     // 320: the sample pack is 201 WAVs, their folders and its packs (tests/test_samplepack.cpp);

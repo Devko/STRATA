@@ -62,7 +62,6 @@ struct UiProbe {
     // The live strip's words: drawn in the small font, which the fake host does not record.
     static bool live_strip(Strata &app, char *line) { return app.live_strip(line); }
     static Storage &storage(Strata &app) { return app.storage_; }
-    static L2Holder &l2hold(Strata &app) { return app.l2hold_; }
     // The output's history as the scopes read it, and whether this frame copied it.
     static const ScopeHistory &scope_history(Strata &app) { return app.scope_history_; }
     static bool scope_drained(const Strata &app) { return app.scope_drained_; }
@@ -4675,61 +4674,6 @@ TEST(ui_the_top_line_shows_enagas_average_load) {
     host.set_audio_load(0);
     host.set_audio_load_average(0);
     pump();
-}
-
-// SETUP's C: L2 HOLD (app/l2hold.hpp), OFF DRAW APP MAIN, stopping at either end, said in a notice
-// and on the page's last line; the app freezes L2 in the stretches the mode names, audio()
-// always runs with it allocating, and stop() thaws it.
-TEST(ui_setup_c_sets_l2_hold_and_the_app_keeps_to_it) {
-    Strata &app = fresh();
-    FakeHost &host = FakeHost::the();
-    L2Holder &l2 = UiProbe::l2hold(app);
-    enaga::Canvas canvas(g_pixels);
-    setup_page(app, true);                           // from wherever the input audit left it
-    for (int i = 0; i < kL2HoldModes; i++) app.on_encoder(2, -1);
-    CHECK(l2.mode() == L2Hold::off);
-    CHECK(screen_has(app, "C: L2 OFF"));
-    app.on_encoder(2, 1);
-    CHECK(l2.mode() == L2Hold::draw);
-    CHECK(screen_has(app, "C: L2 DRAW"));
-    CHECK(UiProbe::notice(app) != nullptr && std::strcmp(UiProbe::notice(app), "L2 HOLD DRAW") == 0);
-
-    // DRAW: frozen from the draw to the next update(), never inside audio().
-    pump(1);
-    CHECK(!host.l2_frozen());
-    app.draw(canvas);
-    CHECK(host.l2_frozen());
-    app.audio(nullptr, g_out, uint32_t(kBlk));
-    CHECK(host.l2_frozen());                         // frozen again for the rest of the stretch
-    app.update(g_ms++);
-    CHECK(!host.l2_frozen());
-
-    // APP: DRAW's stretch, and update() from its start to its end.
-    app.on_encoder(2, 1);
-    CHECK(l2.mode() == L2Hold::app);
-    CHECK(screen_has(app, "C: L2 APP"));
-    pump(1);
-    CHECK(!host.l2_frozen());                        // thawed after update(), for Enaga's polls
-    app.draw(canvas);
-    CHECK(host.l2_frozen());
-    app.update(g_ms++);
-    CHECK(!host.l2_frozen());
-
-    // MAIN: frozen from the first update() on, between every two blocks.
-    app.on_encoder(2, 1);
-    app.on_encoder(2, 1);                            // held at the last mode
-    CHECK(l2.mode() == L2Hold::main);
-    CHECK(screen_has(app, "C: L2 MAIN"));
-    pump(3);
-    CHECK(host.l2_frozen());
-
-    // stop() thaws (the save runs at full speed, and the next app gets a cache that allocates).
-    app.stop();
-    CHECK(!host.l2_frozen());
-
-    l2.set_mode(kL2HoldDefault);
-    pump(1);
-    setup_page(app, false);
 }
 
 // SETUP's CLICKS: the blocks Enaga counted as overruns (enaga::audio_overruns, 0.6.0) since the
@@ -9669,9 +9613,9 @@ const char *quiet_reason(int s, const Probe &p, bool func) {
         // SETUP shows settings that live in the Enaga menu; A (quantize) and BENCH are STRATA's.
         {s_setup, false, "UP", "SETUP only shows"}, {s_setup, false, "DOWN", "ditto"},
         {s_setup, false, "LEFT", "ditto"}, {s_setup, false, "RIGHT", "ditto"},
-        {s_setup, false, "B+", "ditto"},
+        {s_setup, false, "B+", "ditto"}, {s_setup, false, "C+", "ditto"},
         // SETUP's D is BENCH's bars, with FUNC or without; OK twice runs BENCH (app/ui_bench.hpp).
-        {s_setup, true, "B+", "ditto"},
+        {s_setup, true, "B+", "ditto"}, {s_setup, true, "C+", "ditto"},
     };
     for (const auto &q : kQuiet) {
         if (q.screen == s && q.func == func && std::strcmp(q.name, p.name) == 0) return q.why;

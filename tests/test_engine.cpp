@@ -3911,6 +3911,23 @@ TEST(engine_skipping_an_unchanged_prepare_is_bit_exact) {
         if (b == 3450) post_both(Cmd::mute_recall, 0, 0, 0, 0);
         if (b == 3500) post_both(Cmd::queue_pattern, 0, 0, 0, 1);
         if (b == 3520) post_both(Cmd::cancel_queue, 0, 0, 0, 0);
+        // The rest of the edits, the settings and the transport's tempo leave it too; a sound, an
+        // arp and a kit field forget their own track's (forgets_its_track).
+        if (b == 3530) post_both(Cmd::range_copy, 2, 0, 4, 0);
+        if (b == 3532) post_both(Cmd::range_paste, 2, 8, 0, 0);
+        if (b == 3534) post_both(Cmd::range_transpose, kMono, 0, 8, uint8_t(int8_t(2)));
+        if (b == 3536) post_both(Cmd::set_track_length, kMono, 0, 12, 0);
+        if (b == 3538) post_both(Cmd::set_track_swing, 1, 0, 60, 0);
+        if (b == 3540) post_both(Cmd::set_pattern_swing, 0, 0, 58, 0);
+        if (b == 3542) post_both(Cmd::set_sends, 0, 0, 0, uint8_t(int8_t(5)));
+        if (b == 3544) post_both(Cmd::set_choke, 0, 0, 1, 0);
+        if (b == 3546) post_both(Cmd::set_width, kMono, 0, 0, uint8_t(int8_t(20)));
+        if (b == 3548) post_both(Cmd::set_slap, 2, 0, 0, uint8_t(int8_t(40)));
+        if (b == 3550) post_both(Cmd::sound_preset, kMono, 0, on_change->machine_id(kMono), 1);
+        if (b == 3552) post_both(Cmd::set_click, 0, 0, 1, 0);
+        if (b == 3554) post_both(Cmd::set_quantize, 0, 0, 50, 0);
+        if (b == 3556) post_both(Cmd::set_root, 0, 0, 2, 0);
+        if (b == 3558) post_both(Cmd::macro_clear, 0, 0, 0, 0);
         if (b == 3600) {
             stage_recall();
             post_both(Cmd::kit_recall, 0, 0, 1, 0);       // the kit browser

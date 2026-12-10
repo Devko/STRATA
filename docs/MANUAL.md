@@ -2949,21 +2949,9 @@ the bars D sets (8 to start, about 17 s a case at 130 BPM): `A01`, `A04` (PEAK),
 shows each case's peak and mean as it finishes. At the end it writes
 `/ENAGA/DATA/STRATA/BENCH.TXT` and opens your project again, unsaved edits included: peak, mean
 and p99 (the load 99 blocks in 100 stay under) per case, the highest CPU guard level, the clicks
-(`OVER`, overruns; a case with any failed), which build it was (CL6X or GCC), the device and L2
-HOLD's setting. CLR stops a run; the cases done are written and the rest read
-`SKIPPED`. BENCH needs a card and the internal clock (`BENCH: NO CARD`, `BENCH: EXT CLOCK`, `BENCH:
-STOP FIRST`).
-
-**L2 HOLD** (SETUP, C: `C: L2 APP` on the page's last line) decides when the processor's second
-cache is frozen. The sound and everything else share that cache, and drawing the screen or
-refreshing the controls pushes the sound's code and data out of it; the next audio block then
-fetches them from memory again, which shows as load. A frozen cache keeps what it holds and
-takes in nothing new, so whatever runs meanwhile leaves the sound's part alone, and runs slower
-itself. The sound always runs with the cache unfrozen. `OFF` never freezes it; `DRAW` freezes it
-while the screen is drawn; `APP` (the setting at every start) also while STRATA refreshes its
-screens, LEDs and card jobs, every 4 ms; `MAIN` whenever anything but the sound runs, which
-costs the controls the most time. L2 HOLD is there to compare BENCH figures on the unit; it is
-not saved, and the sound is the same in every setting.
+(`OVER`, overruns; a case with any failed), which build it was (CL6X or GCC) and the device.
+CLR stops a run; the cases done are written and the rest read `SKIPPED`. BENCH needs a card and
+the internal clock (`BENCH: NO CARD`, `BENCH: EXT CLOCK`, `BENCH: STOP FIRST`).
 
 STRATA is designed to stay under 60% in its worst case. On the unit the default beat reads
 under 30%, and long, heavy play has peaked at 84% without a dropout. If the load climbs or the

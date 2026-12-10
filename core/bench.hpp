@@ -73,12 +73,10 @@ struct BenchResult {
 
 // BENCH.TXT: a header and one line per case, plain text a person reads and a script splits on
 // spaces. `compiler` says which build it was ("CL6X" or "GCC"), `device` the unit, `tempo_tenths`
-// the factory project's tempo, `l2hold` SETUP's L2 HOLD mode ("OFF", "DRAW", "APP", "MAIN";
-// app/l2hold.hpp), so that an A/B's two files say which is which. Cases not done are listed as
-// SKIPPED (a stopped run). Returns the length written, without the terminating NUL; `max` must
-// hold at least 512 bytes.
+// the factory project's tempo. Cases not done are listed as SKIPPED (a stopped run). Returns the
+// length written, without the terminating NUL; `max` must hold at least 512 bytes.
 int bench_report(char *out, int max, const BenchResult *results, const char *device,
-                 const char *compiler, int bars, uint32_t tempo_tenths, const char *l2hold);
+                 const char *compiler, int bars, uint32_t tempo_tenths);
 
 // The report's last column, OVER, is the overruns Enaga counted during the case: each one a
 // click. A load figure is a ratio to compare; an overrun is the thing the ratio is meant to keep

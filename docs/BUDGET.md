@@ -53,7 +53,75 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### The factory demo (2026-12-10, unit model, GCC-only, Enaga v0.6.0)
+
+BENCH plays each case from a running start on one screen. A set also switches patterns, changes
+screens, stops and starts, and that is where the peaks are: through the unit model the first
+block after PLAY took 866 L2 code misses against about 35 in a running block, and every step and
+pattern switch a few hundred. `tools/unit_demo.py` (`tools/unit_predict.sh --demo`; CI's
+unit-model job runs it after BENCH) plays the factory project that way: A01 on GRID, A02 to A05
+queued in turn, A05 on PERFORM, MIXER and EDIT, STOP, PLAY. Unit peak / p99 / mean per stretch
+(GCC build with cl6x's loops at 1/2.6, L2 penalty 250):
+
+| stretch | v0.9.0 | 87b2e3d, APP | + prepares kept, APP | + L2 HOLD out | RING, parked |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A01 GRID | 87.3 / 65.1 / 40.9 | 67.1 / 41.5 / 27.6 | 67.2 / 42.0 / 27.4 | 70.3 / 49.8 / 30.4 | 61.0 / 40.1 / 28.1 |
+| switch to A02 | 98.5 / 66.2 / 41.5 | 75.6 / 44.3 / 28.1 | 75.0 / 44.6 / 27.9 | 80.5 / 51.9 / 31.1 | 69.7 / 43.2 / 28.9 |
+| A02 GRID | 87.1 / 69.0 / 41.9 | 63.1 / 46.3 / 28.4 | 63.1 / 46.1 / 28.2 | 70.9 / 51.4 / 31.5 | 59.2 / 44.2 / 29.3 |
+| switch to A03 | 102.3 / 63.2 / 34.6 | 77.0 / 42.2 / 23.7 | 77.5 / 42.2 / 23.6 | 84.2 / 48.9 / 26.0 | 74.5 / 42.9 / 24.4 |
+| A03 GRID | 69.5 / 53.4 / 30.1 | 52.1 / 36.2 / 20.7 | 52.9 / 36.2 / 20.7 | 53.1 / 42.7 / 22.6 | 45.9 / 35.3 / 21.3 |
+| switch to A04 | 88.0 / 59.9 / 38.5 | 68.7 / 41.1 / 26.6 | 69.8 / 41.0 / 26.3 | 77.0 / 50.0 / 29.3 | 63.5 / 39.9 / 27.2 |
+| A04 GRID | 82.5 / 63.2 / 42.3 | 64.8 / 43.2 / 29.2 | 65.7 / 43.5 / 28.9 | 69.7 / 52.6 / 32.3 | 60.6 / 40.6 / 29.9 |
+| switch to A05 | 96.9 / 62.2 / 42.1 | 73.1 / 40.9 / 29.5 | 75.7 / 40.3 / 29.3 | 78.0 / 47.4 / 32.1 | 69.4 / 41.2 / 30.3 |
+| A05 GRID | 81.7 / 59.8 / 42.8 | 56.4 / 39.5 / 30.4 | 56.6 / 38.7 / 30.3 | 64.2 / 47.1 / 32.8 | 50.1 / 39.4 / 31.2 |
+| A05 PERFORM | 77.5 / 59.3 / 42.4 | 57.6 / 39.8 / 30.2 | 60.0 / 39.5 / 30.0 | 64.4 / 45.7 / 32.6 | 53.1 / 39.2 / 31.0 |
+| A05 MIXER | 80.6 / 59.8 / 42.4 | 58.4 / 38.7 / 30.1 | 60.4 / 37.9 / 30.0 | 62.9 / 43.8 / 32.4 | 53.8 / 38.2 / 31.0 |
+| A05 EDIT | 75.9 / 60.3 / 42.9 | 58.9 / 39.8 / 30.4 | 58.4 / 39.5 / 30.3 | 63.7 / 46.0 / 32.8 | 53.3 / 39.2 / 31.2 |
+| A05 after PLAY | 80.5 / 59.8 / 41.0 | 64.5 / 38.1 / 28.7 | 65.2 / 37.4 / 28.6 | 69.8 / 46.0 / 31.1 | 58.7 / 37.7 / 29.5 |
+| PLAY after STOP, its block | 97.2 | 83.2 | 80.2 | 81.5 | 66.4 |
+
+v0.9.0's blocks reach 97 to 102 at the switches and PLAY after STOP, where the unit clicked; none
+of the later columns reaches 90. "Prepares kept" (#367) leaves the demo where it was: only
+commands that move a hidden input forget every track's prepare. With L2 HOLD out (OFF, the unit's
+safe build) the peaks are 3 to 8 points above APP's and the means 2-3.
+
+EVOLVE on all eight tracks every loop (`--plan evolve`) peaks at 52-59 with no spike on a turn,
+so EVOLVE stays in the audio context.
+
+What turns L2 over between two steps: of the 48 lines L2 fills a block on A05, about 30 are
+rings written every block and read once, much later or never (the classic reverb 10, the classic
+delay 5 reads and 5 writes, REPEAT's capture 4) and 8 Enaga's audio buffers; at 48 a block its
+2048 lines turn over in about 60 ms, and a step at 130 BPM is 115 ms apart. **RING, parked**:
+L2 frozen around those ring calls (`dsp/l2rings.hpp` on the parked branch, patch in the project
+files as `unit-load/ring-wip.patch`), with the main loop held as in APP. Through the model it takes
+the demo's peaks down 4-8 points a stretch and PLAY after STOP from 80 to 66, and BENCH's peaks
+(same build, APP against RING): A01 66.6 -> 56.8, A04 69.0 -> 63.4, A05 59.0 -> 51.2, AMB
+83.4 -> 77.8, GEN 88.9 -> 85.7, means +0 to +1.8 (AMB, GEN: frozen L2 also fetches no code, so a
+ring's own code, once evicted, runs from DDR until the next of one block in 32 that allocates;
+one in 8 gave a point of AMB's and GEN's mean back for 2-4 points of peak). Without the main loop
+held, the rings' code was evicted every pass and BENCH rose 1-5 points of mean. It freezes L2
+inside the audio interrupt, so it waits on what stopped the unit's audio under L2 HOLD.
+
 ### L2 HOLD (2026-12-09, unit model, GCC-only, Enaga v0.6.0)
+
+**Taken out (2026-12-10).** On the unit (cl6x, Enaga 0.6.0, run from RAM) a build of 87b2e3d,
+which started in APP, stopped the audio within a second of starting, twice, until a power cycle;
+the same build with no L2CFG write played on, and turning it to DRAW stopped the audio about 6 s
+later, again until a power cycle (UNIT_CHECKLIST W147). Nothing in the emulator or the unit model
+shows it. L2 HOLD is out of the app since #367; the figures below are what the model predicted.
+That build's unit BENCH (8 bars, no L2CFG write; peak / mean / p99, no overruns in any case):
+A01 74.9 / 30.1 / 48.7, A04 72.7 / 31.5 / 49.7, A05 65.4 / 32.9 / 46.9, AMB 80.2 / 35.9 / 56.2,
+GEN 81.4 / 35.6 / 60.1 (v0.9.0: AMB 101.3 / 52.3 with 3 overruns, GEN 108.4 / 48.8 with 9). The
+model's OFF prediction for the same build (GCC, 1 bar): A01 75.7 / 30.5, A04 69.8 / 32.3, A05
+61.4 / 33.2, AMB 83.6 / 41.4, GEN 90.3 / 45.8: A01-A05 within 3 points, AMB's and GEN's means
+5-10 over, the next fit's input. This PR's head (1697a79f, cl6x, 8 bars, no overruns in any
+case): A01 68.9 / 27.9 / 44.4, A04 70.8 / 29.3 / 45.8, A05 58.4 / 29.8 / 41.5, AMB 74.8 / 33.5 /
+52.6, GEN 80.6 / 32.9 / 56.0; with Windows' USB audio stream to the unit off, the means the same to
+0.1 and the peaks within 4 points either way, so that stream does not add to the load. The factory
+demo for 5 minutes on the build with no L2CFG write: no overrun (v0.9.0: 45 to 96), the load
+average 28-34%, MAX 84.2%. Enaga counts about 3 overruns at each BENCH case change (the save, the
+load or the stop), stream or not: a click when a project loads, still to find.
+
 
 Through the unit model about a quarter of the audio block's memory stall was on lines the main
 loop had evicted from L2 since the audio path last used them, and the block after each draw and
@@ -265,15 +333,20 @@ Still in the audio context and not moved: an EVOLVE turn (`evolve_turn`, MUTATE'
 `mutate_apply` on the pass boundary, about +17 points on its block; it would need the next turn
 written ahead and checked at the boundary as GEN's is), MUTATE's own press (the same code after
 an undo mark; a pad, which the emulator has none of, so not measured), undo and redo (an 8 KiB
-copy and the scheduler rebuilt, the prepares kept), and the commands that still make every track
-prepare again in their block: the transport, the mixer's other pages, sound presets
-(`apply_sound` 12 KB), kit recalls and the rest of the edits. Turning that list round (forgetting
-only on the commands that change a prepare's hidden inputs: a sample, a machine, a kit, a
-project) is the next cut of the same kind.
+copy and the scheduler rebuilt, the prepares kept). The commands that still make every track
+prepare again in their block are those that move a prepare's hidden inputs or many tracks' kit at
+once: a sample loaded, staged, streamed or cleared, a machine switched, a kit recalled or stored, a
+section's kit, a project loaded, FREEZE, the chain's edits, a scene captured, the duck's source,
+RESAMPLE, AUDITION, JAM REC and STEMS. Everything else leaves the memo (`leaves_prepares`), or
+forgets one track's (`forgets_its_track`: a knob, a sound or arp preset, a user sound's bytes, and
+the kit fields beside the parameters: CHOKE, chorus, WID, SLAP, the LFO's trigger and SLOW, the mod
+slots, SLC).
 
 **The presses of a performance keep the memo too** (`leaves_prepares`' second group): notes from
 the pads, KEYS and MIDI IN, mutes and their slots, fills, scenes, the morph and the macros, the
-performance mixer, throws and repeats, a queued pattern or launch, a fader, ENERGY and TRANSPOSE.
+performance mixer, throws and repeats, a queued pattern or launch, a fader, ENERGY and TRANSPOSE;
+and (its later groups) the rest of the pattern edits, PLAY, STOP and the tempo, the settings no
+prepare reads, the looper, the kill EQ, the sends' and master's bytes and the line input.
 Each re-prepared all eight tracks in its block, as a knob's detent did (67.2 -> 52.0 above, by the
 same code); not measured one by one. Bit-exact: the memo's two-engine test
 (`engine_skipping_an_unchanged_prepare_is_bit_exact`) plays them all, the morph between two

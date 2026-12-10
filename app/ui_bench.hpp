@@ -172,8 +172,7 @@
         static char text[640];               // main context only; kept off the stack
         bench_report(text, int(sizeof text), bench_results_, device_name(enaga::system::device()),
                      strata_bench_cl6x() != 0 ? "CL6X" : "GCC", bench_bars_,
-                     bench_tempo_tenths_ != 0 ? bench_tempo_tenths_ : 1300u,
-                     l2hold_name(l2hold_.mode()));
+                     bench_tempo_tenths_ != 0 ? bench_tempo_tenths_ : 1300u);
         char path[ENAGA_FILE_PATH_MAX + 1];
         char *out = path;
         const char *end = path + sizeof path - 1;
