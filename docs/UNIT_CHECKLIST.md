@@ -4132,3 +4132,12 @@ on, PROJECT's CHAIN page up.
 - UP: the cursor goes up one, `FOLLOW` goes out, and the chain plays on past it without moving
   the cursor. VALUE then changes that entry's repeats, not the playing one's. `____`
 - STOP, then PLAY: `FOLLOW` again, the cursor on the playing entry. `____`
+**W149. LOADING / SAVING banner (5 min).** A cl6x build of this branch on Enaga 0.6.0 firmware.
+- A01 playing on GRID, FUNC + HOME, OK: the screen's body turns into a lit band with `SAVING`
+  and a filling bar, then GRID comes back. Any click comes while the band is up. `____`
+- STOP: `AUTOSAVING` for a moment, then the screen it was on. `____`
+- FUNC + HOME, RELOAD PROJECT, OK twice: `LOADING` until the project is in; LOAD DEMO the same.
+  Opening a project from PROJECTS likewise. `____`
+- SAVE AS under a new name on a project with samples: `SAVING` stays up through the copies and
+  the files. `____`
+- Power off and on with STRATA starting: `LOADING` while the last project opens. `____`

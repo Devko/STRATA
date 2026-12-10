@@ -1557,6 +1557,13 @@ private:
     int used_next_ = 0;
     uint32_t draw_frame_ = 0;
     uint32_t slots_frame_ = 0;
+    // The LOADING / SAVING banner (service_banner, draw_banner): the word Storage wants up, since
+    // when, and the one the last frame drew. A job starts once the two match.
+    const char *banner_want_ = nullptr;
+    const char *banner_drawn_ = nullptr;
+    uint32_t banner_want_serial_ = 0;     // Storage::banner_serial with each
+    uint32_t banner_drawn_serial_ = 0;
+    uint32_t banner_since_ms_ = 0;
     // draw()'s own cost (count_draw_time): the window's sum, its frames, the last average.
     uint32_t draw_ms_sum_ = 0;
     uint32_t draw_count_ = 0;

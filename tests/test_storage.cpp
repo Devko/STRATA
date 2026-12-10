@@ -1141,6 +1141,69 @@ TEST(storage_busy_text_and_progress_follow_the_job) {
     CHECK(storage().busy_text() == nullptr);
 }
 
+TEST(storage_the_banner_names_a_project_save_or_load_and_holds_its_start) {
+    // The LOADING / SAVING banner (app/ui_screen.hpp, draw_banner): a project load or save says so
+    // while it is asked for and while it runs, and hold_start keeps it from starting until the UI
+    // has drawn that banner (app/ui_lights.hpp, service_banner).
+    clean();
+    FakeHost &host = FakeHost::the();
+    CHECK(storage().banner_text() == nullptr);
+
+    // Asked for and held: it says SAVING, and nothing is written however many passes go by.
+    storage().hold_start(true);
+    storage().request_save();
+    CHECK_EQ(storage().banner_text(), "SAVING");
+    for (int i = 0; i < 50; i++) pump();
+    CHECK(storage().busy_text() == nullptr);
+    CHECK_EQ(host.saves(), 0);
+    CHECK_EQ(storage().banner_text(), "SAVING");
+    // Let go: it runs, still SAVING, and the banner goes with the job.
+    storage().hold_start(false);
+    pump();
+    CHECK_EQ(storage().busy_text(), "SAVING");
+    const char *const saving = storage().banner_text();
+    CHECK_EQ(saving, "SAVING");
+    CHECK(pump_until_idle());
+    CHECK(storage().banner_text() == nullptr);
+    // One pointer for one word, asked for or running: the UI compares the two.
+    storage().request_save();
+    CHECK(storage().banner_text() == saving);
+    CHECK(pump_until_idle());
+
+    // An autosave says so.
+    storage().hold_start(true);
+    storage().request_autosave();
+    CHECK_EQ(storage().banner_text(), "AUTOSAVING");
+    for (int i = 0; i < 20; i++) pump();
+    CHECK(storage().busy_text() == nullptr);
+    storage().hold_start(false);
+    pump();
+    CHECK_EQ(storage().banner_text(), "AUTOSAVING");
+    CHECK(pump_until_idle());
+
+    // A reload, held and then let go.
+    storage().hold_start(true);
+    storage().request_reload();
+    CHECK_EQ(storage().banner_text(), "LOADING");
+    for (int i = 0; i < 20; i++) pump();
+    CHECK(!storage().loading_project());
+    storage().hold_start(false);
+    pump(2);
+    CHECK(storage().loading_project());
+    CHECK_EQ(storage().banner_text(), "LOADING");
+    CHECK(settle());
+    CHECK(storage().banner_text() == nullptr);
+
+    // With no card a save waits for one, and says nothing meanwhile: no banner up for good.
+    storage().on_card(false);
+    storage().request_save();
+    pump(4);
+    CHECK(storage().banner_text() == nullptr);
+    storage().on_card(true);
+    CHECK_EQ(storage().banner_text(), "SAVING");
+    CHECK(pump_until_idle());
+}
+
 // =============================================================================================
 // 3. The refusal order
 // =============================================================================================

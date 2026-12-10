@@ -536,6 +536,25 @@
         }
     }
 
+    // The banner a project load or save shows (draw_banner) is on the screen before the job
+    // starts: Storage holds the start until a frame has drawn the word it wants. Enaga hands a
+    // frame to the display as draw() returns, so the job that then holds the main loop holds it
+    // with the banner showing. kBannerWaitMs lets the job go regardless if no frame comes (a host
+    // test that never draws): a banner missed is better than a save that never runs.
+    static constexpr uint32_t kBannerWaitMs = 150;
+    void service_banner(uint32_t ms) {
+        const char *want = storage_.banner_text();
+        const uint32_t serial = storage_.banner_serial();
+        if (want != banner_want_ || serial != banner_want_serial_) {
+            banner_want_ = want;          // a new banner: its wait starts now
+            banner_want_serial_ = serial;
+            banner_since_ms_ = ms;
+        }
+        const bool drawn = banner_drawn_ == want && banner_drawn_serial_ == serial;
+        storage_.hold_start(want != nullptr && !drawn &&
+                            uint32_t(ms - banner_since_ms_) < kBannerWaitMs);
+    }
+
     void update(uint32_t ms) override {
         last_ms_ = ms;
 
@@ -631,7 +650,8 @@
 
         // One bounded slice of whatever the card side has in flight. It never blocks and never
         // waits on the audio side: a command ring that has not drained simply means "not this
-        // pass" (app/storage.hpp).
+        // pass" (app/storage.hpp). A load or save waits for its banner first.
+        service_banner(ms);
         storage_.service();
 
         // The sample browser's audition (push A in SAMPLES): only while SAMPLES is up, whatever
