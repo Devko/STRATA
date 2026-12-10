@@ -349,15 +349,15 @@ constexpr Text kPattern = {"PATTERN:", {
 
 constexpr Text kSetup = {"SETUP:", {
     "A          QUANTIZE",
-    "C          L2 HOLD",
-    "D          BENCH BARS",
     "OK TWICE   BENCH",
+    "D          BENCH BARS",
     "BENCH: CLR STOPS IT",
     "CLOCK AND MIDI:",
     "FUNC+POWER ENAGA MENU",
     "CLOCK SRC  MIDI CH",
     "SYNC OUT   CLOCK OUT",
     "CLR        BACK",
+    nullptr,
 }};
 
 constexpr Text kProjects = {"PROJECTS:", {

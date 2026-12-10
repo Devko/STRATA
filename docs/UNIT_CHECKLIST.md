@@ -4096,34 +4096,17 @@ this branch on Enaga 0.6.0 firmware.
 - SLAP on a track, let it ring out, then play again: the first echo comes from silence, with
   nothing of the old tail. `____`
 
-**W147. L2 HOLD: L2 frozen while the main loop works (30 min, needs the PC for the log).** A cl6x
-build of this branch on Enaga 0.6.0 firmware; app/l2hold.hpp, `docs/BUDGET.md`, "L2 HOLD".
-- SETUP shows `C: L2 APP` after a start; C turns it through OFF, DRAW, APP and MAIN (`L2 HOLD
-  MAIN`), stopping at either end. `____`
-- BENCH (SETUP, OK twice, 8 bars) once in each setting, `BENCH.TXT` copied off after each (its
-  fourth line says `L2 HOLD OFF` and so on). Peak / mean / p99 / OVER per case:
-  OFF A01 `____` A04 `____` A05 `____` AMB `____` GEN `____`;
-  DRAW A01 `____` A04 `____` A05 `____` AMB `____` GEN `____`;
-  APP A01 `____` A04 `____` A05 `____` AMB `____` GEN `____`;
-  MAIN A01 `____` A04 `____` A05 `____` AMB `____` GEN `____`.
-  The unit model predicts APP's means 2-3 points under OFF's and its p99s 3-7 under; the four
-  files into the thread for the re-fit. `____`
-- In APP and in MAIN, A01 playing: every key and knob answers at once, the playhead LED steps
-  evenly, the screen moves smoothly on GRID, PERFORM and MIXER; turn an encoder fast on EDIT and
-  the value follows without lag. `____`
-- In MAIN, A01 playing: save the project (FUNC menu, SAVE), open another and back, load a long
-  WAV onto a SAMPLE track (SAMPLES, OK): each finishes, the sound does not stop, and the time a
-  save takes is about as in OFF (stopwatch: OFF `____ s`, MAIN `____ s`). `____`
-- In MAIN (Enaga's audio interrupt then runs with L2 frozen around `audio()`): the line input
-  (MIXER's IN page, a source playing into LINE IN) sounds clean, with no repeated or stale
-  blocks; the screen draws without torn or stale rows; a saved project opens again intact. Each
-  depends on the cache's block write-backs and invalidates acting while L2 is frozen. `____`
-- The Enaga menu (FUNC + POWER) with A01 playing in MAIN, then STOCK FIRMWARE's page and back
-  out without starting it, then close the menu: the menu draws and answers as in OFF, and STRATA
-  carries on. Switch to another Enaga app from the menu and back: both start and play. `____`
-- `tools/profile_unit.sh --send --label A01-APP` with A01 playing in APP, and again in OFF: the
-  share of `(idle)` in each (the main loop's own time is the rest of the main context): OFF
-  `____ %`, APP `____ %`. `____`
+**W147. L2 HOLD: withdrawn (2026-12-10).** Found on the unit (cl6x, Enaga 0.6.0, run from RAM):
+a build of 87b2e3d, whose L2 HOLD started in APP, stopped the audio within a second of starting
+(AUDIO BLOCKS stopped counting, BENCH hung at SAVING), twice; only a power cycle brought it back.
+The same build with no L2CFG write played on; started that way, turning SETUP's C to DRAW stopped
+the audio about 6 s later, again until a power cycle. L2 HOLD is out of the app: STRATA writes
+no cache register, and SETUP's C has no job (`docs/BUDGET.md`, "L2 HOLD"). The same build with
+no L2CFG write, 8 bars, peak / mean / p99 / OVER: A01 74.9 / 30.1 / 48.7 / 0, A04 72.7 / 31.5 /
+49.7 / 0, A05 65.4 / 32.9 / 46.9 / 0, AMB 80.2 / 35.9 / 56.2 / 0, GEN 81.4 / 35.6 / 60.1 / 0
+(v0.9.0: A01 85.8 / 41.4, AMB 101.3 / 52.3 with 3, GEN 108.4 / 48.8 with 9).
+- A cl6x build of this branch: SETUP's last line has no `C: L2`; C does nothing on SETUP; A01
+  plays for a minute and BENCH (8 bars) finishes, figures as above within a few points. `____`
 
 **W148. GEN off the audio path (10 min, headphones).** A cl6x build of this branch on Enaga 0.6.0
 firmware, A05 (the densest factory case) playing.

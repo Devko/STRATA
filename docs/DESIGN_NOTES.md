@@ -1195,23 +1195,25 @@ job"): a project load, ADD STARTERS, a take's write and PREP's WRITE. The rest s
   `worker_slice()` after each pass, every yield gives way, and `worker_wind_up()` is an app
   stopping.
 
-## L2 HOLD
+## L2 HOLD (taken out, 2026-12-10)
 
-`app/l2hold.hpp`; the measurements and the crash analysis are in docs/BUDGET.md, "L2 HOLD".
+L2 HOLD froze the C674x's L2 cache (L2CFG's L2CC) while STRATA's main context ran, so that the
+draw and the main loop's passes stopped evicting the audio path; through the unit model it took
+2-3 points off the mean (docs/BUDGET.md, "L2 HOLD"). It was in the app from #366 to #367 and is
+out of it: on the unit (cl6x, Enaga 0.6.0) a build that started in APP stopped the audio within a
+second, until a power cycle, and DRAW alone did the same about 6 s after it was picked; the same
+build that never wrote L2CFG played on. Neither the emulator nor the unit model has anything of
+what broke. Its code is in git (`app/l2hold.hpp`, `app/l2reg.cpp`, `tests/test_l2hold.cpp` at
+87b2e3d) for whoever comes back to it, and what to know first:
 
-- **Why freeze, not lock or place.** The C674x has no L2 way locking, and the audio path's code
-  and data do not fit in L2 RAM beside a cache. Freeze mode keeps what L2 holds and takes nothing
-  new, which is the whole wish: whatever the main loop does, it does not evict the audio path.
-- **Who writes the register when.** Only STRATA, at the edges of its own callbacks: `audio()`'s
-  start and end, `update()`'s start and end, `draw()`'s start, `stop()` and `init()`. No hook in
-  Enaga's loop exists for the sleep between passes, so MAIN (frozen from one `audio()` to the next)
-  also freezes Enaga's interrupt code around `audio()`, which then fetches its lines from DDR on
-  every block; APP leaves the sleep allocating, and is the default for it.
-- **Two flags.** `frozen_` says the register may be frozen (set before the freezing write,
-  cleared after the thawing one), `held_` says the main context wants it frozen (set before,
-  cleared before). `audio()` thaws on the first and freezes again on the second, so an interrupt
-  between a flag and its write never leaves the audio path frozen nor freezes behind a thaw.
-- **Paused or hung.** After 64 blocks with no `update()` `audio()` stops freezing again: the Enaga
-  menu, a long `update()` and a hang all end up thawed. `update()` takes the hold again after.
-- **Not saved.** It is an A/B for BENCH. A setting that made the unit slower should not outlive a
-  restart.
+- **Find the cause on the unit before freezing anything again.** Unknown which part breaks the
+  audio: the freeze itself (Enaga's interrupt code and its cache operations on the audio buffers
+  around `audio()` ran frozen in APP and DRAW), the L2CFG write (L2MODE written back unchanged,
+  then read back), or what a frozen L2 does to the DDR traffic the EDMA serving McASP needs. The
+  first experiment is a build that writes L2CFG once, unchanged, and never freezes. Whatever is
+  found goes to Enaga upstream first: Enaga owns the caches.
+- **Not a setting.** Any mode reachable from SETUP was a trap that only a power cycle undid, so
+  no mode came back as a user setting; a test build has to carry it.
+- **Freezing the rings instead.** Freezing L2 around the delays', the reverbs' and REPEAT's ring
+  calls in the audio path (RING) took 3-10 points off the peaks through the unit model; it froze
+  inside the audio interrupt, so it is parked with the rest (docs/BUDGET.md, "The factory demo").

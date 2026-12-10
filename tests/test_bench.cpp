@@ -140,11 +140,11 @@ TEST(bench_report_has_a_line_per_case_in_columns) {
     results[4].guard = 2;
     results[4].overruns = 3;
     char text[1024];
-    const int n = bench_report(text, int(sizeof text), results, "SMPLTREK", "CL6X", 8, 1300, "DRAW");
+    const int n = bench_report(text, int(sizeof text), results, "SMPLTREK", "CL6X", 8, 1300);
     CHECK_EQ(n, int(std::strlen(text)));
     CHECK(std::strstr(text, "STRATA BENCH\n") == text);
     CHECK(std::strstr(text, "BUILD CL6X  DEVICE SMPLTREK\n") != nullptr);
-    CHECK(std::strstr(text, "TEMPO 130.0  BARS 8 EACH\nL2 HOLD DRAW\n") != nullptr);
+    CHECK(std::strstr(text, "TEMPO 130.0  BARS 8 EACH\n") != nullptr);
     CHECK(std::strstr(text, "CASE  PEAK  MEAN  P99   BLOCKS  GUARD  OVER\n") != nullptr);
     CHECK(std::strstr(text, "A01   28.1  22.0  26.5  11077   0      0\n") != nullptr);
     CHECK(std::strstr(text, "A04   SKIPPED\n") != nullptr);
@@ -155,7 +155,7 @@ TEST(bench_report_stops_at_its_buffer) {
     BenchResult results[kBenchCases];
     char text[40];
     std::memset(text, 'x', sizeof text);
-    const int n = bench_report(text, 20, results, "SMPLTREK", "GCC", 8, 1300, "OFF");
+    const int n = bench_report(text, 20, results, "SMPLTREK", "GCC", 8, 1300);
     CHECK_EQ(n, 19);
     CHECK_EQ(text[19], '\0');
     CHECK_EQ(text[20], 'x');

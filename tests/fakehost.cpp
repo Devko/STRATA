@@ -1,7 +1,6 @@
 // The fake Enaga host. tests/fakehost.hpp says why it exists and what it guarantees.
 #include "fakehost.hpp"
 
-#include "l2hold.hpp"
 #include "paint.hpp"
 
 #include <condition_variable>
@@ -122,8 +121,6 @@ void FakeHost::t_usb_send(uint32_t out, const float *stereo, uint32_t frames) {
 int32_t FakeHost::t_usb_outputs() { return int32_t(the().usb_outputs_); }
 
 void FakeHost::reset() {
-    l2cfg_ = 0x01010004u;             // Enaga's cache_setup: L2MODE 4, all of L2 cache
-    l2cfg_writes_ = 0;
     // A job a test left running belongs to that test: it is wound up as a stopping app's is.
     if (worker_active()) worker_wind_up();
     worker_starts_ = worker_slices_ = 0;
@@ -1076,12 +1073,6 @@ int32_t FakeHost::t_worker_yield() {
 int32_t FakeHost::t_worker_running() { return fake_worker().active ? 1 : 0; }
 
 }  // namespace strata::test
-
-// L2 HOLD's register (app/l2hold.hpp), which app/l2reg.cpp defines on the device.
-namespace strata {
-uint32_t l2cfg_read() { return test::FakeHost::the().l2cfg(); }
-void l2cfg_write(uint32_t value) { test::FakeHost::the().l2cfg_write(value); }
-}  // namespace strata
 
 // What <enaga/app.hpp> declares and the app runtime normally defines. host/Makefile does not
 // link Enaga's runtime.cpp, so this is the only definition in the test binary.

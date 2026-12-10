@@ -6,14 +6,6 @@ the project file format or the controls.
 
 ## [Unreleased]
 
-### Added
-
-- L2 HOLD (SETUP, C: OFF, DRAW, APP, MAIN; APP at every start): the processor's L2 cache is
-  frozen while STRATA draws the screen and runs its main-loop work, so that work stops pushing
-  the sound's code and data out of it. Through the unit model APP lowers the predicted mean load
-  2-3 points and the p99 3-8, and halves the bump after each screen frame; the main loop itself
-  runs slower (docs/BUDGET.md, "L2 HOLD"). `BENCH.TXT` says which setting it ran with. Not saved.
-
 ### Changed
 
 - The main loop sweeps its services, notices and LEDs on the passes after an input or an engine
