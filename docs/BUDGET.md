@@ -53,7 +53,71 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### The factory demo (2026-12-10, unit model, GCC-only, Enaga v0.6.0)
+
+BENCH plays each case from a running start on one screen. A set also switches patterns, changes
+screens, stops and starts, and that is where the peaks are: through the unit model the first
+block after PLAY took 866 L2 code misses against about 35 in a running block, and every step and
+pattern switch a few hundred. `tools/unit_demo.py` (`tools/unit_predict.sh --demo`; CI's
+unit-model job runs it after BENCH) plays the factory project that way: A01 on GRID, A02 to A05
+queued in turn, A05 on PERFORM, MIXER and EDIT, STOP, PLAY. Unit peak / p99 / mean per stretch
+(GCC build with cl6x's loops at 1/2.6, L2 penalty 250):
+
+| stretch | v0.9.0 | 87b2e3d, APP | + prepares kept, APP | + L2 HOLD out | RING, parked |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A01 GRID | 87.3 / 65.1 / 40.9 | 67.1 / 41.5 / 27.6 | 67.2 / 42.0 / 27.4 | 70.3 / 49.8 / 30.4 | 61.0 / 40.1 / 28.1 |
+| switch to A02 | 98.5 / 66.2 / 41.5 | 75.6 / 44.3 / 28.1 | 75.0 / 44.6 / 27.9 | 80.5 / 51.9 / 31.1 | 69.7 / 43.2 / 28.9 |
+| A02 GRID | 87.1 / 69.0 / 41.9 | 63.1 / 46.3 / 28.4 | 63.1 / 46.1 / 28.2 | 70.9 / 51.4 / 31.5 | 59.2 / 44.2 / 29.3 |
+| switch to A03 | 102.3 / 63.2 / 34.6 | 77.0 / 42.2 / 23.7 | 77.5 / 42.2 / 23.6 | 84.2 / 48.9 / 26.0 | 74.5 / 42.9 / 24.4 |
+| A03 GRID | 69.5 / 53.4 / 30.1 | 52.1 / 36.2 / 20.7 | 52.9 / 36.2 / 20.7 | 53.1 / 42.7 / 22.6 | 45.9 / 35.3 / 21.3 |
+| switch to A04 | 88.0 / 59.9 / 38.5 | 68.7 / 41.1 / 26.6 | 69.8 / 41.0 / 26.3 | 77.0 / 50.0 / 29.3 | 63.5 / 39.9 / 27.2 |
+| A04 GRID | 82.5 / 63.2 / 42.3 | 64.8 / 43.2 / 29.2 | 65.7 / 43.5 / 28.9 | 69.7 / 52.6 / 32.3 | 60.6 / 40.6 / 29.9 |
+| switch to A05 | 96.9 / 62.2 / 42.1 | 73.1 / 40.9 / 29.5 | 75.7 / 40.3 / 29.3 | 78.0 / 47.4 / 32.1 | 69.4 / 41.2 / 30.3 |
+| A05 GRID | 81.7 / 59.8 / 42.8 | 56.4 / 39.5 / 30.4 | 56.6 / 38.7 / 30.3 | 64.2 / 47.1 / 32.8 | 50.1 / 39.4 / 31.2 |
+| A05 PERFORM | 77.5 / 59.3 / 42.4 | 57.6 / 39.8 / 30.2 | 60.0 / 39.5 / 30.0 | 64.4 / 45.7 / 32.6 | 53.1 / 39.2 / 31.0 |
+| A05 MIXER | 80.6 / 59.8 / 42.4 | 58.4 / 38.7 / 30.1 | 60.4 / 37.9 / 30.0 | 62.9 / 43.8 / 32.4 | 53.8 / 38.2 / 31.0 |
+| A05 EDIT | 75.9 / 60.3 / 42.9 | 58.9 / 39.8 / 30.4 | 58.4 / 39.5 / 30.3 | 63.7 / 46.0 / 32.8 | 53.3 / 39.2 / 31.2 |
+| A05 after PLAY | 80.5 / 59.8 / 41.0 | 64.5 / 38.1 / 28.7 | 65.2 / 37.4 / 28.6 | 69.8 / 46.0 / 31.1 | 58.7 / 37.7 / 29.5 |
+| PLAY after STOP, its block | 97.2 | 83.2 | 80.2 | 81.5 | 66.4 |
+
+v0.9.0's blocks reach 97 to 102 at the switches and PLAY after STOP, where the unit clicked; none
+of the later columns reaches 90. "Prepares kept" (#367) leaves the demo where it was: only
+commands that move a hidden input forget every track's prepare. With L2 HOLD out (OFF, the unit's
+safe build) the peaks are 3 to 8 points above APP's and the means 2-3.
+
+EVOLVE on all eight tracks every loop (`--plan evolve`) peaks at 52-59 with no spike on a turn,
+so EVOLVE stays in the audio context.
+
+What turns L2 over between two steps: of the 48 lines L2 fills a block on A05, about 30 are
+rings written every block and read once, much later or never (the classic reverb 10, the classic
+delay 5 reads and 5 writes, REPEAT's capture 4) and 8 Enaga's audio buffers; at 48 a block its
+2048 lines turn over in about 60 ms, and a step at 130 BPM is 115 ms apart. **RING, parked**:
+L2 frozen around those ring calls (`dsp/l2rings.hpp` on the parked branch, patch in the project
+files as `unit-load/ring-wip.patch`), with the main loop held as in APP. Through the model it takes
+the demo's peaks down 4-8 points a stretch and PLAY after STOP from 80 to 66, and BENCH's peaks
+(same build, APP against RING): A01 66.6 -> 56.8, A04 69.0 -> 63.4, A05 59.0 -> 51.2, AMB
+83.4 -> 77.8, GEN 88.9 -> 85.7, means +0 to +1.8 (AMB, GEN: frozen L2 also fetches no code, so a
+ring's own code, once evicted, runs from DDR until the next of one block in 32 that allocates;
+one in 8 gave a point of AMB's and GEN's mean back for 2-4 points of peak). Without the main loop
+held, the rings' code was evicted every pass and BENCH rose 1-5 points of mean. It freezes L2
+inside the audio interrupt, so it waits on what stopped the unit's audio under L2 HOLD.
+
 ### L2 HOLD (2026-12-09, unit model, GCC-only, Enaga v0.6.0)
+
+**Taken out (2026-12-10).** On the unit (cl6x, Enaga 0.6.0, run from RAM) a build of 87b2e3d,
+which started in APP, stopped the audio within a second of starting, twice, until a power cycle;
+the same build with no L2CFG write played on, and turning it to DRAW stopped the audio about 6 s
+later, again until a power cycle (UNIT_CHECKLIST W147). Nothing in the emulator or the unit model
+shows it. L2 HOLD is out of the app since #367; the figures below are what the model predicted.
+That build's unit BENCH (8 bars, no L2CFG write; peak / mean / p99, no overruns in any case):
+A01 74.9 / 30.1 / 48.7, A04 72.7 / 31.5 / 49.7, A05 65.4 / 32.9 / 46.9, AMB 80.2 / 35.9 / 56.2,
+GEN 81.4 / 35.6 / 60.1 (v0.9.0: AMB 101.3 / 52.3 with 3 overruns, GEN 108.4 / 48.8 with 9). The
+model's OFF prediction for the same build (GCC, 1 bar): A01 75.7 / 30.5, A04 69.8 / 32.3, A05
+61.4 / 33.2, AMB 83.6 / 41.4, GEN 90.3 / 45.8: A01-A05 within 3 points, AMB's and GEN's means
+5-10 over, the next fit's input. Windows streaming USB audio to the unit costs it 3.7% in
+USB interrupts that land inside the audio interrupt (about 10 a block, 4.6 us each), counted as
+STRATA's load; the emulator has none.
+
 
 Through the unit model about a quarter of the audio block's memory stall was on lines the main
 loop had evicted from L2 since the audio path last used them, and the block after each draw and

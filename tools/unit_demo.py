@@ -3,8 +3,8 @@
 
 BENCH (tools/unit_predict.py) measures each case from a running start on one screen. A set on
 the unit also switches patterns, changes screens, stops and starts, and that is where the peaks
-are: code that runs once a step, a pass or a press comes from DDR (docs/BUDGET.md, "L2 HOLD's
-rings"). This plays the factory project as a person would and prices every audio block the same
+are: code that runs once a step, a pass or a press comes from DDR (docs/BUDGET.md, "The factory
+demo"). This plays the factory project as a person would and prices every audio block the same
 way tools/unit_predict.py does:
 
     demo    A01 on GRID, then A02 to A05 queued in turn (PROJECT + STEP), each switch and a bar
@@ -226,7 +226,7 @@ def report(saved, f, p, loop_ratio, args):
     if args.summary:
         rows = [f"### Unit model, the factory demo{': ' + args.label if args.label else ''}", "",
                 f"The factory project played as a set ({saved['plan']}), {build}, priced as BENCH is "
-                "(tools/unit_demo.py; docs/BUDGET.md, \"L2 HOLD's rings\"). Report only.", "",
+                "(tools/unit_demo.py; docs/BUDGET.md, \"The factory demo\"). Report only.", "",
                 "| stretch | unit peak | unit p99 | unit mean | blocks over 90 / 100 | emulator peak |",
                 "| --- | ---: | ---: | ---: | ---: | ---: |"]
         for name, r in f["stretches"].items():
