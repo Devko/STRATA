@@ -1195,6 +1195,31 @@ job"): a project load, ADD STARTERS, a take's write and PREP's WRITE. The rest s
   `worker_slice()` after each pass, every yield gives way, and `worker_wind_up()` is an app
   stopping.
 
+## LOADING and SAVING banners
+
+A project load or save holds the main loop for a moment, and on the unit it can cost the audio a
+block or so: a click (BENCH counts about three overruns at each case's save or load). Roland
+(2026-12-10): a load or save may block, as long as the screen makes it plain that nothing else is
+going on. So while one is asked for or running, the screen's body is a lit band with `LOADING`,
+`SAVING` or `AUTOSAVING` in it and a bar of the job's progress; the top line, the tabs and the
+meter stay.
+
+- **Which jobs.** `Storage::banner_text()`: a project save (the collect a SAVE AS or a SAVE of a
+  collected project runs first counts as part of it), an autosave, a project load and a new
+  project (NEW PROJECT, LOAD DEMO, BENCH's cases). Not the kit library, sample loads, rename,
+  delete, ADD STARTERS or ADD SAMPLES: they are short or run as the background job with the
+  screen live. One asked for while another job runs (a SAVE during the samples an open loads)
+  says nothing until that job ends, as before; with no card it waits for one without a banner.
+- **Drawn first.** `Storage::hold_start` holds the start of a banner's job; `App::service_banner`
+  sets it each sweep until a frame has drawn that banner. Enaga sends a frame to the display by
+  DMA as `draw()` returns, so the job that then holds the main loop holds it with the banner
+  showing: one frame of waiting, 50 ms at most. `Storage::banner_serial()` moves at each job's
+  end, so a second save right after one needs a frame of its own.
+- **Not stuck.** The hold lets go after `kBannerWaitMs` (150 ms) without a frame, so code that
+  never draws (a host test) still saves; Storage's own tests leave the hold off.
+- **Input is not locked.** Keys still work under the banner: locking them would make a banner
+  that stayed up for any reason a dead unit.
+
 ## L2 HOLD (taken out, 2026-12-10)
 
 L2 HOLD froze the C674x's L2 cache (L2CFG's L2CC) while STRATA's main context ran, so that the

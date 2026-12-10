@@ -671,6 +671,22 @@ public:
     // 0..100 through the job in flight; 0 when idle.
     int progress() const;
 
+    // --- the banner (docs/DESIGN_NOTES.md, "LOADING and SAVING banners") -----------------
+    //
+    // A project load or save holds the main loop, and on the unit the audio can drop a block or
+    // so while it does (a click). The screen says so over its whole body, so nobody expects a
+    // knob or a pad to do anything meanwhile: LOADING, SAVING or AUTOSAVING while one runs, and
+    // while one asked for is the next thing to start. nullptr otherwise. The same pointer for
+    // the same word, so the UI can tell whether the banner it drew is the one wanted.
+    const char *banner_text() const;
+    // The UI holds the START of a banner's job until a frame with that banner has been drawn
+    // (App::draw hands the frame to the display, which then runs while the job blocks). Off by
+    // default, so code that drives Storage without a screen (the host tests) sees no hold.
+    void hold_start(bool hold) { start_held_ = hold; }
+    // Moves on as each job ends and as a new project lands, so a SAVING asked for again right
+    // after one ended is a banner of its own, which needs a frame of its own.
+    uint32_t banner_serial() const { return banner_serial_; }
+
     // What the last collect did, once its save has landed: SAVED 11 SAMPLES, 2 SAMPLES MISSING,
     // CARD FULL: 3 LEFT OUT. Handed out once; nullptr when there is nothing new to say.
     const char *take_collect_message() {
@@ -952,6 +968,8 @@ private:
     Command backlog_[kBacklog] = {};   // posts that met a full ring, sent first by service()
     int backlog_n_ = 0;
     bool new_pending_ = false;     // request_new, waiting for the ring like a load
+    bool start_held_ = false;      // hold_start: the banner is not on the screen yet
+    uint32_t banner_serial_ = 0;   // banner_serial
     bool new_blank_ = false;       // and which project it makes
     uint32_t save_seq_ = 0;        // monotonic, so a start can tell which of the two is newer
 

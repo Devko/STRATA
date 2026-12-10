@@ -405,6 +405,12 @@ float pump(int blocks = 1) {
         g_ms += 1;
         FakeHost::the().complete_loads();
         FakeHost::the().worker_slice();
+        // A frame every 50 ms, as Enaga draws them: a project load or save waits for its banner
+        // to be on the screen (app/ui_lights.hpp, service_banner).
+        if (g_ms % 50u == 0) {
+            enaga::Canvas canvas(g_pixels);
+            app.draw(canvas);
+        }
     }
     return peak;
 }
@@ -419,10 +425,12 @@ bool pump_until_idle(int limit = 4000) {
     const int starts = FakeHost::the().worker_starts();
     for (int i = 0; i < limit; i++) {
         pump();
+        // A banner up is a job asked for and waiting for its frame (service_banner): not done.
+        const bool waiting = app_storage().banner_text() != nullptr;
         if (app_storage().busy_text() != nullptr || FakeHost::the().worker_starts() != starts) {
             started = true;
         }
-        if (app_storage().busy_text() != nullptr) {
+        if (app_storage().busy_text() != nullptr || waiting) {
         } else if (started && FakeHost::the().pending_loads() == 0 &&
                    !FakeHost::the().worker_active()) {
             return true;
@@ -725,6 +733,14 @@ Strata &fresh() {
         pump(4);
         g_ms += 2000;                      // and its "CARD IN" faded, as the start's one is
         pump();
+    }
+
+    // A load or a save asked for above (a stop's autosave) waits for its banner's frame
+    // (service_banner): draw it and let the job finish, as it did before a banner held it.
+    if (app_storage().banner_text() != nullptr) {
+        enaga::Canvas canvas(g_pixels);
+        app.draw(canvas);
+        pump_until_idle(4000);
     }
 
     CHECK_EQ(UiProbe::held_step(app), -1);        // the reset above really did clear them
@@ -2643,6 +2659,115 @@ TEST(ui_with_sus_up_a_track_pad_holds_its_note_until_it_comes_up) {
     pump();
 }
 
+// --- the LOADING / SAVING banner ------------------------------------------------------------
+
+namespace {
+
+void check_layout(Strata &app, const char *where);   // defined with the layout tests
+
+// Draw a frame and say whether the banner shows `word`: the word on the banner's row, alone, and
+// the screen's own body not drawn under it.
+bool banner_on_screen(Strata &app, const char *word) {
+    FakeHost &host = FakeHost::the();
+    enaga::Canvas canvas(g_pixels);
+    host.clear_text();
+    app.draw(canvas);
+    bool found = false;
+    for (int i = 0; i < host.text_count(); i++) {
+        const FakeHost::TextDraw &d = host.text_draw(i);
+        if (d.y == Strata::kBannerY + 8 && std::strcmp(d.text, word) == 0) found = true;
+    }
+    return found && g_pixels[(Strata::kBannerY + 1) * 128 + 2] == 15;   // the lit band
+}
+
+// Pumps with no frame drawn, which Enaga would never do for this long: service_banner's wait.
+void pump_without_frames(int blocks) {
+    Strata &app = the_app();
+    for (int b = 0; b < blocks; b++) {
+        for (int i = 0; i < kStereo; i++) g_out[i] = 0.0f;
+        app.audio(nullptr, g_out, uint32_t(kBlk));
+        app.update(g_ms);
+        g_ms += 1;
+        FakeHost::the().complete_loads();
+        FakeHost::the().worker_slice();
+    }
+}
+
+}  // namespace
+
+TEST(ui_a_save_shows_its_banner_before_it_starts_and_until_it_ends) {
+    // Roland, 2026-12-10: a load or a save may hold the main loop (and click once on the unit), so
+    // the screen says so over its whole body, and the job starts only once that frame is drawn.
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    pump_until_idle();
+    CHECK(!banner_on_screen(app, "SAVING"));
+
+    const int saves = host.saves();
+    app_storage().request_save();                  // what the FUNC menu's SAVE asks for
+    pump_without_frames(20);                       // the ring drains; the save waits for a frame
+    CHECK(app_storage().busy_text() == nullptr);
+    CHECK_EQ(host.saves(), saves);
+    CHECK(banner_on_screen(app, "SAVING"));        // the frame with the banner ...
+    pump_without_frames(int(UiProbe::sweep_ms()) + 1);   // ... and the next sweep starts it
+    CHECK_EQ(app_storage().busy_text(), "SAVING");
+    CHECK(banner_on_screen(app, "SAVING"));        // up while it runs
+    CHECK(pump_until_idle());
+    CHECK(host.saves() > saves);
+    CHECK(!banner_on_screen(app, "SAVING"));       // and gone with it
+    check_layout(app, "GRID after a save");
+
+    // No frame at all (a host that never draws): the save goes after kBannerWaitMs regardless.
+    const int before = host.saves();
+    app_storage().request_save();
+    pump_without_frames(int(Strata::kBannerWaitMs) - 10);
+    CHECK_EQ(host.saves(), before);
+    pump_without_frames(400);
+    CHECK(app_storage().busy_text() == nullptr);
+    CHECK(host.saves() > before);
+}
+
+TEST(ui_a_stop_autosaves_under_its_banner_and_a_reload_loads_under_one) {
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    pump_until_idle();
+
+    // A stop autosaves: AUTOSAVING.
+    host.set_running(true);
+    app.on_transport(ENAGA_TRANSPORT_START, 0);
+    pump(4);
+    host.set_running(false);
+    app.on_transport(ENAGA_TRANSPORT_STOP, 0);
+    pump_without_frames(10);
+    CHECK(app_storage().busy_text() == nullptr);
+    CHECK(banner_on_screen(app, "AUTOSAVING"));
+    check_layout(app, "the AUTOSAVING banner");
+    pump_without_frames(int(UiProbe::sweep_ms()) + 1);
+    CHECK_EQ(app_storage().busy_text(), "AUTOSAVING");
+    CHECK(pump_until_idle());
+    CHECK(!banner_on_screen(app, "AUTOSAVING"));
+
+    // RELOAD: LOADING, and the load (a background job) starts only after the frame.
+    const int starts = host.worker_starts();
+    app_storage().request_reload();                // what RELOAD PROJECT asks for
+    pump_without_frames(10);
+    CHECK_EQ(host.worker_starts(), starts);
+    CHECK(banner_on_screen(app, "LOADING"));
+    check_layout(app, "the LOADING banner");
+    pump_without_frames(int(UiProbe::sweep_ms()) + 2);
+    CHECK(host.worker_starts() > starts);
+    pump_without_frames(400);
+    CHECK(app_storage().banner_text() == nullptr);
+    CHECK(!banner_on_screen(app, "LOADING"));
+
+    // NEW PROJECT is a load too.
+    app_storage().request_new(true);
+    pump_without_frames(10);
+    CHECK(banner_on_screen(app, "LOADING"));
+    CHECK(pump_until_idle());
+    CHECK(!banner_on_screen(app, "LOADING"));
+}
+
 // --- PLAY while the card is busy ------------------------------------------------------------
 
 TEST(ui_play_is_refused_while_a_project_is_loading) {
@@ -2664,6 +2789,9 @@ TEST(ui_play_is_refused_while_a_project_is_loading) {
     CHECK_EQ(UiProbe::notice(app), "OK AGAIN: RELOAD");
     key(ENAGA_KEY_OK);
     CHECK_EQ(UiProbe::notice(app), "RELOADING");
+    pump();                                        // the load waits for its banner ...
+    CHECK(!app_storage().loading_project());
+    CHECK(screen_has(app, "LOADING"));             // ... which this frame draws
     pump();                                        // one pass of service(): the load starts
     CHECK(app_storage().loading_project());
 
@@ -4624,6 +4752,10 @@ TEST(ui_the_sweep_runs_after_an_input_an_event_or_a_few_ms_and_light_passes_poll
     Status &status = const_cast<Status &>(app_engine().status());
     host.set_running(false);
     pump(8);                                         // settled: no input, nothing busy
+    // A sweep now, so the passes below are timed from it: the last pump's may have been up to
+    // kSweepMs ago, and whether the next pass is light then depends on the order the tests ran.
+    g_ms += UiProbe::sweep_ms();
+    app.update(g_ms);
     uint32_t sweeps = UiProbe::sweeps(app);
     app.update(g_ms);                                // the same millisecond: a light pass
     CHECK_EQ(UiProbe::sweeps(app), sweeps);
@@ -17346,7 +17478,7 @@ TEST_WEIGHTED(ui_bench_plays_every_case_writes_the_file_and_gives_the_project_ba
 
     // While it runs: a save asked for writes nothing (the factory project must not land on the
     // card), and every key but CLR says so and does nothing.
-    pump(50);
+    pump(200);                                  // past the snapshot's banner and into the run
     const uint32_t saves = app_storage().saves_done();
     app_storage().request_save();
     key(ENAGA_KEY_F4);
