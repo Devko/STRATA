@@ -4124,3 +4124,11 @@ firmware, A05 (the densest factory case) playing.
 - A05 playing, a performance for a minute: mute and unmute tracks fast, recall a mute slot, select
   two scenes and turn the morph across, play notes on the pads and KEYS, a fill, a throw: no
   click, CLICKS unchanged, and each sounds as on `main`. `____`
+
+**W149. CHAIN follows the song (5 min).** Any project with a chain of four or more entries, CHAIN
+on, PROJECT's CHAIN page up.
+- PLAY: `FOLLOW` on the header, and as each entry starts the cursor and the lane move to it, the
+  details below showing the playing entry. `____`
+- UP: the cursor goes up one, `FOLLOW` goes out, and the chain plays on past it without moving
+  the cursor. VALUE then changes that entry's repeats, not the playing one's. `____`
+- STOP, then PLAY: `FOLLOW` again, the cursor on the playing entry. `____`
