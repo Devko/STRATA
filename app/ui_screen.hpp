@@ -130,7 +130,12 @@
             paint::small_text(px, 0, y2 + 1, "CLOCK REFUSED", 10);
         }
 
-        if (func_help_showing()) {
+        banner_drawn_ = storage_.banner_text();
+        banner_drawn_serial_ = storage_.banner_serial();
+        if (banner_drawn_ != nullptr) {
+            // A project load or save: the banner instead of the screen (service_banner).
+            draw_banner(canvas, banner_drawn_);
+        } else if (func_help_showing()) {
             draw_func_help(canvas);
         } else if (step_page_) {
             draw_step_page(canvas);
@@ -179,6 +184,27 @@
         draw_frame_meter(canvas);
         if (!scope_drained_) scope_history_.discard(engine_.scope());
         count_draw_time(draw_start);
+    }
+
+    // The banner over the screen's whole body while a project loads or saves (Storage::
+    // banner_text): a lit band across the screen with the word in it and, under the word, how
+    // far the job has got. The frame stays, so the tempo and the play state still show.
+    static constexpr int kBannerY = 50;
+    static constexpr int kBannerH = 28;
+    void draw_banner(enaga::Canvas &canvas, const char *word) {
+        uint8_t *px = canvas.data();
+        paint::fill(px, 0, kBannerY, 126, kBannerH, 15);
+        int chars = 0;
+        while (word[chars] != 0) chars++;
+        canvas.text((126 - (chars * 6 - 1)) / 2, kBannerY + 8, word, 0);
+        // The job's progress as a bar under the word: empty while it waits to start.
+        const int bar_x = 23;
+        const int bar_w = 80;
+        const int bar_y = kBannerY + 19;
+        paint::fill(px, bar_x, bar_y, bar_w, 3, 8);
+        const int done = storage_.progress();
+        const int lit = done <= 0 ? 0 : (done >= 100 ? bar_w : done * bar_w / 100);
+        if (lit > 0) paint::fill(px, bar_x, bar_y, lit, 3, 0);
     }
 
     // The progress line under the top line: one pixel across the pattern's pass, lit from the
