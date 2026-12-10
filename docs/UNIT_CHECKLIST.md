@@ -4125,13 +4125,6 @@ firmware, A05 (the densest factory case) playing.
   two scenes and turn the morph across, play notes on the pads and KEYS, a fill, a throw: no
   click, CLICKS unchanged, and each sounds as on `main`. `____`
 
-**W149. CHAIN follows the song (5 min).** Any project with a chain of four or more entries, CHAIN
-on, PROJECT's CHAIN page up.
-- PLAY: `FOLLOW` on the header, and as each entry starts the cursor and the lane move to it, the
-  details below showing the playing entry. `____`
-- UP: the cursor goes up one, `FOLLOW` goes out, and the chain plays on past it without moving
-  the cursor. VALUE then changes that entry's repeats, not the playing one's. `____`
-- STOP, then PLAY: `FOLLOW` again, the cursor on the playing entry. `____`
 **W149. LOADING / SAVING banner (5 min).** A cl6x build of this branch on Enaga 0.6.0 firmware.
 - A01 playing on GRID, FUNC + HOME, OK: the screen's body turns into a lit band with `SAVING`
   and a filling bar, then GRID comes back. Any click comes while the band is up. `____`
@@ -4141,3 +4134,11 @@ on, PROJECT's CHAIN page up.
 - SAVE AS under a new name on a project with samples: `SAVING` stays up through the copies and
   the files. `____`
 - Power off and on with STRATA starting: `LOADING` while the last project opens. `____`
+
+**W150. CHAIN follows the song (5 min).** Any project with a chain of four or more entries, CHAIN
+on, PROJECT's CHAIN page up.
+- PLAY: `FOLLOW` on the header, and as each entry starts the cursor and the lane move to it, the
+  details below showing the playing entry. `____`
+- UP: the cursor goes up one, `FOLLOW` goes out, and the chain plays on past it without moving
+  the cursor. VALUE then changes that entry's repeats, not the playing one's. `____`
+- STOP, then PLAY: `FOLLOW` again, the cursor on the playing entry. `____`
