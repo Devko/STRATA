@@ -6,8 +6,36 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+## [0.9.1] - {{RELEASE_DATE}}
+
+STRATA 0.9.1 on the same **Enaga 0.6.0** (#366 to #369): the clicks 0.9.0 made on the unit are
+gone, with a LOADING / SAVING banner and CHAIN following the song. Updating from 0.9.0 is the app
+alone. Release notes: [docs/release/v0.9.1.md](docs/release/v0.9.1.md).
+
+### Upgrading from 0.9.0
+
+- **The same firmware and the same files.** Replace `/ENAGA/APPS/STRATA/APP.ENA`; Enaga 0.6.0
+  stays. Projects and kits open in 0.9.1 and 0.9.0 alike, and you can go back and forth.
+- **The sound is the same**, but for the send effects' tails: HALL, LONG and the classic reverb
+  keep their lines in 16 bits, more than 50 dB under the effect (Changed).
+
+### Known limits
+
+- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} The walkthrough items for this
+  release (W145-W150) have not been ticked on the unit yet.
+
+### Fixed
+
+- **The clicks on the unit.** 0.9.0 ran out of time in some audio blocks on the SmplTrek (BENCH:
+  3 overruns on the ambient case, 9 on GEN ALL; about 10 a minute in the factory demo), each one
+  a click. The changes below take the mean load from 41-52% to 27-32% and the peaks from 77-108%
+  to 66-79% on BENCH, with no overruns in any case and none in five minutes of the factory demo.
+
 ### Added
 
+- **CHAIN follows the song.** While the chain plays, CHAIN's cursor sits on the playing entry and
+  the lane scrolls with it (`FOLLOW` on the header). UP, DOWN or any edit holds the cursor where
+  you put it; the next PLAY or STOP follows again.
 - A banner over the screen while a project loads or saves: `LOADING` (an open, a reload, NEW
   PROJECT, LOAD DEMO, NEXT, the start's project), `SAVING` (SAVE and SAVE AS, its collect
   included) or `AUTOSAVING` (a stop), with how far the job has got. The job starts once the
@@ -78,9 +106,6 @@ Release notes: [docs/release/v0.9.0.md](docs/release/v0.9.0.md).
 
 ### Added
 
-- **CHAIN follows the song.** While the chain plays, CHAIN's cursor sits on the playing entry and
-  the lane scrolls with it (`FOLLOW` on the header). UP, DOWN or any edit holds the cursor where
-  you put it; the next PLAY or STOP follows again.
 - **CLICKS on SETUP.** Beside `OK TWICE: BENCH`, the blocks that ran out of time since PLAY, each
   one heard as a click (Enaga 0.6.0 counts them). It lights when it is not 0; PLAY starts it
   over, as it does MAX.
