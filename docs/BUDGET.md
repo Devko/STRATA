@@ -265,15 +265,20 @@ Still in the audio context and not moved: an EVOLVE turn (`evolve_turn`, MUTATE'
 `mutate_apply` on the pass boundary, about +17 points on its block; it would need the next turn
 written ahead and checked at the boundary as GEN's is), MUTATE's own press (the same code after
 an undo mark; a pad, which the emulator has none of, so not measured), undo and redo (an 8 KiB
-copy and the scheduler rebuilt, the prepares kept), and the commands that still make every track
-prepare again in their block: the transport, the mixer's other pages, sound presets
-(`apply_sound` 12 KB), kit recalls and the rest of the edits. Turning that list round (forgetting
-only on the commands that change a prepare's hidden inputs: a sample, a machine, a kit, a
-project) is the next cut of the same kind.
+copy and the scheduler rebuilt, the prepares kept). The commands that still make every track
+prepare again in their block are those that move a prepare's hidden inputs or many tracks' kit at
+once: a sample loaded, staged, streamed or cleared, a machine switched, a kit recalled or stored, a
+section's kit, a project loaded, FREEZE, the chain's edits, a scene captured, the duck's source,
+RESAMPLE, AUDITION, JAM REC and STEMS. Everything else leaves the memo (`leaves_prepares`), or
+forgets one track's (`forgets_its_track`: a knob, a sound or arp preset, a user sound's bytes, and
+the kit fields beside the parameters: CHOKE, chorus, WID, SLAP, the LFO's trigger and SLOW, the mod
+slots, SLC).
 
 **The presses of a performance keep the memo too** (`leaves_prepares`' second group): notes from
 the pads, KEYS and MIDI IN, mutes and their slots, fills, scenes, the morph and the macros, the
-performance mixer, throws and repeats, a queued pattern or launch, a fader, ENERGY and TRANSPOSE.
+performance mixer, throws and repeats, a queued pattern or launch, a fader, ENERGY and TRANSPOSE;
+and (its later groups) the rest of the pattern edits, PLAY, STOP and the tempo, the settings no
+prepare reads, the looper, the kill EQ, the sends' and master's bytes and the line input.
 Each re-prepared all eight tracks in its block, as a knob's detent did (67.2 -> 52.0 above, by the
 same code); not measured one by one. Bit-exact: the memo's two-engine test
 (`engine_skipping_an_unchanged_prepare_is_bit_exact`) plays them all, the morph between two

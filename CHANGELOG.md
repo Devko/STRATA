@@ -35,6 +35,10 @@ the project file format or the controls.
   notes from the pads, KEYS and MIDI IN, mutes and mute slots, fills, scenes, the morph, macros,
   the performance mixer, throws, repeats, a queued pattern or launch, a fader, ENERGY and
   TRANSPOSE. The sound is the same, sample for sample.
+- Neither do PLAY, STOP, a tempo change, range and pattern edits, the sends' and master's settings
+  or the line input; a sound preset, an arp preset or a track's kit setting (CHOKE, chorus, WID,
+  SLAP, LFO trigger, mod slots, SLC) prepares only its own track again. The sound is the same,
+  sample for sample.
 
 ## [0.9.0] - 2026-12-09
 
