@@ -1176,6 +1176,9 @@ private:
     // wrapping still subtracts right).
     uint32_t setup_clicks() const { return enaga::audio_overruns() - overruns_at_play_; }
     int chain_cursor_ = 0;         // the CHAIN page's entry
+    // While the chain plays, the cursor follows the playing entry (service_chain_follow, app/
+    // ui_project.hpp) until an edit on the page takes it; the next STOP or PLAY gives it back.
+    bool chain_follow_ = true;
     // The LAUNCH page (app/ui_launch.hpp): the lower pads held there, OK's hold for CAPTURE,
     // the last Status::launch_event said, and the lane sources and live pattern last seen, so a
     // landed launch is said once.

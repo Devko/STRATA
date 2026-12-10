@@ -797,7 +797,8 @@
 
     // --- CHAIN -------------------------------------------------------------------------------
     //
-    // Rows: how many entries and SONG or LOOP (18; ON lit while the chain plays), the whole song
+    // Rows: how many entries and SONG or LOOP (18; ON lit while the chain plays, FOLLOW while
+    // the cursor follows the playing entry), the whole song
     // as a strip (24-26), the song as blocks on a lane (31-60: each entry as long as its passes,
     // its pattern and repeats in it, the passes dotted, the cursor's framed bright, the playing
     // one filled as far as it has got with the playhead), the cursor's entry (66: number,
@@ -854,6 +855,8 @@
         append(out, project.settings.chain_song ? "SONG" : "LOOP");
         *out = 0;
         paint::small_text(px, 0, 18, line, 13);
+        // FOLLOW while the cursor rides with the playing entry (app/ui_project.hpp).
+        if (chain_following()) paint::small_text(px, 56, 18, "FOLLOW", 11);
 
         if (length == 0) {
             paint::dotted_h(px, 0, 123, kLaneY, 4, 2);
