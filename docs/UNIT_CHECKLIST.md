@@ -4071,9 +4071,10 @@ on Enaga 0.6.0.
 A cl6x build of this branch (or `main` once merged) on Enaga 0.6.0 firmware.
 - BENCH (SETUP, OK twice, 8 bars) and write `BENCH.TXT`'s peak / mean / OVER beside v0.9.0's:
   A01 `____` (85.8 / 41.4 / 0), A04 `____` (87.3 / 42.9 / 0), A05 `____` (76.9 / 41.6 / 0),
-  AMB `____` (101.3 / 52.3 / 3), GEN `____` (108.4 / 48.8 / 9). The unit model's prediction for
-  the build is in the summary of CI's "Unit model" job on its commit (`docs/BUDGET.md`, "The unit
-  model"); `BENCH.TXT` into the thread, for its re-fit. `____`
+  AMB `____` (101.3 / 52.3 / 3), GEN `____` (108.4 / 48.8 / 9). The unit model, fitted on cl6x,
+  predicts peak / mean 66.8 / 25.0, 68.7 / 26.3, 57.3 / 28.7, 76.9 / 30.4 and 81.5 / 30.1, and it
+  read v0.9.0's means about 3 points low and its peaks 4-7 high (`docs/BUDGET.md`, "The fit on
+  cl6x"); `BENCH.TXT` into the thread, for its re-fit. `____`
 - `tools/profile_unit.sh --send --label A01` with A01 playing: `Strata::update`'s share of all
   samples (8.2% on v0.9.0): `____ %`. `____`
 - A01 playing: every key and knob answers at once; the playhead LED steps evenly; a mute queued

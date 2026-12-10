@@ -567,7 +567,7 @@ about 7 points, 30% of the stall.
 
 - **GCC standing in for cl6x.** Every figure above is a GCC build with one ratio for the cl6x
   code. cl6x's code is smaller and laid out differently, so its L1P and L2 misses are not GCC's.
-  The fit on CI's cl6x run (below) is the one that counts.
+  The fit on CI's cl6x run (below, "The fit on cl6x") agrees: 245 cycles against this fit's 250.
 - **Five data points, one free number.** The L2 cost and the loop ratio trade against each
   other: with both free a GCC run fits a ratio of 1.8 as readily as 2.6. So the ratio is to be
   measured (a cl6x and a GCC run of one commit; both runs print the cl6x code's own cycles), not
@@ -612,21 +612,34 @@ other runs; a cl6x build runs the same guest cycles). When an emulator pin move 
 refresh the patch against the new pin (apply it by hand, fix the rejects, `git diff >
 tools/emulator/unit-model.patch` from `third_party/smpltrek-re-unit`).
 
-**CI's first cl6x figures** (`4e64f9de`, the PR's head with L2 HOLD APP, 1 bar a case, the GCC
-fit's penalties), predicted unit peak / p99 / mean: A01 64.1 / 39.7 / 25.3, A04 65.8 / 42.7 / 26.7,
-A05 55.7 / 38.6 / 29.3, AMB 79.9 / 52.8 / 34.2, GEN 82.3 / 58.5 / 38.0. These read low, and by how
-much is the open question: the code cl6x builds costs 6.8-10.2 points a block in the cl6x run,
-where the GCC fit stood in about 12-16 for it (GCC's 30-42 over the loop ratio of 2.6). The
-measured ratio is nearer 4.5, so the GCC fit's base was too high and its fitted L2 cost too low
-for a cl6x build.
-The fit has to be made again on a cl6x run of v0.9.0, the build the unit measured:
+**The fit on cl6x** (2026-12-09, CI's manual run with `unit_ref=v0.9.0`, 8 bars a case): v0.9.0's
+own `core/`, `dsp/` and `app/` built with cl6x and priced with the penalties above, against the
+unit's readings of that build, and the PR's head (`a3539520`, L2 HOLD APP) the same way. Unit
+peak / p99 / mean:
+
+| case | unit, v0.9.0 | model, v0.9.0 | model, the PR | stall (code / data), v0.9.0 -> the PR |
+| --- | --- | --- | --- | --- |
+| A01 | 85.8 / - / 41.4 | 93.1 / 61.7 / 38.7 | **66.8 / 39.6 / 25.0** | 14.3 / 8.0 -> 5.4 / 4.0 |
+| A04 | 87.3 / - / 42.9 | 91.3 / 62.8 / 39.9 | **68.7 / 40.7 / 26.3** | 14.7 / 7.9 -> 5.6 / 4.2 |
+| A05 | 76.9 / - / 41.6 | 81.3 / 54.5 / 37.7 | **57.3 / 37.3 / 28.7** | 10.9 / 7.0 -> 6.0 / 3.7 |
+| AMB | 101.3 / - / 52.3 | 106.8 / 76.1 / 50.1 | **76.9 / 46.9 / 30.4** | 20.3 / 12.5 -> 7.5 / 5.6 |
+| GEN | 108.4 / - / 48.8 | 111.9 / 79.1 / 46.2 | **81.5 / 51.0 / 30.1** | 17.4 / 10.2 -> 7.1 / 5.0 |
+
+On cl6x the model reads every mean 2.2-3.9 points under the unit and every peak 3.5-7.3 over it;
+the L2 cost that fits best is 245 cycles (rms 3.3 points on means, 3.9 on peaks), so 250 stays.
+The GCC fit's loop ratio of 2.6 did not matter in the end: the code cl6x builds is 6.6-9.1 points
+of a cl6x block, and the stall is what moves. Through the model the PR takes 9-20 points off the
+means (AMB most), 17-29 off the p99s and 23-30 off the peaks; the stall falls by about 60%, the
+emulator's own cycles by under a point. Read with the model's own offsets, the unit should show
+means near 27-34% and peaks near 50-80%, every case under 100. The main loop's own time on the
+unit rises from about 16% to 20% of a block (L2 frozen), which it has room for. To run it again:
 
     gh workflow run scenarios.yml --ref <branch> -f unit_ref=v0.9.0 -f unit_bars=8
 
 runs no scenarios: the unit-model job BENCHes the branch, then the tag's own `core/`, `dsp/` and
 `app/` with the branch's tools (linked as Enaga links, `STRATA_HOT_TEXT=off`), fits the L2 cost to
 the unit's v0.9.0 readings (`UNIT_V090`), and prints the branch priced with it (`UNIT FITTED`
-lines, the job summary's last table). About an hour and a half at 8 bars, 15 minutes at 1.
+lines, the job summary's last table). About 45 minutes at 8 bars, 15 at 1.
 
 **Re-fitting, with each BENCH from the unit:**
 
