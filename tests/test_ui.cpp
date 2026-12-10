@@ -1308,6 +1308,7 @@ TEST(ui_the_retired_chords_say_where_their_moves_went_and_do_nothing_else) {
 
 namespace {
 bool screen_has(Strata &app, const char *wanted);   // defined with the frame's tests
+void check_layout(Strata &app, const char *where);   // defined with the layout tests
 }  // namespace
 
 TEST(ui_func_push_d_with_a_step_held_slides_its_lock_not_a_tape_stop) {
@@ -1778,6 +1779,84 @@ TEST(ui_f1_f6_puts_a_running_chain_back_on_its_first_entry) {
     pump(2);
     CHECK(!app_engine().chain().active);
     CHECK_EQ(int(app_engine().project().slot), 1);
+}
+
+TEST(ui_the_chain_page_follows_the_playing_entry_until_an_edit) {
+    // Roland, 2026-12-10: while the chain plays, CHAIN's list scrolls with it, the cursor on the
+    // playing entry; UP or DOWN (any edit) holds the cursor, and the next PLAY or STOP follows.
+    Strata &app = fresh();
+    FakeHost &host = FakeHost::the();
+    // The clock a quarter at a time up to `to`, a few blocks each, so each sweep sees it.
+    uint32_t at = 0;
+    auto play_to = [&](uint32_t to) {
+        while (at < to) {
+            at += 96;
+            host.deliver_tick(at, 0);
+            pump(6);
+        }
+    };
+    Project &incoming = app_engine().project_for_load();
+    project_init(incoming);
+    incoming.settings.chain_length = 3;
+    incoming.chain[0] = ChainEntry{0, 0, 1};
+    incoming.chain[1] = ChainEntry{0, 1, 1};
+    incoming.chain[2] = ChainEntry{0, 2, 1};
+    post_cmd(Cmd::project_loaded);
+    pump(2);
+    key(ENAGA_KEY_F3);
+    key(ENAGA_KEY_SELECT_RIGHT);
+    CHECK_EQ(UiProbe::project_page(app), 1);
+    CHECK(!screen_has(app, "FOLLOW"));             // stopped: nothing to follow
+
+    key(ENAGA_KEY_F5);
+    app.on_transport(ENAGA_TRANSPORT_START, 0);
+    host.deliver_tick(0, 0);
+    pump();
+    post_cmd(Cmd::set_chain, 1);
+    pump(6);
+    CHECK_EQ(UiProbe::chain_cursor(app), 0);
+    CHECK(screen_has(app, "FOLLOW"));
+    check_layout(app, "CHAIN, following the playing entry");
+    play_to(1536);                                 // the pass ends: entry 2
+    CHECK_EQ(int(app_engine().chain().entry), 1);
+    CHECK_EQ(UiProbe::chain_cursor(app), 1);       // the cursor went with it
+
+    // UP holds the cursor where the user puts it, and the chain goes on without it.
+    key(ENAGA_KEY_UP);
+    pump(2);
+    CHECK_EQ(UiProbe::chain_cursor(app), 0);
+    CHECK(!screen_has(app, "FOLLOW"));
+    play_to(3072);                                 // entry 3
+    CHECK_EQ(int(app_engine().chain().entry), 2);
+    CHECK_EQ(UiProbe::chain_cursor(app), 0);
+
+    // An edit holds it too: VALUE on the held entry stays on it.
+    app.on_transport(ENAGA_TRANSPORT_START, 0);    // PLAY follows again
+    pump(6);
+    CHECK_EQ(UiProbe::chain_cursor(app), 2);
+    app.on_encoder(4, +1);
+    pump(2);
+    CHECK_EQ(int(app_engine().project().chain[2].repeats), 2);
+    play_to(6144);                                 // entry 3's two passes, round to entry 1
+    CHECK_EQ(int(app_engine().chain().entry), 0);
+    CHECK_EQ(UiProbe::chain_cursor(app), 2);
+
+    // STOP follows again: nothing moves while stopped, and the next PLAY shows where it is.
+    host.set_running(false);
+    app.on_transport(ENAGA_TRANSPORT_STOP, 0);
+    pump(6);
+    CHECK(!screen_has(app, "FOLLOW"));
+    CHECK_EQ(UiProbe::chain_cursor(app), 2);
+    host.set_running(true);
+    app.on_transport(ENAGA_TRANSPORT_START, 0);
+    pump(6);
+    CHECK_EQ(UiProbe::chain_cursor(app), int(app_engine().chain().entry));
+
+    post_cmd(Cmd::set_chain, 0);
+    shift_key(ENAGA_KEY_F6);
+    pump(2);
+    key(ENAGA_KEY_CLR);
+    key(ENAGA_KEY_F4);
 }
 
 // --- the two ways a hold used to be stranded ------------------------------------------------

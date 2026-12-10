@@ -1512,6 +1512,11 @@ cursor, a STEP key puts that slot of the shown bank into the entry, LEFT/RIGHT s
 pattern, A or VALUE set its repeats, OK adds a copy after the cursor (up to 64), CLR twice removes
 the entry, and the FUNC menu's CHAIN row turns the chain on or off. Chain edits are not undoable.
 
+While the chain plays, the cursor follows the playing entry and the lane scrolls with it; the
+header reads `FOLLOW`. UP, DOWN or any edit on the page leaves the cursor where you put it, so an
+edit lands on the entry it was meant for, and the chain plays on without it. The next PLAY or STOP
+follows again.
+
 **Song mode.** B sets the entry's **mute recall**: `--` leaves the mutes alone, `M1`-`M8` recalls
 that stored mute state the moment the entry starts (the row reads `>02 A05 X2 M3`). Store an
 intro without the kick in state 2 and a breakdown in state 3, point entries at them, and the

@@ -78,6 +78,9 @@ Release notes: [docs/release/v0.9.0.md](docs/release/v0.9.0.md).
 
 ### Added
 
+- **CHAIN follows the song.** While the chain plays, CHAIN's cursor sits on the playing entry and
+  the lane scrolls with it (`FOLLOW` on the header). UP, DOWN or any edit holds the cursor where
+  you put it; the next PLAY or STOP follows again.
 - **CLICKS on SETUP.** Beside `OK TWICE: BENCH`, the blocks that ran out of time since PLAY, each
   one heard as a click (Enaga 0.6.0 counts them). It lights when it is not 0; PLAY starts it
   over, as it does MAX.

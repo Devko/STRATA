@@ -125,6 +125,7 @@
         }
         chain_clamp_cursor();
         section_open_ = true;
+        chain_hold_cursor();              // the view edits this entry: the cursor stays on it
         section_page_ = 0;
         section_ok_held_ = false;
         // The KIT page lists what each song kit holds: read them, as KIT does when it opens.
@@ -219,6 +220,7 @@
             case ENAGA_KEY_UP:
             case ENAGA_KEY_DOWN:
                 if (down) {
+                    chain_hold_cursor();
                     chain_cursor_ += key == ENAGA_KEY_UP ? -1 : 1;
                     chain_clamp_cursor();
                     section_say_entry();

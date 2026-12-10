@@ -386,6 +386,8 @@
         // which is what keeps the conditions and the playheads in step with the outside
         // transport. A STOP that F6 made arrives here too; releasing twice is harmless. The next
         // F6 press is then the one that cuts the tails.
+        // CHAIN's cursor follows the playing entry again from each PLAY and STOP.
+        if (what == ENAGA_TRANSPORT_START || what == ENAGA_TRANSPORT_STOP) chain_follow_ = true;
         if (what == ENAGA_TRANSPORT_START || what == ENAGA_TRANSPORT_LOCATE) {
             stop_armed_ = false;
             clear_rec_passes();          // the pass count starts again: old marks would match
@@ -587,6 +589,7 @@
         service_track_menu();
         service_launch();
         service_section();
+        service_chain_follow();
         service_arr();
         service_input_route();
         service_transpose();

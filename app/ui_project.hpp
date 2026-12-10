@@ -375,6 +375,35 @@
 
     int chain_entries() const { return chain_length(engine_.project()); }
 
+    // Following the song. While the chain plays, the cursor sits on the playing entry, so the
+    // lane scrolls with the song and the entry's details below are the playing one's. Any edit
+    // on the page (a cursor move, an entry change, a knob, the SECTION view) holds the cursor
+    // where the user put it, since an edit must land on the entry it was aimed at; the next
+    // STOP or PLAY (on_transport) follows again. Run on each sweep (Strata::update).
+    void chain_hold_cursor() { chain_follow_ = false; }
+
+    bool chain_following() const {
+        const ChainPlayer &player = engine_.chain();
+        return chain_follow_ && player.active && !player.orphaned &&
+               engine_.status().running.load(std::memory_order_relaxed) != 0;
+    }
+
+    void service_chain_follow() {
+        if (section_open_ || !chain_following()) return;
+        const int entry = int(engine_.chain().entry);
+        if (entry < chain_entries() && entry != chain_cursor_) {
+            chain_cursor_ = entry;
+            chain_remove_armed_ = -1;     // an armed CLR was for the entry the cursor left
+            // For tests/scenario_chainfollow.sh: the move, by the entry's number.
+            char text[20];
+            char *out = text;
+            append(out, "CHAIN FOLLOW ");
+            append_number(out, uint32_t(entry) + 1);
+            *out = 0;
+            enaga::log(text);
+        }
+    }
+
     void chain_clamp_cursor() {
         const int length = chain_entries();
         if (chain_cursor_ >= length) chain_cursor_ = length - 1;
@@ -395,6 +424,7 @@
     }
 
     void chain_delta(ChainEdit edit, int delta) {
+        chain_hold_cursor();
         if (chain_entries() == 0) {
             notice("CHAIN EMPTY");
             return;
@@ -404,6 +434,7 @@
     }
 
     void chain_put_slot(int slot) {
+        chain_hold_cursor();
         const int length = chain_entries();
         if (length == 0) {
             post_chain(ChainEdit::insert, 0, uint8_t(shown_bank_), uint8_t(slot), 1);
@@ -426,6 +457,7 @@
         switch (key) {
             case ENAGA_KEY_OK: {
                 if (shift_) return false;                 // F1 + OK is redo
+                chain_hold_cursor();
                 if (length >= kChainEntries) {
                     notice("CHAIN FULL");
                     return true;
@@ -453,6 +485,7 @@
                 // PROJECT pages. A removal is not undoable, so it takes a second press within
                 // kSaveArmMs on the same entry (Roland, 2026-11-22).
                 if (length == 0) return false;
+                chain_hold_cursor();
                 chain_clamp_cursor();
                 if (chain_remove_armed_ != chain_cursor_ ||
                     uint32_t(last_ms_ - chain_remove_armed_at_ms_) >= kSaveArmMs) {
@@ -470,6 +503,7 @@
             case ENAGA_KEY_UP:
             case ENAGA_KEY_DOWN:
                 if (!shift_) {
+                    chain_hold_cursor();
                     chain_cursor_ += key == ENAGA_KEY_UP ? -1 : 1;
                     chain_clamp_cursor();
                 }
