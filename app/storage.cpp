@@ -1808,6 +1808,7 @@ void Storage::forget_song_kits() {
 }
 
 void Storage::start_new() {
+    banner_serial_++;
     // RAM only: nothing is written until a save, so a new project cannot lose the one on the
     // card by itself.
     collect_wanted_ = false;
@@ -2071,6 +2072,7 @@ void Storage::begin_job(Job job) {
 }
 
 void Storage::finish_job(const char *error) {
+    banner_serial_++;
     // One log line per finished SAVE or LOAD, and only those. It is the only way an emulator
     // scenario can see whether a save worked: pattern memory cannot be read from outside the
     // app and the screen comes back as a bitmap, which is the same reason app/app.cpp logs its
@@ -2331,6 +2333,29 @@ const char *Storage::busy_text() const {
     }
 }
 
+namespace {
+constexpr const char *kBannerLoading = "LOADING";
+constexpr const char *kBannerSaving = "SAVING";
+constexpr const char *kBannerAutosaving = "AUTOSAVING";
+}  // namespace
+
+const char *Storage::banner_text() const {
+    // Running. COLLECT is the first part of a deliberate save (request_save_as), so it is one.
+    if (job_ == Job::save) return autosave_ ? kBannerAutosaving : kBannerSaving;
+    if (job_ == Job::collect) return kBannerSaving;
+    if (job_ == Job::load) return kBannerLoading;
+    // Asked for, and the next thing service() starts: in its order. One waiting behind another
+    // job (a sample load after an open) says nothing until that job is done, as it did before.
+    if (job_ != Job::idle || enaga::worker::running()) return nullptr;
+    const bool saves = card_usable_ && (save_pending_ || autosave_pending_);
+    if (new_pending_ && !saves) return kBannerLoading;   // NEW PROJECT, LOAD DEMO, BENCH's
+    if (!card_usable_) return nullptr;                    // waits for a card: no banner
+    if (load_pending_) return kBannerLoading;
+    if (save_pending_) return kBannerSaving;
+    if (autosave_pending_) return kBannerAutosaving;
+    return nullptr;
+}
+
 int Storage::progress() const {
     switch (job_) {
         case Job::save:
@@ -2400,7 +2425,7 @@ void Storage::service() {
     // A new project first, and before the card check: it is RAM only, so it needs no card. It
     // waits for an idle loader and an empty ring like a load, and for a save asked for before
     // it, which belongs to the project being replaced.
-    if (new_pending_ && job_ == Job::idle && engine_->commands().empty() &&
+    if (new_pending_ && !start_held_ && job_ == Job::idle && engine_->commands().empty() &&
         !(card_usable_ && (save_pending_ || autosave_pending_))) {
         new_pending_ = false;
         start_new();
@@ -2482,6 +2507,9 @@ void Storage::service() {
     // Idle. A save or a load may only start once the ring is empty: see the protocols in
     // app/storage.hpp. Nothing here spins -- an un-drained ring simply means "not this pass".
     if (!engine_->commands().empty()) return;
+
+    // A project load or save waits for its banner to be on the screen (hold_start).
+    if (start_held_ && (load_pending_ || save_pending_ || autosave_pending_)) return;
 
     if (load_pending_) {
         // A load writes 1.03 MiB into pattern memory, so the transport has to be stopped first.
