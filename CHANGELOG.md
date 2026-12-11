@@ -6,6 +6,11 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Changed
+
+- **The VA and WAVE voices' control step builds with TI's compiler**, as their sample loops
+  already did, for less CPU on the unit. What plays is the same.
+
 ### Fixed
 
 - **A click at a section start with EVOLVE on.** A pattern switch put every evolving track back to

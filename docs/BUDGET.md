@@ -53,6 +53,33 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### The VA voice's control step in cl6x (2026-12-11, emulator, GCC-only, Enaga v0.6.0)
+
+A cl6x profile of `stack` gave `VaVoice::run`'s own samples 6.5% of the guest. The function has no
+per-sample loop: the oscillators and the noise are Enaga's block functions and the filter,
+envelope and tail are `strata_va_back`, all built by cl6x. Its own time is the control step, run
+once a slice (four a block, six voices on VA POLY): the glide, the filter envelope's step, the
+oscillators' increments and DRF's wander, the cutoff through the shared `VaFilterCache`, key
+tracking, the voice card spread, ACC's sweep, the resonance limiter and both stages' SVF
+coefficients. That is straight-line float arithmetic through Enaga's inline `exp2`, `tan_pi` and
+`reciprocal`, which tic6x GCC compiled. It is `strata_va_control` in `dsp/vacontrol.ti.c` now,
+moved unchanged: `VaSettings` derives from the C `strata_va_ctl_settings` and `VaFilterCache`
+from `strata_va_filter_cache`, so the step reads them in place, and the voice's control state is
+one C struct. `test_vacontrol` runs a copy of the old C++ beside it, every output and every field
+of state equal bit for bit; the golden renders do not move.
+
+There is no loop for cl6x to pipeline here, so the gain is its scheduling of straight-line code
+(the eight units packed, the `exp2` and `tan_pi` polynomials and the Newton steps overlapped),
+plus one call a slice where GCC had inlined the step. The cl6x figures come from CI's Scenarios
+run on the PR. GCC-only is the same C through the same GCC, and reads the same:
+
+| Scenario, GCC-only | main `057ceac` | after |
+| --- | --- | --- |
+| stack, peak / mean | 84.28 / 70.07% | 84.29 / 70.07% |
+| genload, peak / mean | 67.66 / 45.43% | 68.06 / 45.42% (one block's peak) |
+| fm, peak | 62.20% | 62.20% |
+| factory, peak | 58.40% | 58.38% |
+
 ### Step warming (2026-12-11, unit model, GCC-only, Enaga v0.6.0)
 
 With the EVOLVE bookkeeping spread out (next section), CENDRE's section start at bar 9 still read
