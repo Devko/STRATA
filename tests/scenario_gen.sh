@@ -16,9 +16,12 @@
 #   four passes             -> "EVOLVE TURN" at least three times
 #   DOWN to HOME, OK        -> "HOME: EVOLVE OFF" (T8)
 #   CLR                     -> "GRID"
+#   PROJECT + STEP 2        -> A02 at the pass's end, seven tracks still evolving: their HOME
+#                              bookkeeping runs a track a block after the switch
+#                              (Engine::evolve_switch_step), "g<mask> u0" as the undo history goes
 #
 # Keys (third_party/enaga/include/enaga/abi.h): PLAY 22, OK 23, CLR 30, DOWN 25, RIGHT 18,
-# UP 17, LEFT 24.
+# UP 17, LEFT 24, PROJECT 20, STEP 2 33.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -57,7 +60,7 @@ enaga_cached.wrap_emulate(emulate, paths)
 M = 1_000_000
 MS = emulate.MS
 CYCLES_PER_BLOCK = 496_000
-PLAY, OK, CLR, DOWN, RIGHT, UP, LEFT = 22, 23, 30, 25, 18, 17, 24
+PLAY, OK, CLR, DOWN, RIGHT, UP, LEFT, PROJECT, STEP2 = 22, 23, 30, 25, 18, 17, 24, 20, 33
 
 emu = emulate.Emulation(sys.argv[1])
 seen = 0
@@ -189,6 +192,15 @@ check(home > eighth, "OK on HOME took T8 back and stopped it", f"log={log[-12:]}
 tap(CLR)
 check(index("GRID", home) > home, "CLR closed the menu", f"log={log[-8:]}")
 go(200 * M)
+
+# A pattern switch with seven tracks evolving (T8 went HOME): PROJECT held, STEP 2 queues A02 for
+# the pass's end. The switch clears the undo history, which the log says as "g<mask> u0".
+grid = len(log)
+emu.key(PROJECT, True); go(5 * M); emu.key(STEP2, True); go(15 * M)
+emu.key(STEP2, False); go(5 * M); emu.key(PROJECT, False); go(25 * M)
+go(PASS + 200 * M)
+switched = [l for l in log[grid:] if re.match(r"g[0-9a-fA-F]+ u0$", l)]
+check(bool(switched), "PROJECT + STEP 2 switched to A02 with seven tracks evolving", f"log={log[-12:]}")
 
 report = emu.report()
 check(report.get("app_status") == "APP RUNNING", "app is running",
