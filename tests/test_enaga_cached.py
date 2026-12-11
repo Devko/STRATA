@@ -396,6 +396,11 @@ def test_hot_balance(check, t):
           "the balance takes a or c off set 0, and gives the same order every time")
     check(hot_text.layout_cost(order, items, fixed, start) < hot_text.layout_cost(list(items), items, fixed, start),
           "at a lower cost than the list's own order")
+    other = {n: [0.0] * len(h) for n, h in items.items()}
+    both = {n: [items[n], other[n]] for n in items}
+    one = [hot_text.layout_cost(order, x, f, start) for x, f in ((items, fixed), (other, [0.0] * 512))]
+    check(abs(hot_text.layout_cost(order, both, [fixed, [0.0] * 512], start) - sum(one) / 2) < 1e-6,
+          "with a row a run, each run's sets are priced and the mean taken")
     # A traced block that runs a, c, a, c, and code outside the list: a and c 64 KiB apart share
     # an L1P line, so each of the four misses; with b first they are 128 bytes apart, and two do.
     traced = [dict(sections=placed, traces=[[base, base + way, base + 4, base + way, 0xC0000000]])]

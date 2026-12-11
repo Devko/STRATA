@@ -196,16 +196,18 @@ def set_heat(order, items, start):
 
 def layout_cost(order, items, fixed, start, events=None):
     """Cycles a block, as balance() prices a layout: the L2 term on the sets' heat, and the L1P misses
-    of the traced blocks (events, from trace_events) when given."""
+    of the traced blocks (events, from trace_events) when given. items' heats and fixed may hold one
+    row a run (the L2 term is then the runs' mean)."""
     return _coster(list(items), items, fixed, start, events)([list(items).index(n) for n in order])
 
 
 def _coster(names, items, fixed, start, events):
     import numpy as np
     width = L2_LINE // GRANULE
-    arrays = [np.asarray(items[n], dtype=float) for n in names]
-    sizes = np.asarray([len(a) for a in arrays])
-    fixed = np.asarray(fixed, dtype=float)
+    arrays = [np.atleast_2d(np.asarray(items[n], dtype=float)) for n in names]
+    sizes = np.asarray([a.shape[1] for a in arrays])
+    fixed = np.atleast_2d(np.asarray(fixed, dtype=float))
+    runs = fixed.shape[0]
     lead = (start % L2_LINE) // GRANULE
     if events is not None:
         item, off, block, blocks = events
@@ -213,11 +215,12 @@ def _coster(names, items, fixed, start, events):
         item_c = np.maximum(item, 0)
 
     def cost(order):
-        g = np.concatenate([np.zeros(lead)] + [arrays[i] for i in order])
-        g = np.concatenate([g, np.zeros((-len(g)) % width)])
-        heat = np.zeros(L2_SETS)
-        np.add.at(heat, (start // L2_LINE + np.arange(len(g) // width)) % L2_SETS, g.reshape(-1, width).max(1))
-        total = L2_CYCLES * SET_MISSES * float(np.exp(SET_COST * (heat + fixed)).sum())
+        g = np.concatenate([np.zeros((runs, lead))] + [arrays[i] for i in order], axis=1)
+        g = np.concatenate([g, np.zeros((runs, (-g.shape[1]) % width))], axis=1)
+        lines = g.reshape(runs, -1, width).max(2)
+        heat = np.zeros((runs, L2_SETS))
+        np.add.at(heat, (slice(None), (start // L2_LINE + np.arange(lines.shape[1])) % L2_SETS), lines)
+        total = L2_CYCLES * SET_MISSES * float(np.exp(SET_COST * (heat + fixed)).sum()) / runs
         if events is not None:
             first = np.zeros(len(names), dtype=np.int64)
             first[order] = (start >> 5) + np.concatenate([[0], np.cumsum(sizes[order])[:-1]])
@@ -232,8 +235,9 @@ def _coster(names, items, fixed, start, events):
 
 
 def balance(items, fixed, start, steps=20000, seed=1, events=None):
-    """The sections (items: {name: [granule heat]}, in the list's order) reordered so that the L2
-    sets share the heat evenly with what else runs (fixed: heat by set), without breaking up in L1P
+    """The sections (items: {name: [granule heat]}, in the list's order, or a row of heats a run)
+    reordered so that the L2 sets share the heat evenly with what else runs (fixed: heat by set, or
+    a row a run: each run's own sets are priced, and their mean taken), without breaking up in L1P
     what the traced blocks (events) run together: simulated annealing on layout_cost, swapping two
     sections or moving one, from the list's own order. Deterministic."""
     names = list(items)
@@ -260,21 +264,19 @@ def balance(items, fixed, start, steps=20000, seed=1, events=None):
 
 
 def balanced(runs, names, steps=20000, seed=1, traced=()):
-    """(rows, cycles before, after): the hot list's names reordered by balance() on the runs'
-    heat, averaged over the runs, and on the L1P misses of traced blocks (traced: --pcs's JSONs)
-    when given, each with its place ("NAME @0x1a40", bytes from the list's start, as
-    the runs' build sizes it). Names no run's build placed follow, without a place."""
+    """(rows, cycles before, after): the hot list's names reordered by balance() on each run's
+    heat, and on the L1P misses of traced blocks (traced: --pcs's JSONs) when given, each with its
+    place ("NAME @0x1a40", bytes from the list's start, as the runs' build sizes it). Names no run's
+    build placed follow, without a place."""
     heats = [run_heat(r, names) for r in runs]
     if len({start for _, _, start in heats}) != 1:
         sys.exit("--balance: the runs' builds start the hot list at different addresses")
     start = heats[0][2]
     items = {}
     for name in names:
-        arrays = [h[0][name] for h in heats if name in h[0]]
-        if arrays:
-            width = max(map(len, arrays))
-            items[name] = [sum(a[i] for a in arrays if i < len(a)) / len(heats) for i in range(width)]
-    fixed = [sum(h[1][s] for h in heats) / len(heats) for s in range(L2_SETS)]
+        if all(name in h[0] for h in heats):
+            items[name] = [h[0][name] for h in heats]
+    fixed = [h[1] for h in heats]
     events = trace_events(traced, list(items)) if traced else None
     order = balance(items, fixed, start, steps, seed, events)
     before = layout_cost(list(items), items, fixed, start, events)
@@ -282,7 +284,7 @@ def balanced(runs, names, steps=20000, seed=1, traced=()):
     places, at = [], 0
     for name in order:
         places.append(f"{name} @0x{at:x}")
-        at += GRANULE * len(items[name])
+        at += GRANULE * len(items[name][0])
     return places + [n for n in names if n not in items], before, after
 
 
