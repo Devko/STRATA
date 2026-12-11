@@ -68,6 +68,7 @@
 #include <enaga/dsp.hpp>
 
 #include "track.hpp"
+#include "vacontrol.h"
 #include "waveloops.h"
 
 namespace strata {
@@ -144,7 +145,26 @@ float va_scan_travel(ScanMode mode, float phase, float curve);
 // copy of it: VA POLY makes these once per block, not once per voice, so the four
 // EnvelopeShape::make calls (twelve exp() between them, since accent has shapes of its own) and
 // the knob curves cost the same at six voices as at one.
-struct VaSettings {
+//
+// The fields the control step reads (fenv_shape, rate, inv_rate, ratio1, ratio2, cutoff_hz, k_res,
+// env_semis, vel_cut_semis, key_track, sweep_*, glide_coef, slide_coef, pitch_mod, drift,
+// cut_spread) are in the C base, strata_va_ctl_settings (vacontrol.h), so the cl6x-built step
+// reads this struct in place. The comments below still say what each is; the defaults are set
+// in the constructor.
+struct VaSettings : strata_va_ctl_settings {
+    VaSettings() : strata_va_ctl_settings{} {
+        rate = 48000.0f;
+        inv_rate = 1.0f / 48000.0f;
+        ratio1 = 1.0f;
+        ratio2 = 1.0f;
+        cutoff_hz = 650.0f;
+        k_res = 1.0f;
+        sweep_up = 1.0f;
+        sweep_down = 1.0f;
+        glide_coef = 1.0f;
+        slide_coef = 1.0f;
+    }
+
     // Reads SRC 0-3 (TUN, MOD, CUT, RES), AMP 8, 9 and 11 (DEC, ENV, LVL) and the ASR page
     // (ATK SUS REL FSU). Slot 10 is deliberately NOT read here -- it is GLD on VA MONO and DET
     // on VA POLY -- so each machine maps that one itself. Control rate, once per block.
@@ -156,32 +176,24 @@ struct VaSettings {
     static VaSettings make_wave(const TrackParams &params, float rate, float inv_rate, bool mono);
 
     enaga::dsp::EnvelopeShape amp_shape{}, amp_shape_accent{};
-    enaga::dsp::EnvelopeShape fenv_shape{}, fenv_shape_accent{};
     VaMode mode = VaMode::lp12;
     // The OSC page: OSC 1's wave (saw, or a pulse of `width`), what OSC 2 does, and the two
     // oscillators' frequencies as ratios of the note's (a detune splits them; sync puts OSC 2
-    // above). The sub is always an octave under the note itself.
+    // above; `ratio1`, `ratio2` in the base). The sub is always an octave under the note itself.
     enaga::dsp::Wave wave = enaga::dsp::Wave::saw;
     float width = 0.5f;
     VaOsc2 osc2 = VaOsc2::off;
-    float ratio1 = 1.0f;
-    float ratio2 = 1.0f;
     float pre_drive = 0.0f;            // DRV: the gain into the filter's input clip, 0 for none
     float inv_pre_drive = 0.0f;        // and back out of it
-    float rate = 48000.0f;
-    float inv_rate = 1.0f / 48000.0f;
     float tune = 0.0f;                 // TUN, semitones
-    float cutoff_hz = 650.0f;          // CUT
-    float k_res = 1.0f;                // RES as the resonant stage's k = 1 / Q
-    float env_semis = 0.0f;            // ENV, semitones of cutoff at envelope 1
     float decay_s = 0.2f;              // DEC
     float filter_decay_s = 0.11f;      // FDE: 0.55 x DEC while FDE is 0 (D8)
     // Velocity to cutoff (D15): semitones per unit of velocity away from 100, the sequencer's
-    // default, so a note at 100 is exactly the note it always was. Each machine sets its own.
-    float vel_cut_semis = 0.0f;
+    // default, so a note at 100 is exactly the note it always was. Each machine sets its own
+    // (`vel_cut_semis`, in the base).
     // Key tracking: octaves of cutoff per octave of pitch above kVaKeyTrackPivot. 0 is the fixed
-    // filter, bit for bit, and what VA MONO and WAVE MONO keep; the POLY pair set it (vapoly.cpp).
-    float key_track = 0.0f;
+    // filter, bit for bit, and what VA MONO and WAVE MONO keep; the POLY pair set it (vapoly.cpp;
+    // `key_track`, in the base).
     // VA MONO's filter saturates (valoops.h, strata_va_back_sat). The machine sets it; the POLY
     // pair and the WAVE machines keep the linear filter.
     bool filter_sat = false;
@@ -198,10 +210,8 @@ struct VaSettings {
     float drive = 1.0f;                // the post-filter soft clip's drive
     // ACC, the 303's accent sweep (va.cpp, "ACC"): semitones of cutoff at a full charge, 0 for
     // none, and the charge's one-pole coefficients up and down per control step. VA MONO and WAVE
-    // MONO set them from slot 7; the POLY pair keep 0, which runs none of it.
-    float sweep_semis = 0.0f;
-    float sweep_up = 1.0f;
-    float sweep_down = 1.0f;
+    // MONO set them from slot 7; the POLY pair keep 0, which runs none of it (`sweep_semis`,
+    // `sweep_up`, `sweep_down`, in the base).
     float out_gain = 0.25f;            // LVL
 
     // The wavetable, on the WAVE pair: `table` -1 is the two VA oscillators instead. OSC 2's
@@ -231,23 +241,20 @@ struct VaSettings {
 
     // The pitch slew per control step, as a one-pole coefficient; 1 means arrive at once. The
     // MACHINE sets these, because glide is monophonic: VA MONO from GLD and from its slide
-    // floor, VA POLY not at all -- a chord has nothing to glide from, so 1 is what it wants.
-    float glide_coef = 1.0f;
-    float slide_coef = 1.0f;
+    // floor, VA POLY not at all -- a chord has nothing to glide from, so 1 is what it wants
+    // (`glide_coef`, `slide_coef`, in the base).
 
     // The LFO on TUN, in semitones (Machine::set_pitch_mod): added to the glide's pitch where the
     // oscillators are tuned, so it moves a held note too. 0 adds exactly nothing, bit for bit.
-    // The MACHINE sets it, after make, for the same reason as the glide.
-    float pitch_mod = 0.0f;
+    // The MACHINE sets it, after make, for the same reason as the glide (`pitch_mod`, in the
+    // base).
 
     // DRF (the ANLG page, slot 40; the engine review of 2026-12-09): each oscillator's pitch
     // wanders on its own, scaled by `drift` (a ratio: 0.0039 at DRF 50 wanders about 3 cents peak
     // to peak), slowly, on a path each note restarts from the voice's seed and its note, so every
     // hit of a pattern is the same hit. `cut_spread` puts each voice's cutoff its own fixed
     // fraction off the knob's (VA POLY, which sets it after make). 0 and 0 are the voice as it
-    // was, bit for bit; the WAVE pair keeps both at 0.
-    float drift = 0.0f;
-    float cut_spread = 0.0f;
+    // was, bit for bit; the WAVE pair keeps both at 0 (`drift`, `cut_spread`, in the base).
 };
 
 // --- one voice ------------------------------------------------------------
@@ -285,46 +292,27 @@ struct VaSettings {
 // docs/BUDGET.md has what it saves.
 // Where key tracking starts (VaSettings::key_track): middle C. Below it the cutoff is the knob's,
 // so a patch's low notes are the ones it was tuned on; above it the cutoff follows the note.
-inline constexpr float kVaKeyTrackPivot = 60.0f;
+inline constexpr float kVaKeyTrackPivot = STRATA_VA_KEY_TRACK_PIVOT;
 
-struct VaFilterCache {
+struct VaFilterCache : strata_va_filter_cache {
     // Four control slices to a block, and a gate closing mid-slice can cut one more, so eight is
     // one block's worth with room to spare. A full cache simply stops storing: a miss costs what
-    // it always cost.
-    static constexpr int kEntries = 8;
+    // it always cost. The storage and the lookup are C (vacontrol.h), which strata_va_control
+    // runs; these are the same functions, for the tests.
+    static constexpr int kEntries = STRATA_VA_CACHE_ENTRIES;
 
-    struct Entry {
-        float fenv;
-        float vel;        // the note's velocity offset in semitones (D15): a key, like accent
-        float g;
-        float k;
-        bool accent;
-    };
-
-    Entry entries[kEntries] = {};
-    int count = 0;
+    VaFilterCache() : strata_va_filter_cache{} {}
 
     void clear() { count = 0; }
 
     // The entry for this envelope value and accent, or -1. A linear scan of at most eight float
     // compares against an exp2 and a tangent, so the scan is the cheap side by a wide margin.
     int find(float fenv, bool accent, float vel) const {
-        for (int i = 0; i < count; i++) {
-            if (entries[i].fenv == fenv && entries[i].accent == accent && entries[i].vel == vel) {
-                return i;
-            }
-        }
-        return -1;
+        return strata_va_cache_find(this, fenv, accent ? 1 : 0, vel);
     }
 
     void add(float fenv, bool accent, float vel, float g, float k) {
-        if (count >= kEntries) return;
-        entries[count].fenv = fenv;
-        entries[count].vel = vel;
-        entries[count].accent = accent;
-        entries[count].g = g;
-        entries[count].k = k;
-        count++;
+        strata_va_cache_add(this, fenv, accent ? 1 : 0, vel, g, k);
     }
 };
 
@@ -353,17 +341,17 @@ public:
         voice_seed_ = value;
         uint32_t h = value * 2654435761u;
         h ^= h >> 15;
-        cut_unit_ = float(int32_t(h)) * (1.0f / 2147483648.0f);   // -1 .. 1, this voice's own
+        c_.cut_unit = float(int32_t(h)) * (1.0f / 2147483648.0f);   // -1 .. 1, this voice's own
     }
 
     void set_note(float velocity, bool accent, bool slide);
     // The scan's 0-1 travel as of the last slice, for tests and the screen.
     float scan_travel() const { return scan_u_; }
-    void set_pitch(float note) { pitch_ = note; }
+    void set_pitch(float note) { c_.pitch = note; }
     // Tests: drop the cached oscillator increments, so the next control step computes them.
     // A voice copied and then made to forget must render the same bits as the original.
-    void forget_increments() { osc_inv_rate_ = 0.0f; }
-    void set_target(float note) { target_ = note; }
+    void forget_increments() { c_.osc_inv_rate = 0.0f; }
+    void set_target(float note) { c_.target = note; }
     void gate_on();
     void gate_off() {
         amp_.gate_off();
@@ -381,7 +369,7 @@ public:
     }
 
     float amp_level() const { return amp_.level(); }
-    float sweep_charge() const { return sweep_charge_; }   // ACC's charge, 0-1, for the tests
+    float sweep_charge() const { return c_.sweep_charge; }   // ACC's charge, 0-1, for the tests
     uint8_t amp_stage() const { return uint8_t(amp_.stage()); }
 
     // Fade out over kChokeFrames and stop: how the shared voice budget takes a voice from
@@ -391,9 +379,9 @@ public:
     void choke();
     bool choking() const { return choke_left_ > 0; }
 
-    float pitch() const { return pitch_; }
-    float target_pitch() const { return target_; }
-    bool accent() const { return accent_; }
+    float pitch() const { return c_.pitch; }
+    float target_pitch() const { return c_.target; }
+    bool accent() const { return c_.accent; }
 
     // One control step and its n samples (n must be 1..kControl), ADDED into out. `work` and
     // `env` are kControl-float scratch buffers the CALLER owns and every voice shares, so six
@@ -411,42 +399,44 @@ private:
     enaga::dsp::Envelope amp_, fenv_;
     enaga::dsp::Random rng_{0x1F3B9A7Du};
 
-    float pitch_ = 60.0f;               // the glide's current value, in note numbers
-    float target_ = 60.0f;              // where it is heading
+    // The control step's state (vacontrol.h, strata_va_control), as one C struct the cl6x-built
+    // step works on in place:
+    //   pitch, target      the glide's current value and where it is heading, in note numbers
+    //   velocity, accent, slide   this note's: velocity 0-1, its accent, arrived on a slid step
+    //   sweep_charge       ACC's charge, 0-1: rises toward the filter envelope on accented notes,
+    //                      falls back on the rest, and carries from note to note, so a run of
+    //                      accents climbs (va.cpp, "ACC"); sweep_factor its semitones() as last
+    //                      worked out
+    //   drift1, drift2, aim1, aim2, drift_left, drift_rng   DRF (VaSettings::drift): the two
+    //                      oscillators' wander, -1 .. 1, the points each glides to, the control
+    //                      steps to the next point, and the generator, which gate_on restarts
+    //                      from the voice's seed and the note
+    //   cut_unit           the voice's place in cut_spread, -1 .. 1
+    //   osc_pitch, osc_inv_rate, osc_ratio1, osc_ratio2   what the increments below came from.
+    //                      A held note does not glide -- VA POLY never does, VA MONO only while
+    //                      GLD is moving it -- so most control steps would recompute a
+    //                      semitones() and two reciprocals into the bits already here. Keyed by
+    //                      exact float equality, so a hit is bit-exact by construction. An
+    //                      osc_inv_rate of 0 never matches a real rate: the first step computes.
+    //   track, track_pitch, track_amount   key tracking's factor on the shared `g`, and the
+    //                      pitch and amount it was worked out for
+    //   dt0, inv0          the note itself (the sub's, at half); dt1 .. inv2 the oscillators'
+    strata_va_ctl c_ = initial_ctl();
+    static strata_va_ctl initial_ctl() {
+        strata_va_ctl c{};
+        c.pitch = 60.0f;
+        c.target = 60.0f;
+        c.velocity = 1.0f;
+        c.sweep_factor = 1.0f;
+        c.drift_rng = 1u;
+        c.track = 1.0f;
+        c.track_pitch = -1000.0f;
+        return c;
+    }
     float sync_carry_ = 0.0f;           // enaga_oscillator_sync_add's sample in hand
     float gain_ = 0.0f;                 // the output gain the last slice ended on
-    float velocity_ = 1.0f;             // this note's velocity, 0-1
-    bool accent_ = false;               // this note's accent flag
-    bool slide_ = false;                // this note arrived on a slid step
-    // ACC's charge, 0-1: rises toward the filter envelope on accented notes, falls back on the
-    // rest, and carries from note to note, so a run of accents climbs (va.cpp, "ACC").
-    float sweep_charge_ = 0.0f;
-    float sweep_factor_ = 1.0f;         // semitones(sweep_semis x charge) as last worked out
-
-    // DRF (VaSettings::drift): the two oscillators' wander, -1 .. 1, the points each glides to,
-    // the control steps to the next point, and the generator, which gate_on restarts from the
-    // voice's seed and the note.
     uint32_t voice_seed_ = 0x1F3B9A7Du;
-    uint32_t drift_rng_ = 1u;
-    float drift1_ = 0.0f, drift2_ = 0.0f, aim1_ = 0.0f, aim2_ = 0.0f;
-    int drift_left_ = 0;
-    float cut_unit_ = 0.0f;             // the voice's place in cut_spread, -1 .. 1
-    float drift_draw();
-
-    // The oscillators' increments and their reciprocals, as of the last control step, and the
-    // pitch and rate they came from. A held note does not glide -- VA POLY never does, VA MONO
-    // only while GLD is moving it -- so most control steps would recompute a semitones() and two
-    // reciprocals into the bits already here. Keyed by exact float equality on both inputs, so a
-    // hit is bit-exact by construction (va.cpp, run()).
-    float osc_pitch_ = 0.0f;
-    float osc_inv_rate_ = 0.0f;         // 0 never matches a real rate: the first step computes
-    float osc_ratio1_ = 0.0f, osc_ratio2_ = 0.0f;
-    // Key tracking's factor on the shared `g`, and the pitch and amount it was worked out for.
-    float track_ = 1.0f;
-    float track_pitch_ = -1000.0f;
-    float track_amount_ = 0.0f;
-    float dt0_ = 0.0f, inv0_ = 0.0f;    // the note itself: the sub's, at half
-    float dt1_ = 0.0f, inv1_ = 0.0f, dt2_ = 0.0f, inv2_ = 0.0f;
+    float drift_draw() { return strata_va_drift_draw(&c_); }
 
     // reciprocal(float(n)) for the slice length the last slice had: n is kControl on all but
     // the slices a trig or a gate cuts short.
