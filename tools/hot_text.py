@@ -152,25 +152,29 @@ def hot_sections(placed, names):
     return hot
 
 
-def trace_events(traced, placed, names, per_case=1):
-    """A traced run (tools/hot_text.py --pcs) as granule events for balance()'s L1P term: (section
-    index in `names` or -1, granule within it or the absolute granule, block), consecutive repeats
-    dropped; `per_case` blocks of each case (they are 10 a case, BENCH's 5 cases)."""
+def trace_events(traced, names, per_trace=5):
+    """Traced blocks (tools/hot_text.py --pcs, tools/unit_demo.py --pcs: each a dict of the build's
+    sections and its blocks' PCs) as granule events for balance()'s L1P term: (section index in
+    `names` or -1, granule within it or the absolute granule, block), consecutive repeats dropped;
+    `per_trace` blocks of each, evenly spaced, and the number of blocks."""
     import numpy as np
-    hot = hot_sections(placed, set(names))
-    starts = [a for a, _, _ in hot]
     index = {n: i for i, n in enumerate(names)}
-    keep = [b for b in range(len(traced)) if b % 10 < per_case]
     out = []
-    for b in keep:
-        g = np.asarray(traced[b], dtype=np.int64) >> 5
-        g = g[np.r_[True, g[1:] != g[:-1]]]
-        at = np.searchsorted(starts, g << 5, side="right") - 1
-        inside = (at >= 0) & ((g << 5) < np.asarray([a + n for a, n, _ in hot])[np.maximum(at, 0)])
-        item = np.where(inside, np.asarray([index[n] for _, _, n in hot])[np.maximum(at, 0)], -1)
-        off = np.where(inside, g - (np.asarray(starts)[np.maximum(at, 0)] >> 5), g)
-        out.append((item, off, np.full(len(g), b)))
-    return tuple(np.concatenate(x) for x in zip(*out)) + (len(keep),)
+    for t in traced:
+        hot = hot_sections(t["sections"], set(names))
+        starts = np.asarray([a for a, _, _ in hot])
+        ends = np.asarray([a + n for a, n, _ in hot])
+        ids = np.asarray([index[n] for _, _, n in hot])
+        blocks = t["traces"]
+        keep = sorted({round(i * (len(blocks) - 1) / max(1, per_trace - 1)) for i in range(per_trace)}) if blocks else []
+        for b in keep:
+            g = np.asarray(blocks[b], dtype=np.int64) >> 5
+            g = g[np.r_[True, g[1:] != g[:-1]]]
+            at = np.maximum(np.searchsorted(starts, g << 5, side="right") - 1, 0)
+            inside = ((g << 5) >= starts[at]) & ((g << 5) < ends[at])
+            out.append((np.where(inside, ids[at], -1), np.where(inside, g - (starts[at] >> 5), g),
+                        np.full(len(g), len(out))))
+    return tuple(np.concatenate(x) for x in zip(*out)) + (len(out),)
 
 
 def set_heat(order, items, start):
@@ -255,10 +259,10 @@ def balance(items, fixed, start, steps=20000, seed=1, events=None):
     return [names[i] for i in best]
 
 
-def balanced(runs, names, steps=20000, seed=1, traced=None):
+def balanced(runs, names, steps=20000, seed=1, traced=()):
     """(rows, cycles before, after): the hot list's names reordered by balance() on the runs'
-    heat, averaged over the runs, and on a traced run's L1P misses (traced: tools/hot_text.py
-    --pcs's JSON) when given, each with its place ("NAME @0x1a40", bytes from the list's start, as
+    heat, averaged over the runs, and on the L1P misses of traced blocks (traced: --pcs's JSONs)
+    when given, each with its place ("NAME @0x1a40", bytes from the list's start, as
     the runs' build sizes it). Names no run's build placed follow, without a place."""
     heats = [run_heat(r, names) for r in runs]
     if len({start for _, _, start in heats}) != 1:
@@ -271,7 +275,7 @@ def balanced(runs, names, steps=20000, seed=1, traced=None):
             width = max(map(len, arrays))
             items[name] = [sum(a[i] for a in arrays if i < len(a)) / len(heats) for i in range(width)]
     fixed = [sum(h[1][s] for h in heats) / len(heats) for s in range(L2_SETS)]
-    events = trace_events(traced["traces"], traced["sections"], list(items)) if traced else None
+    events = trace_events(traced, list(items)) if traced else None
     order = balance(items, fixed, start, steps, seed, events)
     before = layout_cost(list(items), items, fixed, start, events)
     after = layout_cost(order, items, fixed, start, events)
@@ -310,7 +314,6 @@ def trace(args):
         sys.exit(f"no link map at {link_map}: build once with STRATA_ENAGA_CACHE=off")
     sections = placed_text(link_map.read_text())
     sys.path.insert(0, os.environ["ENAGA_EMULATOR"])
-    from ir import REGISTER, State
 
     log, seen = [], [0]
 
@@ -346,8 +349,6 @@ def trace(args):
     if "BENCH STARTED" not in log:
         sys.exit(f"BENCH did not start: {log[-6:]}")
 
-    cpu = emu.cpu
-    lib, handle, st = cpu.lib, cpu.handle, State()
     block = emulate.BLOCK_CYCLES
     traces = []
     for n, case in enumerate(CASES):
@@ -357,39 +358,51 @@ def trace(args):
         for b in range(args.blocks):
             if b:
                 go(args.spacing * block)
-            s = cpu.run_until(2 * block, interrupt=emulate.AUDIO_INTERRUPT)
-            if s["status"] != "stopped":
-                sys.exit(f"no audio interrupt: {s}")
-            blocks_on = hasattr(cpu, "blocks")
-            if blocks_on:
-                cpu.blocks(False)
-            ff = cpu.fast_forward_state().get("enabled", False)
-            cpu.fast_forward(False)
-            lib.c6_get_state(handle, ctypes.byref(st))
-            back, start, last, pcs = st.registers[REGISTER["irp"]], st.cycles, None, []
-            for _ in range(4 * block):
-                status = lib.c6_run(handle, 1)
-                if status == 1:                        # a packet not decoded yet
-                    if cpu.decoder is None:
-                        from decoder import Decoder
-                        cpu.decoder = Decoder(cpu)
-                    cpu.decoder.populate(lib.c6_decode_address(handle))
-                    continue
-                if status == 3:
-                    sys.exit("emulator fault while tracing")
-                lib.c6_get_state(handle, ctypes.byref(st))
-                if st.pc == back and st.cycles - start > 1000:
-                    break                              # back in the main loop: not the block's
-                if st.pc != last:
-                    pcs.append(st.pc)
-                    last = st.pc
-            if blocks_on:
-                cpu.blocks(True, heat=True)
-            cpu.fast_forward(bool(ff))
+            pcs, cycles = trace_block(emu, emulate)
             traces.append(pcs)
-            print(f"{case} block {b}: {st.cycles - start} cycles", flush=True)
+            print(f"{case} block {b}: {cycles} cycles", flush=True)
             collect()
     return sections, traces
+
+
+def trace_block(emu, emulate):
+    """(PCs, cycles) of the next audio block, single-stepped from the interrupt's entry until it is
+    back in the main loop: every PC change, in order. The emulator's ENAGA_EMULATOR must be on
+    sys.path (its ir module)."""
+    from ir import REGISTER, State
+    cpu = emu.cpu
+    lib, handle, st = cpu.lib, cpu.handle, State()
+    block = emulate.BLOCK_CYCLES
+    s = cpu.run_until(2 * block, interrupt=emulate.AUDIO_INTERRUPT)
+    if s["status"] != "stopped":
+        sys.exit(f"no audio interrupt: {s}")
+    blocks_on = hasattr(cpu, "blocks")
+    if blocks_on:
+        cpu.blocks(False)
+    ff = cpu.fast_forward_state().get("enabled", False)
+    cpu.fast_forward(False)
+    lib.c6_get_state(handle, ctypes.byref(st))
+    back, start, last, pcs = st.registers[REGISTER["irp"]], st.cycles, None, []
+    for _ in range(4 * block):
+        status = lib.c6_run(handle, 1)
+        if status == 1:                                # a packet not decoded yet
+            if cpu.decoder is None:
+                from decoder import Decoder
+                cpu.decoder = Decoder(cpu)
+            cpu.decoder.populate(lib.c6_decode_address(handle))
+            continue
+        if status == 3:
+            sys.exit("emulator fault while tracing")
+        lib.c6_get_state(handle, ctypes.byref(st))
+        if st.pc == back and st.cycles - start > 1000:
+            break                                      # back in the main loop: not the block's
+        if st.pc != last:
+            pcs.append(st.pc)
+            last = st.pc
+    if blocks_on:
+        cpu.blocks(True, heat=True)
+    cpu.fast_forward(bool(ff))
+    return pcs, st.cycles - start
 
 
 def main():
@@ -402,8 +415,9 @@ def main():
                     help="also keep every traced block's PCs here, with the build's sections (JSON), for --trace")
     ap.add_argument("--balance", nargs="+", type=Path, metavar="RUN.pickle",
                     help="reorder the list in -o instead of tracing: unit-model runs saved with --save")
-    ap.add_argument("--trace", type=Path, metavar="PCS.json",
-                    help="--balance: a trace of the same build (--pcs), to keep L1P's misses down too")
+    ap.add_argument("--trace", type=Path, nargs="+", default=[], metavar="PCS.json",
+                    help="--balance: traces of the same build (--pcs here or in tools/unit_demo.py), to keep "
+                    "L1P's misses down too")
     ap.add_argument("--steps", type=int, default=20000, help="--balance: annealing steps")
     args = ap.parse_args()
     if args.balance:
@@ -411,7 +425,7 @@ def main():
         runs = [pickle.load(open(p, "rb")) for p in args.balance]
         if not all("placed" in r and "whole" in r for r in runs):
             sys.exit("--balance: a run without its counts by address (save it again with this tree's tools)")
-        traced = json.loads(args.trace.read_text()) if args.trace else None
+        traced = [json.loads(p.read_text()) for p in args.trace]
         rows, before, after = balanced(runs, names, args.steps, traced=traced)
         head = [line for line in args.output.read_text().splitlines() if line.startswith("#")]
         head = [line for line in head if not line.startswith("# Balanced")]

@@ -396,6 +396,15 @@ def test_hot_balance(check, t):
           "the balance takes a or c off set 0, and gives the same order every time")
     check(hot_text.layout_cost(order, items, fixed, start) < hot_text.layout_cost(list(items), items, fixed, start),
           "at a lower cost than the list's own order")
+    # A traced block that runs a, c, a, c, and code outside the list: a and c 64 KiB apart share
+    # an L1P line, so each of the four misses; with b first they are 128 bytes apart, and two do.
+    traced = [dict(sections=placed, traces=[[base, base + way, base + 4, base + way, 0xC0000000]])]
+    events = hot_text.trace_events(traced, list(items))
+    l1p = [hot_text.layout_cost(o, items, fixed, start, events) - hot_text.layout_cost(o, items, fixed, start)
+           for o in (["strata_a", "strata_b", "strata_c"], ["strata_b", "strata_a", "strata_c"])]
+    check(len(events[0]) == 5 and events[-1] == 1 and list(events[0]) == [0, 2, 0, 2, -1] and
+          abs(l1p[0] - 5 * hot_text.L1P_CYCLES) < 1e-6 and abs(l1p[1] - 3 * hot_text.L1P_CYCLES) < 1e-6,
+          "the L1P term: a traced block's misses in the layout, by where each section lands")
 
 
 def main():
