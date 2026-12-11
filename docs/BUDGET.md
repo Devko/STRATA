@@ -53,6 +53,65 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### The hot list over L2's sets (2026-12-11, unit model, GCC-only, Enaga v0.6.0)
+
+L2 is four ways of 64 KiB: each 128-byte line can sit in one of 512 sets, chosen by its address
+modulo 64 KiB. The hot list (184 KB), the step list (138 KB) and Enaga's own audio code together
+span more than four ways, so every set holds several lines of code a block runs; where more than
+about three a block land on one set (with the data and the main loop's code there too) they push
+each other out every block. Under the unit model CENDRE's 32 busiest sets of 512 took 59% of the
+audio blocks' L2 code misses. A set's misses grow about as exp(1.1 x its heat), the heat being the
+share of blocks that touch each of its lines, summed (0.02 misses a block at a heat of 1, 0.1 at 2,
+0.4 at 3, 1.2 at 4, from CENDRE's and the demo's sets).
+
+`tools/hot_text.py --balance` reorders the hot list so each set carries about the same heat: it
+reads unit-model runs of the build (`--save` now keeps every address's counts and the link map's
+sections), holds what is linked elsewhere where it is, and moves the list's sections by simulated
+annealing on the price of a block. Balancing L2 alone took CENDRE's L2 code misses from 98-144 a
+block to 61-80 but its L1P misses up by 1,240 a block: VA POLY's per-voice loops landed on shared
+L1P lines, and the demo's A05 stretches rose 1.2 points. So the price also simulates L1P (32 KiB,
+direct-mapped) on traced blocks of the same build (`--trace`: `tools/hot_text.py --pcs`, BENCH;
+`tools/unit_demo.py --pcs`, a block a stretch of a song or the demo). Each name is written with its
+place (`NAME @0x1a40`), which `tools/enaga_cached.py` links as `. = MAX(., strata_hot_begin + ...)`:
+GCC's own sizes reproduce the plan exactly, and a build whose code comes out smaller (cl6x's loops)
+keeps every place, with gaps that nothing fetches. Code bigger in cl6x than in GCC pushes the
+sections after it on: CI's cl6x unit model is the check. Nothing else moves and the image grows
+by nothing on GCC.
+
+The list checked in was balanced on the factory demo and CENDRE with BENCH's trace (2 runs);
+BENCH, DRIFT, DUB and ELECTRO were not in it. Unit model, GCC-only, before and after:
+
+| run | mean (of the stretches' means) | worst peak | L2 code misses a block | L1P misses a block |
+| --- | ---: | ---: | ---: | ---: |
+| factory demo, 13 stretches | 30.4 -> **28.6** (-1.1 to -2.4) | 80.9 -> **78.3** | | |
+| CENDRE, ten bars | 47.3 -> **44.2** (-2.1 to -3.8) | 91.2 -> **88.1** (bar 9) | 98-144 -> 55-73 | 2219-2510 -> 2245-2637 |
+| DRIFT, six bars | 41.0 -> **40.2** (-0.6 to -1.1) | 67.4 -> **65.9** | | |
+| DUB, six bars | 26.7 -> **24.6** (-1.8 to -2.2) | 54.6 -> **52.5** | | |
+| ELECTRO, six bars | 21.5 -> **20.3** (-1.1 to -1.3) | 44.1 -> **42.2** | | |
+
+BENCH, one bar a case (CI's length), peak / p99 / mean, and the L2 code and L1P misses a block:
+
+| case | before | after | L2 code | L1P |
+| --- | --- | --- | ---: | ---: |
+| A01 | 67.8 / 49.5 / 31.1 | **65.4 / 46.8 / 28.3** | 101 -> 52 | 2338 -> 2242 |
+| A04 | 70.1 / 49.8 / 32.8 | **66.6 / 47.9 / 30.0** | 107 -> 60 | 2441 -> 2318 |
+| A05 | 59.5 / 45.9 / 33.2 | **56.5 / 43.5 / 31.3** | 75 -> 42 | 2319 -> 2051 |
+| AMB | 83.8 / 62.6 / 42.2 | **79.7 / 58.1 / 38.2** | 159 -> 90 | 2524 -> 2424 |
+| GEN | 90.0 / 68.3 / 46.3 | **85.4 / 63.1 / 41.8** | 184 -> 106 | 2689 -> 2597 |
+
+Every stretch's mean fell; two peaks in 40 rose, by 0.2 and 0.5 (DUB bar 3, DRIFT bar 6), and
+the PLAY press's block stays where it was (CENDRE 128.4 -> 127.6: the whole song's code cold).
+The main loop's own L2 code misses fall too (60-68 a pass to 48-51 on CENDRE). The model's L2
+figures are good to 10-15% a layout, the size of the differences between good orders: balances on
+five runs (adding BENCH, DRIFT and TECHNO) and on three traces came out 0.5-1.5 points of mean
+behind this one on the demo, CENDRE and BENCH, and level on DUB and DRIFT (both priced the runs'
+mean heat; `--balance` now prices each run's own sets and takes the mean, not yet measured as a
+list). Regenerate after a
+change that moves much code on or off the audio path: trace the build (`tools/hot_text.py --pcs`),
+save runs of it (`tools/unit_predict.sh --save`, `--demo --save`, `--demo --plan song ... --save`,
+and `--pcs` for traces), then `--balance`. The step list could be balanced the same way; it is read whole before
+each bar, so its order matters less.
+
 ### The VA voice's control step in cl6x (2026-12-11, emulator, GCC-only, Enaga v0.6.0)
 
 A cl6x profile of `stack` gave `VaVoice::run`'s own samples 6.5% of the guest. The function has no

@@ -96,7 +96,10 @@ def ti_flags_except():
 # of the catch-all, so they land together at the start of .text, in that order. Nothing else in
 # the image changes: the same output sections, the same package. A name is a function section
 # without its ".text." (GCC); a C name also matches cl6x's ".text:NAME"; "lib.a:member.o" is an
-# archive member's plain .text (libgcc). A name that matches nothing places nothing.
+# archive member's plain .text (libgcc). A name that matches nothing places nothing. A name may
+# carry its planned place, "NAME @0x1a40" (tools/hot_text.py --balance: bytes from the list's start,
+# which balances L2's sets): the link starts it there, or right after the section before it when
+# that one ends later. A build whose sections come out smaller (cl6x's loops) keeps the plan.
 # STRATA_HOT_TEXT=off links as Enaga does; STRATA_HOT_TEXT=FILE uses another list.
 HOT_TEXT = HERE / "hot_text.txt"
 # The step list (tools/step_text.txt, written by tools/step_text.py) follows the hot list: the code
@@ -107,23 +110,31 @@ STEP_TEXT = HERE / "step_text.txt"
 _STEP_GROUP = re.compile(r"\[([a-z]+)\]")
 HOT_TEXT_ANCHOR = "*(.text .text.* .text:*)"
 _HOT_NAME = re.compile(r"[A-Za-z_.$][\w.$]*(\.a:[\w.$-]+\.o)?")
+_HOT_PLACE = re.compile(r"(\S+)\s+@(0x[0-9a-fA-F]+)")
 _C_NAME = re.compile(r"[A-Za-z_][\w]*")
 
 
 def hot_text_names():
     """The hot list in force: [] when off, or when the file is missing."""
+    return [name for name, _ in hot_text_entries()]
+
+
+def hot_text_entries():
+    """The hot list in force as (name, planned place in bytes or None) pairs."""
     chosen = os.environ.get("STRATA_HOT_TEXT", "on")
     if chosen == "off":
         return []
     path = HOT_TEXT if chosen in ("", "on") else Path(chosen)
     if not path.exists():
         return []
-    names = []
+    entries = []
     for line in path.read_text().splitlines():
         line = line.split("#", 1)[0].strip()
-        if line and _HOT_NAME.fullmatch(line):
-            names.append(line)
-    return names
+        placed = _HOT_PLACE.fullmatch(line)
+        name, at = (placed.group(1), int(placed.group(2), 16)) if placed else (line, None)
+        if name and _HOT_NAME.fullmatch(name):
+            entries.append((name, at))
+    return entries
 
 
 def step_text_groups():
@@ -160,16 +171,24 @@ def hot_text_patterns(names):
     return out
 
 
-def hot_text_script(app_ld, names, step_groups=()):
+def hot_text_script(app_ld, names, step_groups=(), places=None):
     """app.ld's text with the hot statements ahead of its catch-all .text statement, or None when
     the script has no such statement exactly once (another Enaga's app.ld: link as Enaga does).
-    The step groups follow the hot list, each on a line of its own between its two symbols."""
+    places ({name: bytes from the list's start}) moves a name's section on to its planned place
+    when the sections before it end short of it. The step groups follow the hot list, each on a
+    line of its own between its two symbols."""
     if not (names or step_groups) or app_ld.count(HOT_TEXT_ANCHOR) != 1:
         return None
     text = ""
     if names:
-        hot = "\n        ".join(hot_text_patterns(names))
-        text += f"/* STRATA hot text (tools/hot_text.txt) */\n        {hot}\n        "
+        rows = []
+        for name in names:
+            if places and places.get(name) is not None:
+                rows.append(f". = MAX(., strata_hot_begin + 0x{places[name]:x});")
+            rows += hot_text_patterns([name])
+        hot = "\n        ".join(rows)
+        begin = "strata_hot_begin = .;\n        " if places else ""
+        text += f"/* STRATA hot text (tools/hot_text.txt) */\n        {begin}{hot}\n        "
     for group, group_names in step_groups:
         step = "\n        ".join(hot_text_patterns(group_names))
         text += (f"/* STRATA step text [{group}] (tools/step_text.txt) */\n        . = ALIGN(128);\n"
@@ -187,10 +206,12 @@ def wrap_hot_text(build_app, paths):
 
     def run(args, cwd):
         args = list(args)
-        names, groups = hot_text_names(), step_text_groups()
+        entries, groups = hot_text_entries(), step_text_groups()
+        names = [name for name, _ in entries]
+        places = {name: at for name, at in entries if at is not None}
         if (names or groups) and args and str(args[0]) == str(build_app.LD) and "-T" in args[:-1]:
             at = args.index("-T") + 1
-            script = hot_text_script(Path(args[at]).read_text(), names, groups)
+            script = hot_text_script(Path(args[at]).read_text(), names, groups, places)
             if script is None:
                 _say(f"hot text not placed: {Path(args[at]).name} has no single {HOT_TEXT_ANCHOR}")
             else:
@@ -428,7 +449,7 @@ def wrap_build_app(build_app, paths):
         if os.environ.get("STRATA_GCC_FLAGS"):
             h.update(f"gcc flags {os.environ['STRATA_GCC_FLAGS']}|{os.environ.get('STRATA_GCC_FLAGS_EXCEPT', '')}|"
                      f"{os.environ.get('STRATA_GCC_FLAGS_ONLY', '')}\n".encode())
-        hot = hot_text_names()
+        hot = [name if at is None else f"{name} @0x{at:x}" for name, at in hot_text_entries()]
         if hot:                                     # no list: the key of a build without one
             h.update(("hot text\n" + "\n".join(hot) + "\n").encode())
         for group, names in step_text_groups():

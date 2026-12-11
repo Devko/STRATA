@@ -17,6 +17,8 @@ way tools/unit_predict.py does:
 
     tools/unit_predict.sh --demo [--plan evolve] [--json F] [--summary F] [--label L] [--save F]
     tools/unit_predict.sh --demo --plan song --project DIR [--bars N] [--rows-at BAR] --save F
+    tools/unit_predict.sh --demo [--plan song ...] --pcs F.json      a block a stretch traced, for
+                                                                     tools/hot_text.py --balance
     python3 -B tools/unit_demo.py --load F.pickle [--penalty l2_line=245]
 
 Per stretch: the predicted unit mean, p99, peak and the blocks over 90 and over 100 (an overrun on
@@ -71,6 +73,9 @@ def run(args):
             sys.exit(f"error: no *.BIN in {folder}")
         card_files = card.file_args(items)
     emu = emulate.Emulation(stage, card_mib=8, card_files=card_files)
+    if args.pcs:
+        sys.path.insert(0, os.environ["ENAGA_EMULATOR"])
+        import hot_text
     if not hasattr(emu.cpu, "cache_context"):
         return "this emulator's cache model has no L1P or contexts (tools/fetch_emulator.sh --unit-model)"
     nm = paths.tool("nm")
@@ -129,9 +134,16 @@ def run(args):
     def now():
         return emu.cpu.state()["cycles"]
 
+    traces = []
+
     def stretch(name, cycles):
         start = now()
-        go(cycles)
+        if args.pcs:                                 # one block of the stretch traced, at its middle
+            go(cycles // 2)
+            traces.append(hot_text.trace_block(emu, emulate)[0])
+            go(start + cycles - now())
+        else:
+            go(cycles)
         stretches.append((name, start, now()))
 
     def press(name, fn):
@@ -221,13 +233,16 @@ def run(args):
         for cycle, line in list(events):
             if line == "EVOLVE TURN":
                 marks.append((f"turn@{cycle // M}M", cycle - 6 * M))
+    layout = up.layout_counts(emu)
+    if args.pcs:
+        Path(args.pcs).write_text(json.dumps(dict(sections=layout["placed"], traces=traces)))
     emu.cpu.cache_model(False)
     # The rows' functions, read now: the next build overwrites app_elf (tools/step_text.py).
     import step_text
     symbols = step_text.nm_symbols(emu.app_elf) if state.get("rows") else []
     return dict(records=records, events=events, stretches=stretches, marks=marks, gcc_only=gcc_only,
                 plan=args.plan, rows=state.get("rows", []), app_elf=str(emu.app_elf),
-                firmware_elf=str(emu.firmware["elf"]), symbols=symbols)
+                firmware_elf=str(emu.firmware["elf"]), symbols=symbols, **layout)
 
 
 def figures(saved, p, loop_ratio):
@@ -300,6 +315,8 @@ def main():
     ap.add_argument("--penalty", action="append", default=[], metavar="NAME=CYCLES",
                     help=f"a penalty other than the fit's ({', '.join(up.PENALTY)})")
     ap.add_argument("--save", metavar="FILE", help="keep every block's counts in this pickle")
+    ap.add_argument("--pcs", metavar="FILE", help="trace one block a stretch into this JSON, for tools/hot_text.py "
+                    "--balance --trace (the traced blocks' figures are not the unit's)")
     ap.add_argument("--load", metavar="FILE", help="re-price a saved run (no emulator)")
     ap.add_argument("--json", metavar="FILE", help="the figures as JSON ('-' for stdout)")
     ap.add_argument("--summary", metavar="FILE", help="append a Markdown table (CI: $GITHUB_STEP_SUMMARY)")
