@@ -12,7 +12,7 @@
 // cycles per voice per block, 0.377% of the 496,000-cycle block -- because this file is built
 // on the same primitives and in the same shape, and because the whole of STRATA's budget is
 // derived from that figure. These are the numbers the central measurement (docs/BUDGET.md,
-// PLAN.md M0.5) should be compared against.
+// archive/PLAN_MILESTONES.md, M0.5) should be compared against.
 //
 //   stage                expected to dominate                            flops/sample
 //   OSC 2 (sync)         enaga_oscillator_sync_add: a PolyBLEP pulse      ~16   THE LARGEST

@@ -312,7 +312,7 @@ answered by the M2 table above.
 
 The point of the spike: voices are about 11% of the block in total, while delay and reverb
 alone measured 16%. The dominant cost is the fixed chain, and these four rows decide whether
-the 8-track architecture holds. See `docs/PLAN.md` M0.5.
+the 8-track architecture holds. See `docs/archive/PLAN_MILESTONES.md`, M0.5.
 
 | Configuration | Load | Where | Date |
 | --- | --- | --- | --- |

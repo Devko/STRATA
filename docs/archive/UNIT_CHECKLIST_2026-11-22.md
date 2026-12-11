@@ -1294,7 +1294,7 @@ Written from the cloud, so **none of it has run**: no device build, no emulator,
 Every box here is open, and the first three are the ones that decide whether the rest is worth
 checking.
 
-The exit criterion from `docs/PLAN.md` is the hard one: *"a power cycle restores the last state;
+The exit criterion from `docs/archive/PLAN_MILESTONES.md` is the hard one: *"a power cycle restores the last state;
 pulling the card during a save, during sample loading and during resampling never corrupts the
 project and never needs a restart."*
 
@@ -1390,7 +1390,7 @@ Also written in the cloud, so also unrun. `core/scale`, `core/mutate` and `core/
 host-tested and mutation-tested; `dsp/repeat` is host-tested for correctness but its LOAD is
 unmeasured, and that is the one figure that decides whether beat repeat ships.
 
-The exit criterion from `docs/PLAN.md`: *"a 30-minute jam using only the performance row, FUNC+MIXER
+The exit criterion from `docs/archive/PLAN_MILESTONES.md`: *"a 30-minute jam using only the performance row, FUNC+MIXER
 (PERFORM) and pattern changes, with no edit screens and no underruns."*
 
 **Beat repeat — the load question first**

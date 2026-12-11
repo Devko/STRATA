@@ -627,7 +627,7 @@ private:
     // is a later milestone. Tracks with no machine are silent and cost one compare.
     // EVERY track's own instance of EVERY machine.
     //
-    // docs/PLAN.md deferred machine switching because "a track switching to VA POLY would want
+    // docs/archive/PLAN_MILESTONES.md (M6) deferred machine switching because "a track switching to VA POLY would want
     // six voices it does not currently own", and this is the answer: give every track all of
     // them and point `machines_[t]` at the one its kit names. The question was about memory, so
     // it was settled by measuring rather than by designing a pool --

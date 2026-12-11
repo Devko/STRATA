@@ -1494,7 +1494,7 @@ suite (3,882,193 checks), the same under ASan and UBSan, `tools/test_shuffle.sh`
 | `audition` | 6.25% | 6.40% |
 
 Worst case 26.34% with cl6x, against the 60% target; GCC-only stays under it too (55.06%). The
-unit's MAX figures for the RC (PLAN.md, "Release candidate", step 3) are still to come.
+unit's MAX figures for the RC (archive/PLAN_MILESTONES.md, "Release candidate", step 3) are still to come.
 
 ### The HALL in passes, and an emulator A/B that lies (2026-11-27, emulator)
 

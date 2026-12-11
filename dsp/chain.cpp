@@ -3,7 +3,7 @@
 // --- what is expected to dominate, per stage -------------------------------------------------
 //
 // Eight of these run every block, so this file is written for cycles first. The figures below
-// are what the central measurement (docs/archive/BUDGET_MILESTONES.md, PLAN.md M0.5) should be compared against;
+// are what the central measurement (docs/archive/BUDGET_MILESTONES.md and PLAN_MILESTONES.md, M0.5) should be compared against;
 // they are per track, per 64-frame block, counting multiplies and adds in the hot loops only.
 //
 //   stage    expected to dominate                                flops/sample  neutral cost

@@ -3439,7 +3439,7 @@ TEST(ui_the_func_menu_never_offers_a_mutate_verdict_its_ok_would_not_give) {
 
 // --- machine switching ----------------------------------------------------------------------
 //
-// docs/SPEC.md's key table gives F1 + F8 to "Kit and machine select", and docs/PLAN.md deferred
+// docs/SPEC.md's key table gives F1 + F8 to "Kit and machine select", and docs/archive/PLAN_MILESTONES.md (M6) deferred
 // the whole thing because "a track switching to VA POLY would want six voices it does not
 // currently own". That turned out to be a memory question with a measured answer: every machine
 // of every track is 72.6 KiB, so every track has one of each and switching is a pointer swap.

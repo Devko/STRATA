@@ -34,7 +34,7 @@
 // of that choice is one pass over the output at the very end, and it buys all of
 // enaga_ramp_stereo_add, Svf::process, StereoDelay and Reverb working on their natural layout.
 //
-// The three send buses are MONO (docs/PLAN.md M0.5 lists mono sends as the first cheapening):
+// The three send buses are MONO (docs/archive/PLAN_MILESTONES.md, M0.5 lists mono sends as the first cheapening):
 // stereo sends would triple a track's bus traffic, the reverb sums its inputs to mono anyway,
 // and the delay's ping-pong makes its own stereo out of a mono feed.
 //

@@ -23,7 +23,7 @@
 | [CONTROLS.md](CONTROLS.md) | The controls concept: why each button does what it does |
 | [SCREENS.md](SCREENS.md) | Every screen's pixel spec: rows, columns and what each part is drawn from |
 | [SPEC.md](SPEC.md) | The design: sound architecture, sequencer, panel mapping, data model |
-| [PLAN.md](PLAN.md) | The build order and milestones |
+| [PLAN.md](PLAN.md) | What changed from the spec's plan, the releases, the way to 1.0 and the testing standard |
 | [BUDGET.md](BUDGET.md) | Measured CPU and memory figures |
 | [SCENARIO_LOG.md](SCENARIO_LOG.md) | Every full emulator scenario pass: commit, compiler, worst peak |
 | [ENAGA_API.md](ENAGA_API.md) | The verified Enaga signatures STRATA uses |
