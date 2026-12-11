@@ -4162,3 +4162,11 @@ CENDRE on the card (needs W151's build or later).
   CLICKS 0. `____`
 - BENCH (OK twice on SETUP), 8 bars: each case's peak no higher than W149's figures (A01 68.9, AMB
   74.8, GEN 80.6) by more than a point, overruns 0. `____`
+
+**W153. SLAP tails that end together (5 min, headphones).** A cl6x build of this branch on Enaga
+0.6.0 firmware, the default beat.
+- MIXER, RIGHT seven times to `SLAP`. For tracks 1 to 4 (lower pads 1-4 to select): push A, `T1
+  SLAP 48` and so on. Let it play a bar, then STOP: the four tails ring out and stop with no click
+  or dropout as each ends; SETUP's CLICKS unchanged. `____`
+- PLAY again at once: each track's first echo comes from silence, with nothing of the old tails.
+  `____`

@@ -530,7 +530,10 @@ void InsertChain::run_slap(float *mono, int frames) {
     if (slap_delay_ == slap_delay_target_) {
         // Settled, which is nearly always: a plain block read at the whole delay.
         slap_line_.read(uint32_t(slap_delay_target_), slap_taps_, frames);
-        if (slap_fresh_ < int(slap_line_.capacity())) {
+        // Every tap of the block is fresh once the frames written since the line was let go
+        // pass the delay (strata_slap_fresh's test at the block's first frame): from there the
+        // mask is skipped, not run on until the whole line is written through.
+        if (slap_fresh_ <= int(slap_delay_target_)) {
             strata_slap_fresh(slap_taps_, nullptr, int(slap_delay_target_), slap_fresh_, frames);
         }
     } else {
