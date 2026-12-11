@@ -6,6 +6,11 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Changed
+
+- **Stereo filters cost less.** A wide track's insert filter and the drum bus's high-pass run both
+  sides in one pass. What plays is the same.
+
 ### Fixed
 
 - **A click at a section start with EVOLVE on.** A pattern switch put every evolving track back to
