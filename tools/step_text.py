@@ -75,7 +75,7 @@ def main(argv=None):
     ap.add_argument("--min", type=int, default=2, help="fewest misses over all runs to list a function")
     args = ap.parse_args(argv)
 
-    hot = {l.strip() for l in (ROOT / "tools" / "hot_text.txt").read_text().splitlines()
+    hot = {l.split("@")[0].strip() for l in (ROOT / "tools" / "hot_text.txt").read_text().splitlines()
            if l.strip() and not l.startswith("#")}
     misses, size, nice = {}, {}, {}
     for run in args.runs:
