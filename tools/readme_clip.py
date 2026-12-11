@@ -5,9 +5,10 @@
     tools/readme_clip.py render OUT GIF [FPS]           # Python with numpy and Pillow: the GIF
 
 The capture runs in WSL (tools/env.sh, after tools/build.sh); the render wherever Pillow is, and
-squeezes the GIF with ffmpeg when it finds one. CARD_DIR holds a saved project (the TECHNO
-showcase card's ENAGA/DATA/STRATA/PROJECTS/TECHNO/); the capture opens it on A01, moves to A05
-PEAK and plays it, then walks GRID, the track menu (GENERATE), a PERFORM macro, MIXER's DJ
+squeezes the GIF with ffmpeg when it finds one. CARD_DIR is a card folder holding one saved
+project, its files at the paths they take on the SD card (tools/showcases/build.sh's
+build/showcases/techno/card, as tools/showcases/runtest.sh takes it); the capture opens the
+project, turns its chain off, moves to A05 PEAK and plays it, then walks GRID, the track menu (GENERATE), a PERFORM macro, MIXER's DJ
 filter, EDIT's filter and ARPS on a timeline, one OLED frame every 50 ms. It starts and ends on
 GRID, so it loops.
 Keys and encoders only: the emulator has no pads.
@@ -104,23 +105,39 @@ def capture(stage, card, out):
         print(f"{st['n']:4d} {st['n'] / FPS:5.1f}s {name}  ({time.time() - wall:.0f} s wall)", flush=True)
 
     # --- set up, not filmed: TECHNO on A05 PEAK, EDIT on FLTR, GRID on the hat track ----------
-    go(320 * M)
+    # Boot until the app says "strata ready", then on to the scenarios' first key cycle
+    # (tools/emu_drive.py, Drive.boot): a key pressed before the app listens is lost, and the
+    # page walks below then land on the wrong screens. A fixed wait broke when boot grew.
+    def ready():
+        count = emu.word("log_count")
+        lines = cpu.read(emu.names["log_lines"], emulate.LOG_LINES * 40)
+        return any(lines[(i % emulate.LOG_LINES) * 40:][:40].split(b"\0")[0] == b"strata ready"
+                   for i in range(max(0, count - emulate.LOG_LINES), count))
+
+    while not ready():
+        if st["now"] > 1500 * M:
+            sys.exit("the app never said strata ready in 1500 M cycles")
+        go(10 * M)
+    run_to(enaga_cached.first_input_cycle(st["now"]))
     tap(PROJ); go(150 * M)
     for _ in range(4):
         tap(SR)
     go(300 * M)
     tap(OK); go(100 * M); tap(OK)                      # PROJECTS: load TECHNO
-    go(2500 * M)
-    tap(PROJ); go(300 * M)
+    go(2500 * M)                                       # opened: PROJECT is on its slots
+    # The showcases open with the chain on, which would play its first entry (A01), not A05:
+    # FUNC + HOME, down to CHAIN by name (tools/menu_rows.py), RIGHT turns it off, CLR closes.
+    import menu_rows
+    chord(FUNC, HOME); go(60 * M)
+    for _ in range(menu_rows.down(str(ROOT / "app" / "ui_perfmix.hpp"), "MenuItem", "chain")):
+        tap(DN)
+    tap(RT); go(60 * M)                                # CHAIN OFF
+    tap(CLR); go(100 * M)
     for _ in range(4):
         tap(RT); go(60 * M)
     tap(OK); go(150 * M)                               # A05 PEAK
     tap(EDIT); go(150 * M)
-    for _ in range(8):
-        tap(SL)
-    tap(SR)                                            # the page index wraps: this is ARP
-    for _ in range(4):
-        tap(SL)                                        # LFO FX AMP FLTR
+    tap(SR)                                            # SRC to FLTR (EDIT starts on SRC)
     go(100 * M)
     tap(HOME); go(100 * M)
     tap(DN); tap(DN)                                    # GRID: track 3
