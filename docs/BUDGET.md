@@ -53,6 +53,34 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### Two-lane SVFs (2026-12-11, emulator, GCC-only, Enaga v0.6.0; cl6x from CI to follow)
+
+A cl6x profile of `stack` (2026-11-30) has `strata_svf_inplace` at 5.6% of samples and
+`va_back_lp12`/`lp24` at 7.1%. Every SVF loop there is bound by its own state recurrence (ii 20-21:
+each sample waits on the last one's state) with most of the C674x's eight units idle, so two
+independent filters in one loop should cost about what one does. `strata_svf_pair_inplace`
+(dsp/filterloops.ti.c) runs two in one loop, each lane its own state and coefficients; the
+stereo insert chain (`InsertChain::process_pair`: 12 dB through it, 24 dB through the existing
+`strata_svf_cascade_stereo_inplace`) and the drum bus's rumble high-pass take it. Each lane is the
+single call's arithmetic in the same order: bit-exact (test_filterloops), and the goldens do not
+move. `strata_va_back_pair` (dsp/vapairloops.ti.c) is the same for two VA voices' fused back
+halves, bit-exact against two `strata_va_back` calls (test_vapair). Nothing calls it yet: VA POLY's
+slots each walk the block alone through one shared slice buffer, and pairing them means splitting
+`VaVoice::run` into a front (oscillators into a slice) and this back half, two slots in step.
+
+| Scenario, GCC-only | main (`057ceac`) | two lanes |
+| --- | --- | --- |
+| stack, peak / mean / p99 | 84.28 / 70.07 / 75.98% | **84.21 / 70.00 / 75.92%** |
+| drumbus | 58.40% | **58.33%** |
+| grainwide | 64.67% | 64.67% |
+| samplewide | 65.60% | 65.60% |
+
+The drum bus's high-pass runs every block, so it is the 0.07 points everywhere; the chain's pair
+runs only on a wide track with the filter on, which none of these scenarios has. The 5.6% of
+`strata_svf_inplace` is mostly the mono chains (one track at a time through `Mixer::add_track`)
+and the drum voices (one filter each): those have no second lane without restructuring. The cl6x
+figures are owed from CI's Scenarios run on this branch.
+
 ### The hot list over L2's sets (2026-12-11, unit model, GCC-only, Enaga v0.6.0)
 
 L2 is four ways of 64 KiB: each 128-byte line can sit in one of 512 sets, chosen by its address

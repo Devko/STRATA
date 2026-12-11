@@ -33,6 +33,40 @@ void strata_svf_inplace(enaga_svf *s, const enaga_svf_coefficients *c, int outpu
     *s = t;
 }
 
+/* Two independent filters, lanes A and B, in one loop (filterloops.h, strata_svf_pair_inplace):
+ * each lane's step is strata_svf_inplace's, so each buffer gets the floats it would alone. */
+#define STRATA_PAIR_LOOP(OUT)                                                             \
+    STRATA_BLOCK_LOOP                                                                     \
+    for (i = 0; i < n; i++) {                                                             \
+        float o_[3], p_[3];                                                               \
+        enaga_svf_step(&ta, &ka, a[i], &o_[0], &o_[1], &o_[2]);                           \
+        enaga_svf_step(&tb, &kb, b[i], &p_[0], &p_[1], &p_[2]);                           \
+        a[i] = o_[OUT];                                                                   \
+        b[i] = p_[OUT];                                                                   \
+    }
+
+void strata_svf_pair_inplace(enaga_svf *sa, const enaga_svf_coefficients *ca, float *restrict a,
+                             enaga_svf *sb, const enaga_svf_coefficients *cb, float *restrict b,
+                             int output, int n) {
+    if (n <= 0) return;
+    const enaga_svf_coefficients ka = *ca, kb = *cb;
+    enaga_svf ta = *sa, tb = *sb;
+    int i;
+    switch (output) {
+    case ENAGA_SVF_LOW:
+        STRATA_PAIR_LOOP(0)
+        break;
+    case ENAGA_SVF_BAND:
+        STRATA_PAIR_LOOP(1)
+        break;
+    default:
+        STRATA_PAIR_LOOP(2)
+        break;
+    }
+    *sa = ta;
+    *sb = tb;
+}
+
 /* One sample of a two-stage cascade giving output OUT (0 low, 1 band, 2 high): Enaga's
  * enaga_svf_cascade body. */
 #define STRATA_CASCADE_STEP(T1, K1, T2, K2, OUT, X, Y)                                    \

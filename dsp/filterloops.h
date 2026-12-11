@@ -33,6 +33,14 @@ extern "C" {
 void strata_svf_inplace(enaga_svf *s, const enaga_svf_coefficients *c, int output, float *buf,
                         int n);
 
+/* Two independent filters in one loop, lane A on `a` and lane B on `b`, each with its own state
+ * and coefficients and both giving `output`: the same as strata_svf_inplace(sa, ca, output, a, n)
+ * and then strata_svf_inplace(sb, cb, output, b, n), bit for bit. `a` and `b` must not overlap.
+ * For a stereo pair's two sides, or any two filters on independent signals. */
+void strata_svf_pair_inplace(enaga_svf *sa, const enaga_svf_coefficients *ca, float *a,
+                             enaga_svf *sb, const enaga_svf_coefficients *cb, float *b,
+                             int output, int n);
+
 /* enaga_svf_cascade(s1, c1, s2, c2, output, buf, buf, n), in place. */
 void strata_svf_cascade_inplace(enaga_svf *s1, const enaga_svf_coefficients *c1, enaga_svf *s2,
                                 const enaga_svf_coefficients *c2, int output, float *buf, int n);

@@ -113,6 +113,32 @@ TEST(filterloops_the_stereo_cascade_is_two_enaga_cascades) {
     }
 }
 
+TEST(filterloops_the_svf_pair_is_two_in_place_svfs) {
+    // Two lanes with their own coefficients and states, as a stereo pair or two voices have.
+    for (int output = 0; output < 3; output++) {
+        for (float g : kG) {
+            for (float k : kK) {
+                const enaga_svf_coefficients ca = coefficients(g, k), cb = coefficients(0.7f * g, 0.5f);
+                enaga_svf oa{0.1f, -0.2f}, ob{-0.3f, 0.05f}, ta{0.1f, -0.2f}, tb{-0.3f, 0.05f};
+                for (int n : kLengths) {    // state carries from one length into the next
+                    float a[kMax], b[kMax], a2[kMax], b2[kMax];
+                    signal(a, n, 0x313u + uint32_t(n));
+                    signal(b, n, 0x977u + uint32_t(n));
+                    std::memcpy(a2, a, sizeof a);
+                    std::memcpy(b2, b, sizeof b);
+                    strata_svf_inplace(&ta, &ca, output, a, n);
+                    strata_svf_inplace(&tb, &cb, output, b, n);
+                    strata_svf_pair_inplace(&oa, &ca, a2, &ob, &cb, b2, output, n);
+                    CHECK(same(a, a2, n));
+                    CHECK(same(b, b2, n));
+                    CHECK(same_svf(oa, ta));
+                    CHECK(same_svf(ob, tb));
+                }
+            }
+        }
+    }
+}
+
 TEST(filterloops_the_in_place_one_pole_and_biquad_are_bit_exact_against_enaga) {
     const float poles[] = {0.005f, 0.05f, 0.9f};
     for (float a : poles) {

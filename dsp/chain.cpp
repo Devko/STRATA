@@ -588,14 +588,15 @@ void InsertChain::process_pair(float *left, float *right, int frames, const Chai
         strata_chain_dc_block(right, frames, kDcPole, dc_r_);
     }
     if (mode_ != FilterMode::off) {
+        // Both sides in one loop: two independent recurrences side by side, which is what
+        // fills this core's units (filterloops.h). Bit-identical to one side and then the other.
         if (filter_24_) {
-            strata_svf_cascade_inplace(&svf_a_.state_, &coefficients_, &svf_b_.state_,
-                                       &coefficients_, svf_output_, left, frames);
-            strata_svf_cascade_inplace(&svf_r_a_.state_, &coefficients_, &svf_r_b_.state_,
-                                       &coefficients_, svf_output_, right, frames);
+            strata_svf_cascade_stereo_inplace(&svf_a_.state_, &svf_b_.state_, &svf_r_a_.state_,
+                                              &svf_r_b_.state_, &coefficients_, &coefficients_,
+                                              svf_output_, left, right, frames);
         } else {
-            strata_svf_inplace(&svf_a_.state_, &coefficients_, svf_output_, left, frames);
-            strata_svf_inplace(&svf_r_a_.state_, &coefficients_, svf_output_, right, frames);
+            strata_svf_pair_inplace(&svf_a_.state_, &coefficients_, left, &svf_r_a_.state_,
+                                    &coefficients_, right, svf_output_, frames);
         }
     }
     if (lofi_on_) {
