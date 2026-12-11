@@ -221,13 +221,14 @@ def run(args):
         for cycle, line in list(events):
             if line == "EVOLVE TURN":
                 marks.append((f"turn@{cycle // M}M", cycle - 6 * M))
+    layout = up.layout_counts(emu)
     emu.cpu.cache_model(False)
     # The rows' functions, read now: the next build overwrites app_elf (tools/step_text.py).
     import step_text
     symbols = step_text.nm_symbols(emu.app_elf) if state.get("rows") else []
     return dict(records=records, events=events, stretches=stretches, marks=marks, gcc_only=gcc_only,
                 plan=args.plan, rows=state.get("rows", []), app_elf=str(emu.app_elf),
-                firmware_elf=str(emu.firmware["elf"]), symbols=symbols)
+                firmware_elf=str(emu.firmware["elf"]), symbols=symbols, **layout)
 
 
 def figures(saved, p, loop_ratio):

@@ -206,6 +206,21 @@ def fit(runs, units, p, loop_ratio):
     return best[1:]
 
 
+LAYOUT_COUNTS = ("fetches", "l1p_misses", "l2_code_misses", "l2_load_misses", "l2_store_misses")
+
+
+def layout_counts(emu):
+    """What tools/hot_text.py --balance reads from a run, taken at its end while the link map is still
+    this build's: every address's LAYOUT_COUNTS over the run, per context (0 the main loop, 1 the audio
+    blocks), and the build's placed .text sections."""
+    import hot_text
+    whole = {ctx: {r["pc"]: tuple(r[k] for k in LAYOUT_COUNTS) for r in emu.cpu.cache_rows(ctx)
+                   if any(r[k] for k in LAYOUT_COUNTS)} for ctx in (0, 1)}
+    link_map = Path(emu.app_elf).with_name("app.map")
+    placed = hot_text.placed_text(link_map.read_text()) if link_map.exists() else []
+    return dict(whole=whole, placed=placed)
+
+
 def run(args):
     """BENCH in the patched emulator, every audio block's counts recorded: {records, events, ...}, or a
     SKIP reason when the emulator has no unit model."""
@@ -295,7 +310,7 @@ def run(args):
         go(SLICE)
     if "BENCH DONE" not in log:
         sys.exit(f"FAIL BENCH did not finish: {log[-8:]}")
-    return dict(records=records, events=events, bars=args.bars, gcc_only=gcc_only)
+    return dict(records=records, events=events, bars=args.bars, gcc_only=gcc_only, **layout_counts(emu))
 
 
 def table(saved, figures, p, loop_ratio, unit):
