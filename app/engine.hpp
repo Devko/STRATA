@@ -249,7 +249,11 @@ public:
     AutoFill auto_fill() const { return auto_fill_; }
     // EVOLVE (core/evolve.hpp): a track's period index (0 OFF) and the shared settings.
     uint8_t evolve_period(int track) const {
-        return track >= 0 && track < kTracks ? evolve_[track].period : uint8_t(0);
+        if (track < 0 || track >= kTracks) return 0;
+        // A track still waiting on a switch's bookkeeping (evolve_switch_step) has its period kept
+        // there.
+        return (evolve_switch_pending_ >> track & 1u) != 0 ? evolve_switch_period_[track]
+                                                           : evolve_[track].period;
     }
     // GEN's TYPE on a track (core/generate.hpp): the user's choice, or the machine's while none
     // is chosen. For the track menu's row; GEN reads the same thing.
@@ -1179,6 +1183,20 @@ private:
     void evolve_stop_all();          // a replaced pattern: HOME is gone
     void evolve_to_settings();       // the project's saved copy, after every change
     void evolve_from_settings();     // a load: EVOLVE as the file says
+    // A pattern switch's EVOLVE bookkeeping, one track a block after it: the pattern left goes
+    // back to HOME (ORBIT) and the pattern arriving becomes HOME. Done in the switch's own block,
+    // eight tracks of it took a section start in CENDRE past the unit's budget (docs/BUDGET.md,
+    // "A pattern switch's EVOLVE bookkeeping"). Until its turn a track's EVOLVE is paused (period
+    // 0, its period kept here); evolve_switch_settle finishes every track at once, before anything
+    // that reads or changes EVOLVE.
+    uint8_t evolve_switch_pending_ = 0;              // tracks still to do
+    uint8_t evolve_switch_orbit_ = 0;                // and of them, those whose pattern goes HOME
+    uint8_t evolve_switch_period_[kTracks] = {};
+    uint8_t evolve_switch_bank_ = 0;                 // the pattern left
+    uint8_t evolve_switch_slot_ = 0;
+    void evolve_switch_track(int track);
+    void evolve_switch_step();       // once a block: the next track waiting
+    void evolve_switch_settle();     // every track waiting, now
 
     // Bars since the transport started, for auto-fill. Counted rather than divided: a bar is 384
     // ticks at 96 PPQN and this chip has no integer divide (core/scheduler.cpp says the same
