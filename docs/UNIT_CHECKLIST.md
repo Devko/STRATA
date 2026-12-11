@@ -4163,13 +4163,6 @@ CENDRE on the card (needs W151's build or later).
 - BENCH (OK twice on SETUP), 8 bars: each case's peak no higher than W149's figures (A01 68.9, AMB
   74.8, GEN 80.6) by more than a point, overruns 0. `____`
 
-**W153. The hot list over L2's sets (10 min).** A cl6x build of this branch on Enaga 0.6.0 firmware.
-- BENCH (OK twice on SETUP), 8 bars: each case's mean lower than W152's reading of the same case,
-  or W149's (A01, AMB, GEN) where W152 has none, and no peak higher by more than a point; overruns
-  0. `BENCH.TXT` into the thread. `____`
-- CENDRE from the top to bar 25 (0:48), SETUP's CLICKS in view: CLICKS stays at 0. `____`
-- The factory project: PLAY A01, queue A02 to A05 in turn (PROJECT + STEP): no click at a switch,
-  CLICKS 0. `____`
 **W153. SLAP tails that end together (5 min, headphones).** A cl6x build of this branch on Enaga
 0.6.0 firmware, the default beat.
 - MIXER, RIGHT seven times to `SLAP`. For tracks 1 to 4 (lower pads 1-4 to select): push A, `T1
@@ -4177,3 +4170,11 @@ CENDRE on the card (needs W151's build or later).
   or dropout as each ends; SETUP's CLICKS unchanged. `____`
 - PLAY again at once: each track's first echo comes from silence, with nothing of the old tails.
   `____`
+
+**W154. The hot list over L2's sets (10 min).** A cl6x build of this branch on Enaga 0.6.0 firmware.
+- BENCH (OK twice on SETUP), 8 bars: each case's mean lower than W152's reading of the same case,
+  or W149's (A01, AMB, GEN) where W152 has none, and no peak higher by more than a point; overruns
+  0. `BENCH.TXT` into the thread. `____`
+- CENDRE from the top to bar 25 (0:48), SETUP's CLICKS in view: CLICKS stays at 0. `____`
+- The factory project: PLAY A01, queue A02 to A05 in turn (PROJECT + STEP): no click at a switch,
+  CLICKS 0. `____`
