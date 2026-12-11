@@ -203,6 +203,11 @@ public:
                                           (slap_allocated_ ? slap_line_.capacity() : 0u));
     }
     float slap_delay() const { return slap_delay_; }
+    // The frames written since SLAP's line was let go, and the line itself, for the tests: a
+    // tail that ends leaves the line as it was (tests/test_chain.cpp).
+    int slap_fresh() const { return slap_fresh_; }
+    const float *slap_line() const { return slap_line_.state_.buffer; }
+    uint32_t slap_line_frames() const { return slap_line_.capacity(); }
 
     // The three-letter encoder label for one of the 16 slots; "---" for the ones a machine owns.
     static const char *param_name(int index);
