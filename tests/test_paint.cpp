@@ -172,7 +172,8 @@ TEST(paint_a_steep_line_lights_every_row_once_and_either_direction_is_the_same) 
 
 namespace {
 
-// The line as it was drawn before its slope was divided in 32 bits: every line must be the same.
+// The line as it was drawn before its slope was divided in 32 bits (one 64-bit divide a line,
+// every major-axis pixel walked, on the screen or not): every line must be the same.
 void reference_line(uint8_t *px, int x0, int y0, int x1, int y1, int grey) {
     grey = grey < 0 ? 0 : (grey > 15 ? 15 : grey);
     int ax0 = x0 * 16, ay0 = y0 * 16, ax1 = x1 * 16, ay1 = y1 * 16;
@@ -224,6 +225,42 @@ TEST(paint_a_line_is_the_same_with_its_slope_divided_in_32_bits) {
         for (int i = 0; i < kWidth * kHeight; i++) differ += want[i] != g_px[i];
         CHECK_EQ(differ, 0);
         CHECK(guards_clean());
+    }
+}
+
+// Long lines, both spans past 128 pixels, where the slope is found without a 64-bit divide; the
+// slope's 32-bit edge (a minor span of 128 pixels, dy = 32768 in Q8, either side and either
+// sign); and the widest the polylines can draw (int16 Q4, 2047 pixels past the screen).
+TEST(paint_a_long_line_is_the_same_without_a_64_bit_divide) {
+    static uint8_t want[kWidth * kHeight];
+    const auto same = [](int x0, int y0, int x1, int y1) {
+        wipe();
+        for (int i = 0; i < kWidth * kHeight; i++) want[i] = 0;
+        reference_line(want, x0, y0, x1, y1, 11);
+        line(g_px, x0, y0, x1, y1, 11);
+        int differ = 0;
+        for (int i = 0; i < kWidth * kHeight; i++) differ += want[i] != g_px[i];
+        CHECK_EQ(differ, 0);
+        CHECK(guards_clean());
+    };
+    for (int d = -3; d <= 3; d++) {
+        for (int run = 2040; run <= 2100; run += 7) {          // Q4: 127.5 to 131 pixels
+            const int minor = 2048 + d;                          // dy = 32768 + 16 d in Q8
+            same(0, 0, run, minor);
+            same(run, 0, 0, minor);
+            same(0, minor, run, 0);
+            same(minor, 0, 0, run);
+            same(-run / 2, 9, run / 2, 9 + minor);
+        }
+    }
+    uint32_t seed = 777;
+    const auto next = [&seed](int lo, int hi) {
+        seed = seed * 1664525u + 1013904223u;
+        return lo + int((seed >> 8) % uint32_t(hi - lo + 1));
+    };
+    for (int n = 0; n < 6000; n++) {
+        const int span = n % 3 == 0 ? 32767 : (n % 3 == 1 ? 8000 : 4100);
+        same(next(-span, span), next(-span, span), next(-span, span), next(-span, span));
     }
 }
 

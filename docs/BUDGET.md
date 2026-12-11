@@ -53,6 +53,41 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### The live screens' cost to the audio side, and `paint::line`'s last 64-bit divide (2026-12-11, emulator and the unit model, GCC-only, Enaga v0.6.0)
+
+**`paint::line`.** A GCC build of `main` (057ceac) has three callers of `__c6xabi_divlli`:
+`paint::line`, on its path for a line whose minor span is 128 pixels or more (the 32-bit path
+takes every shorter one), and two on the step path, `move_ramp_start` (core/perflane.cpp) and
+`Engine::chain_entry_started` (its inlined ramp), which `tools/step_text.txt` lists. On the host
+suite 318 of 543,755 lines took the long path, nearly all of them `tests/test_paint.cpp`'s own. The
+long path now finds the slope (17 bits) by 16 shift-and-subtract steps in 32 bits, and the loop
+walks only the major-axis pixels on the screen. The pixels are the same (the test against the
+64-bit reference; every PNG of `tools/screenshots.sh` pixel for pixel). `scenario_visuals`, draw()
+a frame, before / after: PERFORM 0.60 / **0.57 ms**, MST 0.95 / 0.95, PROJECT 0.76 / 0.76, MACHINE
+0.50 / 0.50, KITS 0.12 / 0.12; peak 58.72% both. A profile's `__c6xabi_divlli` in the audio
+context is the step path's two, not the draw.
+
+**Splitting the visuals over main-loop passes: not done.** The idea was to take the analysis (the
+ring's drain, MST's FFT) out of draw() into the `update()` passes between frames, so no one main
+stretch carries the whole of it. The unit model says there is nothing to spread. The factory beat
+(A01) played one bar each on GRID, PERFORM and MIXER MST, the unit model's demo driver with those
+three stretches (1,385 blocks each):
+
+| screen | unit mean / p99 / peak | main loop a block, mean | stretches that drew | the block after a draw, mean / max | the other blocks, mean / max | main-evicted stall, after a draw / others |
+| --- | --- | --- | --- | --- | --- | --- |
+| GRID | 31.3 / 51.6 / 67.7 | 4.2 points | 42 | 40.9 / 60.2 | 31.0 / 67.7 | 11.4 / 3.2 |
+| PERFORM | 31.4 / 52.0 / 70.2 | 4.9 | 58 | 39.0 / 54.3 | 31.1 / 70.2 | 9.1 / 3.4 |
+| MST | 31.5 / 49.3 / 69.7 | 5.4 | 71 | 39.0 / 60.8 | 31.1 / 69.7 | 8.8 / 3.4 |
+
+The live screens cost the audio side 0.1-0.2 points of mean over GRID, and the block after one of
+their draws is lighter than after GRID's (39.0 against 40.9): what that block pays for is the
+canvas, `convert` and the draw's code, which every screen has. Their draws already fall into two
+main stretches more often than GRID's (58 and 71 drawing stretches a bar against 42), since the
+audio interrupt cuts a 0.6-0.95 ms draw in two. No peak is a block after a draw. Moving the
+analysis into `update()` would make passes that are light now (#366) fetch the FFT's code and
+2 KiB of work and the 4 KiB history, which is what pushes the audio path's lines out. The screens
+stay as they are.
+
 ### Step warming (2026-12-11, unit model, GCC-only, Enaga v0.6.0)
 
 With the EVOLVE bookkeeping spread out (next section), CENDRE's section start at bar 9 still read
