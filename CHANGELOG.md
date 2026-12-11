@@ -6,6 +6,11 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Changed
+
+- SLAP's restart after a tail is cheaper: the reads that skip the let-go line's old echoes stop once
+  the echo time has been written again, not after the whole 0.66 s line. The sound is the same.
+
 ### Fixed
 
 - **A click at a section start with EVOLVE on.** A pattern switch put every evolving track back to
