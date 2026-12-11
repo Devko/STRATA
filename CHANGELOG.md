@@ -22,6 +22,11 @@ the project file format or the controls.
   is read into the unit's cache over the blocks before the bar, for the machines the project
   uses, instead of all coming from memory in that one block. What plays is the same.
 
+### Changed
+
+- **The live screens draw a long line with no 64-bit divide**, and walk only the part of it on
+  the screen. The pixels are the same; PERFORM draws in 0.57 ms where it took 0.60 (emulator).
+
 ## [0.9.1] - 2026-12-10
 
 STRATA 0.9.1 on the same **Enaga 0.6.0** (#366 to #369): the clicks 0.9.0 made on the unit are
