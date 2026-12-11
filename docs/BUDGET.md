@@ -2415,7 +2415,7 @@ mixer only got cheaper, and the worst case above stands.
 
 No emulator scenario: every gesture is push VALUE held with another key, and the emulator's
 `--key` only taps (as for the tape stop). To measure on the unit: **U11** in
-`docs/UNIT_CHECKLIST.md` 13o (MAX with BUILD and a playing loop on A01, both compilers if the
+`docs/archive/UNIT_CHECKLIST_2026-11-22.md` 13o (MAX with BUILD and a playing loop on A01, both compilers if the
 GCC card is built).
 
 ### The sends' ambient modes: LONG delay and HALL reverb (2026-11-22, host only)
@@ -2549,7 +2549,7 @@ asserts the sinc column):
 | Same on the unit, estimated | about 0.4 s for 30 s stereo, 12 ms a slice (cl6x); GCC-only perhaps 3-4x | 372 MHz |
 | Card read of that file, for comparison | 1.4 s at 7,600 KiB/s | measured earlier |
 
-No emulator scenario loads a 44.1 kHz file, so the unit figure is docs/UNIT_CHECKLIST.md 13b's
+No emulator scenario loads a 44.1 kHz file, so the unit figure is docs/archive/UNIT_CHECKLIST_2026-11-22.md 13b's
 44.1 kHz line. The audio-block load is untouched; all scenarios were re-run on this change.
 
 ### Optimization review (2026-11-22, host only)
