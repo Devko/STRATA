@@ -6,7 +6,7 @@ the project file format or the controls.
 
 ## [Unreleased]
 
-## [0.10.0] - {{RELEASE_DATE}}
+## [0.10.0] - 2026-12-11
 
 STRATA 0.10.0 on the same **Enaga 0.6.0** (#372 to #379): less load on the unit, and the clicks
 at section starts and on a bar's first step gone. Updating from 0.9.x is the app alone. Release
@@ -20,7 +20,7 @@ notes: [docs/release/v0.10.0.md](docs/release/v0.10.0.md).
 
 ### Known limits
 
-- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} The walkthrough items for this
+- Tested on one SmplTrek, with the cl6x build. Not yet measured on the unit itself: under STRATA's unit model, BENCH's five cases peak at 53-85% with means of 27-41%, and the factory demo has no block over 90%. The walkthrough items for this
   release (W151-W154) have not been ticked on the unit yet.
 
 ### Changed
