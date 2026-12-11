@@ -160,7 +160,7 @@ jobs:
 
       - name: Install valgrind
         if: steps.changes.outputs.code == 'true'
-        run: sudo apt-get install -y --no-install-recommends valgrind
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends valgrind
 
       - name: No function over 2 L2 misses a frame
         if: steps.changes.outputs.code == 'true'
