@@ -138,7 +138,11 @@ any machine. The factory kit:
   REC starts the take on the first sound), or **bounce** one track to a file or another track
 - **JAM REC:** the finished master to a WAV on the card for as long as the set runs (up to
   3 h 51 min), started and stopped from the FUNC menu or with FUNC+REC twice; **STEMS:** every
-  track and the send returns to the card in one pass, for mixing on a computer
+  track and the send returns to the card in one pass, for mixing on a computer; **USB OUT 1-8:**
+  each track on its own USB output while a computer records the unit's Multitrack device
+- **The PERF lane:** timed moves stored with the project (an effect riding up, ENERGY climbing
+  into the drop, a fill, a beat repeat, LIVE RND, a mute state), played by the chain on their
+  steps so a song builds and drops by itself; hands take over a control until its next move
 
 ## Samples, projects and MIDI
 
@@ -150,13 +154,17 @@ any machine. The factory kit:
 - Projects with autosave, a project browser (open, save as, rename, delete, and the next song
   queued to follow the one playing), a kit library shared by all projects, and SAVE AS collecting
   every sample a project plays into its own folder
-- **Starter content** from the card builder: ten starter projects from techno to ambient and
-  breakbeat, a sample pack of 105 files rendered by STRATA's own machines, and a pack of kicks,
-  rumble loops and drums rendered on a PC ([KICKPACK.md](KICKPACK.md))
+- **Starter content:** ten starter projects from techno to ambient and breakbeat, built into the
+  app (ADD STARTERS), a sample pack of 105 files rendered by STRATA's own machines (from the card
+  builder, or Enaga's Apps page and ADD SAMPLES), and a pack of kicks, rumble loops and drums
+  rendered on a PC ([KICKPACK.md](KICKPACK.md))
 - MIDI out per track; MIDI in for notes, CCs and program changes; follows the unit's clock
   (internal, MIDI clock or SYNC IN) and a MIDI song position; PROG CHG OUT sends each pattern
   change as a program change, so a second unit follows
 - **Help on every screen:** hold FUNC for what the knobs and keys do where you are
+- **Load you can read:** the DSP load on the top line, MAX and CLICKS (blocks heard as a click)
+  on SETUP, and **BENCH**, which plays five fixed cases from the factory demo and writes their
+  peak, mean and clicks to `BENCH.TXT`, for a figure that compares from one card to the next
 - **A screen that shows the music:** bar.beat and a progress line on every screen, a strip of
   what is off rest, a master meter, the sample and its playheads under SAMPLE's and GRAIN's knobs,
   the envelopes their knobs shape, and every lock drawn against the kit value

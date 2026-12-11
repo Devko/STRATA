@@ -9,7 +9,7 @@
 | [MANUAL.md](MANUAL.md) | The user manual: concepts, a first-beat tutorial, the machines, performing, troubleshooting |
 | [CHEATSHEET.md](CHEATSHEET.md) | Every gesture, screen and abbreviation, for playing it |
 | [FEATURES.md](FEATURES.md) | Every feature with its status: since when, checked on the unit or not, known limits |
-| [../CHANGELOG.md](../CHANGELOG.md) | What each release added, and its known limits; release notes in [release/](release/) |
+| [../CHANGELOG.md](../CHANGELOG.md) | What each release added, and its known limits; each release's notes are on its [GitHub release page](https://github.com/Devko/STRATA/releases) |
 | [UNIT_CHECKLIST.md](UNIT_CHECKLIST.md) | The hardware walkthrough, and everything that needs real hardware to check |
 
 ## For contributors
@@ -31,4 +31,4 @@
 | [KICKPACK.md](KICKPACK.md) | The offline kick and drum pack for SAMPLE: card layout, rendering, how it was tuned |
 | [MUTATION.md](MUTATION.md) | Mutation testing of the test suite |
 | [release/RELEASING.md](release/RELEASING.md) | How a release zip is made and published |
-| [archive/](archive/) | Retired material kept for the record: the platform review the spec was corrected against ([REVIEW.md](archive/REVIEW.md), whose decisions still stand), BUDGET's milestone measurements, the 2026-11-22 controls tour and the v0.1.0 release steps |
+| [archive/](archive/) | Retired material kept for the record and for the code comments that cite it: the platform review the spec was corrected against ([REVIEW.md](archive/REVIEW.md), whose decisions still stand), the milestones and the v0.5.0 release-candidate plan ([PLAN_MILESTONES.md](archive/PLAN_MILESTONES.md)), BUDGET's milestone and superseded measurements ([BUDGET_MILESTONES.md](archive/BUDGET_MILESTONES.md)), and the first full unit walkthrough with its reference list ([UNIT_CHECKLIST_2026-11-22.md](archive/UNIT_CHECKLIST_2026-11-22.md)) |
