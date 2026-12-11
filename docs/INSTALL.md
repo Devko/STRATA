@@ -96,7 +96,7 @@ STRATA built for an older Enaga (`APP ABI MISMATCH`), and the reverse.
 
 | STRATA | Enaga firmware |
 | --- | --- |
-| v0.9.1 (the current release), v0.9.0, and a build from `main` | [v0.6.0](https://github.com/seawaffle/enaga/releases/tag/v0.6.0) |
+| v0.10.0 (the current release), v0.9.1, v0.9.0, and a build from `main` | [v0.6.0](https://github.com/seawaffle/enaga/releases/tag/v0.6.0) |
 | v0.8.0 | [v0.5.0](https://github.com/seawaffle/enaga/releases/tag/v0.5.0) |
 | v0.7.1, v0.7.0, v0.6.0, v0.5.0 (the release candidate for 1.0) | [v0.4.0](https://github.com/seawaffle/enaga/releases/tag/v0.4.0) |
 | v0.4.0 | [v0.3.0](https://github.com/seawaffle/enaga/releases/tag/v0.3.0) |
@@ -158,9 +158,10 @@ The [user manual](MANUAL.md) starts with a first-beat tutorial, and the
 
 ## Updating
 
-- **From STRATA 0.9.0 to 0.9.1:** the app alone (step 2); Enaga 0.6.0 stays. Nothing in the
-  files changed: projects open in both, and going back is copying 0.9.0's `APP.ENA` back.
-- **From STRATA 0.8.0 or earlier to 0.9.0 or 0.9.1:** the Enaga version changes (to 0.6.0), so do step 1,
+- **From STRATA 0.9.0 or 0.9.1 to 0.10.0:** the app alone (step 2); Enaga 0.6.0 stays. Nothing
+  in the files changed: projects open in all three, and going back is copying the older
+  `APP.ENA` back.
+- **From STRATA 0.8.0 or earlier to 0.9.0, 0.9.1 or 0.10.0:** the Enaga version changes (to 0.6.0), so do step 1,
   then step 2. Projects open; KICK's knock and the master's loudness are moved on load to stay
   where they were, while HALL, the delay, the chorus, CMP, DRV and SAT sound different by design.
   A project saved by 0.9.0 opens in 0.8.0 with half its knock, a quieter master and without the
