@@ -10,8 +10,13 @@ way tools/unit_predict.py does:
     demo    A01 on GRID, then A02 to A05 queued in turn (PROJECT + STEP), each switch and a bar
             of the pattern after it; A05 on PERFORM, MIXER and EDIT; HOME, STOP, PLAY.
     evolve  A05 with EVOLVE 1 LOOP on all eight tracks, four bars.
+    song    a project folder's *.BIN (--project DIR) opened at start as DEFAULT, PLAY once it has
+            loaded and built its WAVE tables, then --bars bars (--bar-cycles a bar: 744 M is 120
+            BPM), a stretch each; --rows-at BAR keeps the misses by address over the two blocks
+            around that bar's start (9 = bar 9's first step), for a profile by function.
 
     tools/unit_predict.sh --demo [--plan evolve] [--json F] [--summary F] [--label L] [--save F]
+    tools/unit_predict.sh --demo --plan song --project DIR [--bars N] [--rows-at BAR] --save F
     python3 -B tools/unit_demo.py --load F.pickle [--penalty l2_line=245]
 
 Per stretch: the predicted unit mean, p99, peak and the blocks over 90 and over 100 (an overrun on
@@ -57,7 +62,15 @@ def run(args):
     stage = Path(os.environ.get("ENAGA_BUILD", Path.home() / "strata-build")) / "stage" / "STRATA"
     if not stage.is_dir():
         sys.exit(f"error: no staged build at {stage}: run tools/build.sh (tools/unit_predict.sh does)")
-    emu = emulate.Emulation(stage, card_mib=8)
+    card_files = None
+    if args.plan == "song":
+        import card
+        folder = Path(args.project)
+        items = [f"/ENAGA/DATA/STRATA/PROJECTS/DEFAULT/{f.name}={f}" for f in sorted(folder.glob("*.BIN"))]
+        if not items:
+            sys.exit(f"error: no *.BIN in {folder}")
+        card_files = card.file_args(items)
+    emu = emulate.Emulation(stage, card_mib=8, card_files=card_files)
     if not hasattr(emu.cpu, "cache_context"):
         return "this emulator's cache model has no L1P or contexts (tools/fetch_emulator.sh --unit-model)"
     nm = paths.tool("nm")
@@ -135,7 +148,38 @@ def run(args):
     for a, b in ranges:
         emu.cpu.cache_code_class(a, b)
     state["model"] = True
-    if args.plan == "demo":
+    if args.plan == "song":
+        while "loaded" not in log and state["done"] < 3000 * M:    # the project opens at start
+            go(up.SLICE)
+        go(1000 * M)                                     # and builds its WAVE tables
+        press("PLAY", lambda: tap(PLAY, hold=12 * M, after=0))
+        bar = int(args.bar_cycles)
+        play_at = now() - 12 * M
+        want = sorted(float(x) for x in args.rows_at)
+        rows_out = []
+        def snap():
+            return {r["pc"]: r for r in emu.cpu.cache_rows(1)}
+        for b in range(args.bars):
+            end = play_at + (b + 1) * bar
+            for at in want:
+                c0 = play_at + int((at - 1) * bar) - up.BUDGET // 2
+                if now() <= c0 < end:
+                    stretch(f"bar {b + 1}", c0 - now())
+                    before = snap()
+                    stretch(f"bar {b + 1}", 2 * up.BUDGET)
+                    after = snap()
+                    diff = {}
+                    for pc, r in after.items():
+                        q = before.get(pc)
+                        d = {k: r[k] - (q[k] if q else 0) for k in ("l2_code_misses", "l1p_misses", "fetches",
+                                                                     "l2_load_misses", "l2_store_misses")}
+                        if any(d.values()):
+                            diff[pc] = d
+                    rows_out.append((at, diff))
+            if now() < end:
+                stretch(f"bar {b + 1}", end - now())
+        state["rows"] = rows_out
+    elif args.plan == "demo":
         press("PLAY", lambda: tap(PLAY))
         go(100 * M)
         stretch("A01 GRID", 2 * BAR)
@@ -179,7 +223,8 @@ def run(args):
                 marks.append((f"turn@{cycle // M}M", cycle - 6 * M))
     emu.cpu.cache_model(False)
     return dict(records=records, events=events, stretches=stretches, marks=marks, gcc_only=gcc_only,
-                plan=args.plan)
+                plan=args.plan, rows=state.get("rows", []), app_elf=str(emu.app_elf),
+                firmware_elf=str(emu.firmware["elf"]))
 
 
 def figures(saved, p, loop_ratio):
@@ -210,7 +255,8 @@ def figures(saved, p, loop_ratio):
 
 def report(saved, f, p, loop_ratio, args):
     build = f"GCC build, cl6x code at 1/{loop_ratio}" if saved["gcc_only"] else "cl6x build"
-    print(f"the factory demo ({saved['plan']}) under the unit model, {build}; L2 penalty {p['l2_line']:g}")
+    what = "a song" if saved["plan"] == "song" else f"the factory demo ({saved['plan']})"
+    print(f"{what} under the unit model, {build}; L2 penalty {p['l2_line']:g}")
     for name, r in f["stretches"].items():
         print(f"  {name:18} blocks {r['blocks']:5}  unit mean {r['mean']:5.1f} p99 {r['p99']:5.1f} "
               f"peak {r['peak']:6.1f}  >90 {r['over90']:3} >100 {r['over100']:3} | emulator mean "
@@ -240,7 +286,12 @@ def report(saved, f, p, loop_ratio, args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--plan", choices=["demo", "evolve"], default="demo")
+    ap.add_argument("--plan", choices=["demo", "evolve", "song"], default="demo")
+    ap.add_argument("--project", metavar="DIR", help="song: a project folder's *.BIN, opened at start")
+    ap.add_argument("--bars", type=int, default=4, help="song: bars to play")
+    ap.add_argument("--rows-at", action="append", default=[], metavar="BAR",
+                    help="song: per-address misses over the blocks around this bar position (9 = bar 9's start)")
+    ap.add_argument("--bar-cycles", type=float, default=744e6, help="song: cycles a bar (120 BPM: 744 M)")
     ap.add_argument("--loop-ratio", type=float, default=up.LOOP_RATIO,
                     help="cl6x's speed-up on its loops, for a GCC build (default %(default)s)")
     ap.add_argument("--penalty", action="append", default=[], metavar="NAME=CYCLES",
@@ -251,6 +302,8 @@ def main():
     ap.add_argument("--summary", metavar="FILE", help="append a Markdown table (CI: $GITHUB_STEP_SUMMARY)")
     ap.add_argument("--label", default="", help="a word for the summary's heading")
     args = ap.parse_args()
+    if args.plan == "song" and not args.project and not args.load:
+        ap.error("--plan song needs --project DIR")
     p = dict(up.PENALTY)
     for item in args.penalty:
         name, _, value = item.partition("=")
