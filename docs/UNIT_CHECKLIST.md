@@ -4153,3 +4153,12 @@ firmware, CENDRE (or any chained project with EVOLVE on several tracks) on the c
   and its pattern keeps turning a pass later. `____`
 - A pattern switch by hand (PROJECT + STEP) with EVOLVE on all eight tracks of A05, then straight
   back: each pattern comes back to its HOME. `____`
+
+**W152. Step warming at bar starts (10 min).** A cl6x build of this branch on Enaga 0.6.0 firmware,
+CENDRE on the card (needs W151's build or later).
+- PLAY from the top and let it run to bar 25 (0:48), SETUP's CLICKS in view: CLICKS stays at 0 at
+  each section start (0:16, 0:32) and at every bar. `____`
+- The factory project: PLAY A01, queue A02 to A05 in turn (PROJECT + STEP): no click at a switch,
+  CLICKS 0. `____`
+- BENCH (OK twice on SETUP), 8 bars: each case's peak no higher than W149's figures (A01 68.9, AMB
+  74.8, GEN 80.6) by more than a point, overruns 0. `____`
