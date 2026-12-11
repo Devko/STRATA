@@ -4170,3 +4170,10 @@ CENDRE on the card (needs W151's build or later).
 - CENDRE from the top to bar 25 (0:48), SETUP's CLICKS in view: CLICKS stays at 0. `____`
 - The factory project: PLAY A01, queue A02 to A05 in turn (PROJECT + STEP): no click at a switch,
   CLICKS 0. `____`
+**W153. SLAP tails that end together (5 min, headphones).** A cl6x build of this branch on Enaga
+0.6.0 firmware, the default beat.
+- MIXER, RIGHT seven times to `SLAP`. For tracks 1 to 4 (lower pads 1-4 to select): push A, `T1
+  SLAP 48` and so on. Let it play a bar, then STOP: the four tails ring out and stop with no click
+  or dropout as each ends; SETUP's CLICKS unchanged. `____`
+- PLAY again at once: each track's first echo comes from silence, with nothing of the old tails.
+  `____`

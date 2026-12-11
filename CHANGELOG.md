@@ -11,6 +11,8 @@ the project file format or the controls.
 - **Less load on the unit, about 1 to 4 points.** The code an audio block runs is laid out so that
   it spreads evenly over the unit's cache instead of piling up in a few places, where parts of it
   pushed each other out in every block. What plays is the same.
+- SLAP's restart after a tail is cheaper: the reads that skip the let-go line's old echoes stop once
+  the echo time has been written again, not after the whole 0.66 s line. The sound is the same.
 
 ### Fixed
 
