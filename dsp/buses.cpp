@@ -1217,8 +1217,10 @@ float Mixer::inv_frames_for(int n) {
 
 void Mixer::drum_bus(int n) {
     // The sub's rumble out first, so it does not drive the clip.
-    strata_svf_inplace(&drum_hp_l_.state_, &drum_hp_coefficients_, ed::Svf::high_pass, drum_l_, n);
-    strata_svf_inplace(&drum_hp_r_.state_, &drum_hp_coefficients_, ed::Svf::high_pass, drum_r_, n);
+    // Both sides in one loop (filterloops.h): bit-identical to the left and then the right.
+    strata_svf_pair_inplace(&drum_hp_l_.state_, &drum_hp_coefficients_, drum_l_,
+                            &drum_hp_r_.state_, &drum_hp_coefficients_, drum_r_,
+                            ed::Svf::high_pass, n);
 
     // OTT: the low band's level this block, and the lift that would bring it to the target,
     // ramped from the last block's. Loud blocks fall back fast; quiet ones rise slowly.
