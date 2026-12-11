@@ -67,7 +67,9 @@
 // dsp/valoops.ti.c for the output tail -- the soft clip, the amplitude envelope and the ramped
 // add into the bus, fused into one pass. That fusion is what this comment used to ask for; it
 // replaced three passes over the slice and two round-trips of `work` through memory, and
-// docs/BUDGET.md has what it was worth. There is no hand-written loop left in this file.
+// docs/BUDGET.md has what it was worth. There is no hand-written loop left in this file, and the
+// control step's arithmetic is `strata_va_control` in dsp/vacontrol.ti.c, so cl6x schedules that
+// too: what stays here is the choice of which block functions a slice runs.
 #include "va.hpp"
 
 #include "lfo.hpp"         // SCN's SPD is the LFO's RAT: lfo_free_hz, lfo_sync_ticks
