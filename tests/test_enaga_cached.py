@@ -329,6 +329,89 @@ def test_hot_text_tool(check):
           "outside every section are left out")
 
 
+def test_hot_places(check, enaga, t):
+    """A hot list name with its planned place ("NAME @0x40", tools/hot_text.py --balance): the link
+    moves the section on to it when the sections before end short of it, and the build's key holds it."""
+    os.environ["ENAGA_ROOT"] = str(enaga)
+    sys.path.insert(0, str(STRATA / "tools"))
+    import enaga_cached
+    hot = t / "hot_places.txt"
+    hot.write_text("strata_a @0x0\n_ZN6strata1BEv @0x1a40  # moved\nstrata_c\nstrata_d @0x\n")
+    saved = os.environ.get("STRATA_HOT_TEXT")
+    try:
+        os.environ["STRATA_HOT_TEXT"] = str(hot)
+        check(enaga_cached.hot_text_entries() == [("strata_a", 0), ("_ZN6strata1BEv", 0x1A40), ("strata_c", None)],
+              "names with and without a place; a malformed place is no name")
+        check(enaga_cached.hot_text_names() == ["strata_a", "_ZN6strata1BEv", "strata_c"], "the names alone")
+        entries = enaga_cached.hot_text_entries()
+        places = {n: a for n, a in entries if a is not None}
+        script = enaga_cached.hot_text_script(APP_LD, [n for n, _ in entries], (), places)
+        body = script.split(".text : {")[1].split("}")[0]
+        rows = [r.strip() for r in body.splitlines() if r.strip() and not r.strip().startswith("/*")]
+        check(rows[:8] == ["strata_hot_begin = .;", ". = MAX(., strata_hot_begin + 0x0);",
+                           "*(.text.strata_a)", "*(.text:strata_a)",
+                           ". = MAX(., strata_hot_begin + 0x1a40);", "*(.text._ZN6strata1BEv)",
+                           "*(.text.strata_c)", "*(.text:strata_c)"],
+              "the list's start is marked and a placed name's statements follow its move")
+        check(enaga_cached.hot_text_script(APP_LD, ["strata_a"]).count("strata_hot_begin") == 0,
+              "a list without places links as before")
+    finally:
+        if saved is None:
+            os.environ.pop("STRATA_HOT_TEXT", None)
+        else:
+            os.environ["STRATA_HOT_TEXT"] = saved
+
+
+def test_hot_balance(check, t):
+    """tools/hot_text.py --balance: a run's heat by section and by L2 set, and a reorder that takes
+    two hot sections off the L2 set a third hot line already fills."""
+    sys.path.insert(0, str(STRATA / "tools"))
+    import hot_text
+    lst = t / "hot_balance.txt"
+    lst.write_text("# a list\nstrata_a @0x0\nstrata_b\nstrata_c\n")
+    check(hot_text.hot_list(lst) == ["strata_a", "strata_b", "strata_c"], "the list's names, places left out")
+    base, way = 0xC0400000, 64 * 1024
+    placed = [(base, 128, ".text.strata_a", "a.o"), (base + 128, way - 128, ".text.strata_b", "b.o"),
+              (base + way, 128, ".text.strata_c", "c.o"), (base + way + 128, 64, ".text.cold", "d.o")]
+    # 10 blocks: a and c run in every one (a block's first fetch of each misses L1P), b's first line
+    # in every other; a main loop line at the L2 set of a and c (set 0) in every block.
+    whole = {1: {base: (40, 10, 0, 0, 0), base + 128: (5, 5, 0, 0, 0), base + way: (40, 10, 0, 0, 0)},
+             0: {0xC0000000: (10, 10, 0, 0, 0)}}
+    run = dict(records=[None] * 10, whole=whole, placed=placed)
+    items, fixed, start = hot_text.run_heat(run, hot_text.hot_list(lst))
+    check(start == base and sorted(items) == ["strata_a", "strata_b", "strata_c"] and
+          items["strata_a"][0] == 1.0 and items["strata_b"][0] == 0.5 and len(items["strata_b"]) == (way - 128) // 32,
+          "each hot section's granules carry the share of blocks that fetch them")
+    check(fixed[0] == 1.0 and sum(fixed) == 1.0, "a line outside the list counts on its L2 set")
+    heat = hot_text.set_heat(["strata_a", "strata_b", "strata_c"], items, start)
+    check(heat[0] == 2.0 and heat[1] == 0.5, "laid out as linked, a and c share set 0, b starts on set 1")
+    try:
+        import numpy  # noqa: F401  (the balance needs it; CI's repo checks may not have it)
+    except ImportError:
+        print("  skip the balance itself: no numpy")
+        return
+    order = hot_text.balance(items, fixed, start, steps=300)
+    moved = hot_text.set_heat(order, items, start)
+    check(max(m + f for m, f in zip(moved, fixed)) < 3.0 and order == hot_text.balance(items, fixed, start, steps=300),
+          "the balance takes a or c off set 0, and gives the same order every time")
+    check(hot_text.layout_cost(order, items, fixed, start) < hot_text.layout_cost(list(items), items, fixed, start),
+          "at a lower cost than the list's own order")
+    other = {n: [0.0] * len(h) for n, h in items.items()}
+    both = {n: [items[n], other[n]] for n in items}
+    one = [hot_text.layout_cost(order, x, f, start) for x, f in ((items, fixed), (other, [0.0] * 512))]
+    check(abs(hot_text.layout_cost(order, both, [fixed, [0.0] * 512], start) - sum(one) / 2) < 1e-6,
+          "with a row a run, each run's sets are priced and the mean taken")
+    # A traced block that runs a, c, a, c, and code outside the list: a and c 64 KiB apart share
+    # an L1P line, so each of the four misses; with b first they are 128 bytes apart, and two do.
+    traced = [dict(sections=placed, traces=[[base, base + way, base + 4, base + way, 0xC0000000]])]
+    events = hot_text.trace_events(traced, list(items))
+    l1p = [hot_text.layout_cost(o, items, fixed, start, events) - hot_text.layout_cost(o, items, fixed, start)
+           for o in (["strata_a", "strata_b", "strata_c"], ["strata_b", "strata_a", "strata_c"])]
+    check(len(events[0]) == 5 and events[-1] == 1 and list(events[0]) == [0, 2, 0, 2, -1] and
+          abs(l1p[0] - 5 * hot_text.L1P_CYCLES) < 1e-6 and abs(l1p[1] - 3 * hot_text.L1P_CYCLES) < 1e-6,
+          "the L1P term: a traced block's misses in the layout, by where each section lands")
+
+
 def main():
     failures = []
 
@@ -466,6 +549,8 @@ def main():
         test_hot_text(check, enaga, t)
         test_step_text(check, enaga, t)
         test_hot_text_tool(check)
+        test_hot_places(check, enaga, Path(t))
+        test_hot_balance(check, Path(t))
 
     print(f"{'all pass' if not failures else str(len(failures)) + ' failed'}")
     return 1 if failures else 0

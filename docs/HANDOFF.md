@@ -73,6 +73,11 @@ Smaller open items, none urgent:
 
 - **Mutation-test the `app/` tests.** `app/` became host-testable late and has not been held to
   the standard below as thoroughly as `core/` and `dsp/`.
+- **Re-balance the hot list** after a change that moves much code on or off the audio path:
+  `tools/hot_text.py` (the trace, with `--pcs`), unit-model runs of that build saved with `--save`
+  (BENCH, the demo, CENDRE, two starters), then `tools/hot_text.py --balance` (`docs/BUDGET.md`,
+  "The hot list over L2's sets"). Its places are a GCC build's sizes; CI's cl6x runs keep their
+  counts by address too, so the balance can be taken from the unit's own build.
 - **Two Enaga reports to file upstream**, each with a failing case: GCC 13.3.0's internal compiler
   error on `core/project.cpp` (section 7), and the recurrence-bound `enaga_envelope_render` with
   the profile from `docs/BUDGET.md` ("Optimization review", finding 5). The draft is in the
