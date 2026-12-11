@@ -857,6 +857,65 @@ TEST(chain_slap_rings_on_through_its_tail_and_then_stops) {
     CHECK(gap < 1e-6f);
 }
 
+// A tail that ends costs nothing but the let-go (InsertChain::forget_slap): the blocks after it
+// do no work on the line, which keeps the old echoes, unread. A note that comes back hears its
+// own first echo at the time and nothing of the old ones before it, at the same time as before
+// (the settled read, whose mask stops once the frames written pass the delay).
+TEST(chain_slap_a_tail_that_ends_leaves_the_line_alone_and_restarts_clean) {
+    ChainMix mix;
+    mix.slap = 1.0f;
+    mix.slap_frames = 2400.0f;
+    mix.slap_feedback = 0.7f;
+    static InsertChain chain;
+    run_slap_impulse(mix, 4, chain);
+    TrackParams p = neutral_params();
+    float silence[kFrames];
+    Buses buses;
+    int blocks = 0;
+    while (chain.tail() && blocks < 10000) {
+        for (int i = 0; i < kFrames; i++) silence[i] = 0.0f;
+        buses.clear();
+        chain.prepare(p, mix);
+        chain.process_tail(silence, kFrames, buses.out());
+        blocks++;
+    }
+    CHECK(!chain.tail());
+    static float before[48000];
+    const uint32_t n = chain.slap_line_frames();
+    CHECK(n <= 48000u);
+    float held = 0.0f;
+    for (uint32_t i = 0; i < n; i++) {
+        before[i] = chain.slap_line()[i];
+        held = std::fmax(held, std::fabs(before[i]));
+    }
+    CHECK(held > 1e-6f);                 // the old echoes are in the line
+    // Twenty idle blocks, more than the eight the old clear took: let go in the first, and the
+    // line untouched in every one.
+    for (int b = 0; b < 20; b++) {
+        chain.idle();
+        CHECK_EQ(chain.slap_fresh(), 0);
+    }
+    bool same = true;
+    for (uint32_t i = 0; i < n; i++) same = same && chain.slap_line()[i] == before[i];
+    CHECK(same);
+    // The next hit: silence up to its first echo, at 2400 frames, then the echo.
+    float mono[kFrames];
+    float gap = 0.0f, echo = 0.0f;
+    const int first = 2400 / kFrames;            // the block the first echo lands in
+    for (int b = 0; b < first + 2; b++) {
+        fill_signal(Signal::impulse, mono, kFrames, b, 1.0f);
+        buses.clear();
+        chain.prepare(p, mix);
+        chain.process(mono, kFrames, buses.out());
+        const float peak = peak_of(buses.l, kFrames);
+        if (b > 0 && b < first) gap = std::fmax(gap, peak);
+        if (b >= first) echo = std::fmax(echo, peak);
+    }
+    CHECK(gap < 1e-6f);
+    CHECK(echo > 0.01f);
+    CHECK(chain.slap_fresh() > 2400);    // written past the delay: the mask is skipped from here
+}
+
 // The line is let go, not cleared (InsertChain::forget_slap): a time turned longer after the tail
 // reaches back into what the tail left in the line, and must hear silence there all the same.
 TEST(chain_slap_a_longer_time_after_the_tail_does_not_replay_the_old_echoes) {

@@ -569,7 +569,7 @@ What was done, each its own commit:
 | --- | --- | --- |
 | HALL and LONG lines in 16 bits (a float's top 16 bits for HALL; a half float with a 15-bit mantissa, scaled by 2^-106, for LONG's echoes); no shifter reads at SHM 0 | error 53-66 dB under the wet, no build-up | about -2 on AMB, -1.5 on GEN |
 | The classic reverb: STRATA's copy of Enaga's (the same arithmetic) on 16-bit lines | -64 dB under A01's mix | about -1.5 on A01 to A05 |
-| SLAP: a rung-out line is masked until written again, not cleared | bit-exact in the goldens | none in BENCH; removes the clear burst |
+| SLAP: a rung-out line is masked until written again, not cleared | bit-exact in the goldens | none in BENCH; removes the clear burst (about 10 a track for 8 blocks, "SLAP tails that end together") |
 | (not kept) the classic delay in 16 bits | 71 dB under the float | +1 net: the codec cost more than 3 L2 lines a block |
 
 `tools/unit_predict.py --bars 1` (the BENCH cases, GCC build, cl6x-class code scaled 1/2.6),
@@ -959,12 +959,10 @@ in one cache set than the set has ways: every effect but HALL works a line at a 
 (`enaga_delay_read`, `reverb_chunk`), the voices and grains read one source each, and LONG's left
 and right rings sit 18,568 bytes apart modulo a 64 KiB way.
 
-One cost shows only as a burst: when a track's SLAP tail is over, `InsertChain::clear_slap_step`
-zeroes the 128 KiB line 4,096 floats a block, eight blocks. That is 16 KiB of stores a block into
-lines that are not cached, a fill and a write-back each: about 32 KiB of DDR traffic, a guessed 4-6
-points a track for those 11 ms, which the emulator prices at under 1. Tracks whose tails end
-together (STOP with SLAP on several) add up. A smaller chunk would flatten it, but a note that comes
-back mid-clear keeps whatever was not yet cleared, so the sound would change in that case.
+One cost showed only as a burst: when a track's SLAP tail was over, `InsertChain::clear_slap_step`
+zeroed the 128 KiB line 4,096 floats a block for eight blocks, stores into lines no cache held. The
+unit model put it at about 10 points a track in each of those blocks, where the emulator saw 1; the
+line is now let go instead of cleared (below, "SLAP tails that end together").
 
 Not data: the denormals cost nothing on the unit (the C674x takes a denormal operand as zero and
 flushes a denormal result, with no stall); Enaga marks all of DDR cacheable and STRATA uses no
@@ -1282,6 +1280,35 @@ change) `strata_slap_glide` (12) and the interpolated read add about 16. Each tr
 
 The peaks were taken before the settled-time read replaced the glide on every block; the
 difference is inside their noise either way.
+
+### SLAP tails that end together (2026-12-11, unit model, GCC-only)
+
+Until 9ce3559 a SLAP tail that ended cleared the track's 128 KiB line, 16 KiB a block for eight
+blocks. `tests/scenario_slap_stop.sh` (SLAP on tracks 1-4 of the default beat, then STOP) was run
+in the unit model twice, with `clear_slap_step`'s loop put back for the "before" build and
+without it (17b8c8c), from 1.6 G cycles to the end, every block priced as `tools/unit_predict.py`
+prices BENCH's. Three tails ended in the run (at 2.11, 2.25 and 2.33 G cycles, a track each; the
+fourth's ended outside the measured stretch or left nothing to clear), each an eight-block group:
+
+| A clear block, against the same block without it | before | after |
+| --- | --- | --- |
+| L2 store misses (128-byte lines from DDR) | +127 | 0 |
+| L2 write-backs (not priced in the fit) | +80 | 0 |
+| Emulator cycles | +0.95 points | 0 |
+| Unit model | **+9.9 points mean, 13.9 max** | 0 |
+| Unit model with a write-back at 250 cycles | +13.9 mean, 17.9 max | 0 |
+
+So a track's clear cost about 10 points for 11 ms on the unit, two to three times the guess of
+4-6 and ten times what the emulator sees; tracks whose tails end within eight blocks of each other
+add theirs up. In this run the tails ended apart and the blocks after STOP stayed light, so the
+peak after STOP is the STOP block itself in both builds (61.5 before, 59.9 after; GCC-only, the
+cl6x code at 1/2.6), and without the clear no block after a tail ends takes more than the playing
+beat's misses. The emulator's own peak, 58.40% GCC-only, is the run's boot and beat.
+
+What is left of the let-go is `strata_slap_fresh`, the mask on the taps that reach back past what
+was written since: a compare a frame on one track, an estimated 0.03 points (not measured). The
+settled read runs it only until the frames written pass the delay (a 1/16 echo at 120 BPM: 0.13
+s), not until the whole line is written through (0.68 s).
 
 ### Width on mono tracks (2026-11-29, emulator, Enaga v0.4.0)
 

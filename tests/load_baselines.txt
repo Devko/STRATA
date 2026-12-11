@@ -82,6 +82,7 @@ sfm              31.45     67.43
 shaping          29.24     59.14
 shortcuts        27.49     58.74
 slap             27.26     58.74
+slap_stop            -     58.40
 slots            29.97     60.45
 sounds           27.56     59.16
 stack            40.73     84.72
