@@ -13,7 +13,7 @@
 #
 # So this scenario cannot show the performance layer performing. Verifying that needs either pad
 # and encoder support in Enaga's emulator (upstream) or the unit, and
-# `docs/UNIT_CHECKLIST.md`'s M5 section is written for the unit for exactly this reason.
+# `docs/archive/UNIT_CHECKLIST_2026-11-22.md`'s M5 section is written for the unit for exactly this reason.
 #
 # ## What it CAN settle, and it is the thing CLAUDE.md asks for
 #

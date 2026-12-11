@@ -64,7 +64,7 @@ public:
     static constexpr int kMaxLevel = 4;
 
     // Per mille of the block. Provisional, like Engine::kPolyVoiceBudget: set from the unit's
-    // MAX readings (docs/UNIT_CHECKLIST.md, "The CPU guard"). The unit has held 84.3% with no
+    // MAX readings (docs/archive/UNIT_CHECKLIST_2026-11-22.md, "The CPU guard"). The unit has held 84.3% with no
     // dropout, so kHigh leaves room above the 60% target and kPanic below an overrun.
     static constexpr uint32_t kHigh = 700;
     static constexpr uint32_t kLow = 550;

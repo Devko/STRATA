@@ -19,7 +19,9 @@ Publishing is one command, `tools/publish_release.sh`, and it refuses rather tha
 - [ ] The release notes (`docs/release/vX.Y.Z.md`) name the Enaga version, link its release,
       and say the zip does not include it. If the Enaga version changed since the last release,
       they say so, since updating then needs step 1 of docs/INSTALL.md again. (v0.1.0 to v0.3.1
-      bundled Enaga 0.2.0's `SmplTrek.bin`; their notes describe that and stay as published.)
+      bundled Enaga 0.2.0's `SmplTrek.bin`; their notes on GitHub describe that.) Start from the last
+      release's notes: `docs/release/` keeps only the latest, and every earlier one is on its
+      GitHub release page.
 - [ ] `docs/INSTALL.md`'s table "Which Enaga goes with which STRATA" lists the release (the
       script refuses otherwise). The rest of the release's names it writes itself (step 4).
 - [ ] The notes' install section starts with the card builder,

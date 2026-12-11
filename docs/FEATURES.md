@@ -31,8 +31,8 @@ and how sure we are of it. Update a row when its status changes.
   several are still owed on Roland's PC (see "Gaps" at the end).
 
 **In one line:** about 80 user-facing features, all host-tested. On the unit: boot, the
-default beat, the load readouts and a long stress session with no dropouts. Of
-UNIT_CHECKLIST.md's ~650 boxes, 6 are ticked.
+default beat, the load readouts, BENCH and a long stress session with no dropouts. Most of
+UNIT_CHECKLIST.md's 154 walkthrough items have not been walked yet.
 
 ---
 

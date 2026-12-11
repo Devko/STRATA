@@ -1,4 +1,4 @@
-# Handoff — 2026-12-06
+# Handoff — 2026-12-11
 
 **Read this first, then `CLAUDE.md`, then `docs/SPEC.md` and `docs/PLAN.md`.** The platform review
 the spec was corrected against is `docs/archive/REVIEW.md`: history, but its decisions stand.
@@ -8,18 +8,10 @@ on single features (LFO, MOD slots, LOCK, choke, arps and the rest) are in
 [DESIGN_NOTES.md](DESIGN_NOTES.md). When a fact here becomes stale, fix it here or delete it; do
 not append a history. Measurements go to `docs/BUDGET.md`, releases to `CHANGELOG.md`.
 
-**STRATA runs on the unit and has thirteen releases**, v0.1.0 to v0.10.0 (`docs/PLAN.md` has the
-table). v0.5.0 (2026-11-27, Enaga 0.4.0) was planned as the release candidate for 1.0; Roland lifted
-the feature freeze on 2026-11-28, and **v0.6.0** (Enaga 0.4.0, PRs #211-#262) carries what came
-after it: the CPU guard fix, triplets, stereo width and the chorus send, JAM REC, ENERGY, Track
-Launch with CAPTURE, VariSpeed, song sections, ARR REC, TRANSPOSE, the line input strip, user
-sounds, WAVE scan and PERFORM's FUNC layer. **v0.7.0** (Enaga 0.4.0, PRs #265-#283) is the
-techno sound work: KICK's PNCH, TAIL and TAPS, CLAP and CYM, the master push, clipper and drum
-bus, SLAP, WID on every track, LFO SLOW, GENERATE's types and 71 re-voiced presets. Their combined CPU cost is `scenario_stack` (`docs/BUDGET.md`, "Everything turned up").
-**v0.7.1** (PRs #325-#329) fixes HALL's cache thrashing on the unit, not yet measured there (W131), and the MIDI importer. **v0.8.0** (PRs #332-#337) moves to Enaga 0.5.0 and adds USB OUT 1-8, ADD STARTERS and the Apps page files; it is the first full release (GitHub's Latest, so Enaga's Apps page lists it), published before W131-W133 were walked (Roland, 2026-12-04). **v0.9.0** (PRs #341-#362) moves to Enaga 0.6.0 and carries the engine review's fixes and sound picks, the PERF lane, BENCH, background loads and ADD SAMPLES, published before W134-W144 were walked. **v0.9.1** (PRs #366-#369) removes 0.9.0's clicks on the unit (BENCH means 41-52% down to 27-32%, no overruns) and adds the LOADING / SAVING banner and CHAIN follow; nothing in the files changed. **v0.10.0** (PRs #372-#379) takes the load down further (the audio code laid out over L2's sets, a bar's step code warmed into the cache before the bar, EVOLVE's pattern-switch work spread over blocks, VaVoice's control step and the stereo SVF pair in cl6x) and removes the clicks at CENDRE's section starts; nothing in the files changed, W151-W154 not walked. On the unit, v0.3.1 and builds from `main` boot and
-play; A01 reads 15-28% on the top line and dense generated parts 40-60% (Roland, 2026-11-27).
-Most of what came after v0.2.0 has not been walked through on the unit yet: the walkthrough at
-the top of `docs/UNIT_CHECKLIST.md` is the next pass.
+**STRATA runs on the unit and has thirteen releases**, v0.1.0 to v0.10.0 (2026-12-11, GitHub's
+Latest, on Enaga 0.6.0). `docs/PLAN.md` has the release table and `CHANGELOG.md` what each one
+carried. On the unit, v0.3.1 and builds from `main` boot and play, and v0.9.1's BENCH on the unit had no overruns (means 27-32%). Most of what came after
+v0.7.0 has not been walked through on the unit yet: `docs/UNIT_CHECKLIST.md` is the next pass.
 
 ---
 
@@ -27,14 +19,14 @@ the top of `docs/UNIT_CHECKLIST.md` is the next pass.
 
 | | |
 | --- | --- |
-| `make -C host test` | **5,153,536 checks, 0 failures** at `d75cfe2` (2026-12-06): `core/`, `dsp/` and all of `app/`. CI runs the same under ASan and UBSan, with `ASAN_OPTIONS=detect_leaks=0` |
+| `make -C host test` | **6,615,535 checks, 0 failures** at `4e6a976` (2026-12-11): `core/`, `dsp/` and all of `app/`. CI runs the same under ASan and UBSan, with `ASAN_OPTIONS=detect_leaks=0` |
 | CI | `.github/workflows/ci.yml` on every PR: the suite with GCC, again under ASan and UBSan at -O1, the layout check, the screenshots, and the repo checks (`audit_commands.sh`, `check_rules.sh`, `enaga_check.sh`, `check_scripts.sh`, the packaging and build-cache scripts' tests, the card builder's tests), and `tools/cache_probe.py --fail-above 2` (no function over 2 L2 misses a frame under the unit's cache geometry: the emulator has no caches). A docs-only PR skips the test jobs. `tools/ci_local.sh` runs the same lanes in WSL. `enaga-upstream.yml` reports new Enaga releases weekly. The device build and the scenarios run in `scenarios.yml` (section 1) |
 | `tools/build.sh` | links. Last measured image (cl6x, 2026-11-28): payload 1,833,672 bytes, bss 1,684,400 (at `af72cfa`); no BOOT / MCU / SPI sections. `tests/test_memory.cpp` reads these two figures from here, so update both together |
 | `tools/scenarios.sh` | `--changed` is a PR's set (CLAUDE.md, "The check loop"); with no names, every emulator scenario, run on Roland's PC only; each full pass and its worst peak is in `docs/SCENARIO_LOG.md`, what each change cost in `docs/BUDGET.md`. Every run fails a peak more than 1 point over its baseline in `tests/load_baselines.txt` (`--accept` takes the last run's). `tools/profile_guest.py` gives a scenario's guest profile by function, `tools/profile_unit.sh` the unit's ("Profiling on the unit") |
 | unit model | `tools/unit_predict.sh` predicts the unit's BENCH (peak, p99, mean a case) from an emulator run with `tools/emulator/unit-model.patch` (L1P, per-block records by context; `tools/fetch_emulator.sh --unit-model`), priced by miss counts fitted on v0.9.0's unit BENCH: 1.7 points rms on means, 7.4 on peaks, GCC-only standing in for cl6x (`docs/BUDGET.md`, "The unit model"). `tools/unit_predict.sh --demo` (`tools/unit_demo.py`) plays the factory demo the same way: pattern switches, screens, STOP and PLAY, which BENCH does not (`docs/BUDGET.md`, "The factory demo"). CI's Scenarios workflow runs both on cl6x, report only, into the job summary; it becomes a check (`tests/unit_baselines.txt`, designed there) once a cl6x fit holds on a second unit BENCH |
-| unit | v0.3.1 and builds from `main` boot and play. Load on the top line (2026-11-27, main after #208): A01 15-28%, GENERATE on all tracks 40-60%, so the unit reads about 1.2-1.8x the emulator on a light beat and 2.0-2.4x on dense parts (`docs/BUDGET.md`, "GENERATE on every track"). MAX readings from SETUP are still owed |
+| unit | v0.3.1 and builds from `main` boot and play. Load on the top line (2026-11-27, main after #208): A01 15-28%, GENERATE on all tracks 40-60%, so the unit reads about 1.2-1.8x the emulator on a light beat and 2.0-2.4x on dense parts (`docs/BUDGET.md`, "GENERATE on every track"). BENCH on SETUP (v0.9.1): no overruns, means 27-32% (CHANGELOG.md, 0.9.1) |
 | memory | init takes **102.61 MiB of a 120 MiB heap**: 17.39 MiB spare against an 8 MiB headroom rule (16 WAVE table slots since 2026-12-09; the sends' lines in 16 bits). `tests/test_memory.cpp` itemises it. Never checked on the unit |
-| milestones | M0–M7 code-complete; every load and feel exit criterion waits for the unit (`docs/PLAN.md`) |
+| milestones | M0–M7 code-complete; every load and feel exit criterion waits for the unit (`docs/archive/PLAN_MILESTONES.md`; `docs/PLAN.md` has the way to 1.0) |
 | VA POLY | 2.16 points per voice with cl6x, 3.82 GCC-only (emulator). **A shared budget of 12 voices across all tracks** (`Engine::kPolyVoiceBudget`), WAVE POLY and FM4 included, unison counting two a note; provisional until the unit's readings |
 | Enaga | pinned at release **v0.6.0 (`0caeebc`)** since the bump PR (2026-12-09); the unit must run Enaga 0.6.0 firmware for `main`, v0.9.0, v0.9.1 and v0.10.0, 0.5.0 for v0.8.0 (ABI 1 against 0: neither starts on the other's firmware). `tools/enaga_check.sh` passes |
 | branches | work lands on `main` through PRs; merges need Roland's go-ahead in the thread |
@@ -44,14 +36,12 @@ the top of `docs/UNIT_CHECKLIST.md` is the next pass.
 0. **There is no feature freeze** (Roland, 2026-11-28: development comes before a stable
    release). Features keep landing on `main`; 1.0 comes when Roland says so. No thread tags or
    releases on its own: a release runs from its own thread (`docs/release/RELEASING.md`).
-1. **On the unit: W131-W133 first** (HALL's cost, USB OUT 1-8, ADD STARTERS: 0.8.0 is listed on
-   the Apps page without them), then the walkthrough at the top of `docs/UNIT_CHECKLIST.md`:
-   N1-N10, the smoke test S1-S20 and the W items, on a cl6x build from `main` with Enaga 0.6.0
-   firmware.
+1. **On the unit: W131-W154** (everything since v0.7.1), then the rest of
+   `docs/UNIT_CHECKLIST.md`: N1-N10, the smoke test S1-S20 and the earlier W items, on a cl6x
+   build from `main` with Enaga 0.6.0 firmware.
 2. **Write the readings down where they belong**: unit rows in `docs/BUDGET.md` (BENCH on
    SETUP, W137, writes A01, GEN ALL and three more cases to `BENCH.TXT`; its table in "BENCH"
-   pins the emulator-to-unit ratios), ticks in the reference half of
-   `docs/UNIT_CHECKLIST.md`, the Unit column of `docs/FEATURES.md`, and anything odd as an issue
+   pins the emulator-to-unit ratios), the Unit column of `docs/FEATURES.md`, and anything odd as an issue
    or a thread.
 3. **Settle the provisional numbers** from those readings: `kPolyVoiceBudget = 12`, the CPU
    guard's thresholds (`core/cpuguard.hpp`: rise at a 70% average over 85 ms or one 90% block,
@@ -60,7 +50,7 @@ the top of `docs/UNIT_CHECKLIST.md` is the next pass.
 4. **On Roland's PC, when there is time:** a full scenario pass after each batch of merges, logged
    in `docs/SCENARIO_LOG.md`. Still owed from `docs/BUDGET.md`: `tools/ti_loops.py` on the FM
    loops (E15).
-5. **Then, from the reference half of `docs/UNIT_CHECKLIST.md`**, the checks that decide whether a
+5. **Then, from the reference list in `docs/archive/UNIT_CHECKLIST_2026-11-22.md`**, the checks that decide whether a
    milestone stands: a start with no card, pulling the card during a save and during sample
    loading, swapping a sample on a sounding track, the M5 30-minute jam, and M7's hour locked to
    external MIDI clock.
@@ -86,7 +76,7 @@ Smaller open items, none urgent:
   empty slot, because nineteen send fields do not divide into four. Fine, but Roland may want
   them placed differently.
 - **The sends' ambient modes** (LONG delay, HALL reverb with shimmer; `dsp/ambient.hpp`) are
-  owed U9 on the unit (UNIT_CHECKLIST 13j).
+  owed U9 on the unit (`docs/archive/UNIT_CHECKLIST_2026-11-22.md`, 13j).
 
 ---
 

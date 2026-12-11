@@ -51,7 +51,7 @@ notes: [docs/release/v0.10.0.md](docs/release/v0.10.0.md).
 
 STRATA 0.9.1 on the same **Enaga 0.6.0** (#366 to #369): the clicks 0.9.0 made on the unit are
 gone, with a LOADING / SAVING banner and CHAIN following the song. Updating from 0.9.0 is the app
-alone. Release notes: [docs/release/v0.9.1.md](docs/release/v0.9.1.md).
+alone. Release notes: [GitHub's v0.9.1 release](https://github.com/Devko/STRATA/releases/tag/v0.9.1).
 
 ### Upgrading from 0.9.0
 
@@ -116,7 +116,7 @@ signature sounds and new pages on every synth machine, the PERF lane, BENCH and 
 in the background, the sample pack from Enaga's Apps page and profiling on the unit. **Every
 update to 0.9.0 installs Enaga 0.6.0 first**: 0.9.0 does not run on 0.5.0, and 0.8.0 does not run
 on 0.6.0.
-Release notes: [docs/release/v0.9.0.md](docs/release/v0.9.0.md).
+Release notes: [GitHub's v0.9.0 release](https://github.com/Devko/STRATA/releases/tag/v0.9.0).
 
 ### Upgrading from 0.8.0
 
@@ -356,7 +356,7 @@ Release notes: [docs/release/v0.9.0.md](docs/release/v0.9.0.md).
 STRATA on **Enaga 0.5.0** (#332 to #337): every track to its own USB output while a computer
 records, the starter projects inside the app, and the files for Enaga's Apps page. **Every update
 to 0.8.0 installs Enaga 0.5.0 first**: 0.8.0 does not run on 0.4.0.
-Release notes: [docs/release/v0.8.0.md](docs/release/v0.8.0.md).
+Release notes: [GitHub's v0.8.0 release](https://github.com/Devko/STRATA/releases/tag/v0.8.0).
 
 ### Upgrading from 0.7.1
 
@@ -404,7 +404,7 @@ Release notes: [docs/release/v0.8.0.md](docs/release/v0.8.0.md).
 
 A bug fix release on 0.7.0 (#325 to #329): the HALL reverb's cost on the unit, the docs
 brought up to 0.7.0, and the MIDI importer's check on songs with a duck. It runs on **Enaga 0.4.0**, as 0.7.0 does, so an update is the app alone.
-Release notes: [docs/release/v0.7.1.md](docs/release/v0.7.1.md).
+Release notes: [GitHub's v0.7.1 release](https://github.com/Devko/STRATA/releases/tag/v0.7.1).
 
 ### Upgrading from 0.7.0
 
@@ -448,7 +448,7 @@ CATCH and STEMS, HAT's OPN and the demo's hats and acid line. The synthesis revi
 modulator waves and ACC, PERC's noise layer, GRAIN in stereo, VA MONO's saturating filter,
 FM4's velocity and clean feedback, the POLY filters following the keys, and EDIT's MIX page.
 It runs on **Enaga 0.4.0**, as 0.5.0 and 0.6.0 did, so an update is the app alone. Release
-notes: [docs/release/v0.7.0.md](docs/release/v0.7.0.md).
+notes: [GitHub's v0.7.0 release](https://github.com/Devko/STRATA/releases/tag/v0.7.0).
 
 ### Upgrading from 0.6.0
 
@@ -916,7 +916,7 @@ your own sounds, WAVE's scan modes, stereo width, a chorus and 16th-note triplet
 CPU guard fix and the fixes from the 2026-11-28 review. It runs on **Enaga 0.4.0**, as 0.5.0
 did, so an update is the app alone. The features below have not been through the unit
 walkthrough (docs/UNIT_CHECKLIST.md) yet.
-Release notes: [docs/release/v0.6.0.md](docs/release/v0.6.0.md).
+Release notes: [GitHub's v0.6.0 release](https://github.com/Devko/STRATA/releases/tag/v0.6.0).
 
 ### Upgrading from 0.5.0
 
@@ -1253,7 +1253,7 @@ come fixes, measurements and docs, not features. It is the first release for **E
 updating from 0.4.0 means new firmware as well as the app, and the first whose files 0.4.0 cannot
 fully read: a project saved by 0.5.0 plays its LFOs wrong on 0.4.0 (see Upgrading from 0.4.0).
 The features below have not been through the unit walkthrough (docs/UNIT_CHECKLIST.md) yet.
-Release notes: [docs/release/v0.5.0.md](docs/release/v0.5.0.md).
+Release notes: [GitHub's v0.5.0 release](https://github.com/Devko/STRATA/releases/tag/v0.5.0).
 
 ### Upgrading from 0.4.0
 
@@ -1439,7 +1439,7 @@ Release notes: [docs/release/v0.5.0.md](docs/release/v0.5.0.md).
 An early beta: everything merged since 0.3.1 (#137 to #177), and the first release for **Enaga
 0.3.0** firmware, which updating from 0.3.1 now needs (see Requires). The features below have not
 been through the unit walkthrough (docs/UNIT_CHECKLIST.md) yet. Release notes:
-[docs/release/v0.4.0.md](docs/release/v0.4.0.md). Projects and kits from 0.1.0 to 0.3.1 open in
+[GitHub's v0.4.0 release](https://github.com/Devko/STRATA/releases/tag/v0.4.0). Projects and kits from 0.1.0 to 0.3.1 open in
 0.4.0; their VA and WAVE tracks load their insert filter as the nearest TON, and some gestures
 moved (see Gestures that moved).
 
@@ -1733,7 +1733,7 @@ One home per job (backlog D1, D2, D5). Old projects open unchanged: no file hold
 
 An early beta: everything merged since 0.3.0, built for the same Enaga 0.2.0 firmware. The GRAIN
 overhaul and the sample and machine fixes below have not been through the unit walkthrough
-(docs/UNIT_CHECKLIST.md) yet. Release notes: [docs/release/v0.3.1.md](docs/release/v0.3.1.md).
+(docs/UNIT_CHECKLIST.md) yet. Release notes: [GitHub's v0.3.1 release](https://github.com/Devko/STRATA/releases/tag/v0.3.1).
 Projects and kits from 0.1.0 to 0.3.0 open in 0.3.1; their GRN tracks play louder (see Changed).
 
 ### Added
@@ -1778,7 +1778,7 @@ Projects and kits from 0.1.0 to 0.3.0 open in 0.3.1; their GRN tracks play loude
 
 An early beta: everything merged since 0.2.0, built for the same Enaga 0.2.0 firmware. The
 features below have not been through the unit walkthrough (docs/UNIT_CHECKLIST.md) yet. Release
-notes: [docs/release/v0.3.0.md](docs/release/v0.3.0.md). Projects and kits from 0.1.0 and 0.2.0
+notes: [GitHub's v0.3.0 release](https://github.com/Devko/STRATA/releases/tag/v0.3.0). Projects and kits from 0.1.0 and 0.2.0
 open in 0.3.0; their VA tracks sound a little different (see Changed).
 
 ### Added
@@ -1858,7 +1858,7 @@ open in 0.3.0; their VA tracks sound a little different (see Changed).
 
 An early beta: everything merged since 0.1.0, built for the same Enaga 0.2.0 firmware. It has run
 on one unit, but the walkthrough for the new features (docs/UNIT_CHECKLIST.md) has not been done
-yet. Release notes: [docs/release/v0.2.0.md](docs/release/v0.2.0.md). Projects and kits from 0.1.0
+yet. Release notes: [GitHub's v0.2.0 release](https://github.com/Devko/STRATA/releases/tag/v0.2.0). Projects and kits from 0.1.0
 open in 0.2.0.
 
 ### Added
@@ -1953,7 +1953,7 @@ open in 0.2.0.
 ## [0.1.0] - 2026-11-22
 
 The first release: STRATA on a SmplTrek running Enaga 0.2.0. Early, and released so that people
-with a unit can play it and report back. Release notes: [docs/release/v0.1.0.md](docs/release/v0.1.0.md).
+with a unit can play it and report back. Release notes: [GitHub's v0.1.0 release](https://github.com/Devko/STRATA/releases/tag/v0.1.0).
 How to play it: [docs/MANUAL.md](docs/MANUAL.md); how the controls are laid out:
 [docs/CONTROLS.md](docs/CONTROLS.md); every control on one page:
 [docs/CHEATSHEET.md](docs/CHEATSHEET.md). The manual and the cheatsheet have a labelled diagram

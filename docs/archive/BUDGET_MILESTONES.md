@@ -312,7 +312,7 @@ answered by the M2 table above.
 
 The point of the spike: voices are about 11% of the block in total, while delay and reverb
 alone measured 16%. The dominant cost is the fixed chain, and these four rows decide whether
-the 8-track architecture holds. See `docs/PLAN.md` M0.5.
+the 8-track architecture holds. See `docs/archive/PLAN_MILESTONES.md`, M0.5.
 
 | Configuration | Load | Where | Date |
 | --- | --- | --- | --- |
@@ -663,3 +663,851 @@ which both products fit in.
 *now*, because the divide is gone -- but the next 64-bit division anywhere in `core/` or `app/`
 will not link until that PR lands. `core/pcm.cpp` already hand-writes `div_u64` rather than
 divide 64-bit, which is the pattern to follow.
+
+---
+
+# Retired measurements (moved from docs/BUDGET.md on 2026-12-11)
+
+Superseded figures from Enaga 0.4.0 and earlier that nothing cites any more. Kept for the record and its method.
+
+### PERC's FM loop in cl6x, and the per-block compares (2026-11-30, emulator, Enaga v0.4.0)
+
+A cl6x profile of `stack` (main at `e392d2d`, the guest PC sampler over 600 M cycles after its
+moves) put `Perc::run` first, at 7.95% of samples: PERC's FM pair was a C++ loop GCC compiled.
+It is `strata_perc_fm` in `dsp/drumloops.ti.c` now, moved unchanged (bit-exact against the old
+loop on the host). cl6x pipelines it at ii 20 (recurrence 13, resources 13: register pressure
+from the two inlined sines), and it falls to 1.88% of samples. The cl6x emulator render of the
+factory beat is the same, bit for bit, over 16 s; it starts two blocks later after PLAY, a
+timing shift of the boot, not of the sound. The prepare skips' `__builtin_memcmp` (1.2% of
+samples, the runtime's byte loop) became a four-byte compare in the same PR; it was not run
+separately.
+
+| Scenario, cl6x | before | after |
+| --- | --- | --- |
+| stack, peak / mean / p99 | 46.38 / 36.04 / 41.51% | **42.74 / 31.92 / 37.40%** |
+| genload, peak / mean / p99 | 34.33 / 20.92 / 29.75% | 32.87 / 20.40 / 27.89% |
+| energy | 37.12% | 35.62% |
+| fm | 31.05% | 29.26% |
+| shaping | 30.22% | 28.79% |
+| factory | 29.21% | 27.70% |
+| chorus | 29.02% | 27.70% |
+| drumbus | 29.66% | 30.78% (one block's peak; the means fell everywhere else) |
+
+All eight pass with cl6x. The top of `stack`'s profile after it: `envelope_steps` 6.95%,
+`VaVoice::run` 6.71%, `strata_svf_inplace` 5.92%, `va_back_lp12` 5.30%, `reverb_chunk` 3.89%.
+GCC-only figures were not taken: the loop is the same C there, compiled by the same GCC.
+
+### The owed figures, from one full pass (2026-11-28, emulator, Enaga v0.4.0)
+
+`main` at `db96b69` (#228, Track Launch merged), every scenario with cl6x and GCC-only; the
+per-scenario table is in `docs/SCENARIO_LOG.md`. On this commit the factory beat (`factory`, `m7`)
+reads **23.62% cl6x, 45.36% GCC-only**, and each figure below is against that.
+
+| Scenario | cl6x | GCC-only | Against the beat |
+| --- | --- | --- | --- |
+| `osc` (E13, A01 as shipped) | 23.62% | 45.36% | +0.00 / +0.00: the VA rework costs the factory beat nothing |
+| `factory`, tracks 6 and 7 at E13's worst case | 25.84% | 54.28% | +2.22 / +8.92 |
+| `wave` (E14, WMN bass, WPL chord) | 26.18% | 50.03% | +2.56 / +4.67 |
+| `fm` (E15, FM4 on the chord track) | 24.68% | 49.74% | +1.06 / +4.38 |
+| `grain` (E16, SHIMMR on track 8) | 24.37% | 52.04% | +0.75 / +6.68 |
+| `asr` (SAMPLE's SUS and REL; the ASR page) | 23.62% | 45.36% | +0.00 / +0.00, as expected |
+| `width` (unison 96 on the chord track) | 26.68% | 51.13% | +3.06 / +5.77 (2026-11-27: +3.19 / +5.90) |
+| `launch` (Track Launch: A07's part lands on track 3) | 24.68% | 45.92% | +1.06 / +0.56 |
+| `genload` (the worst) | **34.99%** | 64.19% | GCC-only over 60, under its 70% tripwire |
+| `energy` | 34.62% | 61.67% | |
+
+Worst case 34.99% with cl6x against the 60% target. E13's worst case (pulse wave, OS2 sync, SUB
+and DRV on both VA tracks) is the GCC-only build's sorest point, nine points, where cl6x pipelines
+it to two. Track Launch's peak comes after A07's part has landed on track 3, so it
+measures that part as much as the queue; the queue itself is control rate. WAVE's time to its first table (E14's third row) is
+78 ms (2026-12-09, below).
+
+The image grew: with cl6x payload 1,691,888 bytes and bss 1,670,656 (2026-11-25: 1,224,160 and
+1,605,248), `APP.ENA` 1,691,952 (GCC-only 1,660,336). With three copies of a project on the
+emulator's default 4 MiB card that no longer fits, which is why `scenario_projects` failed CARD
+FULL with cl6x only; it runs on an 8 MiB card since.
+
+### KICK's PNCH page, the reverb duck RDK and the master push PSH (2026-11-28, emulator, Enaga v0.4.0)
+
+PNCH (dsp/kick.hpp) adds work only while a kick with it up sounds: KNK runs a second body loop
+with one more envelope (two multiplies and an add a sample), TCK a noise block, a band-pass and
+a multiply-add for its first ~10 ms, DRP one exponential a block. Its coefficients are made
+only when its bytes move (a first build made them every block and cost the factory beat 0.46
+points with cl6x). `scenario_sounds` now also loads TECHNO, which plays with KNK, TCK and DRP
+up, so its peak includes them.
+
+| Scenario, peak load | cl6x (main before) | cl6x, PNCH only | cl6x, with TAIL (2026-11-29) | GCC-only, PNCH only |
+| --- | --- | --- | --- | --- |
+| `sounds` (TECHNO; with TAIL, HEAVY: hold, rumble, choke) | 23.84% | 23.86% | 24.19% | 45.98% |
+| `factory` | 23.84% | 23.87% | 24.34% | 45.57% |
+| `m3` | | 22.90% | | 40.77% |
+| `m7` | | 23.87% | 24.34% | 45.57% |
+
+TAIL (CHK, the rumble swell, HLD) costs nothing measurable while it is at 0 by design, yet the
+factory beat's peak moved by 0.46 points with it merged (23.88% before, 24.34% after; the
+factory kit does not use TAIL). Not explained yet: moving TAIL's one per-block exponential
+inside its change check did not move it. Open item: profile `factory` with
+`tools/profile_guest.py` before and after the TAIL commit. HEAVY itself, with everything on,
+peaks below the factory beat.
+
+PSH, the master push into the limiter, adds no pass: it is one more factor in the gain ramp
+the master already runs. With it up the limiter runs on more blocks, which `factory` already
+covers at its peak (the kick hits the limiter there).
+
+RDK (dsp/buses.cpp) is not in any scenario: no scenario turns MIXER ROUTE's D. At 0, or with
+the duck idle, it adds one compare a block; turned up, two clears and two multiply-add passes
+of 64 samples while the duck runs, an estimated 0.1 point. W84 on the unit checks MAX with it
+up.
+
+### The drum bus's OTT (2026-11-29, emulator, Enaga v0.4.0)
+
+OTT adds two loops to the bus while it is up (`tools/ti_loops.py`, cl6x): the low band and its
+detector, `strata_low_band`, 21 cycles a frame (one SVF's recurrence), and the lift,
+`strata_low_lift`, 4: **25 cycles, about 0.3 points**. `drumbus` with all four up read 28.11%
+cl6x, `factory` 24.01% in the same run (the peak's noise again; the loops are the figure).
+
+### The drum bus: DRV, BOM, GLU (2026-11-29, emulator, Enaga v0.4.0)
+
+On while any of its three is up; otherwise the drum tracks add straight into the mix as before
+and the bus costs one compare a block. With it on, per frame with cl6x (`tools/ti_loops.py`):
+the 27 Hz high-pass on both sides 2 x 21, BOM's resonance 21 plus its sum and two mixes about 6,
+DRV's clip 2 x 8, GLU's peak 3 and the ramp 4, the bus into the mix about 4: **about 96 cycles,
+1.2 points**. The high-pass is the largest part; a stereo SVF loop (two recurrences side by side,
+as the DJ filter's cascade does) would take it to about 21.
+
+| Scenario, peak | cl6x | GCC-only |
+| --- | --- | --- |
+| `drumbus` (factory beat, DRV BOM GLU up) | 26.24% | 48.90% |
+| `shaping` (CLP MNO RDR RLP up) | 26.46% | 50.51% |
+| `factory` (none of them) | 24.01% | 45.69% |
+
+As with the shaping stages, the peaks carry the worst block's noise (2-3 points), so the loop
+figures are the cost.
+
+### LFO SLOW (2026-11-29)
+
+No audio cost: SLOW multiplies a synced cycle's ticks or divides a free rate once, when the
+LFO's settings are made (`LfoSettings::make`), and the LFO then steps once a block as before.
+`scenario_lfoslow` checks the pushes and the page on the C674x; its peak is the factory beat's.
+
+### JAM REC (2026-11-28, emulator, Enaga v0.4.0)
+
+JAM REC writes the finished master to an Enaga recording stream every block: Enaga's
+`enaga_float_to_pcm` to 24-bit over 128 samples and a 384-byte copy into the ring; the card writes
+happen in Enaga's main loop, not in audio(). `scenario_jamrec` plays the default beat and records
+about four seconds of it; the same build's `scenario_m1` is the beat alone. Run on `aa5e8e3`
+with `jamrec m1 click freeze glide recmode audition`; all pass apart from `recmode`, whose eighth UP
+came 20 M cycles after the seventh and was dropped (fixed in the next commit, and it passes with the
+presses 35 M apart).
+
+| | cl6x | GCC-only |
+| --- | --- | --- |
+| default beat (`m1`) | 22.92% | 45.23% |
+| default beat with JAM REC running (`jamrec`) | **24.76%** (+1.84) | **46.31%** (+1.08) |
+
+Peaks, so the difference carries about half a point of the run-to-run spread. Not the worst case
+(that is `scenario_energy`, below). The card's write speed beside four sample streams is a unit question
+(UNIT_CHECKLIST W63). Image with cl6x: payload 1,655,768 bytes, bss 1,670,384.
+
+### STEMS (2026-11-30, emulator, Enaga v0.4.0, GCC-only)
+
+STEMS records every track's stem and the send returns (docs/DESIGN_NOTES.md, "STEMS"). In
+audio() it costs two adds a track a block in the mixer and a copy of eighteen planes into a ring;
+the 16-bit packing and the Writers' copies are main-loop time. `scenario_stems` starts the
+default beat and the stems together from the FUNC menu and records about four seconds; `m1`
+is the beat alone, the same build. A first version that packed in audio() peaked at 70.74%
+(70.7 with ring writes, 66.8 without them, 58.4 with only the mixer's part), which is why the
+packing moved out.
+
+| | cl6x | GCC-only |
+| --- | --- | --- |
+| default beat (`m1`) | owed | 56.47% |
+| default beat with JAM REC running (`jamrec`) | owed | 58.94% (+2.47) |
+| default beat with STEMS running (`stems`) | owed | **59.90%** (+3.43) |
+
+The cl6x figures come from Roland's PC. The card's speed for 1.7 MB/s beside sample streams is
+a unit question (UNIT_CHECKLIST W130).
+
+### ENERGY at +64 (2026-11-28, emulator, Enaga v0.4.0)
+
+ENERGY adds notes only above rest: ghosts on empty steps (hats most, perc, snare and samples,
+the mono lines; the kick above +32; never the pads). `scenario_energy` turns it to +64 against the
+default beat and keeps it there; `scenario_liverand` is the same beat, PLAY and PERFORM, without
+it. The first run of `scenario_energy` (one long walk) is the figure below; its functional checks
+were then split over two runs because the report keeps 16 log lines. The two-run version passes
+with cl6x at 33.87% and GCC-only at 60.93% (its peak run is shorter).
+
+| | cl6x | GCC-only |
+| --- | --- | --- |
+| `scenario_liverand` peak (the beat, no ENERGY) | 24.60% | 43.49% |
+| `scenario_energy` peak, ENERGY +64 | **34.27%** (the new worst scenario, from `genload`'s 34.20%) | 61.27% |
+| ENERGY +64 costs | +9.7 points | +17.8 points |
+
+Under 60% with cl6x, which ships. GCC-only it is over 60, as `genload` is (63.88%), so the
+scenario gives that build a 70% tripwire, a regression guard, not the budget. The cost is voice
+starts, not DSP: the hats and percussion fill most of their off-beats at the top. If the unit
+reads high, cut the hats' appetite first (`kFill` in core/energy.cpp). Down costs nothing; it
+only removes notes.
+
+### The sound review's fixes (2026-11-27, emulator, Enaga v0.4.0)
+
+The clap's burst envelope, the VA accent's capped sweep (one compare where the cutoff is
+computed), new LVL bytes on 28 presets, the factory faders and FM4 EPIANO's bytes. None adds
+work per sample: `factory` is where it was before.
+
+| Scenario, peak load | cl6x | GCC-only |
+| --- | --- | --- |
+| `factory` (A01 then A04) | 23.17% (23.16% at v0.5.0) | 45.00% (45.03%) |
+| `fm` | 24.02% | 49.04% |
+| `m1` | 23.17% | 45.00% |
+
+### The v0.7.0 release build (2026-11-29, emulator, Enaga v0.4.0)
+
+`main` at `baf6c32` (#283), the code v0.7.0 is tagged on; its cl6x `APP.ENA` is 1,951,440 bytes
+(sha256 `2031c8c3…`). All 73 scenarios pass with cl6x once their scripts caught up with the boot
+time and the new MIXER pages (`03f3a2d`); GCC-only, 61 of 73 pass (`docs/SCENARIO_LOG.md`). The
+host suite (4,942,876 checks), `tools/audit_commands.sh`, `tools/check_rules.sh` and
+`tools/enaga_check.sh` are clean.
+
+| Scenario, peak load | cl6x | GCC-only | v0.6.0 (cl6x) |
+| --- | --- | --- | --- |
+| `factory` (A01 then A04) | 27.71% | 56.06% | 23.84% |
+| `m0` (stopped, silent) | 7.15% | 11.60% | 4.61% |
+| `ambient` (LONG + HALL) | 30.10% | 66.03% | 25.84% |
+| `varispeed` | 37.74% | 69.46% | 32.15% |
+| `energy` | 38.99% | 74.95% | 34.60% |
+| `genload` | 34.48% | 67.15% | 35.40% |
+| `stack` (everything turned up) | **46.75%** (the worst) | **83.26%** (the worst) | 45.41% |
+
+Worst case 46.75% with cl6x against the 60% target, 1.34 points over v0.6.0's. A01 costs 3.9
+points more than in v0.6.0, most of it the demo's master stages (#283), which also run while
+stopped (`m0`, +2.5). The starter project DEEP reads 46.8% ("The demo projects reworked", above).
+On the unit's ratios (1.2-1.8x on a light beat, 2.0-2.4x on dense parts) A01 may read 33-50% and
+the stack could pass 60%: the unit's MAX on A01, A04, DEEP and DRIFT is what this release owes.
+
+### The v0.6.0 release build (2026-11-28, emulator, Enaga v0.4.0)
+
+`main` at `ff70ff5` (#262), the code v0.6.0 is tagged on; its cl6x `APP.ENA` is 1,836,184 bytes
+(sha256 `344fdb60…`). All 67 scenarios pass with cl6x and with `ENAGA_TI_CGT=none`; the host
+suite (4,888,367 checks), the same under ASan and UBSan, `tools/audit_commands.sh`,
+`tools/check_rules.sh` and `tools/enaga_check.sh` are clean. Every scenario's figure is in
+`docs/SCENARIO_LOG.md`, "The latest full pass".
+
+| Scenario, peak load | cl6x | GCC-only |
+| --- | --- | --- |
+| `factory` (A01 then A04) | 23.84% | 45.54% |
+| `ambient` (LONG + HALL) | 25.84% | 55.55% |
+| `varispeed` | 32.15% | 56.21% |
+| `energy` | 34.60% | 62.07% |
+| `genload` | 35.40% | 64.46% |
+| `stack` (everything turned up) | **45.41%** (the worst) | **79.93%** (the worst) |
+| `audition` | 6.30% | 6.58% |
+
+Worst case 45.41% with cl6x, against the 60% target, and 0.16 points under the stack's first
+reading at `af72cfa`. On the unit's ratio for dense parts (2.0-2.4x) the stack could pass 60%,
+so its MAX on the unit is the reading the next walkthrough owes.
+
+### Enaga v0.3.0 to v0.4.0 (2026-11-27, emulator)
+
+The same STRATA commit (main `ebc8428`) against both Enaga releases, six scenarios each, peak load:
+
+| Scenario | v0.3.0 cl6x | v0.4.0 cl6x | v0.3.0 GCC-only | v0.4.0 GCC-only |
+| --- | --- | --- | --- | --- |
+| factory | 26.61% | 25.86% | 48.26% | 47.76% |
+| ambient | 30.57% | 29.87% | 58.31% | 57.78% |
+| wave | 30.80% | **30.05%** | 54.04% | 53.15% |
+| gen | 30.20% | 29.45% | 51.01% | 49.90% |
+| ratchetspan | 30.17% | 29.63% | 51.34% | 50.35% |
+| m3 | 25.93% | 25.24% | 43.52% | 42.77% |
+
+Every figure falls by 0.5-1.1 points. Most of it is Enaga's own audio interrupt (7,027 to 2,644
+cycles a block on Enaga's emulator figures, about 0.9 points of 496,000); the held-sustain fast
+path in `enaga_envelope_render` adds a little where envelopes sit on a sustain. STRATA's code did
+not change. All 47 scenarios pass with cl6x on v0.4.0 (worst **30.05%**, `wave`; ambient 29.87%).
+The unit should show the interrupt's saving too, but only with Enaga 0.4.0 firmware installed.
+
+### The second review's fixes (2026-11-27, emulator)
+
+A choke that ends clears its track's insert chain once (as `silence_track` does), and the chain
+compares DRV's on/off with the last block's: control rate, nothing per sample.
+
+| Scenario | cl6x | GCC only, `main` (edbaf9f) | GCC only, with the fixes |
+| --- | --- | --- | --- |
+| `scenario_ambient` (the worst case) | 32.33% | 57.88% | 58.03% |
+| `scenario_choke` | 26.61% | 48.19% | 48.26% |
+
+Then the click's sum clamped to +-1 (two selects a sample, while it rings): `scenario_click`
+26.05% cl6x, 48.96% GCC-only.
+
+Within the half point a peak moves between runs. All 46 scenarios pass with cl6x. GCC-only
+`ambient` was 56.48% on 2026-11-25; it is now within two points of 60% on `main` alone, before
+these fixes: cl6x ships, but the GCC-only margin is worth watching.
+
+### Where the worst case goes, and the LONG delay in passes (2026-11-27, emulator)
+
+`tools/profile_guest.py` runs a scenario's keys on the emulator, turns on its guest PC sampler
+once the presses are done, and sums the samples by function (the app's symbols from app.elf,
+which is linked at its load address, and Enaga's). Samples are of issued packets, not cycles,
+and cover the whole CPU (draw(), the idle loop), so shares say where code runs, not exact load.
+On `scenario_ambient` (the worst case, cl6x, 400 M cycles after the presses):
+
+| Share of samples | Function |
+| --- | --- |
+| 15.0% | `strata_hall_process` (HALL reverb) |
+| 12.9% | `strata_long_delay_process` (LONG delay) |
+| 6.9% | `enaga_envelope_render` |
+| 5.9% | `reverb_chunk` (the classic reverb, ringing out) |
+| 4.8% | `strata_svf_inplace` |
+| 3.6% / 2.1% / 1.5% | `Strata::update`, `Strata::draw`, `draw_mixer` (main loop, not audio) |
+
+The two ambient kernels were the only hot audio loops cl6x did not pipeline at all
+(`tools/ti_loops.py`: "Loop contains control code", the all-passes and lines being small loops
+inside the frame loop). The LONG delay now runs a block as passes over chunks of up to 32 frames
+(dsp/ambientloops.ti.c): where to read (the glide, the wow), the reads, the feedback's filters
+and ceiling, the all-passes' and head's loads, then the stores. Every value is the same operation
+in the same order, so it is bit-exact: `ambientloops_the_long_delay_in_passes_is_bit_exact_against_the_frame_loop`
+runs the frame loop beside it (blocks of 1 to 64 frames, the delay gliding to its 16-frame floor,
+where the chunks are shortest, ping-pong, the feedback to the freeze) and compares every byte, and
+the emulator renders the cl6x build sample for sample as before. All five passes pipeline (ii 23,
+7, 13, 10, 14: about 67 cycles a frame).
+
+| | before | after |
+| --- | --- | --- |
+| `scenario_ambient`, cl6x | 32.33% | **30.19%** (-2.14) |
+| `scenario_ambient`, GCC-only | 57.20% | 57.55% |
+| `scenario_m3`, GCC-only | | 42.85% |
+
+All 45 scenarios pass with cl6x; the worst is now **30.42%** (`scenario_wave`, WAVE MONO and POLY
+on tracks 6 and 7), then `ambient` 30.19%.
+
+**The HALL, at first held back.** The same treatment of `strata_hall_process` (seven passes,
+all pipelined, about 84 cycles a frame) was bit-exact on the host and in the emulator's GCC
+build, but its cl6x build's capture of `scenario_ambient` differed from the frame loop's in
+every sample, so #196 left it out. It was not the sound:
+
+### KICK's click path stops when its transient is spent (2026-11-27, emulator, Enaga v0.4.0)
+
+The first change in this file that is not bit-exact, on Roland's go-ahead. KICK's click (a 1 ms
+gate, slew, high-pass, a 5 kHz SVF, two one-poles of noise) rides the transient envelope, tau
+5 ms, but ran for the whole note ("Optimization review", finding 4). Now, once the transient is
+past its attack and under `kTransientFloor` (3e-6, -110 dB per unit of CLK, about 64 ms after
+the hit), the click path and the transient envelope are skipped until the next hit, which gates
+the transient on from zero as before. The shared noise generator still steps the same number of
+times (`strata_rng_skip`, held to `enaga_noise_add` by `drumloops_the_rng_skip_leaves_the_state_noise_would`),
+so every later hit draws the noise it always did.
+
+What it changes, measured: 16 s of the default beat rendered through the emulator (cl6x,
+`tools/render.sh --bits 32`) before and after differ in 10% of samples by at most **3.4e-7 of
+full scale (-129 dB)**, with the same RMS and no time shift; the golden renders pass unchanged.
+
+| | before | after |
+| --- | --- | --- |
+| the default beat and most scenarios, cl6x | 24.06% | **23.16%** (-0.90) |
+| `scenario_ratchetspan` (the worst), cl6x | 27.45% | **26.34%** |
+| `scenario_wave` / `scenario_ambient`, cl6x | 26.62% / 26.02% | **25.71% / 25.12%** |
+| `scenario_ambient`, GCC-only | 56.08% | **55.06%** |
+
+All 47 scenarios pass with cl6x; worst **26.34%** (`ratchetspan`).
+
+### The hat's back half fused, and WAVE's frame lookup (2026-11-27, emulator)
+
+A fresh `tools/profile_guest.py` on the default beat and `scenario_wave` after #203: the largest
+shares left are Enaga's own (`enaga_envelope_render` 6.8%, the classic reverb's `reverb_chunk` up
+to 6.7%, which STRATA may not change), then `strata_svf_inplace` (5.5-6.6%) and, with WAVE POLY
+playing, `WaveLibrary::frame_at` (3.1%).
+
+- **HAT** ran its band-pass, its VCA and its high-pass as three passes, two of them bound by a
+  21-cycle filter recurrence. `strata_hat_back` (dsp/drumloops.ti.c) runs the three in one loop,
+  where the two recurrences overlap: 21 cycles a sample instead of about 46 (`tools/ti_loops.py`).
+  The envelope renders first, as it never heard the signal. Bit-exact:
+  `drumloops_the_hat_back_half_is_bit_exact_against_its_three_passes` on the host, and the same
+  comparison built by cl6x and run in the emulator core (40 rounds of seven lengths, 0 differing
+  samples, the host's checksum).
+- **WAVE**: `frame_at()` added `wave_mip_offset(mip)`, a constexpr recursion that a run-time
+  argument compiled to a loop with calls, per slice per reader. It reads a table the compiler
+  fills now (`kWaveMipOffsets`, dsp/wavetable.hpp): integers, so nothing can move.
+
+| | before (#203) | after |
+| --- | --- | --- |
+| the default beat and most scenarios, cl6x | 25.12% | **24.49%** (-0.63) |
+| `scenario_wave`, cl6x | 28.81% | **27.16%** (-1.65) |
+| `scenario_ambient`, cl6x | 27.15% | **26.48%** |
+| `scenario_ambient` / `scenario_m3`, GCC-only | 57.30% / 42.38% | 57.08% / 42.17% |
+
+Again on Enaga v0.4.0 (main moved its pin meanwhile, #204), before and after on the same tree:
+`m1` 24.27% -> **24.06%**, `wave` 27.94% -> **26.62%**, `ambient` 26.28% -> **26.02%**, `gen`
+27.93% -> **27.27%**, `ratchetspan` 28.10% -> **27.45%**; GCC-only `ambient` 56.08% after. All 47
+pass with cl6x on 0.4.0, worst **27.45%** (`ratchetspan`). The hat's share is smaller there than
+on 0.3.0 (-0.2 against -0.6 points on the default beat); WAVE's lookup is the same.
+
+On v0.3.0, all 47 scenarios passed with cl6x; the worst was **28.55%** (`scenario_gen`). One scenario rose:
+`scenario_sounds` 25.63% -> 26.34%, which walks the SOUNDS list on keys. Nothing it runs got
+dearer, so it is where its peak block now falls (the timing artefact of "The HALL in passes").
+
+### The VA voice's fused back half, on at last (2026-11-27, emulator)
+
+`STRATA_VA_FUSED` (dsp/tihints.h) runs the VA voice's filter, amplitude envelope and output tail
+in one loop (`strata_va_back`, dsp/valoops.ti.c). It was turned off on 2026-11-22 because its cl6x
+render "drifted" from the three passes ("The cl6x vectorisation pass" below): "the size of the
+signal while each window's peak and the RMS stay identical". That is the timing artefact of
+"The HALL in passes": the same audio a few blocks apart. Checked in the app instead, cl6x build
+on the emulator, with a temporary copy of `VaVoice::run` running the three passes on copies of
+the filter and envelope states beside the fused loop: **16,233 slices** (`scenario_m3`'s default
+beat and `scenario_factory`), every output sample and every byte of both filters' and the
+envelope's state equal. The host test `va_the_fused_back_half_is_bit_exact_against_filter_envelope_and_tail`
+holds it there.
+
+| | before | fused |
+| --- | --- | --- |
+| the default beat (`m1`, `factory`, most scenarios), cl6x | 26.60% | **25.12%** (-1.48) |
+| `scenario_wave` (the worst), cl6x | 30.79% | **28.81%** (-1.98) |
+| `scenario_ambient`, cl6x | 28.60% | **27.15%** |
+| `scenario_ambient` / `scenario_m3`, GCC-only | 58.22% / 43.51% | **57.30% / 42.38%** |
+
+All 47 scenarios pass with cl6x; every one that plays a VA voice drops 1.4 to 2.0 points (FM4 and
+SOUNDS, with fewer VA voices, about 1). The worst case is now **29.20%** (`scenario_gen`).
+
+### Ratchets over LEN (2026-11-26, emulator)
+
+A roll's hits are notes like any other; the engine walks the running rolls once a tick
+(`Engine::span_tick`, eight compares while none runs). `scenario_ratchetspan` sets the default
+beat's kick to ROLL/32 over a bar, 32 kick hits a bar instead of 4: **29.77% cl6x, 50.25%
+GCC-only**, against 26.57% / 47.14-47.55% for the beat as it is. The cost is the kick's own,
+retriggered eight times as often; the cl6x worst case is unchanged (ambient).
+
+### CLICK and COUNT-IN (S6, 2026-11-26, emulator)
+
+The metronome (dsp/click.hpp, clickloops.ti.c) is a recursive sine under a decaying envelope,
+about 30 ms a beat, added to the output; nothing runs between clicks but one flag test a block.
+`scenario_click` turns CLICK on, counts one bar in with REC on and plays the default beat with
+the click: **25.82% cl6x, 47.64% GCC-only** (the beat alone: 25.90% / 43.20% in `scenario_m3`,
+47.14-47.55% GCC-only in the default-beat scenarios). All 43 scenarios pass with cl6x; worst
+**32.29%** (`scenario_ambient`, as before it).
+
+### Choke groups (S4, 2026-11-26, emulator)
+
+A choke costs one 64-frame gain ramp on the cut track's block (`strata_choke_fade`,
+dsp/chainloops.ti.c) and then frees its voices; nothing runs while no choke fades but one compare
+a track a block. `scenario_choke` puts the default beat's two hats in one group, so they cut
+each other all through the run: **26.57% cl6x** (the same peak as `scenario_m1` and the other
+default-beat scenarios), **47.55% GCC-only** (the beat alone read 47.14-47.19% on 2026-11-25).
+All 42 scenarios pass with cl6x; worst **32.26%** (`scenario_ambient`; 31.82-32.20% on `main`,
+within the half point a peak moves between runs), `scenario_m3` 25.90% cl6x, 43.20% GCC-only.
+
+### The audio taps for the live screens: visuals part 2 (2026-11-25, emulator)
+
+What the live screens will draw from, published by the audio side every block: each track's
+level (`Status::track_milli`, the block peak of the machine's output through the master's own
+peak loop, `strata_master_peak`, falling like the master meter), each LFO's phase
+(`Status::lfo_phase`), and every second frame of the finished output as int16 L/R into an SPSC
+ring (`core/scope.hpp`, `strata_scope_decimate` in `core/scopeloops.ti.c`) that the main context
+drains. A full ring drops and counts; the audio side never waits.
+
+Against `main` at `390d0a3` in the same session:
+
+| Scenario | cl6x before | cl6x after | GCC-only before | GCC-only after |
+| --- | --- | --- | --- | --- |
+| `scenario_m0` (skeleton) | 4.04% | 4.42% | 4.53% | 4.87% |
+| `scenario_m1` (default beat) | 25.12% | 25.40% | 46.55% | 46.90% |
+| `scenario_ambient` (the worst case) | 30.93% | **31.16%** | 56.20% | 56.48% |
+
+So **+0.23 to +0.38 points**, a fixed cost whatever plays (eight peak passes over 64 frames, 32
+frames decimated, a few stores), as the mockup estimated (0.3-0.5). All 36 scenarios pass with
+cl6x. GCC-only `ambient` is 56.48%, still inside 60% but the closest figure to it; cl6x ships.
+
+### LFO TRIG, TUN glide and the cutoff floor (S2, S3, D9; 2026-11-25)
+
+Emulator, all 33 scenarios pass with cl6x (worst **31.05%** before the merge, `scenario_ambient`). Against `main`
+at `ede071c` in the same session, every LFO off:
+
+| Scenario | main cl6x | this cl6x | main GCC-only | this GCC-only |
+| --- | --- | --- | --- | --- |
+| `scenario_m3` (default beat) | 24.19% | **24.69%** | 41.05% | **41.13%** |
+| `scenario_ambient` | 30.55% | **31.05%** | | 55.80% |
+| `scenario_lfo` | 24.84% | **25.34%** | | 45.99% |
+
+The cl6x peak moved +0.5 points (about 2,500 cycles) on every scenario, GCC-only +0.1. None of
+the new code runs per sample: an LFO that is off costs a flag and two compares a block, the morph
+floor eight inline compares when the performance layer moves, and the voice one float add a
+control step. Taking out either the morph floor or the note flag alone brought m3 back to 24.2%,
+which points at where the peak block falls rather than at one cost. Confirmed on the merge with
+`main` at `3c9dd34` (step stutter): all 33 pass, `scenario_m3` **24.28%**, worst **30.64%**
+(`scenario_ambient`), so the +0.5 was placement, not cost.
+**E17, eight LFOs on TUN** (the E7 edit to `factory_kit` with DST = TUN, odd tracks RETRIG and
+even ONE-SHOT, `scenario_lfo`): cl6x 25.34% -> **26.39%** (+1.05), GCC-only 45.99% -> **48.39%**
+(+2.4), the same as E7's eight on DRV. On the synth tracks a TUN LFO is cheaper than before (no
+re-prepare a block, one increment recompute per voice a block); on the drums it is the byte as
+before.
+
+### REL ALL, LEN ALL and FEEL (P4, P8; 2026-11-25)
+
+Emulator, cl6x, all 35 scenarios pass (`scenario_feel` new), on the merge with `main` at
+`0ea6add` (bounce to track). Worst case **30.75%** (`scenario_ambient`; 30.55% recorded for main, so
++0.2 points, the run to run noise noted below; main was not re-run in this session).
+`scenario_m3` 24.39%. No DSP loop moved. REL ALL is a byte add per release parameter, at control rate and only
+when the performance layer is rebuilt or a step with a locked release fires; LEN ALL one Q16
+multiply per sequenced trig. FEEL adds, per candidate step a tick and only while it is on, one
+offset: two `mix32` rounds and a lerp (DRIFT) or a multiply by 1/3 (WAVE); OFF skips it, and the
+scan window widens by the depth. `scenario_feel` (WAVE 2 on the default beat) peaks at 25.12%
+against 25.02% for its neighbours: about 0.1 point. GCC-only not re-run (no hot loop moved).
+Image about +8.4 KB payload, under 100 bytes of bss.
+
+### Play modes per track (P1; 2026-11-25)
+
+Emulator, cl6x, all 30 scenarios pass (`scenario_playmode` new). Against `main` at `4f67ad6` in
+the same session: `scenario_ambient` 30.36% -> **30.56%**, `scenario_m3` 24.00% -> **24.20%**
+(+0.2 points, the run to run noise noted below). The first version cost the all-FWD default beat
+0.7 points (31.03%, 24.73%): every candidate step called `play_step` and every tick hashed eight
+seeds. FWD now skips both. `scenario_playmode` (track 1 walked to RND4 while the beat plays)
+peaks at 24.85%, the same as its neighbours, so an RND track costs no measurable load: per tick
+it is two `mix32` rounds per candidate step, a handful a track. GCC-only not re-run (no hot loop
+moved).
+
+### One filter on the synths, FDE, velocity to cutoff (D8, D15; 2026-11-25)
+
+Emulator, cl6x, all 28 scenarios pass. Against `main` at `1efc0e3` in the same session:
+`scenario_m3` 23.82% -> **24.00%**, `scenario_m1` 24.55% -> **24.69%** (+0.2 points, within run
+to run noise for this PC). Worst case **30.36%** (`scenario_ambient`, 30.16% at the pin bump).
+The voice's hot loop is unchanged: FDE is one control-rate envelope time, velocity one add per
+control slice and one more float compare in VA POLY's filter cache, so **VA POLY's per-voice cost
+(2.16 points cl6x, 3.82 GCC-only) stands**; it was not re-measured by chord swap. TON costs
+nothing at 64 (the default and every migrated OFF filter) and an LP12/HP12 pass when turned,
+the same as the insert filter it replaces, minus the drive. GCC-only figures not re-run for this
+change (the hot loops did not move).
+
+### First boot on the unit (2026-11-22)
+
+| Configuration | LOAD on screen | Where | Date |
+| --- | --- | --- | --- |
+| Default beat, Enaga 0.2.0 firmware | **about 0–26%** | **unit** | 2026-11-22 |
+| Default beat, MAX build (#17), cl6x | top line never reached 30% | **unit** | 2026-11-22 |
+| **Stress: long free play, "big effects, a lot of stuff"** | **MAX 84.3%** | **unit** | 2026-11-22 |
+
+Read by eye, not logged. The first two rows are the top-line LOAD. The stress row is the held MAX
+on the bottom line (#17) after a long session of free play on the controls-remap build (main
+e1ff619, cl6x, VA fusion off). What was on at the peak is not known, so it cannot be split by
+feature. It is well past the 60% target and past "Everything at once"'s ~63% unit estimate below,
+but under 100%: a block at 100% would overrun. Roland heard no clicks or noise at any point in
+that session. The clean A01 and A04 MAX figures (60 s each, MAX restarted by STOP then PLAY) and
+the six-voice STRATA6 figure are still to be recorded here.
+
+### All seven scenarios with cl6x, and VA POLY per voice (2026-11-22)
+
+The column every section below was missing. Run on the development machine (WSL, cl6x
+8.5.0.LTS), `main` at `bf8e5a4`, emulator `smpltrek-re` at `4b0d711`, then again on the Enaga
+v0.2.0 pin with the emulator at `11ac9a0`: **every figure below came out identical on both, to
+the cycle, and the cl6x `APP.ENA` is byte-identical** (476,008 bytes, SHA-256 `353f8956…`). Host
+suite 539,926 checks, 0 failures. `tools/build.sh` sends `chainloops`, `drumloops`, `grainloops`,
+`masterloops`, `repeatloops` and `valoops` (`*.ti.c`) and the DSP library through cl6x.
+
+| Scenario | cl6x | GCC only | ratio |
+| --- | --- | --- | --- |
+| `scenario_m0.sh` — init, nothing playing | **2.54%** | 2.87% | 1.13x |
+| `scenario_m1.sh` — the beat | **23.49%** | 39.60% | 1.69x |
+| `scenario_m3.sh` — the default beat | **19.17%** | 31.92% | 1.67x |
+| `scenario_m4.sh` — + stop, queue, save | **16.94%** | 27.16% | 1.60x |
+| `scenario_m5.sh` — + PERFORM, scenes, macros | **19.37%** | 34.54% | 1.78x |
+| `scenario_m6.sh` — + KEYS, three keys recorded | **21.28%** | 36.61% | 1.72x |
+| `scenario_m7.sh` — + every MIXER page and SETUP | **23.49%** | 39.60% | 1.69x |
+
+0 overruns in every run. **Worst case 23.49% with cl6x, against the 60% target.**
+
+**VA POLY per voice**, by the method of the sections below (swap the stab's chord type in
+`build_default_beat` (now `groove` in core/factory.cpp), re-run `scenario_m3.sh`; the bass adds one more `VaVoice`):
+
+| Chord on the stab | VaVoices | cl6x | GCC only |
+| --- | --- | --- | --- |
+| none (a single note) | 2 | 12.81% | 20.63% |
+| `5TH` | 3 | 14.87% | 24.30% |
+| `MIN7` — the default kit | 5 | **19.17%** | 31.92% |
+| `MIN11` — all six voices | 7 | **23.48%** | 39.55% |
+
+**2.16 points per voice with cl6x** (MIN7 → MIN11; 2.06 from none → 5TH), against **3.82**
+GCC-only, so cl6x is worth **1.77x on the voice** — less than the 2.2x Enaga measured on its own
+synth, more than enough. Six VA POLY voices are therefore ~13.0% of the block on the C674x
+model, which is still ~5.7x the 11,208 cycles `docs/SPEC.md` budgets for the whole machine:
+explanation 1 of "VA POLY costs 4.25 points per voice" below is now ruled out as the whole
+story (cl6x is not worth an order of magnitude here), and explanation 2 — SPEC budgeted a cheaper
+voice than the one that was built — is what is left. The whole machine still fits: the worst
+scenario is under 24%, so **M6's budget exit stands on the emulator**, and only the unit, with
+its caches, can confirm it.
+
+### Send tails held to -60 dB (2026-11-22, not measured)
+
+`Mixer::resolve_sends` used to stop the delay after at most 8 s and the reverb after 12 s unfed.
+They now run until the tail is 60 dB down (up to 272 s for feedback 0.95 on a 2 s delay), because
+the cut was audible and the frozen buffer replayed later. **The worst case is unchanged**: every
+figure above already has both sends running. What changes is how long the sends' fixed cost lasts
+after the last hit with high feedback, which matters for battery and for any headroom a quiet
+passage was relying on. Not re-measured: this cloud session has no emulator and no cl6x. Run the
+load scenario with feedback at 0.95 to confirm.
+
+**Measured 2026-11-22 (WSL, cl6x).** The default kit has every SNA closed, so the stock scenarios
+never feed the delay and read the same at any feedback. With SNA opened to full on every track
+(a test patch in `build_default_beat`, not committed): `scenario_m3.sh` 19.83% at feedback 0.40
+and 19.83% at 0.95; a 32 s `tools/render.sh` peaks at 120,852 cycles (24.4%) at 0.40 and 121,186
+(24.4%) at 0.95, 0 overruns in 24,282 blocks, RMS -14.8 and -7.2 dBFS. The longer tail costs
+nothing at the peak, as argued above.
+
+### KEYS note release (2026-11-22, not measured)
+
+`Machine::release(note)` was added to VA, VA POLY and SAMPLE for KEYS mode's key-up. It runs once
+per key release, in the command handler, and touches no render loop: the only per-voice addition
+is a flag test when a voice STARTS. No figure above changes. Not re-measured, because this cloud
+session has no emulator and no cl6x; the next load scenario run on Roland's PC covers it.
+
+### The arpeggiator (2026-11-22, not measured)
+
+The arp (core/arp.hpp, the scheduling in app/engine.cpp) adds no per-sample work: a hit is an
+ordinary `trigger`, as a step's is. What it adds is control rate: one `ArpSettings::make` (four
+multiplies and shifts) per step fired, and per clock tick a check of two runs on each of eight
+tracks, plus a re-read of the four bytes for a held KEYS run. With every arp off that is sixteen
+flag tests a tick, about 0.5 ticks a block at 120 BPM. Off is bit-exact: zeroed bytes are OFF and
+every golden render is unchanged.
+
+A running arp costs what its notes cost. A 1/32 arp on a one-step bass note is two triggers where
+there was one, so the voice load is the machine's, at the higher note rate: on VA POLY each hit
+takes a voice from the shared budget of 12 (`Engine::kPolyVoiceBudget`), which is the ceiling
+whatever the arp does. Not re-measured, because this cloud session has no emulator and no cl6x;
+`tests/scenario_lfo.sh` now also walks to the ARP page, and U7/U8-style figures for a running
+arp come from 13h on the unit.
+
+### Tape stop and delay freeze (2026-11-22, host only)
+
+Both are held moves and **cost nothing until pressed**: the tape stop records only while it runs
+(the read never needs a frame from before the press), and the freeze records forward from the
+press rather than keeping a history. Neither touches the default path, so every render that
+never presses them is unchanged to the bit (the goldens pass untouched). Loops in
+`dsp/stoploops.ti.c`, so both go through cl6x.
+
+| Measure (x86 2.3 GHz, GCC -O2, per 64-frame block) | Host time |
+| --- | --- |
+| Tape stop, running (write, interpolated read, level, crossfade; stereo) | ~220 ns |
+| Delay freeze, looping (stereo read and crossfade) | ~115 ns |
+| Delay freeze, recording (stereo copy) | ~27 ns |
+| The master peak detector, for scale | ~57 ns |
+
+Against A01's ~23.9 us host block that is about 0.9% for the tape stop and 0.5% for the freeze
+(plus a clear and two mixes for routing the delay through its wet planes while frozen), so an
+**estimate of about 0.2 points cl6x / 0.3 GCC-only for the tape stop and 0.1 / 0.2 for the
+freeze**, and only while held. The freeze also keeps the delay running while held, which the
+worst case already counts (both sends running). No emulator scenario: both are held key
+combinations, and the emulator's `--key` only taps. Unit check: **U8** (UNIT_CHECKLIST 13g).
+
+Memory: the freeze's loop is 1.46 MiB (4 s of stereo float: two 2 s delay times) and the tape
+stop's ring 0.46 MiB (1.25 s), both taken in init. `tests/test_memory.cpp` itemises them: init
+is about 104.1 MiB of the 120 MiB heap with the stream rings from main, 15.9 MiB spare.
+
+### The performance mixer and the looper (2026-11-23, host only)
+
+Push VALUE + STEP picks one of fifteen effects and VALUE turns its amount; STEP 16 is a master
+looper (`core/perffx.hpp`, `dsp/masterfx.hpp`, `dsp/looper.hpp`). **One effect plays at a time**,
+which is what bounds the cost: the worst case is the dearest single slot plus the looper, not
+the sum of sixteen. At amount 0 nothing runs and the mixer gets the project's own settings, so
+every render that never turns VALUE is unchanged to the bit (the goldens pass untouched). New
+loops in `dsp/masterfxloops.ti.c` and `dsp/looperloops.ti.c`, so both go through cl6x.
+
+Slots 1-9 are overrides on stages that already exist and are already costed above: the DJ
+filter (LP/HP SWEEP, HP RISER, BUILD), the sends (every track's send raised; the worst case
+already runs both sends on all eight tracks), the delay freeze, beat repeat, the tape stop and
+the kill EQ (BASS KILL starts it: about 1.3 points cl6x / 2.2 GCC-only, the estimate in "The
+master kill EQ"). Slots 10-14 and the looper are new code:
+
+| Measure (x86 2.1 GHz, GCC -O2, per 64-frame block) | Host time | Estimate cl6x / GCC-only |
+| --- | --- | --- |
+| Idle (no effect up): one check | ~5 ns | 0 |
+| PUMP (gain from the beat phase, stereo) | ~170 ns | 0.14 / 0.23 points |
+| GATE (same loop) | ~170 ns | 0.14 / 0.23 |
+| CRUSH (sample-and-hold, quantize) | ~90 ns | 0.07 / 0.12 |
+| NOISE RISER (xorshift, one-pole HP, add) | ~210 ns | 0.17 / 0.28 |
+| FLANGER (removed 2026-11-25 with slot 13, now the morph) | ~340 ns | was 0.27 / 0.45 |
+| Looper recording (float to int16, stereo) | ~135 ns | 0.11 / 0.18 |
+| Looper playing (int16 read, crossfade, stereo) | ~850 ns | 0.7 / 1.1 |
+
+Scaled as the kill EQ's and the tape stop's were, against A01's ~23.9 us host block (19.17% cl6x,
+31.92% GCC-only on the emulator). The looper's play figure is high for what it does because the
+benchmark's 400 KiB loop streams through the host's caches; on the unit it is a sequential DDR
+read of 256 bytes a block, which is the cheap case for this DDR (sequential, as a frozen track's). **Worst case with
+the mixer: BASS KILL (~1.3) or BUILD (DJ filter + noise, ~0.6) plus a playing loop (~0.7), about
+2 points cl6x / 3.4 GCC-only**, so about 25.5% against the 60% target from the 23.49% cl6x worst
+case. The CPU guard needs no change: it sheds POLY voices and grains, and this cost is bounded.
+
+Memory: none new on the heap. The looper records into RESAMPLE's 5.76 MiB capture buffer (the
+engine keeps the two apart). The flanger's 8 KiB ring went with the flanger (2026-11-25).
+
+2026-11-25 (backlog D2, slot 7): slot 7 is MUTE BUS, a control-rate scale of the eight faders
+that costs nothing per sample (the chains already ramp their gains), and slot 13 the scene
+morph, which the morph already paid for. STUTTER's beat repeat stays the REPEAT pad's. So the
+mixer only got cheaper, and the worst case above stands.
+
+No emulator scenario: every gesture is push VALUE held with another key, and the emulator's
+`--key` only taps (as for the tape stop). To measure on the unit: **U11** in
+`docs/archive/UNIT_CHECKLIST_2026-11-22.md` 13o (MAX with BUILD and a playing loop on A01, both compilers if the
+GCC card is built).
+
+### Sampling from the input (2026-11-22): unmeasured, expected negligible
+
+`Engine::process` now runs `strata_master_peak` over the input block every block (128 floats,
+for the RESAMPLE meter), and a take from the input converts `in` instead of `out` -- the same
+conversion a master take already does. No voice, filter or effect is added. Not yet measured:
+add `scenario_m3.sh` both ways after this change to the next emulator session (the emulator
+cannot select an input route, so the conversion path is only reachable on the unit: section 8c
+of the walkthrough asks for MAX while recording from the input).
+
+### Streaming (2026-11-22): unmeasured, estimated under 1 point per streamed track
+
+Costs nothing on a project that streams nothing: `top_up_streams` and `watch_streams` test one
+flag per track. A streamed track adds, per block, (a) `pcm_to_s16` over the frames that arrived
+(64 at the root pitch, up to 512 while refilling after a restart) and a copy of the carry, and
+(b) the stream voice in `dsp/sample.cpp`, which fetches its four taps through a per-sample
+branch (head, fifo or silence) instead of `generate()`'s branch-free interior. It is one voice,
+against the four a whole-loaded SAMPLE track may run, and it is plain C++ rather than a
+`*.ti.c` loop: an estimate of 30-40 cycles a sample puts it at **0.4-0.5 points a streamed track**
+with the conversion, GCC or cl6x alike. No scenario streams yet (the emulator has no file large
+enough on its card); measure with section 15d of the walkthrough: LOAD with three streamed
+tracks against none. If it is worse than 1 point a track, the fetch is the lever: a fast path
+for a run of samples wholly inside the head or wholly inside the fifo.
+
+### SLC AUTO (2026-11-22): no audio cost, one pass at load
+
+The hits are found in the main context, as each slice of a load is written into the pool
+(`core/onsets.hpp`): one abs and one add per sample, and a few compares per 256-frame hop. That
+is less than the int16 conversion beside it, so a load should not be measurably slower. In the
+audio context nothing per sample changes: the cuts are worked out in `Sampler::recompute_window`
+at control rate (at most 15 compares), and a trigger reads two of them instead of multiplying.
+With AUTO off (the default) the Sampler renders bit for bit as before.
+
+### Everything at once (2026-11-22, an estimate, not a measurement)
+
+Every afternoon feature was priced alone. Added together, on the worst case above (`scenario_m1`
+/ `m7`: the default beat with drive, LP24, lo-fi and both sends on all eight tracks, 23.49% cl6x
+and 39.60% GCC-only, emulator), with each one at its own section's figure:
+
+| On top of the worst case | cl6x (points) | GCC only (points) | Source |
+| --- | --- | --- | --- |
+| The worst case itself | 23.5 | 39.6 | the table above |
+| VA POLY at the shared cap: 12 voices, against the default beat's 4 | +17.3 | +30.6 | 8 x 2.16 / 3.82 |
+| The master kill EQ running | +1.3 | +2.2 | "The master kill EQ" |
+| Eight LFOs, on the dearest destination (DRV) | +2.5 | +1.4 | "Per-track LFO" |
+| Tape stop and delay freeze, both held | +0.3 | +0.5 | "Tape stop and delay freeze" |
+| Four streamed tracks | +2.0 | +2.0 | "Streaming" |
+| MIDI out on all eight tracks, arp and note repeat | ~0.1 | ~0.1 | control rate; their voices are the cap's |
+| **Total, emulator** | **~47** | **~76** | |
+| **If the unit is 1.35x the emulator** (BUDGET finding 2) | **~63** | | |
+
+So on the emulator with cl6x everything at once fits under 60% with ~13 points to spare, and the
+GCC-only figure is over it, as it has been since M2 (meaningless either way: CLAUDE.md). **On the
+unit it may not fit**: if first boot's ~1.35x holds, the all-on figure is about 63%. The lever, in
+CLAUDE.md's order, is effects and insert stages first, then `kPolyVoiceBudget` (each voice off
+the cap is 2.16 points, or ~2.9 at 1.35x). The arp and note repeat add no cost of their own past
+the cap: every POLY hit they make is counted against the 12.
+
+Two things the cap does not bound, and the table does not count:
+
+- **GRAIN at full density is outside the voice budget**: +9.2 points a track GCC-only ("GRAIN
+  measured"), roughly +5.4 with cl6x at the usual 1.7x. Two dense GRAIN tracks in place of two
+  drum tracks would take the unit figure past 70%.
+- **VA MONO is outside it too**, but it is one voice a track, about 2.2 points each at most.
+
+To measure: U-row "everything on" on the unit with the MAX readout -- four POLY tracks holding
+MIN11 chords with the arp at 1/32, the kill EQ with a band killed, eight LFOs on DRV, tape stop
+held, freeze held, two streamed stems -- and E3 on the PC first.
+
+### The CPU guard (2026-11-23, host only)
+
+The 84.3% MAX above has no ceiling behind it: more chords or a denser cloud would take a block
+past 100%. `core/cpuguard.hpp` is the ceiling. Each audio block reads `enaga::audio_load()` (the
+previous block's cost) and keeps an ~85 ms average (~11 ms until 2026-11-27, see "GENERATE on
+every track"); at 70% average, or one block at 90%, it rises a level (at most one per 100 ms, or
+per 11 ms on a 90% block), and after a second's worth of blocks under 55% it falls one. A level takes two voices off the shared POLY budget (12, 10, 8, 6, 4; ~2.2
+points each with cl6x) and shrinks every GRAIN pool (8, 6, 4, 3, 2 grains; a full cloud is +9.2
+points GCC-only). Level 4 therefore frees about 17 points of POLY and most of each dense GRAIN
+track. Shed POLY voices take the existing 64-frame choke, quietest first, one a block; GRAIN skips
+spawns instead of stealing, so nothing is cut mid-window.
+
+**It is a safety net, not the budget.** CLAUDE.md's order (effects and insert stages before
+voices) still governs what the worst case is designed to; the guard only acts when play goes past
+it, and it sheds voices rather than effects because dropping a reverb or a delay mid-tail is
+heard at once, while the quietest POLY voice fading over 1.3 ms mostly is not.
+
+**Cost:** a one-pole average and three compares a block, plus a scan of eight tracks' POLY
+voices only while the budget is lowered. Under 0.1 points; not measured. At level 0 the engine
+renders bit-for-bit as before (the golden renders and the bit-exact tests pass untouched).
+
+**Owed:** the thresholds (700 / 550 / 900 per mille) are provisional. Set them from the unit
+(UNIT_CHECKLIST, "The CPU guard"): A01 must never raise it, and the 84% session must stay
+under 100% with it. The scenarios never reach the guard's thresholds; nothing on the emulator
+exercises it.
+
+### SAMPLE's SUS and REL (2026-11-26, host only)
+
+Nothing in `dsp/sampleloops.ti.c` changed. SUS and REL only change the shape `Envelope::render`
+already runs; per voice there is one more compare and, with SUS up, a LEN countdown per slice.
+What does change is how long a voice can live: with SUS up a looped sample holds for its LEN
+instead of ending at its decay, but SAMPLE's four voices already allowed a held loop (DEC at the
+top), so the worst case is the one SAMPLE always had. On the emulator (2026-11-28, `db96b69`)
+`scenario_asr` reads the beat's figures exactly, 23.62% cl6x and 45.36% GCC-only.
+
+### EDIT's waveforms and envelopes (2026-11-25, emulator, cl6x)
+
+The audio side's share is `Engine::publish_waves`: every fourth block, for each SAMPLE and GRAIN
+track, a memoized prepare (nothing recomputed unless a byte moved), a WaveView of a few float
+multiplies (window, up to 16 slice starts, 4 voices or 8 grains) and about 20 byte stores, plus
+one virtual call per track for the envelope dot. All 31 scenarios pass with cl6x on the branch,
+worst 30.33% (ambient, as on main); the new `scenario_pictures` walks every picture page at
+25.49%. The overview is made in the main context while a file loads, one add and two compares a
+frame beside the conversion, and `draw()` touches at most 124 columns.
+
+Memory, cl6x image against main at `595ae0d`: payload 1,068,928 -> 1,104,992 bytes (+36,064,
+the drawing code), bss 1,562,472 -> 1,565,120 (+2,648: eight 250-byte overviews and the
+placeholder's in Storage, `Status::wave` and the envelope bytes). No heap.
+
+### LOCK and FX GLIDE (2026-11-25, emulator)
+
+LOCK adds no DSP. While the playing pattern has a lock, the engine captures the live set and
+compares it with the lock once every 16 blocks (`Engine::kLockCheckBlocks`), about 9 KiB of
+memcpy and memcmp; a jump or swap is two such copies on the block it lands. FX GLIDE runs in the
+main context and posts one `perf_fx` per amount step. All 31 scenarios pass with cl6x on the
+branch, loads unchanged against main: default beat 24.68%, worst 30.34% (`scenario_ambient`).
+GCC-only not run for this change: nothing it adds is in a hot loop. Memory: the locks are 1.06
+MiB from the heap (128 locks, the swap-back and the compare's scratch), init 97.04 MiB of 120.
+
+### DRIVE's DC blocker (2026-11-27, emulator)
+
+The insert drive's asymmetric clip now has a first-order DC blocker (8 Hz) and a clamp behind it
+in the same loop (`strata_chain_drive`): about 4 more flops a sample, on a track with DRV up only.
+
+| Build | cl6x | GCC only |
+| --- | --- | --- |
+| `scenario_factory.sh` before (with #189's FM4 cap, which costs nothing here) | 26.27% | 47.62% |
+| `scenario_factory.sh` with the blocker | 26.32% | 47.93% |
+| `scenario_m3.sh` with the blocker | 25.60% | 43.19% |
+
+Within the half point a peak moves between runs.
+
+### VariSpeed (2026-11-28, emulator)
+
+FUNC + turn VALUE (`core/varispeed.hpp`) adds **nothing at rest and nothing per sample**: the
+engine hands each machine the amount once when it changes (`Machine::set_pitch_mod`), and the
+machines fold it into a multiply they already do at control rate (the drums' f0, SAMPLE's and
+GRAIN's read step, FM4's and the VAs' note). What it can cost is what it plays: at +12.0 the clock
+runs twice as fast, so twice the triggers a second, and SAMPLE and GRAIN read twice the frames
+(PIT +24 already allowed four times). A streamed sample read faster drains its fifo faster, as a
+high PIT does. `scenario_varispeed` holds the default beat an octave up (260 BPM); measured on
+Roland's PC, both compilers, no overruns:
+
+| Build | cl6x | GCC only |
+| --- | --- | --- |
+| `scenario_varispeed.sh`, default beat at +12.0 | 31.76% | 56.39% |
+
+### Later milestones
+
+| Milestone | Target | Measured (cl6x) | Measured (GCC) | Date |
+| --- | --- | --- | --- | --- |
+| M1, 4-track beat at 130 BPM | under 15% | | 33.07% emulator, all 8 tracks, a 4-note chord on one | 2026-11-21 |
+| M2, 8 tracks worst case | under 40% | | | |
+| M6, everything worst case | under 60% | | | |
+
+The M1 row is above its 15% target in the emulator, which does not settle it: there is no cache
+model here and the unit's figures in the table above this one were measured with caches on. It is
+the first thing a unit session should re-measure.

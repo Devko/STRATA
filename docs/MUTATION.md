@@ -233,7 +233,7 @@ Equivalent, and why, beyond the classes above:
 
 Accepted gaps:
 
-- **dsp/plucked.cpp** (STRING) is in no machine (postponed in docs/PLAN.md); 162 survivors left.
+- **dsp/plucked.cpp** (STRING) is in no machine (postponed); 162 survivors left.
 - FM4's FBK rising from 0: its first 16-frame slice runs the no-feedback loop, a sliver no render
   can tell from the ramp.
 - `wave_build_scratch_bytes()` is a formula; a test would restate it. tests/test_memory.cpp sums it.

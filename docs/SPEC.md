@@ -501,7 +501,7 @@ Two conclusions replace the original ones:
 - **Cut effects or insert stages before cutting voices.** The chord track is *not* the lever this document claimed: 4 voices instead of 6 saves 3,736 cycles, about **0.75%**, not 5%.
 - **cl6x is a requirement, not an optimization.** Enaga's synth is 30% of budget with cl6x and 65% with GCC alone. A GCC-only STRATA does not fit under 60%. Record every load figure both ways so the GCC-only cost stays visible instead of surfacing at release.
 
-The 8 insert chains are the largest unmeasured term in the design, so they are measured **before** any engine work rather than at the M1 and M2 exits — see M0.5 in `docs/PLAN.md`. Keep all real figures in `docs/BUDGET.md`.
+The 8 insert chains are the largest unmeasured term in the design, so they are measured **before** any engine work rather than at the M1 and M2 exits — see M0.5 in `docs/archive/PLAN_MILESTONES.md`. Keep all real figures in `docs/BUDGET.md`.
 
 **Memory (about 124 MiB available)**
 
