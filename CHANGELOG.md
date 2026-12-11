@@ -6,6 +6,12 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Changed
+
+- **Less load on the unit, about 1 to 4 points.** The code an audio block runs is laid out so that
+  it spreads evenly over the unit's cache instead of piling up in a few places, where parts of it
+  pushed each other out in every block. What plays is the same.
+
 ### Fixed
 
 - **A click at a section start with EVOLVE on.** A pattern switch put every evolving track back to
