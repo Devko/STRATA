@@ -74,6 +74,7 @@
 #include "wavetable.hpp"
 
 #include "tihints.h"
+#include "vacontrol.h"
 #include "valoops.h"
 
 namespace strata {
@@ -113,7 +114,7 @@ constexpr float kPulseNarrowest = 0.08f;
 
 // LP24's first stage is a gentle, Butterworth-damped pole pair (Q 0.71); only the second
 // resonates. That keeps the 4-pole knee sharp and the resonance one controllable peak.
-constexpr float kStageOneK = 1.414f;
+constexpr float kStageOneK = STRATA_VA_STAGE_ONE_K;
 
 // RES's curve: k = 2 x (kResFloorK / 2)^r, so the resonant peak rises by about the same number
 // of dB for every count (va_resonance_k), minus a last push that takes k just below zero over
@@ -124,8 +125,8 @@ constexpr float kResOscillate = 0.04f;
 constexpr float kResFloorOctaves = -6.0589f;   // log2(kResFloorK / 2)
 // The resonance limiter (VaVoice::run): above this amplitude, squared, of the resonant stage,
 // k rises by kResLimitDamp per unit of excess.
-constexpr float kResLimitSq = 0.4f;
-constexpr float kResLimitDamp = 0.08f;
+constexpr float kResLimitSq = STRATA_VA_RES_LIMIT_SQ;
+constexpr float kResLimitDamp = STRATA_VA_RES_LIMIT_DAMP;
 // VA MONO's saturating filter (valoops.h): the clip's share of each sample is g / kSatRefG, held
 // at 1 above it. A clip on the state every sample damps in proportion to the samples a cycle,
 // while the filter's own damping goes with g, so at a full share at every cutoff a resonance at
@@ -141,8 +142,8 @@ constexpr float kInvSatRefG = 1.0f / kSatRefG;
 // to peak, an old polysynth's tuning, and DRF 100 twice that, a tape's. On VA POLY the same knob
 // spreads the voices' cutoffs, up to kCutSpreadMax (vapoly.cpp): each voice its own card.
 constexpr float kDriftMax = 0.010f;
-constexpr int kDriftSteps = 96;
-constexpr float kDriftCoef = 0.0013f;
+constexpr int kDriftSteps = STRATA_VA_DRIFT_STEPS;
+constexpr float kDriftCoef = STRATA_VA_DRIFT_COEF;
 
 // DRV: the gain into the filter's input clip, 0.6 at 0 (the oscillator sum stays almost clean)
 // to 6 at 127, and how much of it also lifts the post-filter clip.
@@ -190,15 +191,15 @@ constexpr float kFilterReleaseRatio = kFilterReleaseS / kReleaseS;
 // --- accent ---------------------------------------------------------------------------------
 constexpr float kAccentGain = 1.40f;           // louder, but that is the least of it
 // tan(pi x 0.45): g at the cutoff's ceiling, which a key-tracked g is held to as well.
-constexpr float kMaxG = 6.3137515f;
-constexpr float kAccentCutSemis = 10.0f;       // the base cutoff opens
-constexpr float kAccentEnvScale = 1.5f;        // and the sweep above it reaches further
+constexpr float kMaxG = STRATA_VA_MAX_G;
+constexpr float kAccentCutSemis = STRATA_VA_ACCENT_CUT_SEMIS;       // the base cutoff opens
+constexpr float kAccentEnvScale = STRATA_VA_ACCENT_ENV_SCALE;        // and the sweep above it reaches further
 // But never more than this far above where the plain note's sweep is at that moment. Uncapped,
 // an acid patch (CUT 26, ENV 100) swept from 115 Hz to about 18 kHz in a few milliseconds on an
 // accent, which is heard as a tick on every accented note rather than a brighter one (the sound
 // review, 2026-11-27). Capped, the same patch peaks near 6.5 kHz. Where the plain sweep is under
 // 16 semitones, x1.5 + 10 stays inside the cap and the accent is what it always was.
-constexpr float kAccentMaxSemis = 18.0f;
+constexpr float kAccentMaxSemis = STRATA_VA_ACCENT_MAX_SEMIS;
 // ACC, the accent sweep (slot 7, VA MONO and WAVE MONO). The 303 sends an accented note's filter
 // envelope through a capacitor before it reaches the cutoff: the cap smooths the envelope's
 // spike into a swell that peaks a few tens of milliseconds into the note -- the "wow" -- and
@@ -213,13 +214,14 @@ constexpr float kSweepSemis = 36.0f;           // three octaves of charge at ACC
 constexpr float kSweepResFloor = 0.3f;         // RES 0 still leaves 30% of it
 constexpr float kSweepUpS = 0.15f;             // the swell, to within 1% of the envelope
 constexpr float kSweepDownS = 1.2f;            // and what is left of it, to 1% of nothing
-constexpr float kSweepSilent = 1e-4f;          // a charge under this is none: the step is free
+constexpr float kSweepSilent = STRATA_VA_SWEEP_SILENT;          // a charge under this is none: the step is free
 constexpr float kVelocityFloor = 0.25f;        // velocity 1 is a quarter the level, not silence
 // Velocity to cutoff (D15), per machine: semitones per unit of velocity (0-1) away from 100.
 // VA MONO the most, because velocity is how a line breathes; at 24, velocity 127 opens a bass
 // by 5 semitones and velocity 40 closes it by 11. The polys less, since a chord's voices share
 // it; WAVE POLY least, its tables carry their own brightness.
-constexpr float kVelocityRef = 100.0f * (1.0f / 127.0f);
+constexpr float kVelocityRef = STRATA_VA_VELOCITY_REF;
+static_assert(kVelocityRef == 100.0f * (1.0f / 127.0f), "vacontrol.h: velocity 100");
 constexpr float kVelCutVaMono = 24.0f;
 constexpr float kVelCutWaveMono = 18.0f;
 // (VA POLY 18 and WAVE POLY 14 are in dsp/vapoly.cpp.)
@@ -640,17 +642,17 @@ void VaVoice::kill() {
 void VaVoice::reset() {
     reset_phases();
     kill();
-    pitch_ = 60.0f;
-    target_ = 60.0f;
-    velocity_ = 1.0f;
-    accent_ = false;
-    slide_ = false;
+    c_.pitch = 60.0f;
+    c_.target = 60.0f;
+    c_.velocity = 1.0f;
+    c_.accent = false;
+    c_.slide = false;
 }
 
 void VaVoice::set_note(float velocity, bool accent, bool slide) {
-    velocity_ = velocity;
-    accent_ = accent;
-    slide_ = slide;
+    c_.velocity = velocity;
+    c_.accent = accent;
+    c_.slide = slide;
 }
 
 void VaVoice::gate_on() {
@@ -658,37 +660,30 @@ void VaVoice::gate_on() {
     // A note from silence starts ACC's charge from nothing; one under a sounding note keeps it,
     // which is how a run of accents climbs.
     if (!sounding()) {
-        sweep_charge_ = 0.0f;
-        sweep_factor_ = 1.0f;
+        c_.sweep_charge = 0.0f;
+        c_.sweep_factor = 1.0f;
         // DRF starts its path again from the voice's seed and the note, at a point on it rather
         // than at 0: a voice starts off in its own place, and the same note on the same voice in
         // the same place every time, so a pattern's hits do not change from one loop to the next.
-        uint32_t h = (voice_seed_ ^ (uint32_t(int(target_ * 8.0f)) * 0x9E3779B1u)) * 2246822519u;
+        uint32_t h = (voice_seed_ ^ (uint32_t(int(c_.target * 8.0f)) * 0x9E3779B1u)) * 2246822519u;
         h ^= h >> 13;
-        drift_rng_ = h | 1u;
-        drift1_ = drift_draw();
-        drift2_ = drift_draw();
-        aim1_ = drift_draw();
-        aim2_ = drift_draw();
-        drift_left_ = kDriftSteps;
+        c_.drift_rng = h | 1u;
+        c_.drift1 = drift_draw();
+        c_.drift2 = drift_draw();
+        c_.aim1 = drift_draw();
+        c_.aim2 = drift_draw();
+        c_.drift_left = kDriftSteps;
     }
     amp_.gate_on();        // from the level it is at: resetting it under a note is a click
     fenv_.gate_on(true);   // the sweep always starts from closed, however loud the old note was
     // SCN starts again from POS, unless the note slid: then it is the old note carrying on.
-    if (!slide_) {
+    if (!c_.slide) {
         scan_phase_ = 0.0f;
         scan_u_ = 0.0f;
         scan_from_ = 0.0f;
         scan_to_ = -1.0f;      // the random modes draw their first frame on the first step
         scan_left_ = -1;       // and every mode works its shape out afresh
     }
-}
-
-float VaVoice::drift_draw() {
-    drift_rng_ ^= drift_rng_ << 13;
-    drift_rng_ ^= drift_rng_ >> 17;
-    drift_rng_ ^= drift_rng_ << 5;
-    return float(int32_t(drift_rng_)) * (1.0f / 2147483648.0f);
 }
 
 // SCN's shape at `phase`, 0-1, after CRV (va.cpp's header, "SCN"). The random modes draw from
@@ -775,164 +770,47 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
 
     // --- one control step --------------------------------------------------------------
     // Everything transcendental in the voice is here, at a sixteenth of the sample rate: the
-    // pitch, the filter envelope and one set of SVF coefficients. Per sample this would be the
+    // glide, the filter envelope's step, the oscillators' increments (recomputed only when the
+    // pitch has moved) and DRF's wander, the cutoff -- the accent, velocity (D15), the block's
+    // shared cache (va.hpp, VaFilterCache), key tracking, the voice cards and ACC's sweep -- the
+    // resonance limiter, and the two stages' SVF coefficients. Per sample this would be the
     // costliest thing in the file by a wide margin.
-    const float coef = slide_ && s.slide_coef < s.glide_coef ? s.slide_coef : s.glide_coef;
-    pitch_ += coef * (target_ - pitch_);
-
-    const float fenv = fenv_.step(accent_ ? s.fenv_shape_accent : s.fenv_shape);
-
-    // The oscillators' increments, recomputed only when the pitch has moved: a semitones() and
-    // two reciprocals a control step per voice, for a value that is constant for the whole of a
-    // held note. Same inputs, same arithmetic, so the cached bits are the computed ones. The
-    // LFO on TUN (s.pitch_mod) is added here, so a held note follows it; at 0 the sum is
-    // pitch_ exactly and nothing is recomputed that was not before.
-    const float pitch = pitch_ + s.pitch_mod;
-    if (pitch != osc_pitch_ || s.inv_rate != osc_inv_rate_ || s.ratio1 != osc_ratio1_ ||
-        s.ratio2 != osc_ratio2_) {
-        osc_pitch_ = pitch;
-        osc_inv_rate_ = s.inv_rate;
-        osc_ratio1_ = s.ratio1;
-        osc_ratio2_ = s.ratio2;
-        const float hz = 440.0f * semitones(pitch - 69.0f);
-        dt0_ = clamp(hz * s.inv_rate, 1e-5f, 0.45f);
-        inv0_ = reciprocal(dt0_);
-        if (s.ratio1 == 1.0f) {
-            dt1_ = dt0_;
-            inv1_ = inv0_;
-        } else {
-            dt1_ = clamp(dt0_ * s.ratio1, 1e-5f, 0.45f);
-            inv1_ = reciprocal(dt1_);
-        }
-        dt2_ = clamp(dt0_ * s.ratio2, 1e-5f, 0.45f);
-        inv2_ = reciprocal(dt2_);
-    }
-    float dt1 = dt1_;
-    float inv1 = inv1_;
-    float dt2 = dt2_;
-    float inv2 = inv2_;
-    float dt_sub = 0.5f * dt0_, inv_sub = 2.0f * inv0_;
-    // DRF: each oscillator off by its own slowly wandering ratio, the sub following OSC 1 (it is
-    // OSC 1 divided down). At most 0.01, so dt (1 + d) and inv_dt (1 - d) agree to d^2, 1e-4,
-    // and inv_dt only scales the band-limiting step: six multiplies a control step, no reciprocal.
-    if (s.drift > 0.0f) {
-        if (--drift_left_ <= 0) {
-            aim1_ = drift_draw();
-            aim2_ = drift_draw();
-            drift_left_ = kDriftSteps;
-        }
-        drift1_ += kDriftCoef * (aim1_ - drift1_);
-        drift2_ += kDriftCoef * (aim2_ - drift2_);
-        const float a = s.drift * drift1_, b = s.drift * drift2_;
-        dt1 *= 1.0f + a;
-        inv1 *= 1.0f - a;
-        dt2 *= 1.0f + b;
-        inv2 *= 1.0f - b;
-        dt_sub *= 1.0f + a;
-        inv_sub *= 1.0f - a;
-    }
-
-    // Accent opens the filter two ways: the base cutoff lifts, and the sweep above it reaches
-    // further. No key tracking on the monos, deliberately -- the machine this follows has a
-    // fixed-frequency filter, and a bass line wants the same squelch at every note of a pattern.
     //
-    // That is also what lets `shared` work: nothing in the cached pair depends on the NOTE, so
-    // the voices of a chord -- whose filter envelopes run bit-identically, being gated together
-    // with the same shapes -- all arrive at the same `g` and `k`. The first of them computes the
-    // `semitones` and the `tan_pi`; the rest read them back (va.hpp, VaFilterCache). A hit is
-    // bit-exact by construction: same inputs, same outputs. The POLY pair's key tracking is
-    // applied AFTER the lookup, as each voice's own factor on that shared `g` (below).
-    float g;
-    float k;
-    // Velocity opens the filter (D15), around 100 so the default note is bit-exact: there the
-    // offset is exactly 0, and adding 0 changes no float.
-    const float vel = s.vel_cut_semis * (velocity_ - kVelocityRef);
-    const int hit = shared != nullptr ? shared->find(fenv, accent_, vel) : -1;
-    if (hit >= 0) {
-        g = shared->entries[hit].g;
-        k = shared->entries[hit].k;
-    } else {
-        float semis = s.env_semis * fenv;
-        if (accent_) {
-            const float opened = semis * kAccentEnvScale + kAccentCutSemis;
-            const float most = semis + kAccentMaxSemis;
-            semis = opened < most ? opened : most;
-        }
-        semis += vel;
-        const float cutoff = clamp(s.cutoff_hz * semitones(semis), 20.0f, 0.45f * s.rate);
-        g = tan_pi(cutoff * s.inv_rate);
-        // Not more resonance: with RES's new range that rang the body of an accented note on
-        // and pushed its weight back, where an accent wants it forward (tests/test_va.cpp).
-        k = s.k_res;
-        if (shared != nullptr) shared->add(fenv, accent_, vel, g, k);
-    }
-
-    // Key tracking (VaSettings::key_track): a chord's top notes keep their harmonics instead of
-    // losing them to a cutoff set for its bottom ones. The factor is worked out when the note
-    // changes -- one `semitones` a note, since a chord does not glide -- and multiplies the
-    // shared `g`, so the cache above still serves every voice. Scaling g rather than the cutoff
-    // is exact while g is small and opens a little further than asked near the top, where the
-    // ceiling is the same 0.45 x rate the cutoff has. At 0 nothing here runs: the monos' filter
-    // is the number it was.
-    if (pitch_ != track_pitch_ || s.key_track != track_amount_) {
-        track_pitch_ = pitch_;
-        track_amount_ = s.key_track;
-        const float above = pitch_ - kVaKeyTrackPivot;
-        track_ = s.key_track > 0.0f && above > 0.0f ? semitones(s.key_track * above) : 1.0f;
-    }
-    if (track_ != 1.0f) {
-        g *= track_;
-        if (g > kMaxG) g = kMaxG;
-    }
-    // DRF's voice cards (VA POLY): each voice's cutoff its own fixed fraction off the knob's,
-    // after the shared cache, which every voice of a chord still reads.
-    if (s.cut_spread > 0.0f) {
-        g *= 1.0f + s.cut_spread * cut_unit_;
-        if (g > kMaxG) g = kMaxG;
-    }
-
-    // ACC, the accent sweep (the constants above): the charge follows the filter envelope while
-    // the note is accented and drains otherwise, and lifts the cutoff by its own factor on g, as
-    // key tracking does, so it never touches the cache. At ACC 0, and once the charge has
-    // drained, nothing here runs but two compares, and the filter is the number it was.
-    if (s.sweep_semis > 0.0f) {
-        const float aim = accent_ ? fenv : 0.0f;
-        const float rate = aim > sweep_charge_ ? s.sweep_up : s.sweep_down;
-        sweep_charge_ += rate * (aim - sweep_charge_);
-        if (sweep_charge_ < kSweepSilent) sweep_charge_ = 0.0f;
-        sweep_factor_ = sweep_charge_ > 0.0f ? semitones(s.sweep_semis * sweep_charge_) : 1.0f;
-    } else {
-        sweep_charge_ = 0.0f;
-        sweep_factor_ = 1.0f;
-    }
-    if (sweep_factor_ != 1.0f) {
-        g *= sweep_factor_;
-        if (g > kMaxG) g = kMaxG;
-    }
-
-    // Not cached: `from_g` is one reciprocal and three multiplies, which is not worth a lookup,
-    // and leaving it out keeps an entry to one key and two values.
-    // The resonant stage's coefficients. k may be just below zero at RES's top, so 1 + g(g + k)
-    // is floored well clear of zero.
+    // It is strata_va_control (dsp/vacontrol.ti.c), plain C for cl6x: straight-line arithmetic
+    // through Enaga's inline exp2, tan_pi and reciprocals, which tic6x GCC schedules poorly and
+    // which was all of this function's own time in a cl6x profile. What each step is for:
     //
-    // The resonance limiter: RES's top takes k just below zero, where the filter would ring up
-    // without bound. Instead the resonant stage's own level, read from its two integrator
-    // states at the end of the last slice (band and low-pass are in quadrature at the resonant
-    // frequency, so s1^2 + s2^2 is its amplitude squared whatever the phase), adds damping
-    // above kResLimit^2. So the filter self-oscillates at that level, and a loud resonant peak
-    // compresses like an analogue one, at the cost of two multiplies a slice rather than a
-    // nonlinearity in the per-sample recurrence (docs/BUDGET.md, "VA sound pass").
-    const enaga_svf &st = svf_b_.state_;
-    const float level = st.s1 * st.s1 + st.s2 * st.s2;
-    const float over = level - kResLimitSq;
-    const float k_live = over > 0.0f ? k + kResLimitDamp * over : k;
-    const SvfCoefficients c2 = SvfCoefficients::from_g(g, k_live);
+    // - Accent opens the filter two ways: the base cutoff lifts, and the sweep above it reaches
+    //   further, capped kAccentMaxSemis above the plain sweep. No key tracking on the monos,
+    //   deliberately: the machine this follows has a fixed-frequency filter, and a bass line
+    //   wants the same squelch at every note of a pattern. That is also what lets `shared` work:
+    //   nothing in the cached pair depends on the NOTE, so the voices of a chord -- whose filter
+    //   envelopes run bit-identically, being gated together with the same shapes -- all arrive
+    //   at the same `g` and `k`. A hit is bit-exact by construction.
+    // - Velocity opens the filter around 100, so the default note is bit-exact: there the
+    //   offset is exactly 0, and adding 0 changes no float.
+    // - Key tracking (VaSettings::key_track) multiplies the shared `g` by a factor worked out
+    //   when the note changes, so the cache still serves every voice; DRF's voice cards and
+    //   ACC's charge are factors on g the same way, each held to kMaxG.
+    // - The resonance limiter: RES's top takes k just below zero, where the filter would ring
+    //   up without bound. The resonant stage's own level, read from its two integrator states
+    //   at the end of the last slice (band and low-pass are in quadrature at the resonant
+    //   frequency, so s1^2 + s2^2 is its amplitude squared whatever the phase), adds damping
+    //   above kResLimit^2, so the filter self-oscillates at that level (docs/BUDGET.md, "VA
+    //   sound pass").
+    strata_va_step step;
+    strata_va_control(&c_, &s, &fenv_.state_, &svf_b_.state_, shared, s.mode == VaMode::lp24,
+                      &step);
+    const float fenv = step.fenv;
+    const float dt1 = step.dt1, inv1 = step.inv1, dt2 = step.dt2, inv2 = step.inv2;
+    const float g = step.g;
+    const enaga_svf_coefficients &c2 = step.c2;
 
     // --- the slice ---------------------------------------------------------------------
     // OSC 2 is rendered first, because sync reads OSC 1's phase without moving it on: it has to
     // see the phase this slice starts from.
-    const float level2 = accent_ ? s.level_osc2 + s.accent_osc2 : s.level_osc2;
-    const float noise = accent_ ? s.level_noise + s.accent_noise : s.level_noise;
+    const float level2 = c_.accent ? s.level_osc2 + s.accent_osc2 : s.level_osc2;
+    const float noise = c_.accent ? s.level_noise + s.accent_noise : s.level_noise;
     // Hard sync restarts OSC 2 part way through its cycle, so the cycles it plays are not whole
     // and their mean is not 0: a saw at 1.49 times OSC 1 sits 0.17 of its level below zero. That
     // offset passes the low-pass, tilts the soft clip after it and rides the envelope as a thump
@@ -960,11 +838,11 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
         osc1_.render_add(work, n, s.wave, dt1, inv1, s.level_osc1, s.width);
         if (s.osc2 == VaOsc2::detune) osc2_.render_add(work, n, s.wave, dt2, inv2, level2, s.width);
     }
-    if (s.level_sub > 0.0f) sub_.render_add(work, n, Wave::triangle, dt_sub, inv_sub, s.level_sub);
+    if (s.level_sub > 0.0f) sub_.render_add(work, n, Wave::triangle, step.dt_sub, step.inv_sub, s.level_sub);
     rng_.add_noise(work, n, noise);
 
-    float target = s.out_gain * (kVelocityFloor + (1.0f - kVelocityFloor) * velocity_) *
-                   (accent_ ? kAccentGain : 1.0f);
+    float target = s.out_gain * (kVelocityFloor + (1.0f - kVelocityFloor) * c_.velocity) *
+                   (c_.accent ? kAccentGain : 1.0f);
     // A choked voice ramps its output gain to zero over kChokeFrames instead (choke(), below).
     if (choke_left_ > 0) {
         const float lowered = gain_ - choke_step_ * float(n);
@@ -986,15 +864,13 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
         ramp_n_ = n;
         inv_n_ = reciprocal(float(n));
     }
-    // LP24's first stage only: the 12 dB modes never read c1, so they skip its reciprocal.
-    const SvfCoefficients c1 =
-        s.mode == VaMode::lp24 ? SvfCoefficients::from_g(g, kStageOneK) : c2;
+    const enaga_svf_coefficients &c1 = step.c1;   // LP24's first stage (c2 in the 12 dB modes)
     if (s.filter_sat) {
         // VA MONO: the fused loop with the saturating filter (valoops.h).
         const float sat = g < kSatRefG ? g * kInvSatRefG : 1.0f;
         strata_va_back_sat(out, work, n, int(s.mode), &svf_a_.state_, &c1, &svf_b_.state_, &c2,
                            s.pre_drive, s.inv_pre_drive, &amp_.state_,
-                           accent_ ? &s.amp_shape_accent : &s.amp_shape, s.drive, gain_,
+                           c_.accent ? &s.amp_shape_accent : &s.amp_shape, s.drive, gain_,
                            (target - gain_) * inv_n_, sat);
         (void)env;
     } else {
@@ -1004,7 +880,7 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
     // below, which tests/test_va.cpp checks in every mode and envelope stage.
     strata_va_back(out, work, n, int(s.mode), &svf_a_.state_, &c1, &svf_b_.state_, &c2,
                    s.pre_drive, s.inv_pre_drive, &amp_.state_,
-                   accent_ ? &s.amp_shape_accent : &s.amp_shape, s.drive, gain_,
+                   c_.accent ? &s.amp_shape_accent : &s.amp_shape, s.drive, gain_,
                    (target - gain_) * inv_n_);
     (void)env;
 #else
@@ -1014,20 +890,20 @@ void VaVoice::run(const VaSettings &s, float *out, int n, float *work, float *en
     } else {
         switch (s.mode) {
             case VaMode::lp24:
-                Svf::cascade(svf_a_, c1, svf_b_, c2, work, work, n);
+                enaga_svf_cascade(&svf_a_.state_, &c1, &svf_b_.state_, &c2, ENAGA_SVF_LOW, work, work, n);
                 break;
             case VaMode::lp12:
-                svf_b_.process(work, work, n, c2, Svf::low_pass);
+                enaga_svf_process(&svf_b_.state_, &c2, ENAGA_SVF_LOW, work, work, n);
                 break;
             case VaMode::bp12:
-                svf_b_.process(work, work, n, c2, Svf::band_pass);
+                enaga_svf_process(&svf_b_.state_, &c2, ENAGA_SVF_BAND, work, work, n);
                 break;
             case VaMode::hp12:
-                svf_b_.process(work, work, n, c2, Svf::high_pass);
+                enaga_svf_process(&svf_b_.state_, &c2, ENAGA_SVF_HIGH, work, work, n);
                 break;
         }
     }
-    amp_.render(env, n, accent_ ? s.amp_shape_accent : s.amp_shape);
+    amp_.render(env, n, c_.accent ? s.amp_shape_accent : s.amp_shape);
     strata_va_tail(out, work, env, n, s.drive, gain_, (target - gain_) * inv_n_);
 #endif
     }
@@ -1077,8 +953,8 @@ void VaVoice::render_wave(const VaSettings &s, float *work, int n, float fenv, f
         inv_n_ = reciprocal(float(n));
     }
 
-    const float dts[2] = {dt1_, dt2_};
-    const float invs[2] = {inv1_, inv2_};
+    const float dts[2] = {c_.dt1, c_.dt2};
+    const float invs[2] = {c_.inv1, c_.inv2};
     const float levels[2] = {s.level_osc1, level2};
     uint32_t *phases[2] = {&wave_phase1_, &wave_phase2_};
     uint32_t *subs[2] = {&wave_sub1_, &wave_sub2_};
