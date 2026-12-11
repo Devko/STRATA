@@ -117,9 +117,29 @@ void plot_max(uint8_t *px, int x, int y, int grey) {
     }
 }
 
+namespace {
+
+// |dy| * 65536 / dx rounded down, for 0 <= |dy| <= dx (the line's slope in Q16, at most 65536),
+// a bit at a time in 32 bits: the quotient has 17 bits, so 16 shift-and-subtract steps after the
+// first. For the lines whose run is past 128 pixels, where dy * 65536 does not fit 32 bits and a
+// plain divide would be libgcc's 64-bit one (`__c6xabi_divlli`, hundreds of cycles on the C674x).
+int slope_q16_long(uint32_t dy, uint32_t dx) {
+    uint32_t q = dy >= dx ? 1u : 0u;
+    uint32_t r = dy - (q != 0 ? dx : 0u);           // r < dx < 2^31, so r * 2 fits
+    for (int b = 0; b < 16; b++) {
+        r <<= 1;
+        const uint32_t bit = r >= dx ? 1u : 0u;
+        r -= bit != 0 ? dx : 0u;
+        q = (q << 1) | bit;
+    }
+    return int(q);
+}
+
+}  // namespace
+
 // Wu's line in fixed point. Internally Q8 (the Q4 input shifted up), the slope in Q16, the
 // position along the minor axis at each major-axis pixel centre computed from the start rather
-// than accumulated, so a long line does not drift. One divide.
+// than accumulated, so a long line does not drift. At most one 32-bit divide, and no 64-bit one.
 void line(uint8_t *px, int x0, int y0, int x1, int y1, int grey) {
     grey = clamp_grey(grey);
     int ax0 = x0 * 16, ay0 = y0 * 16, ax1 = x1 * 16, ay1 = y1 * 16;   // Q8
@@ -136,13 +156,25 @@ void line(uint8_t *px, int x0, int y0, int x1, int y1, int grey) {
     }
     const int dx = ax1 - ax0;
     const int dy = ay1 - ay0;
-    // Q16. In 32 bits wherever dy << 16 fits (every line within 128 pixels of its run), the same
-    // quotient as the 64-bit divide, which is a libgcc call of hundreds of cycles on the C674x:
-    // a third of PERFORM's draw went to it, its arcs being made of short lines.
-    int64_t slope = 0;
-    if (dx > 0) slope = dy > -32768 && dy < 32768 ? (dy * 65536) / dx : (int64_t(dy) << 16) / dx;
-    const int first = (ax0 + 128) >> 8;
-    const int last = (ax1 + 128) >> 8;
+    // Q16, rounded toward zero. Where dy << 16 fits 32 bits (every line within 128 pixels of its
+    // run) one 32-bit divide; past that, slope_q16_long, the same quotient without libgcc's 64-bit
+    // divide (a third of PERFORM's draw went to that once, its arcs being made of short lines).
+    int slope = 0;
+    if (dx > 0) {
+        if (dy > -32768 && dy < 32768) {
+            slope = (dy * 65536) / dx;
+        } else {
+            const int q = slope_q16_long(uint32_t(dy < 0 ? -dy : dy), uint32_t(dx));
+            slope = dy < 0 ? -q : q;
+        }
+    }
+    // Only the major-axis pixels on the screen: the rest would all be clipped (a line far past an
+    // edge walked every one of them).
+    int first = (ax0 + 128) >> 8;
+    int last = (ax1 + 128) >> 8;
+    const int limit = steep ? kHeight - 1 : kWidth - 1;
+    first = first < 0 ? 0 : first;
+    last = last > limit ? limit : last;
     for (int i = first; i <= last; i++) {
         const int64_t along = int64_t(i) * 256 - ax0;                // Q8
         const int64_t minor = int64_t(ay0) + ((along * slope) >> 16);  // Q8
