@@ -53,6 +53,43 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### A pattern switch's EVOLVE bookkeeping (2026-12-11, a unit recording and the unit model, GCC-only, Enaga v0.6.0)
+
+Roland's recording of CENDRE on the unit (v0.9.1, cl6x, 20 minutes), lined up against the host
+render of the same song, holds 30 to 60 clicks, each two ticks 1.3 ms apart: a block replayed. More
+than half fall on a bar's first step and the clearest on a chain entry's start (bars 9, 17, 145,
+289, 337, 353, 457), the first in the quiet opening, so it is not the voice count. The host render
+with every block timed puts a bar's first block about 50% over an ordinary one, on 10% more
+instructions: the rest is code and data no other block runs.
+
+`tools/unit_demo.py --plan song --project DIR` plays a project folder (opened at start, as
+DEFAULT) under the unit model, a stretch a bar, and `--rows-at BAR` keeps the misses by function
+over the blocks around that bar's start. CENDRE's first ten bars, unit peak of the block:
+
+| block | before | after |
+| --- | ---: | ---: |
+| bar 9's first, a chain entry's start (emulator / code stall / data stall) | **132.9** (63.0 / 52.8 / 17.1) | **103.6** (42.8 / 49.0 / 11.9) |
+| bars 3, 5, 7's first | 83-88 | 88-89 |
+| a bar's mean | 38-50 | the same |
+
+Twenty of the 63 emulator points at bar 9 were EVOLVE: CENDRE evolves its tracks, and a switch
+put every evolving track's pattern back to HOME (`evolve_home`: merge, restore) and took HOME from
+the pattern arriving (`evolve_set`: 64 steps' extras each) in the switch's own block. The pattern
+left is not playing and the one arriving does not turn until its pass ends, so this now runs a
+track a block in the blocks after the switch (`Engine::evolve_switch_step`); anything that reads
+or changes EVOLVE or a pattern (a command, a pass's turns, a save of the settings) first finishes
+what is waiting. The host render of CENDRE is bit-identical. Under the model the emulator's 63
+points fall to 43; the block still reads 104 through 840 L2 code misses (the prepares,
+`VaSettings::make` alone 67 lines, the trigger paths, the switch), which is the next thing to cut.
+After the overrun the old build's CPU guard shed voices (the emulator mean after bar 9 fell from
+32.6 to 27.8); the new one plays on whole.
+
+Tried and not kept: GCC `-Os` or `-fno-unroll-loops` on every C++ file (bar 9 129.4 and 133.5:
+the code is smaller, the misses barely move); reading the step code into L2 ahead of each 16th
+(112 KiB linked together, the 8 or 2 blocks before): 121 and 118 alone, 89 with the EVOLVE change,
+but 0.7-1.5 points on every mean, since the hot code, the step code and the block's data do not
+fit L2 together (patch in the project files, `unit-load/step-warm-wip.patch`).
+
 ### The factory demo (2026-12-10, unit model, GCC-only, Enaga v0.6.0)
 
 BENCH plays each case from a running start on one screen. A set also switches patterns, changes
