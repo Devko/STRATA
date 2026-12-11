@@ -17,13 +17,28 @@ to the input section of the link map that holds it; sections are listed in the o
 run, case after case. Firmware code is not the app's to place and is left out.
 
 Takes about ten minutes. Needs ENAGA_EMULATOR (tools/env.sh).
+
+    python3 -B tools/hot_text.py --balance RUN.pickle... [--trace PCS.json] [-o tools/hot_text.txt]
+
+then reorders the list for L2 (docs/BUDGET.md, "The hot list over L2's sets"). L2 is 4 ways of 64
+KiB, and the hot list, the step list and Enaga's own audio code together run past four ways: where
+more than three lines a block land on one set, they evict each other every block. --balance reads
+unit-model runs of the build that linked this list (tools/unit_predict.sh and tools/unit_demo.py,
+--save: BENCH, the demo, songs), takes from them how often each 32-byte granule runs, and moves the
+list's sections so that every L2 set carries about the same heat, with what is linked elsewhere held
+where it is. A trace of the same build (--pcs here) adds the L1P misses of its blocks to the price,
+so the move does not set code a block runs together on the same L1P lines. Each name gets its
+place, "NAME @0x1a40", which the link keeps when a build's sections come out smaller. Needs numpy.
 """
 import argparse
 import bisect
 import ctypes
 import importlib
 import json
+import math
 import os
+import pickle
+import random
 import re
 import sys
 from pathlib import Path
@@ -88,6 +103,194 @@ def order_sections(sections, traces):
             if name and name not in order:
                 order.append(name)
     return order
+
+
+L2_SETS, L2_LINE, GRANULE = 512, 128, 32              # the C6748's L2: 4 ways of 64 KiB, 128-byte lines
+L1P_LINES = 1024                                      # its L1P: 32 KiB direct-mapped, 32-byte lines
+# The L2 code misses a block takes in a set grow about as SET_MISSES * exp(SET_COST * the set's
+# heat): fitted on CENDRE's and the factory demo's sets under the unit model (0.02 misses a block at
+# a heat of 1, 0.11 at 2, 0.4 at 3, 1.2 at 4). Priced as tools/unit_predict.py prices them, with an
+# L1P miss at a sequential and a branch miss's mix.
+SET_COST, SET_MISSES, L2_CYCLES, L1P_CYCLES = 1.1, 0.012, 250, 7
+
+
+def run_heat(run, names):
+    """(items, fixed, start) of a run saved by tools/unit_predict.py or tools/unit_demo.py (--save):
+    the heat of every 32-byte granule of each hot list section, by name; the heat on each L2 set of
+    every other line; the hot list's address. A granule's heat is the share of blocks that fetch it
+    (its L1P misses over the run's blocks, at most 1), the main loop's and the audio blocks'
+    together; a line's is its hottest granule's. The hot list sections are the run of sections at
+    the start of .text that `names` (the hot list) holds."""
+    blocks = max(1, len(run["records"]))
+    heat = {}
+    for ctx in (0, 1):
+        for pc, counts in run["whole"][ctx].items():
+            heat[pc >> 5] = min(1.0, heat.get(pc >> 5, 0.0) + counts[1] / blocks)
+    hot = hot_sections(run["placed"], set(names))
+    items = {name: [heat.get((a >> 5) + i, 0.0) for i in range(-(-n // GRANULE))] for a, n, name in hot}
+    lo, hi = (hot[0][0], hot[-1][0] + hot[-1][1]) if hot else (0, 0)
+    lines = {}
+    for g, h in heat.items():
+        if not lo <= g << 5 < hi:
+            lines[g >> 2] = max(lines.get(g >> 2, 0.0), h)
+    fixed = [0.0] * L2_SETS
+    for line, h in lines.items():
+        fixed[line % L2_SETS] += h
+    return items, fixed, lo
+
+
+def hot_sections(placed, names):
+    """[(address, size, name)]: the placed sections from the first one named in `names` on, while
+    each next one is named too and starts within a granule of the last one's end."""
+    hot = []
+    for address, size, section, obj in sorted(placed):
+        name = entry_name(section, obj)
+        if name in names and (not hot or address - hot[-1][0] - hot[-1][1] < GRANULE):
+            hot.append((address, size, name))
+        elif hot:
+            break
+    return hot
+
+
+def trace_events(traced, placed, names, per_case=1):
+    """A traced run (tools/hot_text.py --pcs) as granule events for balance()'s L1P term: (section
+    index in `names` or -1, granule within it or the absolute granule, block), consecutive repeats
+    dropped; `per_case` blocks of each case (they are 10 a case, BENCH's 5 cases)."""
+    import numpy as np
+    hot = hot_sections(placed, set(names))
+    starts = [a for a, _, _ in hot]
+    index = {n: i for i, n in enumerate(names)}
+    keep = [b for b in range(len(traced)) if b % 10 < per_case]
+    out = []
+    for b in keep:
+        g = np.asarray(traced[b], dtype=np.int64) >> 5
+        g = g[np.r_[True, g[1:] != g[:-1]]]
+        at = np.searchsorted(starts, g << 5, side="right") - 1
+        inside = (at >= 0) & ((g << 5) < np.asarray([a + n for a, n, _ in hot])[np.maximum(at, 0)])
+        item = np.where(inside, np.asarray([index[n] for _, _, n in hot])[np.maximum(at, 0)], -1)
+        off = np.where(inside, g - (np.asarray(starts)[np.maximum(at, 0)] >> 5), g)
+        out.append((item, off, np.full(len(g), b)))
+    return tuple(np.concatenate(x) for x in zip(*out)) + (len(keep),)
+
+
+def set_heat(order, items, start):
+    """The heat each L2 set takes from the sections laid out in this order from `start` on, each at
+    the next 32-byte boundary, as the link places them."""
+    out = [0.0] * L2_SETS
+    line, best, g = start // L2_LINE, 0.0, (start % L2_LINE) // GRANULE
+    for name in order:
+        for h in items[name]:
+            best = max(best, h)
+            g += 1
+            if g == L2_LINE // GRANULE:
+                out[line % L2_SETS] += best
+                line, best, g = line + 1, 0.0, 0
+    if g:
+        out[line % L2_SETS] += best
+    return out
+
+
+def layout_cost(order, items, fixed, start, events=None):
+    """Cycles a block, as balance() prices a layout: the L2 term on the sets' heat, and the L1P misses
+    of the traced blocks (events, from trace_events) when given."""
+    return _coster(list(items), items, fixed, start, events)([list(items).index(n) for n in order])
+
+
+def _coster(names, items, fixed, start, events):
+    import numpy as np
+    width = L2_LINE // GRANULE
+    arrays = [np.asarray(items[n], dtype=float) for n in names]
+    sizes = np.asarray([len(a) for a in arrays])
+    fixed = np.asarray(fixed, dtype=float)
+    lead = (start % L2_LINE) // GRANULE
+    if events is not None:
+        item, off, block, blocks = events
+        mine = item >= 0
+        item_c = np.maximum(item, 0)
+
+    def cost(order):
+        g = np.concatenate([np.zeros(lead)] + [arrays[i] for i in order])
+        g = np.concatenate([g, np.zeros((-len(g)) % width)])
+        heat = np.zeros(L2_SETS)
+        np.add.at(heat, (start // L2_LINE + np.arange(len(g) // width)) % L2_SETS, g.reshape(-1, width).max(1))
+        total = L2_CYCLES * SET_MISSES * float(np.exp(SET_COST * (heat + fixed)).sum())
+        if events is not None:
+            first = np.zeros(len(names), dtype=np.int64)
+            first[order] = (start >> 5) + np.concatenate([[0], np.cumsum(sizes[order])[:-1]])
+            granule = np.where(mine, first[item_c] + off, off)
+            key = block * L1P_LINES + (granule % L1P_LINES)
+            o = np.argsort(key, kind="stable")
+            k, t = key[o], granule[o]
+            misses = 1 + int(np.count_nonzero((k[1:] != k[:-1]) | (t[1:] != t[:-1])))
+            total += L1P_CYCLES * misses / blocks
+        return total
+    return cost
+
+
+def balance(items, fixed, start, steps=20000, seed=1, events=None):
+    """The sections (items: {name: [granule heat]}, in the list's order) reordered so that the L2
+    sets share the heat evenly with what else runs (fixed: heat by set), without breaking up in L1P
+    what the traced blocks (events) run together: simulated annealing on layout_cost, swapping two
+    sections or moving one, from the list's own order. Deterministic."""
+    names = list(items)
+    cost = _coster(names, items, fixed, start, events)
+    rng = random.Random(seed)
+    current = list(range(len(names)))
+    cc = cost(current)
+    best, bc = current, cc
+    scale = cc / 1000                                  # the temperature, in tenths of a percent
+    for step in range(steps):
+        new = current[:]
+        if rng.random() < 0.5:
+            i, j = rng.randrange(len(new)), rng.randrange(len(new))
+            new[i], new[j] = new[j], new[i]
+        else:
+            new.insert(rng.randrange(len(new)), new.pop(rng.randrange(len(new))))
+        nc = cost(new)
+        temperature = scale * (2.0 * (1 - step / steps) + 1e-3)
+        if nc < cc or rng.random() < math.exp((cc - nc) / temperature):
+            current, cc = new, nc
+            if cc < bc:
+                best, bc = current, cc
+    return [names[i] for i in best]
+
+
+def balanced(runs, names, steps=20000, seed=1, traced=None):
+    """(rows, cycles before, after): the hot list's names reordered by balance() on the runs'
+    heat, averaged over the runs, and on a traced run's L1P misses (traced: tools/hot_text.py
+    --pcs's JSON) when given, each with its place ("NAME @0x1a40", bytes from the list's start, as
+    the runs' build sizes it). Names no run's build placed follow, without a place."""
+    heats = [run_heat(r, names) for r in runs]
+    if len({start for _, _, start in heats}) != 1:
+        sys.exit("--balance: the runs' builds start the hot list at different addresses")
+    start = heats[0][2]
+    items = {}
+    for name in names:
+        arrays = [h[0][name] for h in heats if name in h[0]]
+        if arrays:
+            width = max(map(len, arrays))
+            items[name] = [sum(a[i] for a in arrays if i < len(a)) / len(heats) for i in range(width)]
+    fixed = [sum(h[1][s] for h in heats) / len(heats) for s in range(L2_SETS)]
+    events = trace_events(traced["traces"], traced["sections"], list(items)) if traced else None
+    order = balance(items, fixed, start, steps, seed, events)
+    before = layout_cost(list(items), items, fixed, start, events)
+    after = layout_cost(order, items, fixed, start, events)
+    places, at = [], 0
+    for name in order:
+        places.append(f"{name} @0x{at:x}")
+        at += GRANULE * len(items[name])
+    return places + [n for n in names if n not in items], before, after
+
+
+def hot_list(path=None):
+    """The names of a hot list file (tools/hot_text.txt), in order."""
+    path = path or ROOT / "tools" / "hot_text.txt"
+    out = []
+    for line in Path(path).read_text().splitlines():
+        line = line.split("#", 1)[0].split("@", 1)[0].strip()
+        if line:
+            out.append(line)
+    return out
 
 
 def trace(args):
@@ -195,11 +398,31 @@ def main():
     ap.add_argument("--blocks", type=int, default=10, help="audio blocks traced a case")
     ap.add_argument("--spacing", type=int, default=9, help="blocks between two traced blocks")
     ap.add_argument("--settle", type=int, default=120, help="M cycles into a case before tracing")
-    ap.add_argument("--pcs", type=Path, help="also keep every traced block's PCs here (JSON), for study")
+    ap.add_argument("--pcs", type=Path,
+                    help="also keep every traced block's PCs here, with the build's sections (JSON), for --trace")
+    ap.add_argument("--balance", nargs="+", type=Path, metavar="RUN.pickle",
+                    help="reorder the list in -o instead of tracing: unit-model runs saved with --save")
+    ap.add_argument("--trace", type=Path, metavar="PCS.json",
+                    help="--balance: a trace of the same build (--pcs), to keep L1P's misses down too")
+    ap.add_argument("--steps", type=int, default=20000, help="--balance: annealing steps")
     args = ap.parse_args()
+    if args.balance:
+        names = hot_list(args.output)
+        runs = [pickle.load(open(p, "rb")) for p in args.balance]
+        if not all("placed" in r and "whole" in r for r in runs):
+            sys.exit("--balance: a run without its counts by address (save it again with this tree's tools)")
+        traced = json.loads(args.trace.read_text()) if args.trace else None
+        rows, before, after = balanced(runs, names, args.steps, traced=traced)
+        head = [line for line in args.output.read_text().splitlines() if line.startswith("#")]
+        head = [line for line in head if not line.startswith("# Balanced")]
+        head.append(f"# Balanced over the L2 sets by --balance ({len(runs)} runs): {before:.0f} -> {after:.0f} "
+                    "cycles a block.")
+        args.output.write_text("\n".join(head + rows) + "\n")
+        print(f"wrote {args.output}: {len(rows)} sections, {before:.0f} -> {after:.0f} cycles a block")
+        return 0
     sections, traces = trace(args)
     if args.pcs:
-        args.pcs.write_text(json.dumps(traces))
+        args.pcs.write_text(json.dumps(dict(sections=sections, traces=traces)))
     names = order_sections(sections, traces)
     size = {entry_name(s, o): n for _, n, s, o in sections}
     total = sum(size.get(n, 0) for n in names)

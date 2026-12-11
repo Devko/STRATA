@@ -362,6 +362,42 @@ def test_hot_places(check, enaga, t):
             os.environ["STRATA_HOT_TEXT"] = saved
 
 
+def test_hot_balance(check, t):
+    """tools/hot_text.py --balance: a run's heat by section and by L2 set, and a reorder that takes
+    two hot sections off the L2 set a third hot line already fills."""
+    sys.path.insert(0, str(STRATA / "tools"))
+    import hot_text
+    lst = t / "hot_balance.txt"
+    lst.write_text("# a list\nstrata_a @0x0\nstrata_b\nstrata_c\n")
+    check(hot_text.hot_list(lst) == ["strata_a", "strata_b", "strata_c"], "the list's names, places left out")
+    base, way = 0xC0400000, 64 * 1024
+    placed = [(base, 128, ".text.strata_a", "a.o"), (base + 128, way - 128, ".text.strata_b", "b.o"),
+              (base + way, 128, ".text.strata_c", "c.o"), (base + way + 128, 64, ".text.cold", "d.o")]
+    # 10 blocks: a and c run in every one (a block's first fetch of each misses L1P), b's first line
+    # in every other; a main loop line at the L2 set of a and c (set 0) in every block.
+    whole = {1: {base: (40, 10, 0, 0, 0), base + 128: (5, 5, 0, 0, 0), base + way: (40, 10, 0, 0, 0)},
+             0: {0xC0000000: (10, 10, 0, 0, 0)}}
+    run = dict(records=[None] * 10, whole=whole, placed=placed)
+    items, fixed, start = hot_text.run_heat(run, hot_text.hot_list(lst))
+    check(start == base and sorted(items) == ["strata_a", "strata_b", "strata_c"] and
+          items["strata_a"][0] == 1.0 and items["strata_b"][0] == 0.5 and len(items["strata_b"]) == (way - 128) // 32,
+          "each hot section's granules carry the share of blocks that fetch them")
+    check(fixed[0] == 1.0 and sum(fixed) == 1.0, "a line outside the list counts on its L2 set")
+    heat = hot_text.set_heat(["strata_a", "strata_b", "strata_c"], items, start)
+    check(heat[0] == 2.0 and heat[1] == 0.5, "laid out as linked, a and c share set 0, b starts on set 1")
+    try:
+        import numpy  # noqa: F401  (the balance needs it; CI's repo checks may not have it)
+    except ImportError:
+        print("  skip the balance itself: no numpy")
+        return
+    order = hot_text.balance(items, fixed, start, steps=300)
+    moved = hot_text.set_heat(order, items, start)
+    check(max(m + f for m, f in zip(moved, fixed)) < 3.0 and order == hot_text.balance(items, fixed, start, steps=300),
+          "the balance takes a or c off set 0, and gives the same order every time")
+    check(hot_text.layout_cost(order, items, fixed, start) < hot_text.layout_cost(list(items), items, fixed, start),
+          "at a lower cost than the list's own order")
+
+
 def main():
     failures = []
 
@@ -500,6 +536,7 @@ def main():
         test_step_text(check, enaga, t)
         test_hot_text_tool(check)
         test_hot_places(check, enaga, Path(t))
+        test_hot_balance(check, Path(t))
 
     print(f"{'all pass' if not failures else str(len(failures)) + ' failed'}")
     return 1 if failures else 0
