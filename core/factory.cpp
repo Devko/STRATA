@@ -1,7 +1,8 @@
 // The factory content. core/factory.hpp says what it is and why it lives here.
 //
 // Every sound choice below is made from the references in docs/SOUND.md and the knob mappings
-// in dsp/*.cpp, without anyone having listened -- docs/archive/UNIT_CHECKLIST_2026-11-22.md, "Factory content: audition list", has what to audition.
+// in dsp/*.cpp, without anyone having listened -- docs/archive/UNIT_CHECKLIST_2026-11-22.md,
+// "Factory content: audition list", has what to audition.
 // Where a value is derived (a frequency, a time) the comment gives the arithmetic so it can be
 // checked against the mapping rather than taken on trust.
 #include "factory.hpp"
