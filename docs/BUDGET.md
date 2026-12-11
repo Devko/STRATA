@@ -1621,8 +1621,9 @@ KitModSlot pairs per track in the kit (48 bytes) and the UI fragment.
 
 The per-milestone measurements (M0 skeleton, M1 drums, M2 hot loops and eight tracks, M3, the M0.5
 spike, M4-M6 in the emulator GCC-only, and what the first device build found) are in
-[archive/BUDGET_MILESTONES.md](archive/BUDGET_MILESTONES.md). The sections below are the ones still
-in use.
+[archive/BUDGET_MILESTONES.md](archive/BUDGET_MILESTONES.md), and so are the superseded Enaga
+0.4.0-era sections nothing cites (release builds v0.6.0 and v0.7.0, the 2026-11-27 loop fusions,
+JAM REC, STEMS and the like). The sections below are the ones still in use.
 
 ### The cl6x licence question, examined — and the premise was wrong
 
