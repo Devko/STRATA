@@ -12,6 +12,9 @@ the project file format or the controls.
   HOME and took the new pattern's HOME in one audio block, which ran out of time on the unit where
   a chained song changed sections (CENDRE, bar 9). The tracks now take their turn in the blocks
   after the switch, one a block; what plays is the same.
+- **A click on a bar's first step, above all at a section start.** The code a bar's first step runs
+  is read into the unit's cache over the blocks before the bar, for the machines the project
+  uses, instead of all coming from memory in that one block. What plays is the same.
 
 ## [0.9.1] - 2026-12-10
 

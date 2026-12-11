@@ -99,6 +99,12 @@ def ti_flags_except():
 # archive member's plain .text (libgcc). A name that matches nothing places nothing.
 # STRATA_HOT_TEXT=off links as Enaga does; STRATA_HOT_TEXT=FILE uses another list.
 HOT_TEXT = HERE / "hot_text.txt"
+# The step list (tools/step_text.txt, written by tools/step_text.py) follows the hot list: the code
+# a bar's first step runs, in groups headed "[group]", each linked together between
+# strata_step_<group>_begin and strata_step_<group>_end, which app/stepwarm.hpp reads into L2 ahead
+# of a bar. STRATA_STEP_TEXT=off links without it; STRATA_STEP_TEXT=FILE uses another list.
+STEP_TEXT = HERE / "step_text.txt"
+_STEP_GROUP = re.compile(r"\[([a-z]+)\]")
 HOT_TEXT_ANCHOR = "*(.text .text.* .text:*)"
 _HOT_NAME = re.compile(r"[A-Za-z_.$][\w.$]*(\.a:[\w.$-]+\.o)?")
 _C_NAME = re.compile(r"[A-Za-z_][\w]*")
@@ -120,6 +126,26 @@ def hot_text_names():
     return names
 
 
+def step_text_groups():
+    """The step list in force, [(group, [name...])] in the file's order: [] when off or missing.
+    Names ahead of the first group header, or already in the hot list, are left out."""
+    chosen = os.environ.get("STRATA_STEP_TEXT", "on")
+    if chosen == "off":
+        return []
+    path = STEP_TEXT if chosen in ("", "on") else Path(chosen)
+    if not path.exists():
+        return []
+    hot, groups = set(hot_text_names()), []
+    for line in path.read_text().splitlines():
+        line = line.split("#", 1)[0].strip()
+        header = _STEP_GROUP.fullmatch(line)
+        if header:
+            groups.append((header.group(1), []))
+        elif line and groups and _HOT_NAME.fullmatch(line) and line not in hot:
+            groups[-1][1].append(line)
+    return [(g, names) for g, names in groups if names]
+
+
 def hot_text_patterns(names):
     """Input-section statements for the names, one name's in a row, in the list's order."""
     out = []
@@ -134,14 +160,22 @@ def hot_text_patterns(names):
     return out
 
 
-def hot_text_script(app_ld, names):
+def hot_text_script(app_ld, names, step_groups=()):
     """app.ld's text with the hot statements ahead of its catch-all .text statement, or None when
-    the script has no such statement exactly once (another Enaga's app.ld: link as Enaga does)."""
-    if not names or app_ld.count(HOT_TEXT_ANCHOR) != 1:
+    the script has no such statement exactly once (another Enaga's app.ld: link as Enaga does).
+    The step groups follow the hot list, each on a line of its own between its two symbols."""
+    if not (names or step_groups) or app_ld.count(HOT_TEXT_ANCHOR) != 1:
         return None
-    hot = "\n        ".join(hot_text_patterns(names))
-    return app_ld.replace(HOT_TEXT_ANCHOR, f"/* STRATA hot text (tools/hot_text.txt) */\n        {hot}\n"
-                                           f"        {HOT_TEXT_ANCHOR}")
+    text = ""
+    if names:
+        hot = "\n        ".join(hot_text_patterns(names))
+        text += f"/* STRATA hot text (tools/hot_text.txt) */\n        {hot}\n        "
+    for group, group_names in step_groups:
+        step = "\n        ".join(hot_text_patterns(group_names))
+        text += (f"/* STRATA step text [{group}] (tools/step_text.txt) */\n        . = ALIGN(128);\n"
+                 f"        strata_step_{group}_begin = .;\n        {step}\n"
+                 f"        strata_step_{group}_end = .;\n        ")
+    return app_ld.replace(HOT_TEXT_ANCHOR, text + HOT_TEXT_ANCHOR)
 
 
 def wrap_hot_text(build_app, paths):
@@ -153,10 +187,10 @@ def wrap_hot_text(build_app, paths):
 
     def run(args, cwd):
         args = list(args)
-        names = hot_text_names()
-        if names and args and str(args[0]) == str(build_app.LD) and "-T" in args[:-1]:
+        names, groups = hot_text_names(), step_text_groups()
+        if (names or groups) and args and str(args[0]) == str(build_app.LD) and "-T" in args[:-1]:
             at = args.index("-T") + 1
-            script = hot_text_script(Path(args[at]).read_text(), names)
+            script = hot_text_script(Path(args[at]).read_text(), names, groups)
             if script is None:
                 _say(f"hot text not placed: {Path(args[at]).name} has no single {HOT_TEXT_ANCHOR}")
             else:
@@ -397,6 +431,8 @@ def wrap_build_app(build_app, paths):
         hot = hot_text_names()
         if hot:                                     # no list: the key of a build without one
             h.update(("hot text\n" + "\n".join(hot) + "\n").encode())
+        for group, names in step_text_groups():
+            h.update((f"step text {group}\n" + "\n".join(names) + "\n").encode())
         _hash_tree(h, app_dir, "app")
         _hash_tree(h, ENAGA / "include", "include")
         _hash_tree(h, ENAGA / "runtime", "runtime")

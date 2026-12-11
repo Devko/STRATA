@@ -257,6 +257,27 @@ void Engine::set_sample_region(const int16_t *base, uint32_t bytes) {
     sample_region_bytes_ = bytes;
 }
 
+uint32_t Engine::step_warm_groups() const {
+    uint32_t groups = 1u << StepWarm::kEngine;
+    for (int t = 0; t < kTracks; t++) {
+        switch (MachineId(machine_id_[t])) {
+            case MachineId::kick:      groups |= 1u << StepWarm::kKick; break;
+            case MachineId::snare:     groups |= 1u << StepWarm::kSnare; break;
+            case MachineId::hat:       groups |= 1u << StepWarm::kHat; break;
+            case MachineId::perc:      groups |= 1u << StepWarm::kPerc; break;
+            case MachineId::sample:    groups |= 1u << StepWarm::kSample; break;
+            case MachineId::grain:     groups |= 1u << StepWarm::kGrain; break;
+            case MachineId::va_mono:
+            case MachineId::va_poly:
+            case MachineId::wave_mono:
+            case MachineId::wave_poly: groups |= 1u << StepWarm::kVa; break;
+            case MachineId::fm:        groups |= 1u << StepWarm::kFm; break;
+            default: break;
+        }
+    }
+    return groups;
+}
+
 void Engine::rewire_machines() {
     for (int t = 0; t < kTracks; t++) {
         TrackMachines &own = pool_[t];
@@ -5789,6 +5810,18 @@ void Engine::process(const float *in, float *out, uint32_t frames) {
 
     // What `resolve_tick` compares a ratchet hit's frame against.
     block_frames_ = frames;
+    {
+        // Step warming: the blocks before each bar read its code into L2 (app/stepwarm.hpp).
+        int left = -1;
+        if (clock_now.running && samples_per_tick_ > 0.0f) {
+            const uint32_t pos = clock_now.position;
+            if (pos >= warm_bar_tick_ || warm_bar_tick_ - pos > kWarmTicks)
+                warm_bar_tick_ = (pos / kWarmTicks + 1u) * kWarmTicks;
+            const float ticks = float(warm_bar_tick_ - pos) - clock_now.fraction;
+            left = int(ticks * samples_per_tick_ * kInverseBlock);
+        }
+        step_warm_.block(left, left >= 0 ? step_warm_groups() : 0u);
+    }
 
     // Ratchet hits deferred from earlier blocks, before this block's own ticks: they are older,
     // and a machine's voice allocation sees triggers in the order they arrive.

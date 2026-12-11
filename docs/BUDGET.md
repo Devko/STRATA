@@ -53,6 +53,43 @@ changes a platform constant fails the host tests rather than drifting silently.
 
 ## STRATA measurements
 
+### Step warming (2026-12-11, unit model, GCC-only, Enaga v0.6.0)
+
+With the EVOLVE bookkeeping spread out (next section), CENDRE's section start at bar 9 still read
+106.7 under the unit model, through 887 L2 code misses in its two blocks: 587 in code a bar's
+first step runs and nothing else does (the trigger paths, the prepares, `VaSettings::make` alone
+64 lines, the switch), 294 in the hot list itself, pushed out of L2 by them. Every bar's first
+block pays a smaller share of the same (bars 3, 5 and 7: 85-90).
+
+`tools/step_text.txt` lists that code by machine group (`[engine]`, `[kick]`, `[snare]`, `[hat]`,
+`[perc]`, `[sample]`, `[grain]`, `[va]`, `[fm]`), written by `tools/step_text.py` from unit-model
+runs with misses kept at bar starts (CENDRE and the ten starter projects, 105 functions, 138 KB).
+`tools/enaga_cached.py` links each group together after the hot list, between
+`strata_step_<group>_begin` and `_end`, and over the eight blocks before each bar the engine
+reads one word of every line of the groups its tracks' machines use (`app/stepwarm.hpp`): code
+read as data fills the unified L2, and the bar's first block finds it there. Reads only, no cache
+register. Only ahead of a bar: L2 holds the hot list and the whole step list together only just,
+and an ordinary step runs a small part of it. `STRATA_STEP_TEXT=off` links without it. Regenerate
+the list after a change that moves code onto the step path (`tools/step_text.py`'s docstring).
+
+Unit model, predicted peak (mean) over the run:
+
+| run | without | with |
+| --- | ---: | ---: |
+| CENDRE, bar 9's first block (a section start) | **106.7** | **91.2** |
+| CENDRE, bars 3, 5, 7's first | 85.1-89.7 | 75.2-81.3 |
+| CENDRE, ten bars | (48.2) | (47.3) |
+| DRIFT, seven bars | 101.4 at PLAY, 66.3 after (40.5) | 102.8 at PLAY, 67.4 after (41.5) |
+| factory demo, worst stretch | 83.7 switch to A03 | 80.9 switch to A02 |
+| factory demo, stretch means | 22.5-33.1 | 22.4-32.4 |
+
+DRIFT's mean rises 0.9 points evenly over the bar, half of it with the list linked and nothing read
+(40.9): the code after the hot list moves. Tried first: the CENDRE list alone (112 KB) before
+each 16th rather than each bar, 0.7-1.5 points on every mean; before each bar over two blocks, the
+same peaks with an 87.6 warming block, so the reading is spread over eight. A bar is four beats of
+Enaga's clock (384 ticks), so a pattern of another length meets its chain entry off the warmed bar.
+The first block after PLAY (128 on CENDRE) is the whole song's code cold, not touched by this.
+
 ### A pattern switch's EVOLVE bookkeeping (2026-12-11, a unit recording and the unit model, GCC-only, Enaga v0.6.0)
 
 Roland's recording of CENDRE on the unit (v0.9.1, cl6x, 20 minutes), lined up against the host

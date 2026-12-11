@@ -20,6 +20,7 @@
 // scheduler passes that into the event, and the machine starts the voice on that exact frame.
 #pragma once
 
+#include "stepwarm.hpp"
 #include "buses.hpp"
 #include "capture.hpp"    // resampling's take buffer
 #include "frozen.hpp"     // freeze: a track playing a loop of itself
@@ -120,6 +121,8 @@ public:
     const ChainPlayer &chain() const { return chain_; }
     const TrackParams &params(int track) const { return params_[track]; }
     const Machine *machine(int track) const { return machines_[track]; }
+    // The StepWarm groups the tracks' machines need ahead of a bar (app/stepwarm.hpp).
+    uint32_t step_warm_groups() const;
 
     // The shared voice budget: at most kPolyVoiceBudget VA POLY voices sounding across every
     // track at once. Any track can host VA POLY (machine switching), each has six voices and a
@@ -1452,6 +1455,10 @@ private:
     float tempo_ = 0.0f;
     float samples_per_tick_ = 0.0f;   // derived from it; see reconfigure()
     float inv_samples_per_tick_ = 0.0f;
+    // Step warming (app/stepwarm.hpp): the next bar's first tick, and the reader.
+    static constexpr uint32_t kWarmTicks = 4u * 96u;
+    uint32_t warm_bar_tick_ = 0;
+    StepWarm step_warm_;
     float inv_rate_ = 1.0f / 48000.0f;
 
     SendSettings sends_;
