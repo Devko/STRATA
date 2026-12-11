@@ -6,6 +6,23 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+## [0.10.0] - {{RELEASE_DATE}}
+
+STRATA 0.10.0 on the same **Enaga 0.6.0** (#372 to #379): less load on the unit, and the clicks
+at section starts and on a bar's first step gone. Updating from 0.9.x is the app alone. Release
+notes: [docs/release/v0.10.0.md](docs/release/v0.10.0.md).
+
+### Upgrading from 0.9.1
+
+- **The same firmware and the same files.** Replace `/ENAGA/APPS/STRATA/APP.ENA`; Enaga 0.6.0
+  stays. Projects and kits open in 0.10.0, 0.9.1 and 0.9.0 alike, and you can go back and forth.
+- **The sound is the same.** Every change in this release does the same work in less time.
+
+### Known limits
+
+- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} The walkthrough items for this
+  release (W151-W154) have not been ticked on the unit yet.
+
 ### Changed
 
 - **Stereo filters cost less.** A wide track's insert filter and the drum bus's high-pass run both
@@ -17,6 +34,8 @@ the project file format or the controls.
   already did, for less CPU on the unit. What plays is the same.
 - SLAP's restart after a tail is cheaper: the reads that skip the let-go line's old echoes stop once
   the echo time has been written again, not after the whole 0.66 s line. The sound is the same.
+- **The live screens draw a long line with no 64-bit divide**, and walk only the part of it on
+  the screen. The pixels are the same; PERFORM draws in 0.57 ms where it took 0.60 (emulator).
 
 ### Fixed
 
@@ -27,11 +46,6 @@ the project file format or the controls.
 - **A click on a bar's first step, above all at a section start.** The code a bar's first step runs
   is read into the unit's cache over the blocks before the bar, for the machines the project
   uses, instead of all coming from memory in that one block. What plays is the same.
-
-### Changed
-
-- **The live screens draw a long line with no 64-bit divide**, and walk only the part of it on
-  the screen. The pixels are the same; PERFORM draws in 0.57 ms where it took 0.60 (emulator).
 
 ## [0.9.1] - 2026-12-10
 
