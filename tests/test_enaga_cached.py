@@ -188,6 +188,8 @@ def test_hot_text(check, enaga, t):
     hot.write_text("# comment\n_ZN6strata6Engine7processEPKfPfm\nstrata_svf_block  # a C loop\n\n"
                    "libgcc.a:_divsi3.o\nbad name(\n_ZN6strata3Hat3runEPfi.part.0\n")
     saved = os.environ.get("STRATA_HOT_TEXT")
+    saved_step = os.environ.get("STRATA_STEP_TEXT")
+    os.environ["STRATA_STEP_TEXT"] = "off"            # test_step_text has the step list
     try:
         os.environ["STRATA_HOT_TEXT"] = str(hot)
         names = enaga_cached.hot_text_names()
@@ -238,6 +240,47 @@ def test_hot_text(check, enaga, t):
               "the checked-in list (tools/hot_text.txt) parses")
     finally:
         os.environ.pop("STRATA_HOT_TEXT", None) if saved is None else os.environ.update(STRATA_HOT_TEXT=saved)
+        os.environ.pop("STRATA_STEP_TEXT", None) if saved_step is None else os.environ.update(STRATA_STEP_TEXT=saved_step)
+
+
+def test_step_text(check, enaga, t):
+    """The step list (tools/step_text.txt): groups under "[group]" headers, each linked after the
+    hot list between its strata_step_<group>_begin and _end, without a name the hot list holds;
+    STRATA_STEP_TEXT=off links without it."""
+    os.environ["ENAGA_ROOT"] = str(enaga)
+    sys.path.insert(0, str(STRATA / "tools"))
+    import enaga_cached
+    hot, step = t / "hot2.txt", t / "step.txt"
+    hot.write_text("_ZN6strata6Engine7processEPKfPfm\n")
+    step.write_text("# comment\nstray_before_a_group\n[engine]  # 100 bytes\n_ZN6strata6Engine4fireEv\n"
+                    "_ZN6strata6Engine7processEPKfPfm\n[kick]\n[snare]\nstrata_snare_pair\n")
+    saved = {n: os.environ.get(n) for n in ("STRATA_HOT_TEXT", "STRATA_STEP_TEXT")}
+    try:
+        os.environ["STRATA_HOT_TEXT"] = str(hot)
+        os.environ["STRATA_STEP_TEXT"] = str(step)
+        groups = enaga_cached.step_text_groups()
+        check(groups == [("engine", ["_ZN6strata6Engine4fireEv"]), ("snare", ["strata_snare_pair"])],
+              "step groups: names before a header, names in the hot list and empty groups are left out")
+        script = enaga_cached.hot_text_script(APP_LD, enaga_cached.hot_text_names(), groups)
+        body = script.split(".text : {")[1].split("}")[0]
+        order = [body.index(p) for p in ("*(.text._ZN6strata6Engine7processEPKfPfm)", "strata_step_engine_begin = .;",
+                                         "*(.text._ZN6strata6Engine4fireEv)", "strata_step_engine_end = .;",
+                                         "strata_step_snare_begin = .;", "*(.text:strata_snare_pair)",
+                                         "strata_step_snare_end = .;", enaga_cached.HOT_TEXT_ANCHOR)]
+        check(order == sorted(order) and "strata_step_kick" not in body,
+              "each group follows the hot list between its two symbols, ahead of the catch-all")
+        check(enaga_cached.hot_text_script(APP_LD, [], groups) is not None, "a step list alone is placed")
+        os.environ["STRATA_STEP_TEXT"] = "off"
+        check(enaga_cached.step_text_groups() == [], "STRATA_STEP_TEXT=off: no step list")
+        os.environ.pop("STRATA_STEP_TEXT")
+        os.environ.pop("STRATA_HOT_TEXT")
+        names = {n for _, g in enaga_cached.step_text_groups() for n in g}
+        check(names and not names & set(enaga_cached.hot_text_names()) and
+              all(enaga_cached._HOT_NAME.fullmatch(n) for n in names),
+              "the checked-in list (tools/step_text.txt) parses and repeats nothing of the hot list")
+    finally:
+        for n, v in saved.items():
+            os.environ.pop(n, None) if v is None else os.environ.update({n: v})
 
 
 MAP = """Discarded input sections
@@ -421,6 +464,7 @@ def main():
         test_ti_flags(check, enaga)
         test_gcc_flags(check, enaga)
         test_hot_text(check, enaga, t)
+        test_step_text(check, enaga, t)
         test_hot_text_tool(check)
 
     print(f"{'all pass' if not failures else str(len(failures)) + ' failed'}")
