@@ -6,6 +6,13 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A click at a section start with EVOLVE on.** A pattern switch put every evolving track back to
+  HOME and took the new pattern's HOME in one audio block, which ran out of time on the unit where
+  a chained song changed sections (CENDRE, bar 9). The tracks now take their turn in the blocks
+  after the switch, one a block; what plays is the same.
+
 ## [0.9.1] - 2026-12-10
 
 STRATA 0.9.1 on the same **Enaga 0.6.0** (#366 to #369): the clicks 0.9.0 made on the unit are

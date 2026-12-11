@@ -4144,3 +4144,12 @@ on, PROJECT's CHAIN page up.
 - UP: the cursor goes up one, `FOLLOW` goes out, and the chain plays on past it without moving
   the cursor. VALUE then changes that entry's repeats, not the playing one's. `____`
 - STOP, then PLAY: `FOLLOW` again, the cursor on the playing entry. `____`
+
+**W151. A section start with EVOLVE on (10 min).** A cl6x build of this branch on Enaga 0.6.0
+firmware, CENDRE (or any chained project with EVOLVE on several tracks) on the card.
+- PLAY from the top and let it run past bar 17 (0:32), SETUP's CLICKS in view at each section
+  start (0:16, 0:32): no click is heard and CLICKS stays at 0. `____`
+- The track menu on an evolving track during the next section: EVOLVE still reads its period,
+  and its pattern keeps turning a pass later. `____`
+- A pattern switch by hand (PROJECT + STEP) with EVOLVE on all eight tracks of A05, then straight
+  back: each pattern comes back to its HOME. `____`

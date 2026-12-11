@@ -549,6 +549,9 @@ void Engine::apply_commands() {
     // The spec's limit: a burst of edits must not be able to break the deadline.
     for (uint32_t i = 0; i < Commands::kMaxPerBlock; i++) {
         if (!commands_.take(command)) break;
+        // A switch's EVOLVE bookkeeping still waiting is finished before any command reads or
+        // changes a pattern or EVOLVE (evolve_switch_step).
+        evolve_switch_settle();
         // Before apply(), not after: some commands prepare a machine themselves (a machine
         // switch), and that prepare must not be mistaken for one made with today's inputs.
         // Any command but those above (the pattern edits, a performance's presses, the
@@ -3568,15 +3571,19 @@ void Engine::switch_pattern(int bank, int slot) {
 
     // EVOLVE: in ORBIT the pattern being left goes back to HOME, so leaving it never leaves it
     // changed; DRIFT leaves it where it wandered. Either way every evolving track then re-homes
-    // on the pattern arriving and carries on.
-    uint8_t periods[kTracks];
+    // on the pattern arriving and carries on -- in the blocks after this one, a track a block
+    // (evolve_switch_step). A switch still waiting from before is finished first.
+    evolve_switch_settle();
     for (int t = 0; t < kTracks; t++) {
-        periods[t] = evolve_[t].period;
-        if (evolve_[t].on() && evolve_mode_ == EvolveMode::orbit) {
-            evolve_home(evolve_[t], live(), t);
-        }
-        evolve_keep(evolve_[t]);
+        if (!evolve_[t].on()) continue;
+        const uint8_t bit = uint8_t(1u << t);
+        evolve_switch_period_[t] = evolve_[t].period;
+        evolve_switch_pending_ = uint8_t(evolve_switch_pending_ | bit);
+        if (evolve_mode_ == EvolveMode::orbit) evolve_switch_orbit_ = uint8_t(evolve_switch_orbit_ | bit);
+        evolve_[t].period = 0;           // paused until its turn: no pass counts, no turn
     }
+    evolve_switch_bank_ = project_.bank;
+    evolve_switch_slot_ = project_.slot;
 
     const int old_bank = int(project_.bank);
     const int old_slot = int(project_.slot);
@@ -3628,8 +3635,38 @@ void Engine::switch_pattern(int bank, int slot) {
     // one needs a tick, which only resolve_tick has.
     boundary_known_ = false;
 
-    for (int t = 0; t < kTracks; t++) evolve_set(evolve_[t], live(), t, int(periods[t]));
     evolve_turned_ = 0;
+}
+
+// One track's share of a switch's EVOLVE bookkeeping (switch_pattern): the pattern it left back
+// to HOME in ORBIT, then HOME taken from the pattern playing, at the period it had.
+void Engine::evolve_switch_track(int t) {
+    const uint8_t bit = uint8_t(1u << t);
+    if ((evolve_switch_pending_ & bit) == 0) return;
+    evolve_switch_pending_ = uint8_t(evolve_switch_pending_ & ~bit);
+    const int period = int(evolve_switch_period_[t]);
+    if ((evolve_switch_orbit_ & bit) != 0) {
+        evolve_switch_orbit_ = uint8_t(evolve_switch_orbit_ & ~bit);
+        evolve_[t].period = uint8_t(period);
+        evolve_home(evolve_[t], project_.patterns[evolve_switch_bank_][evolve_switch_slot_], t);
+    }
+    evolve_keep(evolve_[t]);
+    evolve_set(evolve_[t], live(), t, period);
+}
+
+void Engine::evolve_switch_step() {
+    if (evolve_switch_pending_ == 0) return;
+    for (int t = 0; t < kTracks; t++) {
+        if ((evolve_switch_pending_ >> t & 1u) != 0) {
+            evolve_switch_track(t);
+            return;
+        }
+    }
+}
+
+void Engine::evolve_switch_settle() {
+    if (evolve_switch_pending_ == 0) return;
+    for (int t = 0; t < kTracks; t++) evolve_switch_track(t);
 }
 
 // A bar started. The only thing that waits for one is a mute change armed for it.
@@ -3743,6 +3780,7 @@ void Engine::cross_boundary(uint32_t boundary) {
 // before the window opens unless the track runs faster than 3x, and then it is that step's
 // variation a tick sooner.
 void Engine::evolve_lead() {
+    evolve_switch_settle();
     for (int t = 0; t < kTracks; t++) {
         const uint8_t bit = uint8_t(1u << t);
         if ((evolve_turned_ & bit) != 0 || !evolve_due(evolve_[t])) continue;
@@ -3761,6 +3799,7 @@ void Engine::evolve_lead() {
 // A pass of the pattern has ended. A track that turned in the lead has counted it; one that was
 // due and did not get there (a transport that jumped past the window) turns now; the rest count.
 void Engine::evolve_passes() {
+    evolve_switch_settle();
     bool turned = false;
     for (int t = 0; t < kTracks; t++) {
         if (!evolve_[t].on() || (evolve_turned_ >> t & 1u) != 0) continue;
@@ -3779,6 +3818,7 @@ void Engine::evolve_passes() {
 }
 
 void Engine::evolve_stop_all() {
+    evolve_switch_settle();
     for (int t = 0; t < kTracks; t++) evolve_keep(evolve_[t]);
     evolve_turned_ = 0;
     evolve_to_settings();
@@ -3888,7 +3928,7 @@ int Engine::gen_write(const Command &command, int track, const GenSettings &sett
 // engine's own state changes, as `midi_out` is.
 void Engine::evolve_to_settings() {
     ProjectSettings &s = project_.settings;
-    for (int t = 0; t < kTracks; t++) s.evolve_period[t] = evolve_[t].period;
+    for (int t = 0; t < kTracks; t++) s.evolve_period[t] = evolve_period(t);
     s.evolve_mode = uint8_t(evolve_mode_);
     s.evolve_kind = uint8_t(evolve_kind_);
     s.evolve_amount = evolve_amount_;
@@ -3897,6 +3937,8 @@ void Engine::evolve_to_settings() {
 // A project has just loaded: EVOLVE as its file says, HOME being the pattern as loaded.
 void Engine::evolve_from_settings() {
     const ProjectSettings &s = project_.settings;
+    evolve_switch_pending_ = 0;          // a switch's bookkeeping belonged to the project replaced
+    evolve_switch_orbit_ = 0;
     evolve_mode_ = s.evolve_mode < uint8_t(EvolveMode::count) ? EvolveMode(s.evolve_mode)
                                                              : EvolveMode::orbit;
     evolve_kind_ = s.evolve_kind < uint8_t(Mutation::count) ? Mutation(s.evolve_kind)
@@ -5706,6 +5748,9 @@ void Engine::process(const float *in, float *out, uint32_t frames) {
 
     // The CPU guard, before any trig: a lowered budget must be in force for this block's notes.
     run_cpu_guard();
+
+    // A pattern switch's EVOLVE bookkeeping, one track a block (switch_pattern).
+    evolve_switch_step();
 
     // MIDI out's note-offs that fall in this block, and any a full queue refused earlier.
     // Before this block's trigs, so a note ending as the same pitch starts again is ended first.
