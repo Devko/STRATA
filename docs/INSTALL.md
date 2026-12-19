@@ -92,11 +92,13 @@ Lofi-12 XT is untried. On a CyDrums, the firmware is Enaga's `cydrums` zip inste
 Each STRATA release is built against one Enaga release, and the firmware on the unit must match
 it **exactly**. Enaga 0.2.0 to 0.5.0 share one ABI number, the only thing their loader checks, so
 a mismatch among them starts and then misbehaves. From 0.6.0 the number changed: 0.6.0 refuses a
-STRATA built for an older Enaga (`APP ABI MISMATCH`), and the reverse.
+STRATA built for an older Enaga (`APP ABI MISMATCH`), and the reverse. Enaga 1.0.0 keeps 0.6.0's
+number: STRATA built for 0.6.0 runs on 1.0.0, but a STRATA built for 1.0.0 needs 1.0.0 or later.
 
 | STRATA | Enaga firmware |
 | --- | --- |
-| v0.10.0 (the current release), v0.9.1, v0.9.0, and a build from `main` | [v0.6.0](https://github.com/seawaffle/enaga/releases/tag/v0.6.0) |
+| a build from `main` | [v1.0.0](https://github.com/seawaffle/enaga/releases/tag/v1.0.0) |
+| v0.10.0 (the current release), v0.9.1, v0.9.0 | [v0.6.0](https://github.com/seawaffle/enaga/releases/tag/v0.6.0) or [v1.0.0](https://github.com/seawaffle/enaga/releases/tag/v1.0.0) |
 | v0.8.0 | [v0.5.0](https://github.com/seawaffle/enaga/releases/tag/v0.5.0) |
 | v0.7.1, v0.7.0, v0.6.0, v0.5.0 (the release candidate for 1.0) | [v0.4.0](https://github.com/seawaffle/enaga/releases/tag/v0.4.0) |
 | v0.4.0 | [v0.3.0](https://github.com/seawaffle/enaga/releases/tag/v0.3.0) |

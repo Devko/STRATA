@@ -41,7 +41,7 @@ void echo_bands(float tone, float cut_hz, int pass, double &low, double &high) {
                              : 0.0f;
             l[i] = r[i] = 0.0f;
         }
-        strata_classic_delay(&delay.state_, hp, cut, in, in, l, r, kBlock, 1.0f);
+        strata_classic_delay(delay.state(), hp, cut, in, in, l, r, kBlock, 1.0f);
         for (int i = 0; i < kBlock; i++) {
             const float lo = enaga_one_pole_step(&split, l[i], a);
             const float hi = l[i] - lo;
@@ -103,10 +103,10 @@ TEST(sendloops_the_classic_delay_is_bounded_and_block_length_free) {
             in[i] = block < 200 ? enaga_bipolar(enaga_xorshift(&seed)) : 0.0f;
             la[i] = ra[i] = lb[i] = rb[i] = 0.0f;
         }
-        strata_classic_delay(&a.state_, hpa, cut, in, in, la, ra, kBlock, 1.0f);
+        strata_classic_delay(a.state(), hpa, cut, in, in, la, ra, kBlock, 1.0f);
         const int split = 1 + block % 63;
-        strata_classic_delay(&b.state_, hpb, cut, in, in, lb, rb, split, 1.0f);
-        strata_classic_delay(&b.state_, hpb, cut, in + split, in + split, lb + split, rb + split,
+        strata_classic_delay(b.state(), hpb, cut, in, in, lb, rb, split, 1.0f);
+        strata_classic_delay(b.state(), hpb, cut, in + split, in + split, lb + split, rb + split,
                              kBlock - split, 1.0f);
         same = same && std::memcmp(la, lb, sizeof la) == 0 && std::memcmp(ra, rb, sizeof ra) == 0;
         for (int i = 0; i < kBlock; i++) {

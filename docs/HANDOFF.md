@@ -28,7 +28,7 @@ v0.7.0 has not been walked through on the unit yet: `docs/UNIT_CHECKLIST.md` is 
 | memory | init takes **102.61 MiB of a 120 MiB heap**: 17.39 MiB spare against an 8 MiB headroom rule (16 WAVE table slots since 2026-12-09; the sends' lines in 16 bits). `tests/test_memory.cpp` itemises it. Never checked on the unit |
 | milestones | M0–M7 code-complete; every load and feel exit criterion waits for the unit (`docs/archive/PLAN_MILESTONES.md`; `docs/PLAN.md` has the way to 1.0) |
 | VA POLY | 2.16 points per voice with cl6x, 3.82 GCC-only (emulator). **A shared budget of 12 voices across all tracks** (`Engine::kPolyVoiceBudget`), WAVE POLY and FM4 included, unison counting two a note; provisional until the unit's readings |
-| Enaga | pinned at release **v0.6.0 (`0caeebc`)** since the bump PR (2026-12-09); the unit must run Enaga 0.6.0 firmware for `main`, v0.9.0, v0.9.1 and v0.10.0, 0.5.0 for v0.8.0 (ABI 1 against 0: neither starts on the other's firmware). `tools/enaga_check.sh` passes |
+| Enaga | pinned at release **v1.0.0 (`9170a1e`)** since the bump PR (2026-12-19); the unit must run Enaga 1.0.0 firmware for `main` (a 1.0 build refuses 0.6.0 firmware). v0.9.0 to v0.10.0 run on 0.6.0 and on 1.0.0 (both ABI 1), v0.8.0 only on 0.5.0. `tools/enaga_check.sh` passes |
 | branches | work lands on `main` through PRs; merges need Roland's go-ahead in the thread |
 
 ## What to do next, in order
@@ -38,7 +38,7 @@ v0.7.0 has not been walked through on the unit yet: `docs/UNIT_CHECKLIST.md` is 
    releases on its own: a release runs from its own thread (`docs/release/RELEASING.md`).
 1. **On the unit: W131-W154** (everything since v0.7.1), then the rest of
    `docs/UNIT_CHECKLIST.md`: N1-N10, the smoke test S1-S20 and the earlier W items, on a cl6x
-   build from `main` with Enaga 0.6.0 firmware.
+   build from `main` with Enaga 1.0.0 firmware.
 2. **Write the readings down where they belong**: unit rows in `docs/BUDGET.md` (BENCH on
    SETUP, W137, writes A01, GEN ALL and three more cases to `BENCH.TXT`; its table in "BENCH"
    pins the emulator-to-unit ratios), the Unit column of `docs/FEATURES.md`, and anything odd as an issue
@@ -282,10 +282,19 @@ file-scope, never locals), `fresh()`, `pump()`, `pump_until_idle()`, `settle()`,
 ### 8. Upstream, and moving the Enaga pin
 
 [seawaffle/enaga#1](https://github.com/seawaffle/enaga/pull/1) is open: it keeps libgcc's unwinder
-out of an app's link. It is not in v0.6.0 either (its other items went into Enaga in v0.4.0). **Never modify `third_party/enaga`**; Enaga bugs go
+out of an app's link. It is not in v1.0.0 either (its other items went into Enaga in v0.4.0). **Never modify `third_party/enaga`**; Enaga bugs go
 upstream with a failing case.
 
-The pin is **release v0.6.0 (`0caeebc`)** (moved from v0.5.0 on 2026-12-09, Roland's call; the
+The pin is **release v1.0.0 (`9170a1e`)**, Enaga's first stable release (moved from v0.6.0 on
+2026-12-19, Roland's call; the emulator moved with it to smpltrek-re `2daef36`, the commit Enaga
+1.0.0's CI uses). v1.0.0 keeps `ENAGA_ABI_VERSION` at 1 and promises that nothing in
+`include/enaga/` breaks within 1.x. A STRATA built at v1.0.0 refuses 0.6.0 firmware (the host
+table grew); STRATA built at v0.6.0 runs on 1.0.0. The one change STRATA needed: `StereoDelay`'s
+state is private, so `strata_classic_delay` gets it from `state()`, and `enaga_stereo_delay`'s
+fields are no longer promised (re-check them at each move). The toolchain is unchanged from
+v0.5.0. The emulator now compiles hot guest code itself, as `enaga_cached.wrap_blocks` already
+did. The check of what it brings is `/mnt/project-files/enaga/enaga-1.0.0-check.md` in the
+project. v0.6.0 had come from v0.5.0 on 2026-12-09 (the
 emulator moved with it to smpltrek-re `d1941f3`, the commit Enaga 0.6.0's CI uses, as its firmware
 sleeps the core at IDLE and moves the panel's bytes by EDMA). v0.6.0 raises `ENAGA_ABI_VERSION` to
 1, so a STRATA built at v0.6.0 runs only on 0.6.0 firmware and v0.8.0 does not start on it; it
