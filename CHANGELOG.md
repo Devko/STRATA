@@ -6,6 +6,12 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+### Changed
+
+- **Built for Enaga 1.0.0**, Enaga's first stable release. This STRATA needs
+  `enaga-v1.0.0-smpltrek.zip` from Enaga's release first; it does not start on 0.6.0. STRATA
+  0.10.0 and older 0.9.x builds also run on 1.0.0. Projects, kits and the sound are unchanged.
+
 ## [0.10.0] - 2026-12-11
 
 STRATA 0.10.0 on the same **Enaga 0.6.0** (#372 to #379): less load on the unit, and the clicks

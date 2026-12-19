@@ -1042,7 +1042,7 @@ void Mixer::finish_block(float *out, int frames) {
             // The wet signal on its own: the reverb wants it, or the freeze records or replaces it.
             enaga_clear(wet_l_, n);
             enaga_clear(wet_r_, n);
-            strata_classic_delay(&delay_.state_, delay_hp_, delay_cut_, feed, send_a_right_, wet_l_,
+            strata_classic_delay(delay_.state(), delay_hp_, delay_cut_, feed, send_a_right_, wet_l_,
                                  wet_r_, n, 1.0f);
             if (freezing) freeze_.process(wet_l_, wet_r_, n);
             enaga_mix(mix_l_, wet_l_, n, delay_level_);
@@ -1057,7 +1057,7 @@ void Mixer::finish_block(float *out, int frames) {
             }
         } else {
             // Nothing needs the wet signal on its own, so the delay writes straight into the mix.
-            strata_classic_delay(&delay_.state_, delay_hp_, delay_cut_, feed, send_a_right_, mix_l_,
+            strata_classic_delay(delay_.state(), delay_hp_, delay_cut_, feed, send_a_right_, mix_l_,
                                  mix_r_, n, delay_level_);
         }
     }

@@ -2,7 +2,7 @@
 
 **Every signature here was read out of the headers at the pinned commit `1b41111` and compiled,
 and re-checked against release `v0.2.0` (`3da7f89`), release `v0.3.0` (`4878b7c`), release
-`v0.4.0` (`7487bbf`), release `v0.5.0` (`5adbf62`) and release `v0.6.0` (`0caeebc`), the current pin.** Up to v0.5.0, nothing STRATA uses changed: `midi.hpp` gained comments, `abi.h` an optional
+`v0.4.0` (`7487bbf`), release `v0.5.0` (`5adbf62`), release `v0.6.0` (`0caeebc`) and release `v1.0.0` (`9170a1e`), the current pin.** Up to v0.5.0, nothing STRATA uses changed: `midi.hpp` gained comments, `abi.h` an optional
 package icon flag (v0.2.0), `ENAGA_INPUT_USB` and a `battery` entry appended to `enaga_host_t`
 (v0.3.0, `enaga::system::battery()`), and `<enaga/string.h>` is new. `<enaga/ui.hpp>` (much larger
 in v0.3.0) and `<enaga/bytes.hpp>` are not used by STRATA. `ENAGA_ABI_VERSION` is still 0, but the
@@ -28,8 +28,17 @@ time, within about 1e-5 of `step` (so `render` and `step` are no longer bit-iden
 to 16 files, 16 streams and 64 settings keys. STRATA uses `audio_load_average()` (the top line) and
 `audio_overruns()` (the CPU guard, BENCH's OVER column and SETUP's CLICKS). New and not yet used
 by STRATA: `audio_load_max()`, the envelope's hold stage,
-`EnvelopeShape::from_tau`, `SvfCoefficients::from_q`, `Wave::square`, int16 samples. The pin still
-has to match the unit's firmware.
+`EnvelopeShape::from_tau`, `SvfCoefficients::from_q`, `Wave::square`, int16 samples. **v1.0.0 is
+Enaga's first stable release** and keeps `ENAGA_ABI_VERSION` at 1: apps built at v0.6.0 run on 1.0
+firmware, but a v1.0.0 build refuses 0.6.0 firmware (the host table grew at its end: `input_gain`,
+`file_rename`, `text_scaled`, `frame_rate`, `copy_start`, `copy_done`). From 1.0 nothing in
+`include/enaga/` is removed, renamed or changed in meaning within 1.x (api.md, "Compatibility").
+What moved for STRATA: the effect and dynamics classes' C state is private, so C loops on Enaga's
+state go through `state()` (below), and those structs' fields are not part of the interface.
+`docs/migrating-to-1.0.md` in the submodule lists the rest; none of it touches STRATA. New and not
+yet used by STRATA: `files::rename`, `enaga::copy`, `event_ms()`, `system::input_gain`,
+`system::frame_rate`, `wav::StreamPlayer`, the new effects, `Fft`. The pin still has to match the
+unit's firmware.
 Nothing is from memory. If something you need is missing, read the header — do not guess a name,
 because the plausible guesses are mostly wrong (`Oscillator::set`, `SvfCoefficients::set`,
 `Envelope::gate`, `--version` on cl6x: all invented, all wrong).
@@ -281,7 +290,8 @@ control rate (once per block) for modulation.
 class StereoDelay {
     void init(float max_seconds, float sample_rate);
     void set(float seconds, float feedback, float tone, bool ping_pong);   // feedback 0-0.95
-    void process(const float *in_l, const float *in_r, float *out_l, float *out_r, int n, float mix);
+    void process(const float *in_l, const float *in_r, float *out_l, float *out_r, int n, float wet);
+    enaga_stereo_delay *state();   // v1.0.0: for C loops on the same delay (state_ is private)
 };
 class Reverb {
     void init(float sample_rate);
@@ -294,6 +304,10 @@ class DelayLine { void allocate(uint32_t max_samples); };
 
 `init`/`allocate` take memory from a pool, so **call them in `App::init()`, never in `audio()`**.
 Delay plus reverb measured **16% of the audio budget together** — budget for them.
+
+`strata_classic_delay` (`dsp/sendloops.ti.c`) runs on `StereoDelay::state()`. From v1.0.0
+`enaga_stereo_delay`'s fields "are not part of the interface and may change in any release": the
+struct is unchanged at v1.0.0, but re-check it at every pin move.
 
 ### Math (no libm) and buffers
 
