@@ -68,10 +68,11 @@ Smaller open items, none urgent:
   (BENCH, the demo, CENDRE, two starters), then `tools/hot_text.py --balance` (`docs/BUDGET.md`,
   "The hot list over L2's sets"). Its places are a GCC build's sizes; CI's cl6x runs keep their
   counts by address too, so the balance can be taken from the unit's own build.
-- **Two Enaga reports to file upstream**, each with a failing case: GCC 13.3.0's internal compiler
-  error on `core/project.cpp` (section 7), and the recurrence-bound `enaga_envelope_render` with
-  the profile from `docs/BUDGET.md` ("Optimization review", finding 5). The draft is in the
-  project files (`enaga-issue-draft.md`); Roland has not sent it yet.
+- **One Enaga bug to file upstream**, with a failing case: GCC 13.3.0's internal compiler error
+  on `core/project.cpp` and `core/factory.cpp` (section 7), still there in v1.0.0's toolchain; it
+  needs a cut-down standalone file first. The envelope report is dropped: Enaga made
+  `enaga_envelope_render` work eight steps at a time in v0.6.0. The draft is in the project files
+  (`enaga-issue-draft.md`); Roland has not sent it.
 - `delay_ping_pong`, `delay_to_reverb` and the LONG delay's low cut share the ROUTE page with one
   empty slot, because nineteen send fields do not divide into four. Fine, but Roland may want
   them placed differently.
@@ -281,8 +282,9 @@ file-scope, never locals), `fresh()`, `pump()`, `pump_until_idle()`, `settle()`,
 
 ### 8. Upstream, and moving the Enaga pin
 
-[seawaffle/enaga#1](https://github.com/seawaffle/enaga/pull/1) is open: it keeps libgcc's unwinder
-out of an app's link. It is not in v1.0.0 either (its other items went into Enaga in v0.4.0). **Never modify `third_party/enaga`**; Enaga bugs go
+[seawaffle/enaga#1](https://github.com/seawaffle/enaga/pull/1) is closed: Enaga took every item on
+its list into its own code (`734f5a0`), the 64-bit divide (`__c6xabi_divlli`, in since v0.3.0)
+included, so nothing of it is left to carry. **Never modify `third_party/enaga`**; Enaga bugs go
 upstream with a failing case.
 
 The pin is **release v1.0.0 (`9170a1e`)**, Enaga's first stable release (moved from v0.6.0 on
