@@ -6,7 +6,7 @@ the project file format or the controls.
 
 ## [Unreleased]
 
-## [0.11.0] - {{RELEASE_DATE}}
+## [0.11.0] - 2026-12-30
 
 STRATA 0.11.0 on **Enaga 1.0.0**, Enaga's first stable release (#383): the same STRATA as 0.10.0,
 built for the new firmware. Updating needs Enaga 1.0.0 first. Release notes:
@@ -22,7 +22,7 @@ built for the new firmware. Updating needs Enaga 1.0.0 first. Release notes:
 
 ### Known limits
 
-- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} The Enaga 1.0.0 checks
+- Tested on one SmplTrek, with the cl6x build. Not yet measured on the unit on Enaga 1.0.0, and STRATA's unit model has not been brought to its emulator yet, so this release has no load prediction for the unit. The Enaga 1.0.0 checks
   (N1-N13) and the walkthrough items since 0.9.1 (W151-W154) have not been ticked on the unit yet.
 
 ### Changed
