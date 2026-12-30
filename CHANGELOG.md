@@ -6,6 +6,25 @@ the project file format or the controls.
 
 ## [Unreleased]
 
+## [0.11.0] - {{RELEASE_DATE}}
+
+STRATA 0.11.0 on **Enaga 1.0.0**, Enaga's first stable release (#383): the same STRATA as 0.10.0,
+built for the new firmware. Updating needs Enaga 1.0.0 first. Release notes:
+[docs/release/v0.11.0.md](docs/release/v0.11.0.md).
+
+### Upgrading from 0.10.0
+
+- **Install Enaga 1.0.0 first.** 0.11.0 does not start on Enaga 0.6.0, whose loader refuses
+  an app built for 1.0.0. Enaga 1.0.0 runs 0.9.0 to 0.10.0 too, so going back to 0.10.0 is
+  copying its `APP.ENA` back, with no firmware change.
+- **The same files and the same sound.** Projects and kits open in 0.11.0, 0.10.0, 0.9.1 and
+  0.9.0 alike.
+
+### Known limits
+
+- Tested on one SmplTrek, with the {{BUILD}} build. {{UNIT_LOAD}} The Enaga 1.0.0 checks
+  (N1-N13) and the walkthrough items since 0.9.1 (W151-W154) have not been ticked on the unit yet.
+
 ### Changed
 
 - **Built for Enaga 1.0.0**, Enaga's first stable release. This STRATA needs
@@ -16,7 +35,7 @@ the project file format or the controls.
 
 STRATA 0.10.0 on the same **Enaga 0.6.0** (#372 to #379): less load on the unit, and the clicks
 at section starts and on a bar's first step gone. Updating from 0.9.x is the app alone. Release
-notes: [docs/release/v0.10.0.md](docs/release/v0.10.0.md).
+notes: [GitHub's v0.10.0 release](https://github.com/Devko/STRATA/releases/tag/v0.10.0).
 
 ### Upgrading from 0.9.1
 
