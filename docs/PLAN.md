@@ -42,7 +42,8 @@ card builder and Enaga's Apps page offer. `CHANGELOG.md` has each release's cont
 | v0.9 | **released** | [v0.9.0](https://github.com/Devko/STRATA/releases/tag/v0.9.0), for Enaga 0.6.0, PRs #341-#362: the engine review's fixes and sound picks, the effects and master reworked (HALL, delay, chorus, CMP, CLP, DRV), eleven signature sounds and SAT, ACC, DRF, SFM, RT4, DC4, INT, AIR and BND, the PERF lane, BENCH and CLICKS, background loads, ADD SAMPLES with the sample pack on the Apps page, `tools/profile_unit.sh`. Not yet checked on the unit (W134-W144) |
 | v0.9.1 | **released** | [v0.9.1](https://github.com/Devko/STRATA/releases/tag/v0.9.1), for Enaga 0.6.0, PRs #366-#369: 0.9.0's clicks on the unit gone (the main loop's sweep every 4 ms, the sends' lines in 16 bits, GEN and the performance off the audio path), the LOADING / SAVING banner, CHAIN follows the song. BENCH on the unit: no overruns, means 27-32% |
 | v0.10.0 | **released** | [v0.10.0](https://github.com/Devko/STRATA/releases/tag/v0.10.0), for Enaga 0.6.0, PRs #372-#379: less load on the unit (the audio code laid out over L2's sets, step code warmed before a bar, EVOLVE's switch work spread out, more of VA and the stereo filters in cl6x) and no clicks at section starts. Nothing in the files changed |
-| after v0.10.0 | on `main` | `CHANGELOG.md` "Unreleased" lists what has landed since |
+| v0.11.0 | **released** | [v0.11.0](https://github.com/Devko/STRATA/releases/tag/v0.11.0), for Enaga 1.0.0, PR #383: 0.10.0 built for Enaga's first stable release, which it needs (it does not start on 0.6.0). Nothing in the files or the sound changed. Not yet checked on the unit (N1-N13) |
+| after v0.11.0 | on `main` | `CHANGELOG.md` "Unreleased" lists what has landed since |
 
 ## The way to 1.0
 
